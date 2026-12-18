@@ -1,0 +1,307 @@
+import { useSyncExternalStore } from 'react';
+import type { MediaItem } from '@umh/types';
+
+/* ------------------------------------------------------------ Store générique */
+
+export interface Store<T> {
+  get(): T;
+  set(next: T | ((prev: T) => T)): void;
+  subscribe(fn: () => void): () => void;
+}
+
+export function createStore<T>(key: string, initial: T, merge = true): Store<T> {
+  let state: T = initial;
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw) as T;
+      state = merge && typeof initial === 'object' && !Array.isArray(initial) && initial !== null ? { ...initial, ...parsed } : parsed;
+    }
+  } catch {
+    /* stockage corrompu : valeurs par défaut */
+  }
+  const subs = new Set<() => void>();
+  let saveTimer: number | undefined;
+  return {
+    get: () => state,
+    set(next) {
+      state = typeof next === 'function' ? (next as (p: T) => T)(state) : next;
+      window.clearTimeout(saveTimer);
+      saveTimer = window.setTimeout(() => {
+        try {
+          localStorage.setItem(key, JSON.stringify(state));
+        } catch {
+          /* quota dépassé */
+        }
+      }, 150);
+      subs.forEach((f) => f());
+    },
+    subscribe(fn) {
+      subs.add(fn);
+      return () => subs.delete(fn);
+    },
+  };
+}
+
+export function useStore<T, S = T>(store: Store<T>, selector?: (s: T) => S): S {
+  return useSyncExternalStore(store.subscribe, () => (selector ? selector(store.get()) : (store.get() as unknown as S)));
+}
+
+/* ------------------------------------------------------------------ Réglages */
+
+export type ThemeName = 'dark' | 'oled' | 'light' | 'auto';
+
+export interface Settings {
+  theme: ThemeName;
+  accent: string;
+  cardSize: 'sm' | 'md' | 'lg';
+  reduceMotion: boolean;
+  haptics: boolean;
+  showRatings: boolean;
+  blurSpoilers: boolean;
+  heroAutoplay: boolean;
+  autoplayNext: boolean;
+  autoplayCountdown: number;
+  skipIntro: 'button' | 'auto' | 'off';
+  seekStep: number;
+  subLang: string;
+  audioLang: string;
+  subSize: number;
+  subColor: string;
+  subBg: number;
+  subBottom: number;
+  subBold: boolean;
+  defaultSpeed: number;
+  maxBitrate: number;
+  preferTranscode: boolean;
+  resumeMode: 'auto' | 'ask' | 'never';
+  keepScreenOn: boolean;
+  hiddenRows: string[];
+  homeShowLibraries: boolean;
+  onboarded: boolean;
+  lastVolume: number;
+  playerAspect: 'contain' | 'cover' | 'fill';
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'dark',
+  accent: '#7c5cff',
+  cardSize: 'md',
+  reduceMotion: false,
+  haptics: true,
+  showRatings: true,
+  blurSpoilers: false,
+  heroAutoplay: true,
+  autoplayNext: true,
+  autoplayCountdown: 10,
+  skipIntro: 'button',
+  seekStep: 10,
+  subLang: 'fr',
+  audioLang: 'fr',
+  subSize: 100,
+  subColor: '#ffffff',
+  subBg: 0.35,
+  subBottom: 8,
+  subBold: false,
+  defaultSpeed: 1,
+  maxBitrate: 0,
+  preferTranscode: false,
+  resumeMode: 'auto',
+  keepScreenOn: true,
+  hiddenRows: [],
+  homeShowLibraries: true,
+  onboarded: false,
+  lastVolume: 1,
+  playerAspect: 'contain',
+};
+
+export const settingsStore = createStore<Settings>('umh_settings', DEFAULT_SETTINGS);
+
+export function useSettings(): Settings {
+  return useStore(settingsStore);
+}
+
+export function setSetting<K extends keyof Settings>(k: K, v: Settings[K]): void {
+  settingsStore.set((s) => ({ ...s, [k]: v }));
+}
+
+export const ACCENTS = [
+  { name: 'Violet', value: '#7c5cff' },
+  { name: 'Indigo', value: '#5b7cff' },
+  { name: 'Cyan', value: '#22b8e6' },
+  { name: 'Jellyfin', value: '#aa5cc3' },
+  { name: 'Émeraude', value: '#1fbf8f' },
+  { name: 'Ambre', value: '#f5a524' },
+  { name: 'Corail', value: '#ff6b5b' },
+  { name: 'Rouge', value: '#e50914' },
+  { name: 'Rose', value: '#ec4899' },
+];
+
+/* ---------------------------------------------- Snapshots légers des médias */
+
+/** Version compacte d'un MediaItem conservée localement (historique, Ma liste). */
+export function snapshot(it: MediaItem): MediaItem {
+  return {
+    id: it.id,
+    provider: it.provider,
+    type: it.type,
+    title: it.title,
+    year: it.year,
+    poster: it.poster,
+    backdrop: it.backdrop,
+    thumb: it.thumb,
+    logo: it.logo,
+    duration: it.duration,
+    rating: it.rating,
+    genres: it.genres?.slice(0, 4),
+    overview: it.overview?.slice(0, 400),
+    seriesTitle: it.seriesTitle,
+    seriesId: it.seriesId,
+    seasonId: it.seasonId,
+    seasonNumber: it.seasonNumber,
+    episodeNumber: it.episodeNumber,
+    artist: it.artist,
+    album: it.album,
+    albumId: it.albumId,
+    isFolder: it.isFolder,
+    channelNumber: it.channelNumber,
+    extra: it.extra?.url ? { url: it.extra.url } : undefined,
+  };
+}
+
+/* -------------------------------------------------------------- Historique */
+
+export interface HistoryEntry {
+  ref: string;
+  item: MediaItem;
+  position: number;
+  duration: number;
+  updatedAt: string;
+  watched?: boolean;
+  plays: number;
+  /** Secondes réellement regardées (statistiques) */
+  watchedSeconds: number;
+}
+
+export const historyStore = createStore<Record<string, HistoryEntry>>('umh_history', {}, false);
+
+// Migration de l'ancien format (umh_progress)
+try {
+  const old = localStorage.getItem('umh_progress');
+  if (old && !localStorage.getItem('umh_history')) {
+    const m = JSON.parse(old) as Record<string, { position: number; duration: number; updatedAt: string }>;
+    const next: Record<string, HistoryEntry> = {};
+    for (const [ref, e] of Object.entries(m)) {
+      next[ref] = { ref, item: { id: ref, provider: ref.split(':')[0], type: 'video', title: 'Média' }, position: e.position, duration: e.duration, updatedAt: e.updatedAt, plays: 1, watchedSeconds: e.position };
+    }
+    historyStore.set(next);
+  }
+} catch {
+  /* rien à migrer */
+}
+
+export function recordProgress(item: MediaItem, position: number, duration: number, deltaWatched = 0): void {
+  historyStore.set((h) => {
+    const prev = h[item.id];
+    const watched = duration > 0 && position / duration > 0.92;
+    const entry: HistoryEntry = {
+      ref: item.id,
+      item: snapshot(item),
+      position: watched ? 0 : position,
+      duration,
+      updatedAt: new Date().toISOString(),
+      watched: watched || prev?.watched,
+      plays: prev?.plays ?? 1,
+      watchedSeconds: (prev?.watchedSeconds ?? 0) + Math.max(0, deltaWatched),
+    };
+    return { ...h, [item.id]: entry };
+  });
+  if (duration > 0 && position / duration > 0.92) setLocalWatched(item.id, true);
+}
+
+export function recordPlayStart(item: MediaItem): void {
+  historyStore.set((h) => {
+    const prev = h[item.id];
+    return {
+      ...h,
+      [item.id]: {
+        ref: item.id,
+        item: snapshot(item),
+        position: prev?.position ?? 0,
+        duration: prev?.duration ?? item.duration ?? 0,
+        updatedAt: new Date().toISOString(),
+        watched: prev?.watched,
+        plays: (prev?.plays ?? 0) + 1,
+        watchedSeconds: prev?.watchedSeconds ?? 0,
+      },
+    };
+  });
+}
+
+export function getLocalProgress(ref: string): HistoryEntry | undefined {
+  return historyStore.get()[ref];
+}
+
+export function removeHistory(ref: string): void {
+  historyStore.set((h) => {
+    const n = { ...h };
+    delete n[ref];
+    return n;
+  });
+}
+
+export function clearHistory(): void {
+  historyStore.set({});
+}
+
+export function continueEntries(limit = 30): HistoryEntry[] {
+  return Object.values(historyStore.get())
+    .filter((e) => e.duration > 0 && e.position > 20 && e.position < e.duration * 0.92 && e.item.type !== 'channel')
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, limit);
+}
+
+/* --------------------------------------------------------- Vus / favoris */
+
+export const watchedStore = createStore<Record<string, boolean>>('umh_watched', {}, false);
+
+export function setLocalWatched(ref: string, v: boolean): void {
+  watchedStore.set((w) => ({ ...w, [ref]: v }));
+  if (!v) {
+    historyStore.set((h) => (h[ref] ? { ...h, [ref]: { ...h[ref], watched: false, position: 0 } } : h));
+  }
+}
+
+export interface FavEntry {
+  item: MediaItem;
+  addedAt: string;
+}
+
+export const favoritesStore = createStore<Record<string, FavEntry>>('umh_favorites', {}, false);
+
+export function isFavorite(ref: string): boolean {
+  return !!favoritesStore.get()[ref];
+}
+
+export function setLocalFavorite(item: MediaItem, v: boolean): void {
+  favoritesStore.set((f) => {
+    const n = { ...f };
+    if (v) n[item.id] = { item: snapshot(item), addedAt: new Date().toISOString() };
+    else delete n[item.id];
+    return n;
+  });
+}
+
+/* ------------------------------------------------------ Recherches récentes */
+
+export const recentSearchStore = createStore<string[]>('umh_recent_searches', [], false);
+
+export function pushRecentSearch(q: string): void {
+  const t = q.trim();
+  if (t.length < 2) return;
+  recentSearchStore.set((r) => [t, ...r.filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, 12));
+}
+
+/* ---------------------------------------------- Sauvegarde / restauration */
+
+export const BACKUP_KEYS = ['umh_settings', 'umh_history', 'umh_watched', 'umh_favorites', 'umh_recent_searches'];

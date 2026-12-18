@@ -1,0 +1,319 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { MediaItem } from '@umh/types';
+import { cachedItem, getChildren, getItem, related, setFavorite, setWatched } from '../direct/engine';
+import { favoritesStore, useStore, watchedStore } from '../lib/store';
+import { endsAt, epCode, fmtDuration, fmtRemaining, initials, typeLabel } from '../lib/format';
+import { navigate, routes } from '../lib/router';
+import { isAudio, playFromStart, playItem } from '../lib/actions';
+import { TopBar } from '../ui/Layout';
+import { Img } from '../ui/Img';
+import { Icon } from '../ui/icons';
+import { Row, Section } from '../ui/Row';
+import { Card, shapeFor, usePress } from '../ui/Card';
+import { showActions } from '../ui/ItemActions';
+import { toast } from '../ui/toast';
+import { Notice } from '../ui/Empty';
+import { SkeletonList } from '../ui/Skeleton';
+import { playQueue, audioStore } from '../player/audioStore';
+
+function Episode({ ep, onPlay }: { ep: MediaItem; onPlay: () => void }) {
+  const press = usePress(ep, onPlay);
+  const p = ep.progress && ep.progress < 0.98 ? ep.progress : undefined;
+  return (
+    <button className="episode" {...press}>
+      <div className="episode-thumb">
+        <Img src={ep.thumb ?? ep.poster} fallback={<div className="card-fallback"><Icon name="tv" size={26} /></div>} />
+        <div className="ep-play"><Icon name="play" size={30} /></div>
+        {p !== undefined && <div className="card-progress"><div style={{ width: `${p * 100}%` }} /></div>}
+      </div>
+      <div className="episode-body">
+        <div className="episode-num">
+          {ep.episodeNumber !== undefined ? `ÉPISODE ${ep.episodeNumber}` : typeLabel(ep.type).toUpperCase()}
+          {ep.duration ? <span style={{ fontWeight: 600 }}>· {fmtDuration(ep.duration)}</span> : null}
+          {ep.watched && <Icon name="check-circle" size={15} className="check" />}
+        </div>
+        <div className="episode-title">{ep.title}</div>
+        {ep.overview && <div className="episode-ov">{ep.overview}</div>}
+      </div>
+    </button>
+  );
+}
+
+function Tracks({ items, parent }: { items: MediaItem[]; parent: MediaItem }) {
+  const current = useStore(audioStore, (s) => s.queue[s.index]?.id);
+  const discs = new Set(items.map((t) => t.seasonNumber ?? 1));
+  return (
+    <div className="tracks">
+      {items.map((t, i) => (
+        <div key={t.id}>
+          {discs.size > 1 && (i === 0 || items[i - 1].seasonNumber !== t.seasonNumber) && <div className="section-sub" style={{ padding: '14px 0 4px' }}>Disque {t.seasonNumber ?? 1}</div>}
+          <button className={`track ${current === t.id ? 'playing' : ''}`} onClick={() => playQueue(items, i)} onContextMenu={(e) => { e.preventDefault(); showActions(t); }}>
+            <span className="n">{current === t.id ? <Icon name="volume" size={16} /> : t.episodeNumber ?? i + 1}</span>
+            <span className="b">
+              <div className="t">{t.title}</div>
+              {(t.artist && t.artist !== parent.artist) || parent.type !== 'album' ? <div className="a">{[t.artist, parent.type === 'podcast' && t.dateAdded ? new Date(t.dateAdded).toLocaleDateString('fr-FR') : ''].filter(Boolean).join(' · ')}</div> : null}
+            </span>
+            <span className="d">{t.duration ? fmtDuration(t.duration) : ''}</span>
+            <span className="icon-btn" style={{ width: 34, height: 34 }} onClick={(e) => { e.stopPropagation(); showActions(t); }}><Icon name="more-v" size={18} /></span>
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function ItemPage({ refId }: { refId: string }) {
+  const [item, setItem] = useState<MediaItem | null>(() => cachedItem(refId) ?? null);
+  const [error, setError] = useState<string | null>(null);
+  const [children, setChildren] = useState<MediaItem[] | null>(null);
+  const [season, setSeason] = useState<string | null>(null);
+  const [episodes, setEpisodes] = useState<MediaItem[] | null>(null);
+  const [similar, setSimilar] = useState<MediaItem[]>([]);
+  const [expanded, setExpanded] = useState(false);
+  const favs = useStore(favoritesStore);
+  const watchedMap = useStore(watchedStore);
+
+  useEffect(() => {
+    getItem(refId)
+      .then((it) => {
+        if (it) setItem(it);
+        else if (!cachedItem(refId)) setError('Élément introuvable');
+      })
+      .catch((e: Error) => setError(e.message));
+    related(refId).then(setSimilar).catch(() => {});
+  }, [refId]);
+
+  const kind = item?.type;
+  useEffect(() => {
+    if (!kind || ['movie', 'episode', 'track', 'channel', 'video'].includes(kind)) return;
+    getChildren(refId)
+      .then((c) => {
+        setChildren(c);
+        if (kind === 'show' && c.length) {
+          const firstUnwatched = c.find((s) => !s.watched && (s.seasonNumber ?? 1) > 0) ?? c.find((s) => (s.seasonNumber ?? 0) > 0) ?? c[0];
+          setSeason(firstUnwatched.id);
+        }
+      })
+      .catch(() => setChildren([]));
+  }, [refId, kind]);
+
+  useEffect(() => {
+    if (!season) return;
+    setEpisodes(null);
+    getChildren(season).then(setEpisodes).catch(() => setEpisodes([]));
+  }, [season]);
+
+  const decorated = useMemo(() => {
+    if (!item) return null;
+    const w = watchedMap[item.id];
+    return { ...item, watched: w ?? item.watched, favorite: !!favs[item.id] || item.favorite };
+  }, [item, favs, watchedMap]);
+
+  if (error && !item) {
+    return (
+      <div>
+        <TopBar back title="Fiche" />
+        <Notice>{error}</Notice>
+      </div>
+    );
+  }
+  if (!decorated) {
+    return (
+      <div>
+        <TopBar back overlay />
+        <div className="detail-backdrop skeleton" style={{ borderRadius: 0 }} />
+        <SkeletonList count={4} />
+      </div>
+    );
+  }
+
+  const it = decorated;
+  const eps = kind === 'season' ? children : episodes;
+  const isContainer = ['show', 'season', 'album', 'artist', 'collection', 'playlist', 'podcast', 'folder'].includes(it.type);
+  const trackLike = ['album', 'playlist', 'podcast'].includes(it.type) && children?.length && children.every((c) => c.type === 'track' || isAudio(c));
+  const nextEp = (eps ?? []).find((e) => !e.watched) ?? eps?.[0];
+  const resume = it.progress && it.progress > 0.01 && it.progress < 0.97;
+  const squareArt = ['album', 'track', 'podcast', 'playlist', 'artist', 'channel'].includes(it.type);
+  const director = it.people?.filter((p) => p.role === 'Réalisation').map((p) => p.name);
+  const cast = it.people?.filter((p) => p.role !== 'Réalisation' && p.role !== 'Scénario') ?? [];
+
+  const primary = () => {
+    if (it.type === 'show' || it.type === 'season') {
+      if (nextEp) void playItem(nextEp, eps ?? undefined);
+      return;
+    }
+    if (trackLike && children) return playQueue(children, 0);
+    void playItem(it);
+  };
+  const primaryLabel = it.type === 'show' || it.type === 'season'
+    ? nextEp ? `${nextEp.progress ? 'Reprendre' : 'Lire'} ${epCode(nextEp) || nextEp.title}` : 'Lire'
+    : trackLike ? 'Tout lire' : resume ? 'Reprendre' : 'Lecture';
+
+  const toggleFav = async () => {
+    try {
+      await setFavorite(it, !it.favorite);
+      toast(it.favorite ? 'Retiré de Ma liste' : 'Ajouté à Ma liste', 'ok');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    }
+  };
+  const toggleWatched = async () => {
+    try {
+      await setWatched(it, !it.watched);
+      setItem({ ...it, watched: !it.watched, progress: undefined });
+      toast(it.watched ? 'Marqué non vu' : 'Marqué comme vu', 'ok');
+    } catch (e) {
+      toast(`Enregistré localement (${(e as Error).message})`, 'info');
+    }
+  };
+
+  const showPlay = !['artist', 'collection', 'folder'].includes(it.type) && !(isContainer && !trackLike && it.type !== 'show' && it.type !== 'season');
+
+  return (
+    <div className="detail">
+      <TopBar back overlay title={it.title} right={<button className="icon-btn glass" onClick={() => showActions(it)} aria-label="Plus d'actions"><Icon name="more-v" size={20} /></button>} />
+      <div className="detail-backdrop">
+        <Img src={it.backdrop ?? it.thumb ?? it.poster} eager />
+      </div>
+      <div className="detail-head">
+        <div className={`detail-poster ${squareArt ? 'square' : ''}`}>
+          <Img src={it.poster ?? it.thumb} fallback={<div className="card-fallback"><Icon name="film" size={30} /></div>} />
+        </div>
+        <div className="detail-titles">
+          {it.type === 'episode' && it.seriesTitle && (
+            <button className="detail-kicker" onClick={() => it.seriesId && navigate(routes.item(it.seriesId))}>
+              {it.seriesTitle} · {epCode(it)} {it.seriesId && <Icon name="chevron-right" size={13} />}
+            </button>
+          )}
+          {(it.type === 'album' || it.type === 'track') && it.artist && <span className="detail-kicker">{it.artist}</span>}
+          {it.logo && it.type !== 'episode' ? <Img className="detail-logo" src={it.logo} alt={it.title} fallback={<h1 className="detail-title">{it.title}</h1>} /> : <h1 className="detail-title">{it.title}</h1>}
+          {it.originalTitle && <div className="detail-orig">{it.originalTitle}</div>}
+          <div className="meta-line">
+            {it.rating ? <span className="star"><Icon name="star" size={14} />{it.rating.toFixed(1)}</span> : null}
+            {it.year ? <span>{it.year}</span> : null}
+            {it.duration ? <span>{fmtDuration(it.duration)}</span> : null}
+            {it.officialRating ? <span className="tag">{it.officialRating}</span> : null}
+            {it.mediaInfo?.resolution ? <span className="tag solid">{it.mediaInfo.resolution}</span> : null}
+            {it.mediaInfo?.hdr ? <span className="tag">HDR</span> : null}
+            {it.mediaInfo?.channels && it.mediaInfo.channels > 2 ? <span className="tag">{it.mediaInfo.channels === 6 ? '5.1' : it.mediaInfo.channels === 8 ? '7.1' : `${it.mediaInfo.channels}ch`}</span> : null}
+            {it.childCount && isContainer ? <span>{it.childCount} {it.type === 'show' ? 'épisodes' : it.type === 'album' || it.type === 'playlist' ? 'titres' : 'éléments'}</span> : null}
+            {it.duration && !isContainer && it.type !== 'track' ? <span className="muted">Fin à {endsAt(it.duration - (it.progress ?? 0) * it.duration)}</span> : null}
+          </div>
+        </div>
+      </div>
+
+      <div className="detail-actions">
+        {showPlay && (
+          <button className="btn btn-accent" onClick={primary} disabled={(it.type === 'show' || it.type === 'season') && !nextEp}>
+            <Icon name="play" size={20} />
+            <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.15 }}>
+              {primaryLabel}
+              {resume && it.duration ? <small style={{ fontWeight: 600, opacity: 0.8, fontSize: '.72rem' }}>{fmtRemaining((it.progress ?? 0) * it.duration, it.duration)}</small> : null}
+            </span>
+          </button>
+        )}
+        {resume && !isContainer && (
+          <div className="action-col">
+            <button className="icon-btn" onClick={() => playFromStart(it)} aria-label="Depuis le début"><Icon name="replay" size={20} /></button>
+            Début
+          </div>
+        )}
+        <div className={`action-col ${it.favorite ? 'on' : ''}`}>
+          <button className="icon-btn" onClick={toggleFav} aria-label="Ma liste"><Icon name={it.favorite ? 'bookmark-fill' : 'bookmark'} size={20} /></button>
+          Ma liste
+        </div>
+        {['movie', 'episode', 'show', 'season', 'video'].includes(it.type) && (
+          <div className={`action-col ${it.watched ? 'on' : ''}`}>
+            <button className="icon-btn" onClick={toggleWatched} aria-label="Vu"><Icon name={it.watched ? 'check-circle-fill' : 'check-circle'} size={20} /></button>
+            {it.watched ? 'Vu' : 'Non vu'}
+          </div>
+        )}
+        {trackLike && children && (
+          <div className="action-col">
+            <button className="icon-btn" onClick={() => playQueue([...children].sort(() => Math.random() - 0.5), 0)} aria-label="Aléatoire"><Icon name="shuffle" size={20} /></button>
+            Aléatoire
+          </div>
+        )}
+        <div className="action-col">
+          <button className="icon-btn" onClick={() => showActions(it)} aria-label="Plus"><Icon name="more" size={20} /></button>
+          Plus
+        </div>
+      </div>
+
+      {it.tagline && <p className="detail-tagline">« {it.tagline} »</p>}
+      {it.overview && (
+        <>
+          <p className={`detail-overview ${expanded ? '' : 'clamp'}`} onClick={() => setExpanded(!expanded)}>{it.overview}</p>
+          {it.overview.length > 260 && <button className="read-more" onClick={() => setExpanded(!expanded)}>{expanded ? 'Réduire' : 'Lire la suite'}</button>}
+        </>
+      )}
+
+      <div className="facts">
+        {it.genres?.length ? <div className="fact"><div className="k">Genres</div><div className="v">{it.genres.join(', ')}</div></div> : null}
+        {director?.length ? <div className="fact"><div className="k">Réalisation</div><div className="v">{director.join(', ')}</div></div> : null}
+        {it.studio ? <div className="fact"><div className="k">Studio</div><div className="v">{it.studio}</div></div> : null}
+        {it.mediaInfo?.videoCodec || it.mediaInfo?.audioCodec ? (
+          <div className="fact"><div className="k">Technique</div><div className="v">{[it.mediaInfo.container, it.mediaInfo.videoCodec, it.mediaInfo.audioCodec].filter(Boolean).join(' · ')}</div></div>
+        ) : null}
+      </div>
+
+      {it.type === 'show' && children && children.length > 0 && (
+        <section className="section">
+          <div className="season-tabs">
+            <div className="chip-row">
+              {children.map((s) => (
+                <button key={s.id} className={`chip ${season === s.id ? 'active' : ''}`} onClick={() => setSeason(s.id)}>
+                  {s.title}
+                  {s.unplayedCount ? <span className="badge accent" style={{ height: 18, minWidth: 18, fontSize: '.62rem' }}>{s.unplayedCount}</span> : s.watched ? <Icon name="check" size={14} /> : null}
+                </button>
+              ))}
+            </div>
+          </div>
+          {!eps && <SkeletonList count={4} />}
+          {eps && (
+            <div className="episodes">
+              {eps.map((e) => <Episode key={e.id} ep={e} onPlay={() => playItem(e, eps)} />)}
+            </div>
+          )}
+        </section>
+      )}
+
+      {it.type === 'season' && children && (
+        <div className="episodes" style={{ marginTop: 16 }}>
+          {children.map((e) => <Episode key={e.id} ep={e} onPlay={() => playItem(e, children)} />)}
+        </div>
+      )}
+
+      {trackLike && children && (
+        <Section title={it.type === 'podcast' ? 'Épisodes' : 'Titres'} sub={`${children.length}`}>
+          <Tracks items={children} parent={it} />
+        </Section>
+      )}
+
+      {!trackLike && children && children.length > 0 && ['artist', 'collection', 'playlist', 'folder', 'podcast', 'album'].includes(it.type) && (
+        <Section title={it.type === 'artist' ? 'Albums' : 'Contenu'}>
+          <div className={`grid ${shapeFor(children[0]) === 'square' ? 'square' : shapeFor(children[0]) === 'landscape' ? 'wide' : ''}`}>
+            {children.map((c) => <Card key={c.id} it={c} />)}
+          </div>
+        </Section>
+      )}
+
+      {cast.length > 0 && (
+        <Section title="Distribution">
+          <div className="row-scroll">
+            {cast.map((p, i) => (
+              <button key={`${p.name}${i}`} className="person" onClick={() => navigate(routes.search(p.name))}>
+                <div className="person-img"><Img src={p.image} fallback={<span>{initials(p.name)}</span>} /></div>
+                <div className="person-name">{p.name}</div>
+                {p.role && <div className="person-role">{p.role}</div>}
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {similar.length > 0 && <Row title="Titres similaires" items={similar} />}
+      <div style={{ height: 30 }} />
+    </div>
+  );
+}

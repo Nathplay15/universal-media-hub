@@ -1,31 +1,42 @@
 import { useRef, type ReactNode } from 'react';
 import type { MediaItem } from '@umh/types';
-import MediaCard from './MediaCard';
+import { Card, type CardShape } from './Card';
 import { Icon } from './icons';
 
-export default function Row({ title, items, action }: { title: ReactNode; items: MediaItem[]; action?: ReactNode }) {
+export function Section({ title, sub, more, children, arrows }: { title: ReactNode; sub?: ReactNode; more?: { label?: string; onClick: () => void }; children: ReactNode; arrows?: (dir: number) => void }) {
+  return (
+    <section className="section">
+      <div className="section-head">
+        <h2 className="section-title"><span>{title}</span></h2>
+        {sub && <span className="section-sub">{sub}</span>}
+        {arrows && (
+          <div className="row-arrows">
+            <button onClick={() => arrows(-1)} aria-label="Précédent"><Icon name="chevron-left" size={18} /></button>
+            <button onClick={() => arrows(1)} aria-label="Suivant"><Icon name="chevron-right" size={18} /></button>
+          </div>
+        )}
+        {more && (
+          <button className="section-more" onClick={more.onClick}>
+            {more.label ?? 'Tout voir'} <Icon name="chevron-right" size={16} />
+          </button>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function Row({ title, items, shape, more, sub }: { title: ReactNode; items: MediaItem[]; shape?: CardShape; more?: { label?: string; onClick: () => void }; sub?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   if (!items.length) return null;
-  const scroll = (dir: number) => ref.current?.scrollBy({ left: dir * (ref.current.clientWidth * 0.85), behavior: 'smooth' });
+  const scroll = (d: number) => ref.current?.scrollBy({ left: d * ref.current.clientWidth * 0.85, behavior: 'smooth' });
   return (
-    <section className="row">
-      <div className="row-head">
-        <h2 className="row-title">{title}</h2>
-        <div className="row-nav">
-          {action}
-          <button className="row-arrow" onClick={() => scroll(-1)} aria-label="Précédent">
-            <Icon name="chevron-left" size={18} />
-          </button>
-          <button className="row-arrow" onClick={() => scroll(1)} aria-label="Suivant">
-            <Icon name="chevron-right" size={18} />
-          </button>
-        </div>
-      </div>
+    <Section title={title} more={more} sub={sub} arrows={scroll}>
       <div className="row-scroll" ref={ref}>
         {items.map((it) => (
-          <MediaCard key={it.id} item={it} />
+          <Card key={it.id} it={it} shape={shape} />
         ))}
       </div>
-    </section>
+    </Section>
   );
 }

@@ -1,40 +1,120 @@
-export async function fetchJson<T>(
-  url: string,
-  opts: { method?: string; headers?: Record<string, string>; body?: unknown; auth?: string; timeoutMs?: number } = {},
-): Promise<T> {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 20000);
-  try {
-    const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
-    if (opts.auth) headers['Authorization'] = 'Basic ' + btoa(opts.auth);
-    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
-    const res = await fetch(url, {
-      method: opts.method ?? 'GET',
-      headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-      signal: ctrl.signal,
-    });
-    if (!res.ok) {
-      let detail = '';
-      try {
-        detail = (await res.text()).slice(0, 500);
-      } catch {
-        /* pas de corps */
-      }
-      throw new Error(`HTTP ${res.status} ${res.statusText} — ${url}${detail ? ` — ${detail}` : ''}`);
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
+
+export interface HttpOpts {
+  method?: string;
+  headers?: Record<string, string>;
+  /** Corps JSON (sérialisé automatiquement) */
+  body?: unknown;
+  /** Corps brut (XML, texte…) */
+  rawBody?: string;
+  /** "user:pass" en clair : encodé en Basic */
+  auth?: string;
+  timeoutMs?: number;
+}
+
+export interface HttpResult {
+  status: number;
+  ok: boolean;
+  text: string;
+  headers: Record<string, string>;
+}
+
+/** Version abrégée d'une URL pour les messages d'erreur (masque les jetons). */
+export function redactUrl(url: string): string {
+  return url.replace(/([?&](?:api_?key|apiKey|X-Plex-Token|token|t|s|p)=)[^&]+/gi, '$1•••');
+}
+
+function buildHeaders(opts: HttpOpts): Record<string, string> {
+  const headers: Record<string, string> = { ...opts.headers };
+  if (opts.auth) headers['Authorization'] = 'Basic ' + btoa(unescape(encodeURIComponent(opts.auth)));
+  if (opts.body !== undefined && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  return headers;
+}
+
+/**
+ * Requête texte. Sur Android, passe par la pile HTTP native (CapacitorHttp) : pas de CORS,
+ * HTTP en clair accepté, certificats LAN… Repli sur fetch() si le natif échoue.
+ */
+export async function httpText(url: string, opts: HttpOpts = {}): Promise<HttpResult> {
+  const headers = buildHeaders(opts);
+  const data = opts.body !== undefined ? JSON.stringify(opts.body) : opts.rawBody;
+  const timeout = opts.timeoutMs ?? 20000;
+
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const r = await CapacitorHttp.request({
+        url,
+        method: opts.method ?? 'GET',
+        headers,
+        data,
+        responseType: 'text',
+        connectTimeout: timeout,
+        readTimeout: timeout,
+      });
+      const text = typeof r.data === 'string' ? r.data : JSON.stringify(r.data ?? '');
+      return { status: r.status, ok: r.status >= 200 && r.status < 300, text, headers: r.headers ?? {} };
+    } catch {
+      /* repli sur fetch */
     }
-    return (await res.json()) as T;
+  }
+
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeout);
+  try {
+    const res = await fetch(url, { method: opts.method ?? 'GET', headers, body: data, signal: ctrl.signal });
+    const text = await res.text().catch(() => '');
+    const h: Record<string, string> = {};
+    res.headers.forEach((v, k) => (h[k] = v));
+    return { status: res.status, ok: res.ok, text, headers: h };
+  } catch (e) {
+    const err = e as Error;
+    if (err.name === 'AbortError') throw new Error(`Délai dépassé (${Math.round(timeout / 1000)} s) — ${redactUrl(url)}`);
+    throw new Error(`Réseau injoignable — ${redactUrl(url)} (${err.message})`);
   } finally {
     clearTimeout(t);
   }
 }
 
+export async function fetchText(url: string, opts: HttpOpts = {}): Promise<string> {
+  const r = await httpText(url, opts);
+  if (!r.ok) throw new Error(`HTTP ${r.status} — ${redactUrl(url)}${r.text ? ` — ${r.text.slice(0, 300)}` : ''}`);
+  return r.text;
+}
+
+export async function fetchJson<T>(url: string, opts: HttpOpts = {}): Promise<T> {
+  const headers = { Accept: 'application/json', ...opts.headers };
+  const text = await fetchText(url, { ...opts, headers });
+  if (!text) return undefined as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new Error(`Réponse non-JSON — ${redactUrl(url)} — ${text.slice(0, 160)}`);
+  }
+}
+
 export function basicAuth(user: string, pass: string): string {
-  return btoa(`${user}:${pass}`);
+  return `${user}:${pass}`;
 }
 
 export function timeoutSignal(ms: number): AbortSignal {
   const ctrl = new AbortController();
   setTimeout(() => ctrl.abort(), ms);
   return ctrl.signal;
+}
+
+/** Exécute une promesse avec un délai maximum. */
+export function withTimeout<T>(p: Promise<T>, ms: number, label = 'Opération'): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`${label} : délai dépassé`)), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
 }

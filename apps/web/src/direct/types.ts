@@ -1,14 +1,41 @@
 import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/types';
 import type { DirectSource } from './vault';
 
+export interface HomeRow {
+  id: string;
+  title: string;
+  items: MediaItem[];
+  /** Forme des cartes : affiche (2:3), paysage (16:9) ou carré (musique, chaînes) */
+  shape?: 'poster' | 'landscape' | 'square';
+  /** Priorité d'affichage (plus petit = plus haut) */
+  priority?: number;
+}
+
+export interface HealthResult {
+  ok: boolean;
+  error?: string;
+  detail?: string;
+}
+
+export type PlaybackState = 'start' | 'progress' | 'pause' | 'stop';
+
 export interface DirectProvider {
   source: DirectSource;
-  health(): Promise<{ ok: boolean; error?: string; detail?: string }>;
+  health(): Promise<HealthResult>;
   listLibraries(): Promise<Library[]>;
   listItems(libraryId: string, opts?: ListOpts): Promise<ListResult>;
   getItem(localId: string): Promise<MediaItem | null>;
   getChildren(localId: string): Promise<MediaItem[]>;
   search(q: string, limit?: number): Promise<MediaItem[]>;
-  getStreamInfo(localId: string): Promise<StreamInfo>;
-  control?(localId: string, action: string, value?: number): Promise<unknown>;
+  getStreamInfo(localId: string, opts?: { transcode?: boolean; maxBitrate?: number; audioIndex?: number }): Promise<StreamInfo>;
+  control?(localId: string, action: string, value?: number | string): Promise<unknown>;
+  /** Rangées spécifiques à la source pour l'accueil (Reprendre, À suivre, Ajouts récents…) */
+  homeRows?(): Promise<HomeRow[]>;
+  setWatched?(localId: string, watched: boolean): Promise<void>;
+  setFavorite?(localId: string, favorite: boolean): Promise<void>;
+  reportPlayback?(localId: string, state: PlaybackState, position: number, duration: number, ctx?: Record<string, unknown>): Promise<void>;
+  related?(localId: string): Promise<MediaItem[]>;
+  /** Épisode suivant (sinon déduit génériquement des enfants de la saison) */
+  nextEpisode?(localId: string): Promise<MediaItem | null>;
+  genres?(libraryId: string): Promise<string[]>;
 }

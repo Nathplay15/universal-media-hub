@@ -1,42 +1,81 @@
 import { splitRef } from '@umh/types';
-import type { Library, ListOpts, ListResult, MediaItem, ProgressEntry, ProviderStatus, StreamInfo } from '@umh/types';
-import { loadSources, saveSources, type DirectSource } from './vault';
+import type { Library, ListOpts, ListResult, MediaItem, ProviderStatus, StreamInfo } from '@umh/types';
+import { loadSourcesCached, saveSources, loadSources, type DirectSource } from './vault';
 import { makeProvider } from './providers';
-import type { DirectProvider } from './types';
+import type { DirectProvider, HomeRow, PlaybackState } from './types';
+import { withTimeout } from './http';
+import { favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
+
+/* --------------------------------------------------------------- Fournisseurs */
 
 const cache = new Map<string, DirectProvider>();
+const listeners = new Set<() => void>();
+let version = 0;
+
+/** Notifie l'interface qu'une source a changé (ajout, suppression…). */
+export function onSourcesChanged(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+function bump(): void {
+  version++;
+  listeners.forEach((f) => f());
+}
+
+export function sourcesVersion(): number {
+  return version;
+}
 
 export async function providerFor(id: string): Promise<DirectProvider> {
   const cached = cache.get(id);
   if (cached) return cached;
-  const srcs = await loadSources();
-  const src = srcs.find((s) => s.id === id);
-  if (!src) throw new Error(`Source inconnue: ${id}`);
+  if (id === 'device') {
+    const p = makeProvider({ id: 'device', type: 'device', name: 'Fichiers du téléphone', enabled: true });
+    cache.set(id, p);
+    return p;
+  }
+  const src = (await loadSourcesCached()).find((s) => s.id === id);
+  if (!src) throw new Error(`Source introuvable (supprimée ?) : ${id}`);
   const p = makeProvider(src);
   cache.set(id, p);
   return p;
 }
 
+async function enabledProviders(): Promise<DirectProvider[]> {
+  const srcs = (await loadSourcesCached()).filter((s) => s.enabled);
+  return Promise.all(srcs.map((s) => providerFor(s.id)));
+}
+
+export async function getSources(): Promise<DirectSource[]> {
+  return loadSourcesCached();
+}
+
+export async function sourceType(id: string): Promise<DirectSource['type'] | undefined> {
+  if (id === 'device') return 'device';
+  return (await loadSourcesCached()).find((s) => s.id === id)?.type;
+}
+
+export async function checkSource(src: DirectSource): Promise<ProviderStatus> {
+  let healthy = false;
+  let error: string | undefined;
+  let detail: string | undefined;
+  if (src.enabled) {
+    try {
+      const h = await withTimeout(makeProvider(src).health(), 30000, 'Test de connexion');
+      healthy = h.ok;
+      error = h.error;
+      detail = h.detail;
+    } catch (e) {
+      error = (e as Error).message;
+    }
+  } else error = 'Désactivée';
+  return { id: src.id, type: src.type as ProviderStatus['type'], name: src.name, enabled: src.enabled, healthy, error, detail };
+}
+
 export async function listSourceStatuses(): Promise<ProviderStatus[]> {
-  const srcs = await loadSources();
-  return Promise.all(
-    srcs.map(async (s): Promise<ProviderStatus> => {
-      let healthy = false;
-      let error: string | undefined;
-      let detail: string | undefined;
-      if (s.enabled) {
-        try {
-          const h = await makeProvider(s).health();
-          healthy = h.ok;
-          error = h.error;
-          detail = h.detail;
-        } catch (e) {
-          error = (e as Error).message;
-        }
-      }
-      return { id: s.id, type: s.type as ProviderStatus['type'], name: s.name, enabled: s.enabled, healthy, error, detail };
-    }),
-  );
+  const srcs = await loadSourcesCached();
+  return Promise.all(srcs.map((s) => checkSource(s)));
 }
 
 export async function saveSource(src: DirectSource): Promise<ProviderStatus> {
@@ -46,130 +85,280 @@ export async function saveSource(src: DirectSource): Promise<ProviderStatus> {
   else list.push(src);
   await saveSources(list);
   cache.delete(src.id);
-  const statuses = await listSourceStatuses();
-  const st = statuses.find((s) => s.id === src.id);
-  if (!st) throw new Error('Sauvegarde échouée');
+  libCache = null;
+  const st = await checkSource(src);
+  bump();
   return st;
+}
+
+export async function reorderSources(ids: string[]): Promise<void> {
+  const list = await loadSources();
+  list.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  await saveSources(list);
+  libCache = null;
+  bump();
 }
 
 export async function deleteSource(id: string): Promise<void> {
   const list = await loadSources();
   await saveSources(list.filter((s) => s.id !== id));
   cache.delete(id);
+  libCache = null;
+  bump();
 }
 
 export async function testSource(id: string): Promise<ProviderStatus> {
   cache.delete(id);
-  const statuses = await listSourceStatuses();
-  const st = statuses.find((s) => s.id === id);
-  if (!st) throw new Error(`Source inconnue: ${id}`);
-  return st;
+  const src = (await loadSourcesCached()).find((s) => s.id === id);
+  if (!src) throw new Error(`Source inconnue : ${id}`);
+  return checkSource(src);
 }
 
-async function enabledProviders(): Promise<DirectProvider[]> {
-  const srcs = (await loadSources()).filter((s) => s.enabled);
-  return Promise.all(srcs.map((s) => Promise.resolve(makeProvider(s))));
-}
+/* -------------------------------------------------------- Cache des médias */
 
-export const providerErrors = new Map<string, string>();
+const itemCache = new Map<string, MediaItem>();
 
-export async function listLibraries(): Promise<Library[]> {
-  const out: Library[] = [];
-  for (const p of await enabledProviders()) {
-    try {
-      const libs = await p.listLibraries();
-      providerErrors.delete(p.source.id);
-      out.push(...libs);
-    } catch (e) {
-      providerErrors.set(p.source.id, `${p.source.name}: ${(e as Error).message}`);
-    }
-  }
+/** Applique l'état local (vu, Ma liste, progression) par-dessus les données de la source. */
+export function decorate(it: MediaItem): MediaItem {
+  const w = watchedStore.get()[it.id];
+  const fav = !!favoritesStore.get()[it.id];
+  const h = historyStore.get()[it.id];
+  const out: MediaItem = { ...it };
+  if (w !== undefined) {
+    out.watched = w;
+    if (w) out.progress = undefined;
+  } else if (h?.watched && out.watched === undefined) out.watched = true;
+  if (fav) out.favorite = true;
+  if (out.progress === undefined && h && h.duration > 0 && h.position > 20 && !out.watched) out.progress = h.position / h.duration;
   return out;
 }
 
+function remember(items: MediaItem[]): MediaItem[] {
+  for (const it of items) {
+    const prev = itemCache.get(it.id);
+    // Conserve les champs riches déjà connus (détails) si la liste en fournit moins
+    itemCache.set(it.id, prev ? { ...prev, ...Object.fromEntries(Object.entries(it).filter(([, v]) => v !== undefined)) } : it);
+  }
+  return items.map(decorate);
+}
+
+export function cachedItem(ref: string): MediaItem | undefined {
+  const c = itemCache.get(ref);
+  return c ? decorate(c) : undefined;
+}
+
+/* ------------------------------------------------------------ Bibliothèques */
+
+export const providerErrors = new Map<string, string>();
+let libCache: { at: number; libs: Library[] } | null = null;
+
+export async function listLibraries(force = false): Promise<Library[]> {
+  if (!force && libCache && Date.now() - libCache.at < 5 * 60_000) return libCache.libs;
+  const providers = await enabledProviders();
+  const results = await Promise.all(
+    providers.map(async (p) => {
+      try {
+        const libs = await withTimeout(p.listLibraries(), 25000, p.source.name);
+        providerErrors.delete(p.source.id);
+        return libs.map((l) => ({ ...l, sourceName: p.source.name, sourceType: p.source.type }));
+      } catch (e) {
+        providerErrors.set(p.source.id, `${p.source.name} : ${(e as Error).message}`);
+        return [];
+      }
+    }),
+  );
+  const libs = results.flat();
+  libCache = { at: Date.now(), libs };
+  return libs;
+}
+
+export function invalidateLibraries(): void {
+  libCache = null;
+}
+
 export async function listItems(providerId: string, libraryId: string, opts: ListOpts = {}): Promise<ListResult> {
-  return (await providerFor(providerId)).listItems(libraryId, opts);
+  const r = await (await providerFor(providerId)).listItems(libraryId, opts);
+  let items = remember(r.items);
+  // Filtres locaux pour les sources qui ne gèrent pas l'état vu/favori
+  if (opts.filter === 'unwatched') items = items.filter((i) => !i.watched);
+  if (opts.filter === 'favorites') items = items.filter((i) => i.favorite);
+  return { items, total: r.total };
+}
+
+export async function genres(providerId: string, libraryId: string): Promise<string[]> {
+  const p = await providerFor(providerId);
+  return p.genres ? p.genres(libraryId).catch(() => []) : [];
 }
 
 export async function getItem(ref: string): Promise<MediaItem | null> {
   const { instanceId, localId } = splitRef(ref);
-  return (await providerFor(instanceId)).getItem(localId);
+  const p = await providerFor(instanceId);
+  try {
+    const it = await p.getItem(localId);
+    if (it) return remember([it])[0];
+  } catch {
+    /* repli sur le cache */
+  }
+  return cachedItem(ref) ?? null;
 }
 
 export async function getChildren(ref: string): Promise<MediaItem[]> {
   const { instanceId, localId } = splitRef(ref);
-  return (await providerFor(instanceId)).getChildren(localId);
+  return remember(await (await providerFor(instanceId)).getChildren(localId));
 }
 
-export async function search(q: string, limit = 40): Promise<MediaItem[]> {
-  const out: MediaItem[] = [];
-  for (const p of await enabledProviders()) {
-    try {
-      out.push(...(await p.search(q, limit)));
-    } catch {
-      /* ignore */
-    }
-  }
-  return out.slice(0, limit * 2);
-}
-
-export async function getStream(ref: string): Promise<StreamInfo & { ref: string }> {
+export async function related(ref: string): Promise<MediaItem[]> {
   const { instanceId, localId } = splitRef(ref);
-  const info = await (await providerFor(instanceId)).getStreamInfo(localId);
+  const p = await providerFor(instanceId);
+  if (!p.related) return [];
+  return remember(await p.related(localId).catch(() => []));
+}
+
+/* --------------------------------------------------------------- Recherche */
+
+export async function search(q: string, limit = 40, onPartial?: (items: MediaItem[], pending: number) => void): Promise<MediaItem[]> {
+  const providers = await enabledProviders();
+  const out: MediaItem[] = [];
+  let pending = providers.length;
+  await Promise.all(
+    providers.map(async (p) => {
+      try {
+        const r = await withTimeout(p.search(q, limit), 20000, p.source.name);
+        out.push(...remember(r));
+      } catch {
+        /* source muette */
+      } finally {
+        pending--;
+        onPartial?.([...out], pending);
+      }
+    }),
+  );
+  return out;
+}
+
+/* ----------------------------------------------------------------- Accueil */
+
+export async function homeRows(onPartial?: (rows: HomeRow[]) => void): Promise<HomeRow[]> {
+  const providers = await enabledProviders();
+  const rows: HomeRow[] = [];
+  await Promise.all(
+    providers.map(async (p) => {
+      if (!p.homeRows) return;
+      try {
+        const r = await withTimeout(p.homeRows(), 25000, p.source.name);
+        for (const row of r) row.items = remember(row.items);
+        rows.push(...r);
+        onPartial?.([...rows].sort((a, b) => (a.priority ?? 5) - (b.priority ?? 5)));
+      } catch {
+        /* ignorée */
+      }
+    }),
+  );
+  return rows.sort((a, b) => (a.priority ?? 5) - (b.priority ?? 5));
+}
+
+/* ----------------------------------------------------------------- Lecture */
+
+export interface StreamOpts {
+  transcode?: boolean;
+  maxBitrate?: number;
+  audioIndex?: number;
+  subtitleBurnIndex?: number;
+}
+
+export async function getStream(ref: string, opts: StreamOpts = {}): Promise<StreamInfo & { ref: string }> {
+  const { instanceId, localId } = splitRef(ref);
+  const s = settingsStore.get();
+  const merged: StreamOpts = { ...opts };
+  if (merged.maxBitrate === undefined && s.maxBitrate > 0) merged.maxBitrate = s.maxBitrate;
+  if (merged.transcode === undefined && s.preferTranscode) merged.transcode = true;
+  const info = await (await providerFor(instanceId)).getStreamInfo(localId, merged);
+  const local = getLocalProgress(ref);
+  if (local && local.position > 20 && local.duration && local.position < local.duration * 0.92 && (!info.startPosition || new Date(local.updatedAt).getTime() > Date.now() - 7 * 86400_000)) {
+    info.startPosition = Math.max(info.startPosition ?? 0, local.position);
+  }
   return { ref, ...info };
 }
 
-export async function remoteControl(ref: string, action: string, value?: number): Promise<unknown> {
+export async function remoteControl(ref: string, action: string, value?: number | string): Promise<unknown> {
   const { instanceId, localId } = splitRef(ref);
   const p = await providerFor(instanceId);
   if (!p.control) throw new Error('Cette source ne supporte pas la télécommande');
   return p.control(localId, action, value);
 }
 
-const PROG_KEY = 'umh_progress';
-
-interface StoredProg {
-  position: number;
-  duration: number;
-  updatedAt: string;
+/** Envoie un flux vers un appareil Kodi (« Lire sur Kodi »). */
+export async function sendToKodi(kodiSourceId: string, url: string): Promise<void> {
+  const p = await providerFor(kodiSourceId);
+  if (!p.control) throw new Error('Source Kodi invalide');
+  await p.control('', 'open', url);
 }
 
-export function getProgress(ref: string): ProgressEntry | null {
-  try {
-    const m = JSON.parse(localStorage.getItem(PROG_KEY) ?? '{}') as Record<string, StoredProg>;
-    const e = m[ref];
-    return e ? { ref, ...e } : null;
-  } catch {
-    return null;
-  }
+export async function reportPlayback(ref: string, state: PlaybackState, position: number, duration: number, ctx?: Record<string, unknown>): Promise<void> {
+  const { instanceId, localId } = splitRef(ref);
+  const p = await providerFor(instanceId);
+  if (p.reportPlayback) await p.reportPlayback(localId, state, position, duration, ctx).catch(() => undefined);
 }
 
-export function setProgress(ref: string, position: number, duration: number): ProgressEntry {
-  const m = JSON.parse(localStorage.getItem(PROG_KEY) ?? '{}') as Record<string, StoredProg>;
-  const entry: ProgressEntry = { ref, position, duration, updatedAt: new Date().toISOString() };
-  m[ref] = { position, duration, updatedAt: entry.updatedAt };
-  localStorage.setItem(PROG_KEY, JSON.stringify(m));
-  return entry;
+export async function setWatched(item: MediaItem, v: boolean): Promise<void> {
+  setLocalWatched(item.id, v);
+  const cur = itemCache.get(item.id);
+  if (cur) itemCache.set(item.id, { ...cur, watched: v, progress: v ? undefined : cur.progress });
+  const { instanceId, localId } = splitRef(item.id);
+  const p = await providerFor(instanceId);
+  if (p.setWatched) await p.setWatched(localId, v);
 }
 
-export async function continueWatching(limit = 50): Promise<{ items: ProgressEntry[] }> {
-  const m = JSON.parse(localStorage.getItem(PROG_KEY) ?? '{}') as Record<string, StoredProg>;
-  const entries = Object.entries(m)
-    .map(([ref, e]) => ({ ref, ...e }))
-    .filter((e) => e.duration > 0 && e.position > 5 && e.position < e.duration - 10)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .slice(0, limit);
-  const items: ProgressEntry[] = [];
-  for (const e of entries) {
+export async function setFavorite(item: MediaItem, v: boolean): Promise<void> {
+  setLocalFavorite(item, v);
+  const { instanceId, localId } = splitRef(item.id);
+  const p = await providerFor(instanceId);
+  if (p.setFavorite) await p.setFavorite(localId, v).catch(() => undefined);
+}
+
+/** Épisode / fichier suivant : via la source si elle sait, sinon déduit de la saison ou du dossier. */
+export async function nextUp(item: MediaItem): Promise<MediaItem | null> {
+  const { instanceId, localId } = splitRef(item.id);
+  const p = await providerFor(instanceId);
+  if (p.nextEpisode) {
     try {
-      const item = await getItem(e.ref);
-      if (item) {
-        item.progress = e.position / e.duration;
-        items.push({ ...e, item });
-      }
+      const n = await p.nextEpisode(localId);
+      if (n) return remember([n])[0];
+      if (item.type === 'episode') return null;
     } catch {
-      /* ignore */
+      /* repli générique */
     }
   }
-  return { items };
+  let siblings: MediaItem[] = [];
+  if (item.seasonId) siblings = await getChildren(item.seasonId).catch(() => []);
+  else if (item.albumId) siblings = await getChildren(item.albumId).catch(() => []);
+  else if (typeof item.extra?.path === 'string') {
+    const path = item.extra.path as string;
+    const parent = path.slice(0, path.lastIndexOf('/') + 1) || '/';
+    siblings = await getChildren(`${instanceId}:${encodeURIComponent(parent)}`).catch(() => []);
+  }
+  const playable = siblings.filter((s) => !s.isFolder && s.extra?.playable !== false);
+  const i = playable.findIndex((s) => s.id === item.id);
+  return i >= 0 ? playable[i + 1] ?? null : null;
 }
+
+/** Liste de lecture : éléments jouables qui suivent (album, dossier, saison). */
+export async function playableSiblings(item: MediaItem): Promise<MediaItem[]> {
+  let parent: string | undefined = item.albumId ?? item.seasonId;
+  if (!parent && typeof item.extra?.path === 'string') {
+    const path = item.extra.path as string;
+    parent = `${item.provider}:${encodeURIComponent(path.slice(0, path.lastIndexOf('/') + 1) || '/')}`;
+  }
+  if (!parent) return [item];
+  const sib = await getChildren(parent).catch(() => [] as MediaItem[]);
+  const playable = sib.filter((s) => !s.isFolder && s.extra?.playable !== false);
+  return playable.length ? playable : [item];
+}
+
+export async function channelList(ref: string): Promise<MediaItem[]> {
+  const { instanceId } = splitRef(ref);
+  const p = (await providerFor(instanceId)) as DirectProvider & { channelList?: () => Promise<MediaItem[]> };
+  return p.channelList ? p.channelList() : [];
+}
+
+export type { HomeRow };

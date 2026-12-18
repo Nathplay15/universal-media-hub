@@ -1,0 +1,99 @@
+import { useEffect, useState } from 'react';
+import type { MediaItem } from '@umh/types';
+import { Capacitor } from '@capacitor/core';
+import { createStore, useStore, removeHistory, isFavorite, favoritesStore } from '../lib/store';
+import { Sheet, SheetItem } from './Sheet';
+import { Icon } from './icons';
+import { Img } from './Img';
+import { isAudio, playFromStart, playItem } from '../lib/actions';
+import { navigate, routes } from '../lib/router';
+import { getSources, getStream, sendToKodi, setFavorite, setWatched } from '../direct/engine';
+import { enqueue } from '../player/audioStore';
+import { subLine, typeLabel } from '../lib/format';
+import { toast } from './toast';
+import { Cast } from '../plugins';
+import type { DirectSource } from '../direct/vault';
+
+const actionStore = createStore<MediaItem | null>('umh_action_tmp', null, false);
+actionStore.set(null);
+
+export function showActions(it: MediaItem): void {
+  actionStore.set(it);
+}
+
+/** Choix d'un appareil de lecture (Kodi, Chromecast) pour un média. */
+export async function castTo(it: MediaItem, target: { kind: 'kodi'; source: DirectSource } | { kind: 'chromecast' }): Promise<void> {
+  try {
+    const st = await getStream(it.id);
+    if (!st.url || st.url.startsWith('blob:') || /127\.0\.0\.1|localhost/.test(st.url)) throw new Error('Ce média n\'est pas accessible depuis un autre appareil');
+    if (target.kind === 'kodi') {
+      await sendToKodi(target.source.id, st.url);
+      toast(`Lecture lancée sur ${target.source.name}`, 'ok', { label: 'Télécommande', run: () => navigate(routes.remote(target.source.id)) });
+    } else {
+      await Cast.cast({ url: st.url, contentType: st.mimeType ?? (st.kind === 'hls' ? 'application/x-mpegURL' : 'video/mp4'), title: it.title });
+      toast('Envoyé au Chromecast', 'ok');
+    }
+  } catch (e) {
+    toast((e as Error).message, 'err');
+  }
+}
+
+export function ItemActionsHost() {
+  const it = useStore(actionStore);
+  const favs = useStore(favoritesStore);
+  const [kodis, setKodis] = useState<DirectSource[]>([]);
+  useEffect(() => {
+    if (it) getSources().then((s) => setKodis(s.filter((x) => x.type === 'kodi' && x.enabled))).catch(() => {});
+  }, [it]);
+  if (!it) return null;
+  const close = () => actionStore.set(null);
+  const run = (f: () => void | Promise<void>) => () => {
+    close();
+    void Promise.resolve(f()).catch((e: Error) => toast(e.message, 'err'));
+  };
+  const playable = !it.isFolder && !['show', 'season', 'artist', 'collection', 'playlist', 'podcast', 'folder', 'album'].includes(it.type);
+  const fav = !!favs[it.id] || isFavorite(it.id);
+  const canCast = playable && it.type !== 'channel';
+
+  return (
+    <Sheet onClose={close} label={it.title}>
+      <div className="sheet-head">
+        <Img src={it.poster ?? it.thumb} fallback={<div style={{ width: 48, height: 72, borderRadius: 9, background: 'var(--surface-3)' }} />} />
+        <div style={{ minWidth: 0 }}>
+          <div className="t">{it.type === 'episode' && it.seriesTitle ? it.seriesTitle : it.title}</div>
+          <div className="s">{typeLabel(it.type)}{subLine(it) ? ` · ${subLine(it)}` : ''}</div>
+        </div>
+      </div>
+      {playable && (
+        <SheetItem icon={<Icon name="play" />} label={it.progress ? 'Reprendre' : 'Lire'} onClick={run(() => playItem(it))} />
+      )}
+      {playable && it.progress ? <SheetItem icon={<Icon name="replay" />} label="Lire depuis le début" onClick={run(() => playFromStart(it))} /> : null}
+      {isAudio(it) && <SheetItem icon={<Icon name="queue" />} label="Lire ensuite" onClick={run(() => { enqueue([it], true); toast('Ajouté juste après', 'ok'); })} />}
+      {isAudio(it) && <SheetItem icon={<Icon name="plus" />} label="Ajouter à la file d'attente" onClick={run(() => { enqueue([it]); toast('Ajouté à la file', 'ok'); })} />}
+      {it.type !== 'folder' && <SheetItem icon={<Icon name="info" />} label="Voir la fiche" onClick={run(() => navigate(routes.item(it.id)))} />}
+      {it.seriesId && <SheetItem icon={<Icon name="tv" />} label="Aller à la série" onClick={run(() => navigate(routes.item(it.seriesId!)))} />}
+      {it.albumId && <SheetItem icon={<Icon name="disc" />} label="Aller à l'album" onClick={run(() => navigate(routes.item(it.albumId!)))} />}
+      <SheetItem
+        icon={<Icon name={fav ? 'bookmark-fill' : 'bookmark'} />}
+        label={fav ? 'Retirer de Ma liste' : 'Ajouter à Ma liste'}
+        onClick={run(async () => {
+          await setFavorite(it, !fav);
+          toast(fav ? 'Retiré de Ma liste' : 'Ajouté à Ma liste', 'ok');
+        })}
+      />
+      {['movie', 'episode', 'show', 'season', 'video'].includes(it.type) && (
+        <SheetItem
+          icon={<Icon name={it.watched ? 'eye-off' : 'check-circle'} />}
+          label={it.watched ? 'Marquer comme non vu' : 'Marquer comme vu'}
+          onClick={run(async () => {
+            await setWatched(it, !it.watched);
+            toast(it.watched ? 'Marqué comme non vu' : 'Marqué comme vu', 'ok');
+          })}
+        />
+      )}
+      {canCast && kodis.map((k) => <SheetItem key={k.id} icon={<Icon name="tv" />} label={`Lire sur ${k.name}`} onClick={run(() => castTo(it, { kind: 'kodi', source: k }))} />)}
+      {canCast && Capacitor.isNativePlatform() && <SheetItem icon={<Icon name="cast" />} label="Caster (Chromecast)" onClick={run(() => castTo(it, { kind: 'chromecast' }))} />}
+      {it.progress ? <SheetItem icon={<Icon name="x" />} label="Retirer de « Reprendre »" onClick={run(() => { removeHistory(it.id); toast('Retiré', 'ok'); })} /> : null}
+    </Sheet>
+  );
+}

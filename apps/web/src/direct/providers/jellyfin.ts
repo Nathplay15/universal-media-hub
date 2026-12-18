@@ -1,0 +1,641 @@
+import type { Library, ListOpts, ListResult, MediaItem, Person, StreamInfo, SubtitleTrack } from '@umh/types';
+import type { DirectSource } from '../vault';
+import { fetchJson, httpText } from '../http';
+import { deviceId, deviceName, jellyfinDeviceProfile, normalizeBaseUrl } from '../caps';
+import type { DirectProvider, HomeRow, PlaybackState } from '../types';
+
+interface JfStream {
+  Index: number;
+  Type: string;
+  Codec?: string;
+  Language?: string;
+  DisplayTitle?: string;
+  Title?: string;
+  IsDefault?: boolean;
+  IsForced?: boolean;
+  IsExternal?: boolean;
+  IsTextSubtitleStream?: boolean;
+  DeliveryUrl?: string;
+  DeliveryMethod?: string;
+  Height?: number;
+  Width?: number;
+  Channels?: number;
+  VideoRange?: string;
+}
+
+interface JfMediaSource {
+  Id: string;
+  Container?: string;
+  Bitrate?: number;
+  SupportsDirectPlay?: boolean;
+  SupportsDirectStream?: boolean;
+  SupportsTranscoding?: boolean;
+  TranscodingUrl?: string;
+  MediaStreams?: JfStream[];
+  DefaultAudioStreamIndex?: number;
+  DefaultSubtitleStreamIndex?: number;
+  RunTimeTicks?: number;
+  Size?: number;
+}
+
+interface JfItem {
+  Id: string;
+  Name: string;
+  OriginalTitle?: string;
+  Type: string;
+  MediaType?: string;
+  IsFolder?: boolean;
+  CollectionType?: string;
+  ProductionYear?: number;
+  PremiereDate?: string;
+  Overview?: string;
+  CommunityRating?: number;
+  CriticRating?: number;
+  OfficialRating?: string;
+  Taglines?: string[];
+  Genres?: string[];
+  Studios?: { Name: string }[];
+  People?: { Name: string; Id: string; Role?: string; Type?: string; PrimaryImageTag?: string }[];
+  RunTimeTicks?: number;
+  DateCreated?: string;
+  SeriesName?: string;
+  SeriesId?: string;
+  SeasonId?: string;
+  SeasonName?: string;
+  ParentIndexNumber?: number;
+  IndexNumber?: number;
+  ChildCount?: number;
+  RecursiveItemCount?: number;
+  Album?: string;
+  AlbumId?: string;
+  AlbumArtist?: string;
+  Artists?: string[];
+  ChannelNumber?: string;
+  MediaSources?: JfMediaSource[];
+  MediaStreams?: JfStream[];
+  ImageTags?: Record<string, string>;
+  BackdropImageTags?: string[];
+  ParentBackdropItemId?: string;
+  ParentBackdropImageTags?: string[];
+  ParentThumbItemId?: string;
+  ParentThumbImageTag?: string;
+  ParentLogoItemId?: string;
+  ParentLogoImageTag?: string;
+  SeriesPrimaryImageTag?: string;
+  AlbumPrimaryImageTag?: string;
+  Chapters?: { StartPositionTicks: number; Name?: string }[];
+  UserData?: { Played?: boolean; IsFavorite?: boolean; PlaybackPositionTicks?: number; PlayedPercentage?: number; UnplayedItemCount?: number };
+}
+
+const FIELDS = [
+  'Overview', 'Genres', 'CommunityRating', 'OfficialRating', 'ProductionYear', 'PremiereDate', 'RunTimeTicks', 'DateCreated',
+  'SeriesName', 'ParentIndexNumber', 'IndexNumber', 'ImageTags', 'BackdropImageTags', 'ParentBackdropImageTags', 'ChildCount',
+  'RecursiveItemCount', 'PrimaryImageAspectRatio', 'MediaSourceCount', 'UserData', 'Path',
+].join(',');
+
+const DETAIL_FIELDS = `${FIELDS},People,Studios,Taglines,MediaSources,MediaStreams,Chapters,OriginalTitle,CriticRating`;
+
+const TICKS = 10_000_000;
+
+export class JellyfinDirect implements DirectProvider {
+  private base = '';
+  private token = '';
+  private userId = '';
+  private ready: Promise<void> | null = null;
+  private libTypes = new Map<string, string | undefined>();
+  private playSessions = new Map<string, { playSessionId?: string; mediaSourceId?: string; method: string }>();
+
+  constructor(public source: DirectSource) {}
+
+  private get label(): string {
+    return this.source.type === 'emby' ? 'Emby' : 'Jellyfin';
+  }
+
+  private authHeader(): string {
+    const parts = [`Client="MediaHub"`, `Device="${deviceName()}"`, `DeviceId="${deviceId()}"`, `Version="2.0.0"`];
+    if (this.token) parts.push(`Token="${this.token}"`);
+    return `MediaBrowser ${parts.join(', ')}`;
+  }
+
+  private headers(): Record<string, string> {
+    const h: Record<string, string> = {
+      'X-Emby-Authorization': this.authHeader(),
+      Authorization: this.authHeader(),
+    };
+    if (this.token) h['X-Emby-Token'] = this.token;
+    return h;
+  }
+
+  private get(path: string, timeoutMs?: number) {
+    return fetchJson<unknown>(`${this.base}${path}`, { headers: this.headers(), timeoutMs });
+  }
+
+  private async post(path: string, body?: unknown, method = 'POST'): Promise<void> {
+    const r = await httpText(`${this.base}${path}`, { method, headers: this.headers(), body: body ?? {} });
+    if (!r.ok) throw new Error(`${this.label} : HTTP ${r.status} ${r.text.slice(0, 160)}`);
+  }
+
+  /** Initialisation unique (mémorisée) : vérification d'accès + authentification. */
+  private init(): Promise<void> {
+    if (!this.ready) {
+      this.ready = this.doInit().catch((e) => {
+        this.ready = null;
+        throw e;
+      });
+    }
+    return this.ready;
+  }
+
+  private async doInit(): Promise<void> {
+    this.base = normalizeBaseUrl(this.source.baseUrl);
+    if (!this.base) throw new Error('URL du serveur requise (ex : http://192.168.1.10:8096)');
+
+    const pub = await httpText(`${this.base}/System/Info/Public`, { timeoutMs: 10000 }).catch((e: Error) => {
+      throw new Error(`Serveur injoignable (${this.base}) : ${e.message}. Vérifie http/https, l'IP, le port (8096 en HTTP, 8920 en HTTPS) et que le téléphone est sur le même réseau.`);
+    });
+    if (pub.status >= 500 || pub.status === 404) throw new Error(`${this.base} ne ressemble pas à un serveur ${this.label} (HTTP ${pub.status})`);
+
+    if (this.source.username) {
+      const res = await httpText(`${this.base}/Users/AuthenticateByName`, {
+        method: 'POST',
+        headers: { 'X-Emby-Authorization': this.authHeader(), Authorization: this.authHeader() },
+        body: { Username: this.source.username, Pw: this.source.password ?? '', Password: this.source.password ?? '' },
+        timeoutMs: 15000,
+      });
+      if (res.ok) {
+        const auth = JSON.parse(res.text) as { AccessToken: string; User: { Id: string } };
+        this.token = auth.AccessToken;
+        this.userId = auth.User.Id;
+        return;
+      }
+      if (!this.source.token) {
+        throw new Error(
+          res.status === 401
+            ? 'Identifiants refusés : vérifie le nom d\'utilisateur et le mot de passe.'
+            : `Authentification échouée (HTTP ${res.status}) ${res.text.slice(0, 120)}`,
+        );
+      }
+    }
+
+    if (!this.source.token) throw new Error('Renseigne un utilisateur + mot de passe, ou une clé API');
+    this.token = this.source.token;
+    const r = await httpText(`${this.base}/System/Info`, { headers: this.headers(), timeoutMs: 10000 });
+    if (!r.ok) throw new Error(`Clé API refusée (HTTP ${r.status}). Crée-en une dans Tableau de bord → Clés API.`);
+    // Avec une clé API, il faut choisir un utilisateur : celui demandé, sinon le premier administrateur.
+    try {
+      const users = (await this.get('/Users')) as { Id: string; Name: string; Policy?: { IsAdministrator?: boolean; IsHidden?: boolean } }[];
+      const wanted = (this.source.options?.userName as string | undefined)?.toLowerCase();
+      const u = (wanted && users.find((x) => x.Name.toLowerCase() === wanted)) || users.find((x) => x.Policy?.IsAdministrator) || users[0];
+      this.userId = u?.Id ?? '';
+    } catch {
+      this.userId = '';
+    }
+  }
+
+  private items(): string {
+    return this.userId ? `/Users/${this.userId}/Items` : '/Items';
+  }
+
+  private uq(): string {
+    return this.userId ? `UserId=${this.userId}` : '';
+  }
+
+  async health() {
+    try {
+      this.ready = null;
+      await this.init();
+      const info = (await this.get('/System/Info')) as { ServerName?: string; Version?: string };
+      return { ok: true, detail: `${info.ServerName ?? this.label} · v${info.Version ?? '?'}` };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }
+
+  private mapType(it: JfItem): MediaItem['type'] {
+    const m: Record<string, MediaItem['type']> = {
+      Movie: 'movie', Series: 'show', Season: 'season', Episode: 'episode', Audio: 'track', AudioBook: 'track',
+      TvChannel: 'channel', MusicAlbum: 'album', MusicArtist: 'artist', Playlist: 'playlist', BoxSet: 'collection',
+      Folder: 'folder', CollectionFolder: 'folder', UserView: 'folder', PhotoAlbum: 'folder', Video: 'video', MusicVideo: 'video', Trailer: 'video',
+    };
+    return m[it.Type] ?? (it.IsFolder ? 'folder' : 'video');
+  }
+
+  private imgUrl(id: string, kind: string, tag?: string, w = 500): string {
+    return `${this.base}/Items/${id}/Images/${kind}?fillWidth=${w}&quality=90${tag ? `&tag=${tag}` : ''}`;
+  }
+
+  private toItem(it: JfItem): MediaItem {
+    const type = this.mapType(it);
+    const tags = it.ImageTags ?? {};
+    let poster: string | undefined;
+    if (tags.Primary) poster = this.imgUrl(it.Id, 'Primary', tags.Primary, type === 'episode' ? 640 : 400);
+    else if (it.SeriesId && it.SeriesPrimaryImageTag) poster = this.imgUrl(it.SeriesId, 'Primary', it.SeriesPrimaryImageTag, 400);
+    else if (it.AlbumId && it.AlbumPrimaryImageTag) poster = this.imgUrl(it.AlbumId, 'Primary', it.AlbumPrimaryImageTag, 400);
+
+    let backdrop: string | undefined;
+    if (it.BackdropImageTags?.length) backdrop = this.imgUrl(it.Id, 'Backdrop/0', it.BackdropImageTags[0], 1600);
+    else if (it.ParentBackdropItemId && it.ParentBackdropImageTags?.length) backdrop = this.imgUrl(it.ParentBackdropItemId, 'Backdrop/0', it.ParentBackdropImageTags[0], 1600);
+
+    let thumb: string | undefined;
+    if (type === 'episode' && tags.Primary) thumb = this.imgUrl(it.Id, 'Primary', tags.Primary, 640);
+    else if (tags.Thumb) thumb = this.imgUrl(it.Id, 'Thumb', tags.Thumb, 640);
+    else if (it.ParentThumbItemId && it.ParentThumbImageTag) thumb = this.imgUrl(it.ParentThumbItemId, 'Thumb', it.ParentThumbImageTag, 640);
+    else if (backdrop) thumb = backdrop.replace('fillWidth=1600', 'fillWidth=640');
+
+    let logo: string | undefined;
+    if (tags.Logo) logo = this.imgUrl(it.Id, 'Logo', tags.Logo, 600);
+    else if (it.ParentLogoItemId && it.ParentLogoImageTag) logo = this.imgUrl(it.ParentLogoItemId, 'Logo', it.ParentLogoImageTag, 600);
+
+    const ud = it.UserData ?? {};
+    const runtime = it.RunTimeTicks ? Math.round(it.RunTimeTicks / TICKS) : undefined;
+    const ms = it.MediaSources?.[0];
+    const streams = it.MediaStreams ?? ms?.MediaStreams ?? [];
+    const v = streams.find((s) => s.Type === 'Video');
+    const a = streams.find((s) => s.Type === 'Audio' && s.IsDefault) ?? streams.find((s) => s.Type === 'Audio');
+    const people: Person[] | undefined = it.People?.slice(0, 30).map((p) => ({
+      name: p.Name,
+      role: p.Role || (p.Type === 'Director' ? 'Réalisation' : p.Type === 'Writer' ? 'Scénario' : undefined),
+      image: p.PrimaryImageTag ? this.imgUrl(p.Id, 'Primary', p.PrimaryImageTag, 240) : undefined,
+    }));
+    const res = v?.Height ? (v.Height >= 2000 ? '4K' : v.Height >= 1000 ? '1080p' : v.Height >= 700 ? '720p' : `${v.Height}p`) : undefined;
+
+    return {
+      id: `${this.source.id}:${it.Id}`,
+      provider: this.source.id,
+      type,
+      title: it.Name,
+      originalTitle: it.OriginalTitle && it.OriginalTitle !== it.Name ? it.OriginalTitle : undefined,
+      year: it.ProductionYear,
+      overview: it.Overview,
+      poster,
+      backdrop,
+      thumb,
+      logo,
+      duration: runtime,
+      genres: it.Genres,
+      rating: it.CommunityRating ? Math.round(it.CommunityRating * 10) / 10 : undefined,
+      officialRating: it.OfficialRating,
+      tagline: it.Taglines?.[0],
+      studio: it.Studios?.[0]?.Name,
+      people,
+      progress: ud.PlayedPercentage ? ud.PlayedPercentage / 100 : undefined,
+      watched: ud.Played,
+      favorite: ud.IsFavorite,
+      unplayedCount: ud.UnplayedItemCount,
+      dateAdded: it.DateCreated,
+      seriesTitle: it.SeriesName,
+      seriesId: it.SeriesId ? `${this.source.id}:${it.SeriesId}` : undefined,
+      seasonId: it.SeasonId ? `${this.source.id}:${it.SeasonId}` : undefined,
+      seasonNumber: type === 'season' ? it.IndexNumber : it.ParentIndexNumber,
+      episodeNumber: type === 'episode' ? it.IndexNumber : undefined,
+      album: it.Album,
+      albumId: it.AlbumId ? `${this.source.id}:${it.AlbumId}` : undefined,
+      artist: it.AlbumArtist ?? it.Artists?.join(', '),
+      channelNumber: it.ChannelNumber,
+      childCount: it.ChildCount ?? it.RecursiveItemCount,
+      isFolder: ['folder', 'collection', 'playlist', 'artist'].includes(type),
+      size: ms?.Size,
+      mediaInfo: v || a
+        ? { resolution: res, videoCodec: v?.Codec?.toUpperCase(), audioCodec: a?.Codec?.toUpperCase(), container: ms?.Container?.toUpperCase(), hdr: !!v?.VideoRange && v.VideoRange !== 'SDR', channels: a?.Channels }
+        : undefined,
+      extra: { jfType: it.Type, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType },
+    };
+  }
+
+  private libType(ct?: string): Library['type'] {
+    const m: Record<string, Library['type']> = { movies: 'movie', tvshows: 'show', music: 'album', livetv: 'channel', boxsets: 'collection', playlists: 'playlist', musicvideos: 'video', homevideos: 'video', books: 'folder', photos: 'folder' };
+    return (ct && m[ct]) || 'folder';
+  }
+
+  async listLibraries(): Promise<Library[]> {
+    await this.init();
+    let views: { Name: string; Id: string; CollectionType?: string; ChildCount?: number }[] = [];
+    if (this.userId) {
+      const r = (await this.get(`/Users/${this.userId}/Views`)) as { Items?: typeof views };
+      views = r.Items ?? [];
+    } else {
+      const f = (await this.get('/Library/VirtualFolders')) as { Name: string; ItemId?: string; CollectionType?: string }[];
+      views = f.map((x) => ({ Name: x.Name, Id: x.ItemId ?? x.Name, CollectionType: x.CollectionType }));
+    }
+    const out: Library[] = [];
+    for (const v of views) {
+      if (v.CollectionType === 'books' || v.CollectionType === 'photos') continue;
+      this.libTypes.set(v.Id, v.CollectionType);
+      out.push({ id: v.Id, provider: this.source.id, name: v.Name, type: this.libType(v.CollectionType), itemCount: v.ChildCount });
+    }
+    return out;
+  }
+
+  private includeTypes(collectionType?: string): string | undefined {
+    switch (collectionType) {
+      case 'movies':
+        return 'Movie';
+      case 'tvshows':
+        return 'Series';
+      case 'music':
+        return 'MusicAlbum';
+      case 'boxsets':
+        return 'BoxSet';
+      case 'playlists':
+        return 'Playlist';
+      case 'musicvideos':
+        return 'MusicVideo';
+      case 'livetv':
+        return 'TvChannel';
+      default:
+        return undefined;
+    }
+  }
+
+  private listParams(opts: ListOpts): URLSearchParams {
+    const sortMap: Record<string, string> = {
+      title: 'SortName', dateAdded: 'DateCreated,SortName', rating: 'CommunityRating,SortName', duration: 'Runtime,SortName',
+      year: 'ProductionYear,PremiereDate,SortName', random: 'Random',
+    };
+    const p = new URLSearchParams({
+      Fields: FIELDS,
+      SortBy: sortMap[opts.sort ?? 'title'] ?? 'SortName',
+      SortOrder: opts.order === 'desc' ? 'Descending' : 'Ascending',
+      StartIndex: String(opts.offset ?? 0),
+      Limit: String(opts.limit ?? 100),
+      EnableImageTypes: 'Primary,Backdrop,Thumb,Logo',
+      ImageTypeLimit: '1',
+    });
+    if (opts.filter === 'unwatched') p.set('Filters', 'IsUnplayed');
+    if (opts.filter === 'watched') p.set('Filters', 'IsPlayed');
+    if (opts.filter === 'favorites') p.set('Filters', 'IsFavorite');
+    if (opts.genre) p.set('Genres', opts.genre);
+    return p;
+  }
+
+  async listItems(libraryId: string, opts: ListOpts = {}): Promise<ListResult> {
+    await this.init();
+    if (!this.libTypes.size) await this.listLibraries().catch(() => []);
+    const ct = this.libTypes.get(libraryId);
+    const p = this.listParams(opts);
+    p.set('ParentId', libraryId);
+    const inc = this.includeTypes(ct);
+    if (ct === 'livetv') {
+      const r = (await this.get(`/LiveTv/Channels?${this.uq()}&Fields=${FIELDS}&StartIndex=${opts.offset ?? 0}&Limit=${opts.limit ?? 100}&EnableImageTypes=Primary`)) as { Items: JfItem[]; TotalRecordCount: number };
+      return { items: (r.Items ?? []).map((i) => this.toItem(i)), total: r.TotalRecordCount ?? 0 };
+    }
+    if (inc) {
+      p.set('Recursive', 'true');
+      p.set('IncludeItemTypes', inc);
+    }
+    const res = (await this.get(`${this.items()}?${p}`)) as { Items: JfItem[]; TotalRecordCount: number };
+    return { items: (res.Items ?? []).map((i) => this.toItem(i)), total: res.TotalRecordCount ?? res.Items?.length ?? 0 };
+  }
+
+  async genres(libraryId: string): Promise<string[]> {
+    await this.init();
+    const r = (await this.get(`/Genres?ParentId=${libraryId}&${this.uq()}&SortBy=SortName`)) as { Items?: { Name: string }[] };
+    return (r.Items ?? []).map((g) => g.Name);
+  }
+
+  private async raw(id: string): Promise<JfItem> {
+    return (await this.get(`${this.items()}/${id}?Fields=${DETAIL_FIELDS}`)) as JfItem;
+  }
+
+  async getItem(localId: string): Promise<MediaItem | null> {
+    await this.init();
+    try {
+      return this.toItem(await this.raw(localId));
+    } catch {
+      return null;
+    }
+  }
+
+  async getChildren(localId: string): Promise<MediaItem[]> {
+    await this.init();
+    const it = await this.raw(localId);
+    let url: string;
+    if (it.Type === 'Series') {
+      url = `/Shows/${localId}/Seasons?${this.uq()}&Fields=${FIELDS}`;
+    } else if (it.Type === 'Season') {
+      url = `/Shows/${it.SeriesId}/Episodes?${this.uq()}&SeasonId=${localId}&Fields=${FIELDS}`;
+    } else if (it.Type === 'MusicAlbum') {
+      url = `${this.items()}?ParentId=${localId}&SortBy=ParentIndexNumber,IndexNumber,SortName&Fields=${FIELDS}`;
+    } else if (it.Type === 'MusicArtist') {
+      url = `${this.items()}?ArtistIds=${localId}&IncludeItemTypes=MusicAlbum&Recursive=true&SortBy=ProductionYear,SortName&SortOrder=Descending&Fields=${FIELDS}`;
+    } else if (it.Type === 'Playlist') {
+      url = `/Playlists/${localId}/Items?${this.uq()}&Fields=${FIELDS}`;
+    } else {
+      url = `${this.items()}?ParentId=${localId}&SortBy=IsFolder,SortName&Fields=${FIELDS}`;
+    }
+    const res = (await this.get(url)) as { Items?: JfItem[] };
+    return (res.Items ?? []).map((i) => this.toItem(i));
+  }
+
+  async search(q: string, limit = 40): Promise<MediaItem[]> {
+    await this.init();
+    const p = new URLSearchParams({
+      SearchTerm: q,
+      Recursive: 'true',
+      Limit: String(limit),
+      IncludeItemTypes: 'Movie,Series,Episode,MusicAlbum,MusicArtist,Audio,BoxSet,TvChannel',
+      Fields: FIELDS,
+      EnableImageTypes: 'Primary,Backdrop,Thumb',
+    });
+    const res = (await this.get(`${this.items()}?${p}`)) as { Items: JfItem[] };
+    return (res.Items ?? []).map((i) => this.toItem(i));
+  }
+
+  async homeRows(): Promise<HomeRow[]> {
+    await this.init();
+    if (!this.userId) return [];
+    const rows: HomeRow[] = [];
+    const name = this.source.name;
+    const [resume, nextUp, libs] = await Promise.all([
+      this.get(`/Users/${this.userId}/Items/Resume?Limit=24&Fields=${FIELDS}&MediaTypes=Video&EnableImageTypes=Primary,Backdrop,Thumb`).catch(() => null) as Promise<{ Items?: JfItem[] } | null>,
+      this.get(`/Shows/NextUp?${this.uq()}&Limit=24&Fields=${FIELDS}&EnableImageTypes=Primary,Backdrop,Thumb`).catch(() => null) as Promise<{ Items?: JfItem[] } | null>,
+      this.listLibraries().catch(() => [] as Library[]),
+    ]);
+    if (resume?.Items?.length) rows.push({ id: `${this.source.id}:resume`, title: `Reprendre · ${name}`, items: resume.Items.map((i) => this.toItem(i)), shape: 'landscape', priority: 0 });
+    if (nextUp?.Items?.length) rows.push({ id: `${this.source.id}:nextup`, title: 'À suivre', items: nextUp.Items.map((i) => this.toItem(i)), shape: 'landscape', priority: 1 });
+    const latest = await Promise.all(
+      libs
+        .filter((l) => ['movie', 'show', 'album', 'video'].includes(l.type))
+        .slice(0, 8)
+        .map(async (l) => {
+          try {
+            const items = (await this.get(`/Users/${this.userId}/Items/Latest?ParentId=${l.id}&Limit=20&Fields=${FIELDS}&EnableImageTypes=Primary,Backdrop,Thumb,Logo`)) as JfItem[];
+            return { id: `${this.source.id}:latest:${l.id}`, title: `Ajouts récents · ${l.name}`, items: items.map((i) => this.toItem(i)), shape: l.type === 'album' ? 'square' : 'poster', priority: 5 } as HomeRow;
+          } catch {
+            return null;
+          }
+        }),
+    );
+    for (const r of latest) if (r && r.items.length) rows.push(r);
+    try {
+      const favs = (await this.get(`${this.items()}?Filters=IsFavorite&Recursive=true&IncludeItemTypes=Movie,Series&Limit=24&SortBy=DatePlayed,SortName&SortOrder=Descending&Fields=${FIELDS}`)) as { Items?: JfItem[] };
+      if (favs.Items?.length) rows.push({ id: `${this.source.id}:favs`, title: `Favoris · ${name}`, items: favs.Items.map((i) => this.toItem(i)), priority: 8 });
+    } catch {
+      /* optionnel */
+    }
+    return rows;
+  }
+
+  async setWatched(localId: string, watched: boolean): Promise<void> {
+    await this.init();
+    await this.post(`/Users/${this.userId}/PlayedItems/${localId}`, undefined, watched ? 'POST' : 'DELETE');
+  }
+
+  async setFavorite(localId: string, favorite: boolean): Promise<void> {
+    await this.init();
+    await this.post(`/Users/${this.userId}/FavoriteItems/${localId}`, undefined, favorite ? 'POST' : 'DELETE');
+  }
+
+  async related(localId: string): Promise<MediaItem[]> {
+    await this.init();
+    const r = (await this.get(`/Items/${localId}/Similar?${this.uq()}&Limit=18&Fields=${FIELDS}`)) as { Items?: JfItem[] };
+    return (r.Items ?? []).map((i) => this.toItem(i));
+  }
+
+  async nextEpisode(localId: string): Promise<MediaItem | null> {
+    await this.init();
+    const it = await this.raw(localId);
+    if (it.Type !== 'Episode' || !it.SeriesId) return null;
+    const r = (await this.get(`/Shows/${it.SeriesId}/Episodes?${this.uq()}&StartItemId=${localId}&Limit=2&Fields=${FIELDS}`)) as { Items?: JfItem[] };
+    const next = r.Items?.[1];
+    return next ? this.toItem(next) : null;
+  }
+
+  async getStreamInfo(localId: string, opts: { transcode?: boolean; maxBitrate?: number; audioIndex?: number; subtitleBurnIndex?: number } = {}): Promise<StreamInfo> {
+    await this.init();
+    const item = await this.raw(localId);
+    const isAudio = item.MediaType === 'Audio' || item.Type === 'Audio';
+    const q = new URLSearchParams({ UserId: this.userId, StartTimeTicks: '0', IsPlayback: 'true', AutoOpenLiveStream: 'true' });
+    if (opts.maxBitrate) q.set('MaxStreamingBitrate', String(opts.maxBitrate));
+    if (opts.audioIndex !== undefined) q.set('AudioStreamIndex', String(opts.audioIndex));
+    if (opts.subtitleBurnIndex !== undefined) q.set('SubtitleStreamIndex', String(opts.subtitleBurnIndex));
+    const forceTranscode = !!opts.transcode || opts.audioIndex !== undefined || opts.subtitleBurnIndex !== undefined || !!opts.maxBitrate;
+
+    let pb: { MediaSources?: JfMediaSource[]; PlaySessionId?: string; ErrorCode?: string } = {};
+    try {
+      pb = (await fetchJson(`${this.base}/Items/${localId}/PlaybackInfo?${q}`, {
+        method: 'POST',
+        headers: this.headers(),
+        body: {
+          DeviceProfile: jellyfinDeviceProfile(opts.maxBitrate),
+          EnableDirectPlay: !forceTranscode,
+          EnableDirectStream: !forceTranscode,
+          EnableTranscoding: true,
+          AllowVideoStreamCopy: !opts.maxBitrate,
+          AllowAudioStreamCopy: opts.audioIndex === undefined,
+          AudioStreamIndex: opts.audioIndex,
+          SubtitleStreamIndex: opts.subtitleBurnIndex,
+          MaxStreamingBitrate: opts.maxBitrate,
+        },
+      })) as typeof pb;
+    } catch {
+      pb = { MediaSources: item.MediaSources };
+    }
+    if (pb.ErrorCode) throw new Error(`${this.label} refuse la lecture : ${pb.ErrorCode}`);
+    const ms = pb.MediaSources?.[0] ?? item.MediaSources?.[0];
+    if (!ms) throw new Error('Aucune source média pour cet élément');
+
+    const key = `api_key=${this.token}`;
+    const staticUrl = isAudio
+      ? `${this.base}/Audio/${localId}/stream?static=true&MediaSourceId=${ms.Id}&${key}`
+      : `${this.base}/Videos/${localId}/stream?static=true&MediaSourceId=${ms.Id}&${key}`;
+    const hlsUrl = isAudio
+      ? `${this.base}/Audio/${localId}/universal?UserId=${this.userId}&DeviceId=${deviceId()}&MaxStreamingBitrate=320000&Container=mp3&AudioCodec=mp3&TranscodingContainer=mp3&TranscodingProtocol=http&${key}`
+      : `${this.base}/Videos/${localId}/master.m3u8?MediaSourceId=${ms.Id}&DeviceId=${deviceId()}&PlaySessionId=${pb.PlaySessionId ?? ''}&VideoCodec=h264&AudioCodec=aac,mp3&MaxAudioChannels=2&TranscodingMaxAudioChannels=2&SegmentContainer=ts&BreakOnNonKeyFrames=true&${opts.maxBitrate ? `VideoBitrate=${opts.maxBitrate}&` : ''}${opts.audioIndex !== undefined ? `AudioStreamIndex=${opts.audioIndex}&` : ''}${key}`;
+
+    let kind: StreamInfo['kind'] = 'direct';
+    let url = staticUrl;
+    let method = 'DirectPlay';
+    if (ms.TranscodingUrl && (forceTranscode || !ms.SupportsDirectPlay)) {
+      url = `${this.base}${ms.TranscodingUrl}${ms.TranscodingUrl.includes('api_key') ? '' : `&${key}`}`;
+      kind = /\.m3u8/i.test(ms.TranscodingUrl) ? 'hls' : 'direct';
+      method = 'Transcode';
+    } else if (forceTranscode) {
+      url = hlsUrl;
+      kind = isAudio ? 'direct' : 'hls';
+      method = 'Transcode';
+    }
+    this.playSessions.set(localId, { playSessionId: pb.PlaySessionId, mediaSourceId: ms.Id, method });
+
+    const streams = ms.MediaStreams ?? item.MediaStreams ?? [];
+    const subtitles: SubtitleTrack[] = streams
+      .filter((s) => s.Type === 'Subtitle')
+      .map((s) => {
+        const text = s.IsTextSubtitleStream !== false;
+        return {
+          id: String(s.Index),
+          label: `${s.DisplayTitle ?? s.Title ?? s.Language ?? `Piste ${s.Index}`}${s.IsForced ? ' (forcés)' : ''}${text ? '' : ' · incrustés'}`,
+          language: s.Language,
+          url: text
+            ? `${this.base}/Videos/${localId}/${ms.Id}/Subtitles/${s.Index}/0/Stream.vtt?${key}`
+            : `burn:${s.Index}`,
+          format: 'vtt' as const,
+          default: opts.subtitleBurnIndex !== undefined ? s.Index === opts.subtitleBurnIndex : s.Index === ms.DefaultSubtitleStreamIndex,
+        };
+      });
+    const audioTracks = streams
+      .filter((s) => s.Type === 'Audio')
+      .map((s) => ({
+        id: String(s.Index),
+        label: s.DisplayTitle ?? s.Title ?? s.Language ?? `Audio ${s.Index}`,
+        language: s.Language,
+        default: opts.audioIndex !== undefined ? s.Index === opts.audioIndex : s.Index === ms.DefaultAudioStreamIndex,
+      }));
+
+    let segments: StreamInfo['segments'];
+    try {
+      const seg = (await fetchJson(`${this.base}/MediaSegments/${localId}`, { headers: this.headers(), timeoutMs: 4000 })) as { Items?: { Type: string; StartTicks: number; EndTicks: number }[] };
+      segments = (seg.Items ?? [])
+        .filter((s) => ['Intro', 'Outro', 'Recap'].includes(s.Type))
+        .map((s) => ({ type: s.Type.toLowerCase() as 'intro' | 'outro' | 'recap', start: s.StartTicks / TICKS, end: s.EndTicks / TICKS }));
+    } catch {
+      segments = undefined;
+    }
+
+    const isLive = item.Type === 'TvChannel';
+    return {
+      kind,
+      url,
+      mimeType: kind === 'hls' ? 'application/vnd.apple.mpegurl' : undefined,
+      duration: item.RunTimeTicks ? Math.round(item.RunTimeTicks / TICKS) : undefined,
+      subtitles,
+      audioTracks,
+      qualities: isAudio || isLive
+        ? []
+        : [
+            { id: 'original', label: method === 'DirectPlay' ? 'Original (lecture directe)' : 'Original' },
+            { id: '20000000', label: '1080p · 20 Mb/s', bitrate: 20_000_000, height: 1080 },
+            { id: '10000000', label: '1080p · 10 Mb/s', bitrate: 10_000_000, height: 1080 },
+            { id: '4000000', label: '720p · 4 Mb/s', bitrate: 4_000_000, height: 720 },
+            { id: '1500000', label: '480p · 1,5 Mb/s', bitrate: 1_500_000, height: 480 },
+            { id: '720000', label: '360p · 720 kb/s', bitrate: 720_000, height: 360 },
+          ],
+      fallback: kind === 'direct' && !isAudio ? { url: hlsUrl, kind: 'hls', label: 'Transcodage HLS' } : undefined,
+      chapters: item.Chapters?.map((c) => ({ start: c.StartPositionTicks / TICKS, title: c.Name ?? '' })).filter((c, i) => i > 0 || c.start > 0 || (item.Chapters?.length ?? 0) > 1),
+      segments,
+      startPosition: item.UserData?.PlaybackPositionTicks ? item.UserData.PlaybackPositionTicks / TICKS : undefined,
+      isLive,
+      extra: { playMethod: method, container: ms.Container },
+    };
+  }
+
+  async reportPlayback(localId: string, state: PlaybackState, position: number, _duration: number, ctx?: Record<string, unknown>): Promise<void> {
+    await this.init();
+    const s = this.playSessions.get(localId);
+    const body = {
+      ItemId: localId,
+      MediaSourceId: s?.mediaSourceId,
+      PlaySessionId: s?.playSessionId,
+      PositionTicks: Math.round(position * TICKS),
+      IsPaused: state === 'pause' || !!ctx?.paused,
+      PlayMethod: s?.method ?? 'DirectPlay',
+      CanSeek: true,
+      EventName: state === 'pause' ? 'Pause' : 'TimeUpdate',
+    };
+    const path = state === 'start' ? '/Sessions/Playing' : state === 'stop' ? '/Sessions/Playing/Stopped' : '/Sessions/Playing/Progress';
+    await this.post(path, body);
+    if (state === 'stop' && s?.playSessionId && s.method === 'Transcode') {
+      await httpText(`${this.base}/Videos/ActiveEncodings?DeviceId=${deviceId()}&PlaySessionId=${s.playSessionId}`, { method: 'DELETE', headers: this.headers() }).catch(() => undefined);
+    }
+  }
+}

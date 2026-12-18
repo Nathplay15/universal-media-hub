@@ -1,0 +1,143 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MediaItem } from '@umh/types';
+import { search } from '../direct/engine';
+import { pushRecentSearch, recentSearchStore, useStore } from '../lib/store';
+import { routes } from '../lib/router';
+import { TopBar } from '../ui/Layout';
+import { Icon } from '../ui/icons';
+import { Row } from '../ui/Row';
+import { Empty } from '../ui/Empty';
+import { SkeletonRow } from '../ui/Skeleton';
+import { useApp } from '../App';
+import { LibTile } from './Libraries';
+
+const GROUPS: { key: string; label: string; types: string[]; shape?: 'poster' | 'landscape' | 'square' | 'circle' }[] = [
+  { key: 'movie', label: 'Films', types: ['movie'] },
+  { key: 'show', label: 'Séries', types: ['show', 'season'] },
+  { key: 'episode', label: 'Épisodes', types: ['episode'], shape: 'landscape' },
+  { key: 'collection', label: 'Collections', types: ['collection'] },
+  { key: 'artist', label: 'Artistes', types: ['artist'], shape: 'circle' },
+  { key: 'album', label: 'Albums', types: ['album', 'playlist'], shape: 'square' },
+  { key: 'track', label: 'Titres', types: ['track'], shape: 'square' },
+  { key: 'podcast', label: 'Podcasts', types: ['podcast'], shape: 'square' },
+  { key: 'channel', label: 'Chaînes', types: ['channel'], shape: 'square' },
+  { key: 'file', label: 'Fichiers & dossiers', types: ['video', 'folder'] },
+];
+
+export default function SearchPage({ initial }: { initial: string; genre?: string }) {
+  const [q, setQ] = useState(initial);
+  const [results, setResults] = useState<MediaItem[] | null>(null);
+  const [pending, setPending] = useState(0);
+  const [filter, setFilter] = useState<string>('all');
+  const recent = useStore(recentSearchStore);
+  const { libraries } = useApp();
+  const input = useRef<HTMLInputElement>(null);
+  const gen = useRef(0);
+
+  useEffect(() => {
+    if (!initial) input.current?.focus();
+  }, [initial]);
+
+  useEffect(() => {
+    const query = q.trim();
+    if (query.length < 2) {
+      setResults(null);
+      setPending(0);
+      return;
+    }
+    const my = ++gen.current;
+    const t = window.setTimeout(() => {
+      setResults(null);
+      setPending(1);
+      void search(query, 40, (partial, left) => {
+        if (my !== gen.current) return;
+        setResults(partial);
+        setPending(left);
+      }).then((all) => {
+        if (my !== gen.current) return;
+        setResults(all);
+        setPending(0);
+        pushRecentSearch(query);
+        window.history.replaceState(null, '', `#${routes.search(query)}`);
+      });
+    }, 320);
+    return () => window.clearTimeout(t);
+  }, [q]);
+
+  const grouped = useMemo(() => {
+    if (!results) return [];
+    const ql = q.trim().toLowerCase();
+    const score = (i: MediaItem) => (i.title.toLowerCase() === ql ? 0 : i.title.toLowerCase().startsWith(ql) ? 1 : 2);
+    return GROUPS.map((g) => ({ ...g, items: results.filter((r) => g.types.includes(r.type)).sort((a, b) => score(a) - score(b)) })).filter((g) => g.items.length);
+  }, [results, q]);
+
+  const shown = filter === 'all' ? grouped : grouped.filter((g) => g.key === filter);
+
+  return (
+    <div>
+      <TopBar title="Rechercher" />
+      <div className="searchbar" style={{ marginTop: 4 }}>
+        <Icon name="search" size={20} />
+        <input
+          ref={input}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Films, séries, acteurs, musique, chaînes…"
+          enterKeyHint="search"
+          autoCapitalize="off"
+          autoCorrect="off"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          }}
+        />
+        {pending > 0 && <div className="spinner sm" />}
+        {q && <button className="icon-btn" style={{ width: 34, height: 34 }} onClick={() => { setQ(''); input.current?.focus(); }} aria-label="Effacer"><Icon name="x" size={18} /></button>}
+      </div>
+
+      {grouped.length > 1 && (
+        <div className="chip-row" style={{ marginTop: 14 }}>
+          <button className={`chip ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>Tout · {results?.length}</button>
+          {grouped.map((g) => (
+            <button key={g.key} className={`chip ${filter === g.key ? 'active' : ''}`} onClick={() => setFilter(g.key)}>{g.label} · {g.items.length}</button>
+          ))}
+        </div>
+      )}
+
+      {!q.trim() && (
+        <>
+          {recent.length > 0 && (
+            <section className="section">
+              <div className="section-head">
+                <h2 className="section-title">Recherches récentes</h2>
+                <button className="section-more" onClick={() => recentSearchStore.set([])}>Effacer</button>
+              </div>
+              {recent.map((r) => (
+                <button key={r} className="recent" onClick={() => setQ(r)}>
+                  <Icon name="history" size={18} /> {r}
+                </button>
+              ))}
+            </section>
+          )}
+          {libraries.length > 0 && (
+            <section className="section">
+              <div className="section-head"><h2 className="section-title">Parcourir</h2></div>
+              <div className="lib-tiles">
+                {libraries.slice(0, 12).map((l) => <LibTile key={`${l.provider}:${l.id}`} lib={l} />)}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+
+      {q.trim().length >= 2 && !results && <><SkeletonRow /><SkeletonRow shape="landscape" count={4} /></>}
+      {results && results.length === 0 && pending === 0 && (
+        <Empty icon="search" title="Aucun résultat" text={`Rien trouvé pour « ${q.trim()} » dans tes sources. Vérifie l'orthographe ou essaie un autre mot.`} />
+      )}
+      {shown.map((g) => (
+        <Row key={g.key} title={g.label} sub={`${g.items.length}`} items={g.items} shape={g.shape} />
+      ))}
+      {results && results.length > 0 && <p className="page-sub" style={{ marginTop: 24, textAlign: 'center' }}>Astuce : appuie longuement sur un résultat pour plus d'actions.</p>}
+      <div style={{ height: 20 }} />
+    </div>
+  );
+}

@@ -1,0 +1,397 @@
+import type { Library, ListOpts, ListResult, MediaItem, StreamInfo, SubtitleTrack } from '@umh/types';
+import { Capacitor } from '@capacitor/core';
+import type { DirectSource } from '../vault';
+import { httpText } from '../http';
+import { normalizeBaseUrl } from '../caps';
+import { LanFiles, Dlna } from '../../plugins';
+import { AUDIO_EXTS, SUB_EXTS, VIDEO_EXTS, extOf, fileToItem, isMediaFile, mimeFor, sortFileItems, type FileEntry } from '../util';
+import type { DirectProvider } from '../types';
+
+/** Base commune aux sources « système de fichiers » : navigation par dossiers, recherche récursive, sous-titres voisins. */
+abstract class FsProvider implements DirectProvider {
+  protected dirCache = new Map<string, { at: number; entries: FileEntry[] }>();
+
+  constructor(public source: DirectSource) {}
+
+  abstract health(): Promise<{ ok: boolean; error?: string; detail?: string }>;
+  protected abstract listDir(path: string): Promise<FileEntry[]>;
+  protected abstract openUrl(path: string): Promise<{ url: string; id?: string }>;
+  protected abstract rootLabel(): string;
+
+  protected root(): string {
+    const p = this.source.path?.trim() || '/';
+    return p.startsWith('/') ? p : `/${p}`;
+  }
+
+  protected async list(path: string): Promise<FileEntry[]> {
+    const c = this.dirCache.get(path);
+    if (c && Date.now() - c.at < 30_000) return c.entries;
+    const entries = (await this.listDir(path)).filter((e) => !e.name.startsWith('.') && e.name !== '@eaDir' && e.name !== '#recycle' && e.name !== '$RECYCLE.BIN');
+    this.dirCache.set(path, { at: Date.now(), entries });
+    return entries;
+  }
+
+  async listLibraries(): Promise<Library[]> {
+    return [{ id: this.root(), provider: this.source.id, name: this.source.name || this.rootLabel(), type: 'folder' }];
+  }
+
+  async listItems(libraryId: string, opts: ListOpts = {}): Promise<ListResult> {
+    const entries = await this.list(libraryId || this.root());
+    const items = sortFileItems(entries.filter((e) => e.isDir || isMediaFile(e.name)).map((e) => fileToItem(this.source.id, e)));
+    const offset = opts.offset ?? 0;
+    const limit = opts.limit ?? 500;
+    return { items: items.slice(offset, offset + limit), total: items.length };
+  }
+
+  protected parentOf(path: string): string {
+    const p = path.replace(/\/+$/, '');
+    const i = p.lastIndexOf('/');
+    return i <= 0 ? '/' : p.slice(0, i + 1);
+  }
+
+  async getItem(localId: string): Promise<MediaItem | null> {
+    const path = decodeURIComponent(localId);
+    if (path === this.root() || path === '/') return { id: `${this.source.id}:${localId}`, provider: this.source.id, type: 'folder', title: this.source.name, isFolder: true, extra: { path, isDir: true } };
+    const parent = this.parentOf(path);
+    try {
+      const entries = await this.list(parent);
+      const norm = (s: string) => s.replace(/\/+$/, '');
+      const e = entries.find((x) => norm(x.path) === norm(path));
+      if (e) return fileToItem(this.source.id, e);
+    } catch {
+      /* parent illisible */
+    }
+    const name = path.replace(/\/+$/, '').split('/').pop() ?? path;
+    const isDir = path.endsWith('/') || !extOf(name);
+    return fileToItem(this.source.id, { name, path, isDir, size: 0 });
+  }
+
+  async getChildren(localId: string): Promise<MediaItem[]> {
+    return (await this.listItems(decodeURIComponent(localId), { limit: 5000 })).items;
+  }
+
+  async search(q: string, limit = 40): Promise<MediaItem[]> {
+    const ql = q.toLowerCase();
+    const out: MediaItem[] = [];
+    let visited = 0;
+    const walk = async (path: string, depth: number): Promise<void> => {
+      if (depth > 5 || out.length >= limit || visited > 150) return;
+      visited++;
+      let entries: FileEntry[] = [];
+      try {
+        entries = await this.list(path);
+      } catch {
+        return;
+      }
+      for (const e of entries) {
+        if (out.length >= limit) return;
+        if (e.name.toLowerCase().includes(ql) && (e.isDir || isMediaFile(e.name))) out.push(fileToItem(this.source.id, e));
+      }
+      for (const e of entries) if (e.isDir) await walk(e.path, depth + 1);
+    };
+    await walk(this.root(), 0);
+    return out;
+  }
+
+  /** Sous-titres posés à côté de la vidéo (film.srt, film.fr.srt…) */
+  protected async siblingSubs(path: string): Promise<SubtitleTrack[]> {
+    const name = path.split('/').pop() ?? '';
+    const stem = name.replace(/\.[^.]+$/, '').toLowerCase();
+    let entries: FileEntry[] = [];
+    try {
+      entries = await this.list(this.parentOf(path));
+    } catch {
+      return [];
+    }
+    const subs = entries.filter((e) => !e.isDir && SUB_EXTS.has(extOf(e.name)) && e.name.toLowerCase().startsWith(stem));
+    const out: SubtitleTrack[] = [];
+    for (const s of subs) {
+      try {
+        const { url } = await this.openUrl(s.path);
+        const lang = s.name.slice(stem.length).replace(/\.[^.]+$/, '').replace(/^[._-]/, '');
+        const fmt = extOf(s.name);
+        out.push({ id: s.path, label: lang ? lang.toUpperCase() : 'Externe', language: lang || undefined, url, format: fmt === 'vtt' ? 'vtt' : fmt === 'srt' ? 'srt' : 'ass' });
+      } catch {
+        continue;
+      }
+    }
+    return out;
+  }
+
+  async getStreamInfo(localId: string): Promise<StreamInfo> {
+    const path = decodeURIComponent(localId);
+    const { url, id } = await this.openUrl(path);
+    const subtitles = VIDEO_EXTS.has(extOf(path)) ? await this.siblingSubs(path) : [];
+    return { kind: 'direct', url, mimeType: mimeFor(path), subtitles, audioTracks: [], qualities: [], extra: { streamId: id, isAudio: AUDIO_EXTS.has(extOf(path)) } };
+  }
+
+  /** Lecture d'un fichier voisin (pochette, etc.) — non utilisé partout */
+  async childrenOfFolder(path: string): Promise<FileEntry[]> {
+    return this.list(path);
+  }
+}
+
+/* --------------------------------------------------------------- WebDAV ---- */
+
+export function parsePropfind(xml: string, basePath: string): FileEntry[] {
+  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  const out: FileEntry[] = [];
+  const all = doc.getElementsByTagNameNS('*', 'response');
+  const norm = (s: string) => s.replace(/\/+$/, '');
+  let baseHrefPath = basePath;
+  for (let i = 0; i < all.length; i++) {
+    const r = all[i];
+    const hrefEl = r.getElementsByTagNameNS('*', 'href')[0];
+    if (!hrefEl) continue;
+    let href = hrefEl.textContent ?? '';
+    try {
+      href = new URL(href, 'http://x').pathname;
+    } catch {
+      /* chemin relatif */
+    }
+    try {
+      href = decodeURIComponent(href);
+    } catch {
+      /* déjà décodé */
+    }
+    if (i === 0 && norm(href).endsWith(norm(basePath))) baseHrefPath = href;
+    if (norm(href) === norm(baseHrefPath) || norm(href) === norm(basePath)) continue;
+    const name = norm(href).split('/').pop() ?? href;
+    const isDir = r.getElementsByTagNameNS('*', 'collection').length > 0;
+    const lenEl = r.getElementsByTagNameNS('*', 'getcontentlength')[0];
+    const modEl = r.getElementsByTagNameNS('*', 'getlastmodified')[0];
+    // Reconstruit le chemin relatif à la racine WebDAV configurée
+    const prefix = norm(baseHrefPath).slice(0, Math.max(0, norm(baseHrefPath).length - norm(basePath).length));
+    const rel = prefix && href.startsWith(prefix) ? href.slice(prefix.length) : href;
+    const mod = modEl?.textContent ? new Date(modEl.textContent) : undefined;
+    out.push({ name, path: rel.startsWith('/') ? rel : `/${rel}`, isDir, size: lenEl ? parseInt(lenEl.textContent ?? '0', 10) : 0, modified: mod && !isNaN(+mod) ? mod.toISOString() : undefined });
+  }
+  return out;
+}
+
+export class WebDavDirect extends FsProvider {
+  private get base(): string {
+    return normalizeBaseUrl(this.source.baseUrl);
+  }
+
+  private auth(): string | undefined {
+    return this.source.username ? `${this.source.username}:${this.source.password ?? ''}` : undefined;
+  }
+
+  protected rootLabel(): string {
+    return `WebDAV · ${this.base.replace(/^https?:\/\//, '')}`;
+  }
+
+  protected root(): string {
+    return '/';
+  }
+
+  private encodePath(p: string): string {
+    return p.split('/').map(encodeURIComponent).join('/');
+  }
+
+  async health() {
+    try {
+      const r = await httpText(this.base + '/', { method: 'PROPFIND', headers: { Depth: '0' }, auth: this.auth(), timeoutMs: 10000 });
+      if (r.status === 401) return { ok: false, error: 'Identifiants refusés (401)' };
+      if (r.status >= 400) return { ok: false, error: `HTTP ${r.status}` };
+      return { ok: true, detail: this.base };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }
+
+  protected async listDir(path: string): Promise<FileEntry[]> {
+    const p = path.endsWith('/') ? path : `${path}/`;
+    const r = await httpText(this.base + this.encodePath(p), {
+      method: 'PROPFIND',
+      headers: { Depth: '1', 'Content-Type': 'application/xml' },
+      auth: this.auth(),
+      rawBody: '<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:prop><D:resourcetype/><D:getcontentlength/><D:getlastmodified/></D:prop></D:propfind>',
+    });
+    if (!r.ok && r.status !== 207) throw new Error(`PROPFIND HTTP ${r.status}`);
+    return parsePropfind(r.text, p);
+  }
+
+  protected async openUrl(path: string): Promise<{ url: string; id?: string }> {
+    const url = this.base + this.encodePath(path);
+    if (Capacitor.isNativePlatform() && this.source.username) {
+      const r = await LanFiles.openStream({ type: 'http', url, user: this.source.username, pass: this.source.password });
+      return { url: r.url, id: r.id };
+    }
+    return { url };
+  }
+}
+
+/* ---------------------------------------------------- SMB / FTP / SFTP ---- */
+
+export class LanDirect extends FsProvider {
+  private conn(path: string) {
+    return {
+      type: this.source.type as 'smb' | 'ftp' | 'sftp',
+      host: this.source.host,
+      port: this.source.port ?? (this.source.type === 'smb' ? 445 : this.source.type === 'ftp' ? 21 : 22),
+      domain: this.source.domain,
+      share: this.source.share,
+      user: this.source.username,
+      pass: this.source.password,
+      path,
+    };
+  }
+
+  protected rootLabel(): string {
+    return `${this.source.type.toUpperCase()} · ${this.source.host}${this.source.share ? `/${this.source.share}` : ''}`;
+  }
+
+  async health() {
+    if (!Capacitor.isNativePlatform()) return { ok: false, error: 'SMB/FTP/SFTP : disponible uniquement dans l\'application Android' };
+    try {
+      const r = await LanFiles.ping(this.conn(this.root()));
+      return r.ok ? { ok: true, detail: this.rootLabel() } : { ok: false, error: r.error ?? 'Connexion refusée' };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }
+
+  protected async listDir(path: string): Promise<FileEntry[]> {
+    if (!Capacitor.isNativePlatform()) throw new Error('Disponible uniquement dans l\'application Android');
+    const r = await LanFiles.browse(this.conn(path));
+    return r.items;
+  }
+
+  protected async openUrl(path: string): Promise<{ url: string; id?: string }> {
+    if (!Capacitor.isNativePlatform()) throw new Error('Streaming réseau natif : application Android requise');
+    const r = await LanFiles.openStream(this.conn(path));
+    return { url: r.url, id: r.id };
+  }
+}
+
+/* ------------------------------------------------------------ UPnP/DLNA ---- */
+
+export class DlnaDirect implements DirectProvider {
+  private known = new Map<string, MediaItem>();
+
+  constructor(public source: DirectSource) {}
+
+  async health() {
+    if (!Capacitor.isNativePlatform()) return { ok: false, error: 'DLNA : application Android requise' };
+    try {
+      const r = await Dlna.discover();
+      if (!r.devices.length) return { ok: false, error: 'Aucun serveur DLNA trouvé sur le réseau Wi-Fi' };
+      return { ok: true, detail: `${r.devices.length} serveur(s) : ${r.devices.map((d) => d.name).join(', ')}` };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }
+
+  async listLibraries(): Promise<Library[]> {
+    if (!Capacitor.isNativePlatform()) return [];
+    const r = await Dlna.discover();
+    return r.devices.map((d) => ({ id: d.id, provider: this.source.id, name: d.name, type: 'folder' as const }));
+  }
+
+  private toItem(deviceId: string, e: { id: string; title: string; isDir: boolean; url?: string; mime?: string; size?: number }): MediaItem {
+    const isAudio = e.mime?.startsWith('audio') ?? false;
+    const it = fileToItem(this.source.id, { name: e.isDir ? e.title : `${e.title}.${isAudio ? 'mp3' : 'mp4'}`, path: e.id, isDir: e.isDir, size: e.size ?? 0 });
+    it.id = `${this.source.id}:${encodeURIComponent(deviceId)}|${encodeURIComponent(e.id)}`;
+    it.title = e.isDir ? e.title : it.title || e.title;
+    it.extra = { ...it.extra, deviceId, objectId: e.id, url: e.url, mime: e.mime, playable: !e.isDir && !!e.url };
+    this.known.set(it.id, it);
+    return it;
+  }
+
+  private split(localId: string): { deviceId: string; objectId: string } {
+    const [d, o] = localId.split('|');
+    return { deviceId: decodeURIComponent(d), objectId: o !== undefined ? decodeURIComponent(o) : '0' };
+  }
+
+  async listItems(libraryId: string, opts: ListOpts = {}): Promise<ListResult> {
+    const r = await Dlna.browse({ deviceId: libraryId, objectId: '0' });
+    const items = r.items.map((e) => this.toItem(libraryId, e));
+    const offset = opts.offset ?? 0;
+    const limit = opts.limit ?? 500;
+    return { items: items.slice(offset, offset + limit), total: items.length };
+  }
+
+  async getItem(localId: string): Promise<MediaItem | null> {
+    const id = `${this.source.id}:${localId}`;
+    const k = this.known.get(id);
+    if (k) return k;
+    const { objectId } = this.split(localId);
+    return { id, provider: this.source.id, type: 'folder', title: objectId === '0' ? this.source.name : objectId, isFolder: true };
+  }
+
+  async getChildren(localId: string): Promise<MediaItem[]> {
+    const { deviceId, objectId } = this.split(localId);
+    const r = await Dlna.browse({ deviceId, objectId });
+    return r.items.map((e) => this.toItem(deviceId, e));
+  }
+
+  async search(): Promise<MediaItem[]> {
+    return [];
+  }
+
+  async getStreamInfo(localId: string): Promise<StreamInfo> {
+    const item = await this.getItem(localId);
+    const url = item?.extra?.url as string | undefined;
+    if (!url) throw new Error('Élément sans URL de lecture : rouvre le dossier puis relance');
+    return { kind: 'direct', url, mimeType: item?.extra?.mime as string | undefined, subtitles: [], audioTracks: [], qualities: [] };
+  }
+}
+
+/* ----------------------------------------------- Fichiers de l'appareil ---- */
+
+/** Fichiers choisis sur l'appareil (sélecteur système) : conservés le temps de la session. */
+const deviceFiles = new Map<string, File>();
+const deviceUrls = new Map<string, string>();
+
+export function addDeviceFiles(files: FileList | File[]): MediaItem[] {
+  const out: MediaItem[] = [];
+  for (const f of Array.from(files)) {
+    const key = `${f.name}|${f.size}|${f.lastModified}`;
+    deviceFiles.set(key, f);
+    const it = fileToItem('device', { name: f.name, path: key, isDir: false, size: f.size, modified: new Date(f.lastModified).toISOString() });
+    out.push(it);
+  }
+  return out;
+}
+
+export function listDeviceFiles(): MediaItem[] {
+  return sortFileItems([...deviceFiles.entries()].map(([key, f]) => fileToItem('device', { name: f.name, path: key, isDir: false, size: f.size, modified: new Date(f.lastModified).toISOString() })));
+}
+
+export class DeviceDirect implements DirectProvider {
+  constructor(public source: DirectSource) {}
+  async health() {
+    return { ok: true, detail: 'Fichiers ouverts depuis le téléphone' };
+  }
+  async listLibraries(): Promise<Library[]> {
+    return [];
+  }
+  async listItems(): Promise<ListResult> {
+    const items = listDeviceFiles();
+    return { items, total: items.length };
+  }
+  async getItem(localId: string): Promise<MediaItem | null> {
+    const key = decodeURIComponent(localId);
+    const f = deviceFiles.get(key);
+    return f ? fileToItem('device', { name: f.name, path: key, isDir: false, size: f.size }) : null;
+  }
+  async getChildren(): Promise<MediaItem[]> {
+    return [];
+  }
+  async search(q: string): Promise<MediaItem[]> {
+    return listDeviceFiles().filter((i) => i.title.toLowerCase().includes(q.toLowerCase()));
+  }
+  async getStreamInfo(localId: string): Promise<StreamInfo> {
+    const key = decodeURIComponent(localId);
+    const f = deviceFiles.get(key);
+    if (!f) throw new Error('Fichier plus disponible : rouvre-le depuis « Fichiers du téléphone »');
+    let url = deviceUrls.get(key);
+    if (!url) {
+      url = URL.createObjectURL(f);
+      deviceUrls.set(key, url);
+    }
+    return { kind: 'direct', url, mimeType: f.type || mimeFor(f.name), subtitles: [], audioTracks: [], qualities: [], extra: { isAudio: AUDIO_EXTS.has(extOf(f.name)) } };
+  }
+}

@@ -1,0 +1,373 @@
+import type { MediaItem } from '@umh/types';
+
+export const VIDEO_EXTS = new Set(['mkv', 'mp4', 'avi', 'mov', 'wmv', 'flv', 'webm', 'm4v', 'mpg', 'mpeg', 'ts', 'm2ts', 'mts', 'ogv', '3gp', 'vob', 'divx', 'iso']);
+export const AUDIO_EXTS = new Set(['mp3', 'flac', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'wma', 'alac', 'aiff', 'ape', 'mka']);
+export const SUB_EXTS = new Set(['srt', 'vtt', 'ass', 'ssa']);
+export const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp']);
+
+export function extOf(p: string): string {
+  const clean = p.split(/[?#]/)[0];
+  const slash = clean.lastIndexOf('/');
+  const i = clean.lastIndexOf('.');
+  return i < 0 || i < slash ? '' : clean.slice(i + 1).toLowerCase();
+}
+
+export function mimeFor(name: string): string | undefined {
+  const e = extOf(name);
+  const map: Record<string, string> = {
+    mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', mov: 'video/quicktime',
+    ts: 'video/mp2t', m3u8: 'application/vnd.apple.mpegurl', mp3: 'audio/mpeg', flac: 'audio/flac', m4a: 'audio/mp4',
+    aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav',
+  };
+  return map[e];
+}
+
+export interface ParsedName {
+  title: string;
+  year?: number;
+  season?: number;
+  episode?: number;
+  series?: string;
+  episodeTitle?: string;
+}
+
+const JUNK = /\b(2160p|1080p|1080i|720p|576p|480p|4k|uhd|hdr10\+?|hdr|dv|dolby ?vision|bluray|blu-ray|bdrip|brrip|dvdrip|webrip|web-?dl|web|hdtv|hdrip|x264|x265|h\.?264|h\.?265|hevc|avc|xvid|divx|aac|ac3|eac3|dts(-hd)?|truehd|atmos|ddp?\d?\.?\d?|remux|proper|repack|multi|vff|vfq|vfi|vf2?|vostfr|vost|truefrench|french|subfrench|english|10bit|8bit|imax|extended|unrated|directors ?cut|internal)\b/gi;
+
+function tidy(s: string): string {
+  return s
+    .replace(/[._]+/g, ' ')
+    .replace(/\[[^\]]*\]|\{[^}]*\}/g, ' ')
+    .replace(JUNK, ' ')
+    .replace(/\s+-\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Déduit titre / année / saison / épisode d'un nom de fichier. */
+export function parseName(fileName: string): ParsedName {
+  const base = fileName.replace(/\.[a-z0-9]{2,4}$/i, '');
+  const se = base.match(/^(.*?)[ ._\-[(]*(?:[Ss](\d{1,2})[ ._-]?[Ee](\d{1,3})|(\d{1,2})x(\d{2,3}))(.*)$/);
+  if (se) {
+    const series = tidy(se[1].replace(/\(?(19|20)\d{2}\)?\s*$/, '')) || tidy(se[1]);
+    const season = parseInt(se[2] ?? se[4], 10);
+    const episode = parseInt(se[3] ?? se[5], 10);
+    const rest = tidy(se[6].replace(/^[ ._-]*[Ee]\d{1,3}/, '').replace(/\b(19|20)\d{2}\b.*$/, ''));
+    return {
+      title: `${series} S${String(season).padStart(2, '0')}E${String(episode).padStart(2, '0')}`,
+      series,
+      season,
+      episode,
+      episodeTitle: rest && rest.length < 80 ? rest.replace(/^[-–\s]+/, '') : undefined,
+    };
+  }
+  const ym = base.match(/[ ._([](19\d{2}|20\d{2})(?:[ ._)\]]|$)/);
+  const year = ym ? parseInt(ym[1], 10) : undefined;
+  let titlePart = base;
+  if (ym && ym.index !== undefined && ym.index > 0) titlePart = base.slice(0, ym.index);
+  const title = tidy(titlePart.replace(/\([^)]*\)/g, ' ')) || tidy(base) || base;
+  return { title, year };
+}
+
+export function formatBytes(n?: number): string {
+  if (!n || n <= 0) return '';
+  const u = ['o', 'Ko', 'Mo', 'Go', 'To'];
+  let i = 0;
+  let v = n;
+  while (v >= 1024 && i < u.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${v.toFixed(v >= 10 || i === 0 ? 0 : 1)} ${u[i]}`;
+}
+
+export interface FileEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+  size: number;
+  modified?: string;
+}
+
+/** Transforme une entrée de système de fichiers en MediaItem. */
+export function fileToItem(sourceId: string, e: FileEntry): MediaItem {
+  const ext = extOf(e.name);
+  const isVideo = !e.isDir && VIDEO_EXTS.has(ext);
+  const isAudio = !e.isDir && AUDIO_EXTS.has(ext);
+  const parsed = isVideo ? parseName(e.name) : null;
+  const type: MediaItem['type'] = e.isDir ? 'folder' : isAudio ? 'track' : parsed?.season !== undefined ? 'episode' : isVideo ? 'movie' : 'video';
+  return {
+    id: `${sourceId}:${encodeURIComponent(e.path)}`,
+    provider: sourceId,
+    type,
+    title: e.isDir ? e.name : parsed ? (parsed.episodeTitle ? parsed.episodeTitle : parsed.title) : e.name.replace(/\.[^.]+$/, ''),
+    year: parsed?.year,
+    seriesTitle: parsed?.series,
+    seasonNumber: parsed?.season,
+    episodeNumber: parsed?.episode,
+    isFolder: e.isDir,
+    size: e.size || undefined,
+    dateAdded: e.modified,
+    extra: { path: e.path, isDir: e.isDir, fileName: e.name, playable: isVideo || isAudio },
+  };
+}
+
+export function sortFileItems(items: MediaItem[]): MediaItem[] {
+  return [...items].sort(
+    (a, b) =>
+      Number(!!b.isFolder) - Number(!!a.isFolder) ||
+      (a.seasonNumber ?? 0) - (b.seasonNumber ?? 0) ||
+      (a.episodeNumber ?? 0) - (b.episodeNumber ?? 0) ||
+      String(a.extra?.fileName ?? a.title).localeCompare(String(b.extra?.fileName ?? b.title), 'fr', { numeric: true }),
+  );
+}
+
+export function isMediaFile(name: string): boolean {
+  const e = extOf(name);
+  return VIDEO_EXTS.has(e) || AUDIO_EXTS.has(e);
+}
+
+/* ------------------------------------------------------------------ M3U ---- */
+
+export interface M3uEntry {
+  name: string;
+  url: string;
+  logo?: string;
+  group?: string;
+  tvgId?: string;
+  tvgName?: string;
+  chno?: string;
+  duration?: number;
+  userAgent?: string;
+}
+
+export function parseM3u(text: string): { entries: M3uEntry[]; epgUrl?: string } {
+  const lines = text.replace(/\r/g, '').split('\n');
+  const entries: M3uEntry[] = [];
+  let epgUrl: string | undefined;
+  let cur: Partial<M3uEntry> | null = null;
+  const attr = (line: string, key: string): string | undefined => {
+    const m = line.match(new RegExp(`${key}="([^"]*)"`, 'i'));
+    return m ? m[1].trim() || undefined : undefined;
+  };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith('#EXTM3U')) {
+      epgUrl = attr(line, 'x-tvg-url') ?? attr(line, 'url-tvg');
+      if (epgUrl) epgUrl = epgUrl.split(',')[0].trim();
+      continue;
+    }
+    if (line.startsWith('#EXTINF')) {
+      const comma = line.indexOf(',', line.lastIndexOf('"') > 0 ? line.lastIndexOf('"') : 0);
+      const dm = line.match(/^#EXTINF:\s*(-?\d+(?:\.\d+)?)/);
+      cur = {
+        name: comma >= 0 ? line.slice(comma + 1).trim() : '',
+        logo: attr(line, 'tvg-logo'),
+        group: attr(line, 'group-title'),
+        tvgId: attr(line, 'tvg-id'),
+        tvgName: attr(line, 'tvg-name'),
+        chno: attr(line, 'tvg-chno') ?? attr(line, 'channel-number'),
+        duration: dm ? parseFloat(dm[1]) : undefined,
+      };
+      continue;
+    }
+    if (line.startsWith('#EXTGRP:')) {
+      if (cur) cur.group = cur.group ?? line.slice(8).trim();
+      continue;
+    }
+    if (line.startsWith('#EXTVLCOPT:')) {
+      const ua = line.match(/http-user-agent=(.+)$/i);
+      if (cur && ua) cur.userAgent = ua[1].trim();
+      continue;
+    }
+    if (line.startsWith('#')) continue;
+    const entry: M3uEntry = {
+      name: cur?.name || cur?.tvgName || line.split('/').pop() || line,
+      url: line,
+      logo: cur?.logo,
+      group: cur?.group,
+      tvgId: cur?.tvgId,
+      tvgName: cur?.tvgName,
+      chno: cur?.chno,
+      duration: cur?.duration,
+      userAgent: cur?.userAgent,
+    };
+    entries.push(entry);
+    cur = null;
+  }
+  return { entries, epgUrl };
+}
+
+/* ---------------------------------------------------------------- XMLTV ---- */
+
+export interface EpgProgram {
+  channel: string;
+  start: number;
+  stop: number;
+  title: string;
+  desc?: string;
+  category?: string;
+}
+
+/** "20240101203000 +0100" → timestamp ms */
+export function parseXmltvDate(s: string): number {
+  const m = s.trim().match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*([+-]\d{4})?/);
+  if (!m) return NaN;
+  const [, y, mo, d, h, mi, sec, tz] = m;
+  let t = Date.UTC(+y, +mo - 1, +d, +h, +mi, +(sec ?? 0));
+  if (tz) {
+    const sign = tz[0] === '-' ? -1 : 1;
+    const off = sign * (parseInt(tz.slice(1, 3), 10) * 60 + parseInt(tz.slice(3, 5), 10));
+    t -= off * 60000;
+  }
+  return t;
+}
+
+/** Parse XMLTV par regex (léger, tolérant aux très gros fichiers). Ne garde que la fenêtre [from, to]. */
+export function parseXmltv(xml: string, from = Date.now() - 3 * 3600_000, to = Date.now() + 24 * 3600_000): Map<string, EpgProgram[]> {
+  const out = new Map<string, EpgProgram[]>();
+  const re = /<programme\b([^>]*)>([\s\S]*?)<\/programme>/g;
+  const decode = (s: string) =>
+    s
+      .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(parseInt(n, 10)))
+      .replace(/&amp;/g, '&')
+      .trim();
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(xml))) {
+    const attrs = m[1];
+    const start = parseXmltvDate(attrs.match(/start="([^"]+)"/)?.[1] ?? '');
+    const stop = parseXmltvDate(attrs.match(/stop="([^"]+)"/)?.[1] ?? '');
+    if (!isFinite(start) || !isFinite(stop) || stop < from || start > to) continue;
+    const channel = decode(attrs.match(/channel="([^"]+)"/)?.[1] ?? '');
+    const body = m[2];
+    const title = decode(body.match(/<title[^>]*>([\s\S]*?)<\/title>/)?.[1] ?? '');
+    const desc = body.match(/<desc[^>]*>([\s\S]*?)<\/desc>/)?.[1];
+    const category = body.match(/<category[^>]*>([\s\S]*?)<\/category>/)?.[1];
+    const p: EpgProgram = { channel, start, stop, title, desc: desc ? decode(desc) : undefined, category: category ? decode(category) : undefined };
+    const arr = out.get(channel);
+    if (arr) arr.push(p);
+    else out.set(channel, [p]);
+  }
+  for (const arr of out.values()) arr.sort((a, b) => a.start - b.start);
+  return out;
+}
+
+/* ------------------------------------------------------------------ RSS ---- */
+
+export interface RssEpisode {
+  guid: string;
+  title: string;
+  url: string;
+  mime?: string;
+  pubDate?: string;
+  duration?: number;
+  description?: string;
+  image?: string;
+}
+
+export interface RssFeed {
+  title: string;
+  description?: string;
+  image?: string;
+  author?: string;
+  episodes: RssEpisode[];
+}
+
+export function parseItunesDuration(s?: string | null): number | undefined {
+  if (!s) return undefined;
+  const t = s.trim();
+  if (/^\d+$/.test(t)) return parseInt(t, 10);
+  const parts = t.split(':').map((x) => parseInt(x, 10));
+  if (parts.some((x) => isNaN(x))) return undefined;
+  return parts.reduce((acc, x) => acc * 60 + x, 0);
+}
+
+export function stripHtml(s?: string | null): string | undefined {
+  if (!s) return undefined;
+  return s
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export function parseRss(xml: string): RssFeed {
+  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  const channel = doc.getElementsByTagName('channel')[0];
+  if (!channel) throw new Error('Flux RSS invalide');
+  const childText = (el: Element, tag: string): string | undefined => {
+    for (const c of Array.from(el.children)) if (c.tagName === tag || c.localName === tag) return c.textContent ?? undefined;
+    return undefined;
+  };
+  const itunesImage = (el: Element): string | undefined => {
+    for (const c of Array.from(el.children)) if (c.tagName === 'itunes:image') return c.getAttribute('href') ?? undefined;
+    return undefined;
+  };
+  const chImage = itunesImage(channel) ?? channel.getElementsByTagName('image')[0]?.getElementsByTagName('url')[0]?.textContent ?? undefined;
+  const episodes: RssEpisode[] = [];
+  for (const it of Array.from(channel.getElementsByTagName('item'))) {
+    const enc = it.getElementsByTagName('enclosure')[0];
+    const url = enc?.getAttribute('url');
+    if (!url) continue;
+    episodes.push({
+      guid: childText(it, 'guid') ?? url,
+      title: childText(it, 'title') ?? 'Épisode',
+      url,
+      mime: enc.getAttribute('type') ?? undefined,
+      pubDate: childText(it, 'pubDate'),
+      duration: parseItunesDuration(childText(it, 'itunes:duration')),
+      description: stripHtml(childText(it, 'description') ?? childText(it, 'itunes:summary')),
+      image: itunesImage(it) ?? chImage,
+    });
+  }
+  return {
+    title: childText(channel, 'title') ?? 'Podcast',
+    description: stripHtml(childText(channel, 'description')),
+    image: chImage,
+    author: childText(channel, 'itunes:author'),
+    episodes,
+  };
+}
+
+/** Petit hash stable (djb2) pour fabriquer des identifiants courts. */
+export function hashStr(s: string): string {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+/** Pagination/tri génériques pour les sources sans tri côté serveur. */
+export function pageLocal(all: MediaItem[], opts: { offset?: number; limit?: number; sort?: string; order?: 'asc' | 'desc'; genre?: string; filter?: string }) {
+  let items = all;
+  if (opts.genre) items = items.filter((i) => i.genres?.includes(opts.genre!));
+  if (opts.filter === 'unwatched') items = items.filter((i) => !i.watched);
+  if (opts.filter === 'watched') items = items.filter((i) => i.watched);
+  if (opts.filter === 'favorites') items = items.filter((i) => i.favorite);
+  const sort = opts.sort ?? 'title';
+  const dir = opts.order === 'desc' ? -1 : 1;
+  const cmp: Record<string, (a: MediaItem, b: MediaItem) => number> = {
+    title: (a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true }),
+    dateAdded: (a, b) => (a.dateAdded ?? '').localeCompare(b.dateAdded ?? ''),
+    rating: (a, b) => (a.rating ?? 0) - (b.rating ?? 0),
+    duration: (a, b) => (a.duration ?? 0) - (b.duration ?? 0),
+    year: (a, b) => (a.year ?? 0) - (b.year ?? 0),
+  };
+  if (sort === 'random') items = [...items].sort(() => Math.random() - 0.5);
+  else if (cmp[sort]) items = [...items].sort((a, b) => cmp[sort](a, b) * dir || a.title.localeCompare(b.title, 'fr'));
+  const offset = opts.offset ?? 0;
+  const limit = opts.limit ?? 100;
+  return { items: items.slice(offset, offset + limit), total: items.length };
+}

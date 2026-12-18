@@ -1,0 +1,99 @@
+import { useMemo } from 'react';
+import { decorate } from '../direct/engine';
+import { clearHistory, favoritesStore, historyStore, useStore } from '../lib/store';
+import { navigate } from '../lib/router';
+import { fmtDuration, relDate } from '../lib/format';
+import { TopBar } from '../ui/Layout';
+import { Card, shapeFor } from '../ui/Card';
+import { ListRow } from '../ui/ListRow';
+import { Empty } from '../ui/Empty';
+import { Icon } from '../ui/icons';
+import { toast } from '../ui/toast';
+
+function Stats() {
+  const history = useStore(historyStore);
+  const s = useMemo(() => {
+    const entries = Object.values(history);
+    const secs = entries.reduce((a, e) => a + (e.watchedSeconds || 0), 0);
+    const movies = entries.filter((e) => e.item.type === 'movie' && e.watched).length;
+    const eps = entries.filter((e) => e.item.type === 'episode' && e.watched).length;
+    const tracks = entries.filter((e) => e.item.type === 'track').reduce((a, e) => a + e.plays, 0);
+    const shows = new Set(entries.filter((e) => e.item.type === 'episode').map((e) => e.item.seriesTitle)).size;
+    const days = new Set(entries.map((e) => e.updatedAt.slice(0, 10)));
+    let streak = 0;
+    const d = new Date();
+    while (days.has(d.toISOString().slice(0, 10))) {
+      streak++;
+      d.setDate(d.getDate() - 1);
+    }
+    const genres = new Map<string, number>();
+    for (const e of entries) for (const g of e.item.genres ?? []) genres.set(g, (genres.get(g) ?? 0) + (e.watchedSeconds || 1));
+    const topGenre = [...genres.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    return { secs, movies, eps, tracks, shows, streak, topGenre };
+  }, [history]);
+  return (
+    <div className="stats" style={{ marginTop: 18 }}>
+      <div className="stat"><div className="v">{s.secs >= 3600 ? `${Math.round(s.secs / 3600)} h` : fmtDuration(s.secs) || '0 min'}</div><div className="k">Temps de visionnage</div></div>
+      <div className="stat"><div className="v">{s.movies}</div><div className="k">Films terminés</div></div>
+      <div className="stat"><div className="v">{s.eps}</div><div className="k">Épisodes vus · {s.shows} séries</div></div>
+      <div className="stat"><div className="v">{s.tracks}</div><div className="k">Écoutes musicales</div></div>
+      <div className="stat"><div className="v">{s.streak} j</div><div className="k">Série en cours</div></div>
+      {s.topGenre && <div className="stat"><div className="v" style={{ fontSize: '1.15rem', paddingTop: 6 }}>{s.topGenre}</div><div className="k">Genre favori</div></div>}
+    </div>
+  );
+}
+
+export default function MyListPage({ tab }: { tab: string }) {
+  const favs = useStore(favoritesStore);
+  const history = useStore(historyStore);
+  const list = useMemo(() => Object.values(favs).sort((a, b) => b.addedAt.localeCompare(a.addedAt)).map((f) => decorate(f.item)), [favs]);
+  const hist = useMemo(() => Object.values(history).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [history]);
+  const set = (t: string) => navigate(`/mylist?tab=${t}`, true);
+
+  return (
+    <div>
+      <TopBar title="Ma liste" />
+      <h1 className="page-title">Ma liste</h1>
+      <div className="page-pad" style={{ marginTop: 12 }}>
+        <div className="segmented">
+          <button className={tab === 'list' ? 'active' : ''} onClick={() => set('list')}>À regarder · {list.length}</button>
+          <button className={tab === 'history' ? 'active' : ''} onClick={() => set('history')}>Historique</button>
+          <button className={tab === 'stats' ? 'active' : ''} onClick={() => set('stats')}>Stats</button>
+        </div>
+      </div>
+
+      {tab === 'list' && (
+        list.length ? (
+          <div className="grid" style={{ marginTop: 18 }}>
+            {list.map((it) => <Card key={it.id} it={it} shape={shapeFor(it) === 'landscape' ? 'poster' : shapeFor(it)} />)}
+          </div>
+        ) : (
+          <Empty icon="bookmark" title="Ta liste est vide" text="Ajoute des films, séries, albums ou chaînes avec l'icône signet ou un appui long sur une affiche. Ils sont synchronisés avec les favoris Jellyfin et Navidrome." />
+        )
+      )}
+
+      {tab === 'history' && (
+        hist.length ? (
+          <>
+            <div className="toolbar">
+              <span className="page-sub" style={{ padding: 0 }}>{hist.length} élément(s)</span>
+              <span className="grow" />
+              <button className="btn btn-sm btn-soft" onClick={() => { if (confirm('Effacer tout l\'historique de lecture local ?')) { clearHistory(); toast('Historique effacé', 'ok'); } }}>
+                <Icon name="trash" size={16} /> Effacer
+              </button>
+            </div>
+            <div className="list">
+              {hist.map((e) => (
+                <ListRow key={e.ref} it={decorate({ ...e.item, progress: e.duration ? e.position / e.duration : undefined })} right={<span>{relDate(e.updatedAt)}</span>} />
+              ))}
+            </div>
+          </>
+        ) : (
+          <Empty icon="history" title="Aucun historique" text="Ce que tu regardes et écoutes apparaîtra ici." />
+        )
+      )}
+
+      {tab === 'stats' && <Stats />}
+    </div>
+  );
+}

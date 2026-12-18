@@ -1,0 +1,871 @@
+import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/types';
+import type { DirectSource } from '../vault';
+import { fetchJson, fetchText } from '../http';
+import { normalizeBaseUrl } from '../caps';
+import { AUDIO_EXTS, extOf, hashStr, mimeFor, pageLocal, parseM3u, parseRss, parseXmltv, type EpgProgram, type M3uEntry, type RssFeed } from '../util';
+import type { DirectProvider, HomeRow } from '../types';
+
+/* ================================================================= IPTV ==== */
+
+export interface EpgNowNext {
+  now?: EpgProgram;
+  next?: EpgProgram;
+  all: EpgProgram[];
+}
+
+export class IptvDirect implements DirectProvider {
+  private entries: M3uEntry[] | null = null;
+  private loading: Promise<M3uEntry[]> | null = null;
+  private epg: Map<string, EpgProgram[]> | null = null;
+  private epgLoading: Promise<void> | null = null;
+  private epgUrl?: string;
+
+  constructor(public source: DirectSource) {}
+
+  private isXtream(): boolean {
+    return !!this.source.username && !/\.m3u8?(\?|$)/i.test(this.source.baseUrl ?? '');
+  }
+
+  private playlistUrl(): string {
+    const base = normalizeBaseUrl(this.source.baseUrl);
+    if (!base) throw new Error('URL de la playlist M3U (ou du serveur Xtream) requise');
+    if (this.isXtream()) {
+      const u = encodeURIComponent(this.source.username ?? '');
+      const p = encodeURIComponent(this.source.password ?? '');
+      return `${base}/get.php?username=${u}&password=${p}&type=m3u_plus&output=m3u8`;
+    }
+    return base;
+  }
+
+  private load(): Promise<M3uEntry[]> {
+    if (this.entries) return Promise.resolve(this.entries);
+    if (!this.loading) {
+      this.loading = fetchText(this.playlistUrl(), { timeoutMs: 45000 })
+        .then((txt) => {
+          if (!/#EXTM3U|#EXTINF/i.test(txt.slice(0, 2000))) throw new Error('Le fichier téléchargé n\'est pas une playlist M3U');
+          const { entries, epgUrl } = parseM3u(txt);
+          this.entries = entries;
+          this.epgUrl = this.source.epgUrl || epgUrl || (this.isXtream() ? `${normalizeBaseUrl(this.source.baseUrl)}/xmltv.php?username=${encodeURIComponent(this.source.username ?? '')}&password=${encodeURIComponent(this.source.password ?? '')}` : undefined);
+          return entries;
+        })
+        .catch((e) => {
+          this.loading = null;
+          throw e;
+        });
+    }
+    return this.loading;
+  }
+
+  /** Charge le guide des programmes (XMLTV), une fois par session. */
+  loadEpg(): Promise<void> {
+    if (this.epg) return Promise.resolve();
+    if (!this.epgLoading) {
+      this.epgLoading = (async () => {
+        await this.load();
+        if (!this.epgUrl) {
+          this.epg = new Map();
+          return;
+        }
+        let xml: string;
+        if (/\.gz(\?|$)/i.test(this.epgUrl) && 'DecompressionStream' in window) {
+          const res = await fetch(this.epgUrl);
+          const ds = new (window as unknown as { DecompressionStream: new (f: string) => TransformStream }).DecompressionStream('gzip');
+          xml = await new Response(res.body!.pipeThrough(ds)).text();
+        } else {
+          xml = await fetchText(this.epgUrl, { timeoutMs: 60000 });
+        }
+        this.epg = parseXmltv(xml);
+      })().catch(() => {
+        this.epg = new Map();
+      });
+    }
+    return this.epgLoading;
+  }
+
+  nowNext(e: M3uEntry): EpgNowNext {
+    const progs = (this.epg && (this.epg.get(e.tvgId ?? '') ?? this.epg.get(e.tvgName ?? '') ?? this.epg.get(e.name))) || [];
+    const now = Date.now();
+    const i = progs.findIndex((p) => p.start <= now && p.stop > now);
+    return { now: i >= 0 ? progs[i] : undefined, next: i >= 0 ? progs[i + 1] : progs.find((p) => p.start > now), all: progs };
+  }
+
+  private kindOf(e: M3uEntry): 'live' | 'movie' | 'series' {
+    if (/\/movie\//.test(e.url)) return 'movie';
+    if (/\/series\//.test(e.url)) return 'series';
+    return 'live';
+  }
+
+  private toItem(e: M3uEntry, idx: number): MediaItem {
+    const kind = this.kindOf(e);
+    const nn = this.epg ? this.nowNext(e) : undefined;
+    const fmt = (t: number) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    return {
+      id: `${this.source.id}:${idx}-${hashStr(e.url)}`,
+      provider: this.source.id,
+      type: kind === 'live' ? 'channel' : kind === 'movie' ? 'movie' : 'episode',
+      title: e.name,
+      poster: e.logo,
+      genres: e.group ? [e.group] : undefined,
+      channelNumber: e.chno,
+      overview: nn?.now ? `${fmt(nn.now.start)} – ${fmt(nn.now.stop)} · ${nn.now.title}${nn.now.desc ? `\n${nn.now.desc}` : ''}${nn.next ? `\n\nEnsuite (${fmt(nn.next.start)}) : ${nn.next.title}` : ''}` : undefined,
+      progress: nn?.now ? (Date.now() - nn.now.start) / (nn.now.stop - nn.now.start) : undefined,
+      extra: { url: e.url, group: e.group, tvgId: e.tvgId, nowTitle: nn?.now?.title, nextTitle: nn?.next?.title, live: kind === 'live', userAgent: e.userAgent },
+    };
+  }
+
+  async health() {
+    try {
+      this.entries = null;
+      this.loading = null;
+      const all = await this.load();
+      const groups = new Set(all.map((e) => e.group).filter(Boolean));
+      return { ok: true, detail: `${all.length} chaînes · ${groups.size} groupes${this.epgUrl ? ' · guide TV' : ''}` };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }
+
+  async listLibraries(): Promise<Library[]> {
+    const all = await this.load();
+    const kinds = new Set(all.map((e) => this.kindOf(e)));
+    const libs: Library[] = [{ id: 'live', provider: this.source.id, name: this.source.name || 'TV en direct', type: 'channel', itemCount: all.filter((e) => this.kindOf(e) === 'live').length }];
+    if (kinds.has('movie')) libs.push({ id: 'movie', provider: this.source.id, name: `${this.source.name} · Films`, type: 'movie' });
+    if (kinds.has('series')) libs.push({ id: 'series', provider: this.source.id, name: `${this.source.name} · Séries`, type: 'video' });
+    return libs;
+  }
+
+  async listItems(libraryId: string, opts: ListOpts = {}): Promise<ListResult> {
+    const all = await this.load();
+    if (libraryId === 'live') await Promise.race([this.loadEpg(), new Promise((r) => setTimeout(r, 6000))]);
+    const items = all.map((e, i) => ({ e, i })).filter(({ e }) => this.kindOf(e) === libraryId).map(({ e, i }) => this.toItem(e, i));
+    if (!opts.sort || opts.sort === 'title') {
+      // Ordre de la playlist (souvent l'ordre des numéros de chaîne) par défaut
+      const filtered = opts.genre ? items.filter((i) => i.genres?.includes(opts.genre!)) : items;
+      const offset = opts.offset ?? 0;
+      const limit = opts.limit ?? 200;
+      if (opts.sort === 'title') return pageLocal(filtered, { ...opts, genre: undefined });
+      return { items: filtered.slice(offset, offset + limit), total: filtered.length };
+    }
+    return pageLocal(items, opts);
+  }
+
+  async genres(libraryId: string): Promise<string[]> {
+    const all = await this.load();
+    const out: string[] = [];
+    for (const e of all) if (this.kindOf(e) === libraryId && e.group && !out.includes(e.group)) out.push(e.group);
+    return out;
+  }
+
+  private find(localId: string): { e: M3uEntry; i: number } | null {
+    const idx = parseInt(localId.split('-')[0], 10);
+    const e = this.entries?.[idx];
+    if (e && `${idx}-${hashStr(e.url)}` === localId) return { e, i: idx };
+    const h = localId.split('-')[1];
+    const j = this.entries?.findIndex((x) => hashStr(x.url) === h) ?? -1;
+    return j >= 0 ? { e: this.entries![j], i: j } : null;
+  }
+
+  async getItem(localId: string): Promise<MediaItem | null> {
+    await this.load();
+    const f = this.find(localId);
+    return f ? this.toItem(f.e, f.i) : null;
+  }
+
+  async getChildren(): Promise<MediaItem[]> {
+    return [];
+  }
+
+  async search(q: string, limit = 40): Promise<MediaItem[]> {
+    const all = await this.load();
+    const ql = q.toLowerCase();
+    const out: MediaItem[] = [];
+    all.forEach((e, i) => {
+      if (out.length < limit && (e.name.toLowerCase().includes(ql) || this.nowNext(e).now?.title.toLowerCase().includes(ql))) out.push(this.toItem(e, i));
+    });
+    return out;
+  }
+
+  async homeRows(): Promise<HomeRow[]> {
+    const all = await this.load().catch(() => []);
+    if (!all.length) return [];
+    await Promise.race([this.loadEpg(), new Promise((r) => setTimeout(r, 2500))]);
+    const live = all.map((e, i) => ({ e, i })).filter(({ e }) => this.kindOf(e) === 'live').slice(0, 30);
+    return [{ id: `${this.source.id}:live`, title: `En direct · ${this.source.name}`, items: live.map(({ e, i }) => this.toItem(e, i)), shape: 'square', priority: 3 }];
+  }
+
+  /** Liste ordonnée des chaînes en direct (zapping précédent/suivant). */
+  async channelList(): Promise<MediaItem[]> {
+    const all = await this.load();
+    return all.map((e, i) => ({ e, i })).filter(({ e }) => this.kindOf(e) === 'live').map(({ e, i }) => this.toItem(e, i));
+  }
+
+  async getStreamInfo(localId: string): Promise<StreamInfo> {
+    await this.load();
+    const f = this.find(localId);
+    if (!f) throw new Error('Chaîne introuvable (playlist modifiée ?)');
+    const url = f.e.url;
+    const isHls = /\.m3u8(\?|$)/i.test(url) || /\/hls\//i.test(url);
+    const isTs = /\.ts(\?|$)/i.test(url) || (!isHls && this.kindOf(f.e) === 'live' && !extOf(url));
+    return {
+      kind: isHls ? 'hls' : 'direct',
+      url,
+      mimeType: isHls ? 'application/vnd.apple.mpegurl' : isTs ? 'video/mp2t' : mimeFor(url),
+      subtitles: [],
+      audioTracks: [],
+      qualities: [],
+      isLive: this.kindOf(f.e) === 'live',
+      fallback: isTs ? { url: url.replace(/\.ts(\?|$)/i, '.m3u8$1'), kind: 'hls', label: 'Variante HLS' } : undefined,
+      extra: { mpegts: isTs },
+    };
+  }
+}
+
+/* ======================================================= Subsonic / Navidrome */
+
+interface SsAlbum {
+  id: string;
+  name?: string;
+  title?: string;
+  artist?: string;
+  artistId?: string;
+  year?: number;
+  genre?: string;
+  coverArt?: string;
+  songCount?: number;
+  duration?: number;
+  created?: string;
+  starred?: string;
+}
+
+interface SsSong {
+  id: string;
+  title: string;
+  album?: string;
+  albumId?: string;
+  artist?: string;
+  track?: number;
+  discNumber?: number;
+  year?: number;
+  genre?: string;
+  coverArt?: string;
+  duration?: number;
+  suffix?: string;
+  contentType?: string;
+  starred?: string;
+  bitRate?: number;
+}
+
+export class SubsonicDirect implements DirectProvider {
+  constructor(public source: DirectSource) {}
+
+  private get base(): string {
+    return normalizeBaseUrl(this.source.baseUrl);
+  }
+
+  private auth(): string {
+    const hex = Array.from(new TextEncoder().encode(this.source.password ?? ''))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    return `u=${encodeURIComponent(this.source.username ?? '')}&p=enc:${hex}&v=1.16.1&c=MediaHub&f=json`;
+  }
+
+  private url(method: string, params = ''): string {
+    return `${this.base}/rest/${method}?${this.auth()}${params ? `&${params}` : ''}`;
+  }
+
+  private async call<T>(method: string, params = ''): Promise<T> {
+    const r = await fetchJson<{ 'subsonic-response': T & { status: string; error?: { message: string; code: number } } }>(this.url(method, params));
+    const sr = r['subsonic-response'];
+    if (!sr) throw new Error('Réponse Subsonic invalide');
+    if (sr.status !== 'ok') throw new Error(`Subsonic : ${sr.error?.message ?? 'erreur'}`);
+    return sr;
+  }
+
+  private cover(id?: string, size = 400): string | undefined {
+    return id ? this.url('getCoverArt', `id=${encodeURIComponent(id)}&size=${size}`) : undefined;
+  }
+
+  async health() {
+    try {
+      if (!this.source.username) throw new Error('Utilisateur requis');
+      const r = await this.call<{ type?: string; serverVersion?: string; version: string }>('ping');
+      return { ok: true, detail: `${r.type ?? 'Subsonic'} ${r.serverVersion ?? r.version}` };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }
+
+  private albumItem(a: SsAlbum): MediaItem {
+    return {
+      id: `${this.source.id}:al-${a.id}`,
+      provider: this.source.id,
+      type: 'album',
+      title: a.name ?? a.title ?? 'Album',
+      artist: a.artist,
+      year: a.year,
+      genres: a.genre ? [a.genre] : undefined,
+      poster: this.cover(a.coverArt),
+      childCount: a.songCount,
+      duration: a.duration,
+      favorite: !!a.starred,
+      dateAdded: a.created,
+      extra: { artistId: a.artistId },
+    };
+  }
+
+  private songItem(s: SsSong): MediaItem {
+    return {
+      id: `${this.source.id}:so-${s.id}`,
+      provider: this.source.id,
+      type: 'track',
+      title: s.title,
+      album: s.album,
+      albumId: s.albumId ? `${this.source.id}:al-${s.albumId}` : undefined,
+      artist: s.artist,
+      year: s.year,
+      episodeNumber: s.track,
+      seasonNumber: s.discNumber,
+      genres: s.genre ? [s.genre] : undefined,
+      poster: this.cover(s.coverArt),
+      duration: s.duration,
+      favorite: !!s.starred,
+      mediaInfo: { audioCodec: s.suffix?.toUpperCase() },
+    };
+  }
+
+  async listLibraries(): Promise<Library[]> {
+    return [
+      { id: 'albums', provider: this.source.id, name: `${this.source.name} · Albums`, type: 'album' },
+      { id: 'artists', provider: this.source.id, name: `${this.source.name} · Artistes`, type: 'artist' },
+      { id: 'playlists', provider: this.source.id, name: `${this.source.name} · Playlists`, type: 'playlist' },
+    ];
+  }
+
+  async listItems(libraryId: string, opts: ListOpts = {}): Promise<ListResult> {
+    const offset = opts.offset ?? 0;
+    const limit = Math.min(opts.limit ?? 100, 500);
+    if (libraryId === 'albums') {
+      const type = opts.genre ? 'byGenre' : opts.filter === 'favorites' ? 'starred' : opts.sort === 'dateAdded' ? 'newest' : opts.sort === 'random' ? 'random' : opts.sort === 'year' ? 'byYear' : 'alphabeticalByName';
+      const extra = type === 'byYear' ? (opts.order === 'desc' ? '&fromYear=3000&toYear=0' : '&fromYear=0&toYear=3000') : type === 'byGenre' ? `&genre=${encodeURIComponent(opts.genre!)}` : '';
+      const r = await this.call<{ albumList2?: { album?: SsAlbum[] } }>('getAlbumList2', `type=${type}&size=${limit}&offset=${offset}${extra}`);
+      const items = (r.albumList2?.album ?? []).map((a) => this.albumItem(a));
+      return { items, total: items.length < limit ? offset + items.length : offset + items.length + limit };
+    }
+    if (libraryId === 'artists') {
+      const r = await this.call<{ artists?: { index?: { artist?: { id: string; name: string; albumCount?: number; coverArt?: string; artistImageUrl?: string }[] }[] } }>('getArtists');
+      const all = (r.artists?.index ?? []).flatMap((i) => i.artist ?? []).map(
+        (a): MediaItem => ({ id: `${this.source.id}:ar-${a.id}`, provider: this.source.id, type: 'artist', title: a.name, poster: a.artistImageUrl || this.cover(a.coverArt), childCount: a.albumCount, isFolder: true }),
+      );
+      return pageLocal(all, opts);
+    }
+    if (libraryId === 'playlists') {
+      const r = await this.call<{ playlists?: { playlist?: { id: string; name: string; songCount?: number; coverArt?: string; duration?: number }[] } }>('getPlaylists');
+      const all = (r.playlists?.playlist ?? []).map(
+        (p): MediaItem => ({ id: `${this.source.id}:pl-${p.id}`, provider: this.source.id, type: 'playlist', title: p.name, poster: this.cover(p.coverArt), childCount: p.songCount, duration: p.duration, isFolder: true }),
+      );
+      return pageLocal(all, opts);
+    }
+    return { items: [], total: 0 };
+  }
+
+  async genres(): Promise<string[]> {
+    const r = await this.call<{ genres?: { genre?: { value: string }[] } }>('getGenres');
+    return (r.genres?.genre ?? []).map((g) => g.value).sort((a, b) => a.localeCompare(b, 'fr'));
+  }
+
+  async getItem(localId: string): Promise<MediaItem | null> {
+    const [kind, id] = [localId.slice(0, 2), localId.slice(3)];
+    try {
+      if (kind === 'al') return this.albumItem((await this.call<{ album: SsAlbum }>('getAlbum', `id=${id}`)).album);
+      if (kind === 'so') return this.songItem((await this.call<{ song: SsSong }>('getSong', `id=${id}`)).song);
+      if (kind === 'ar') {
+        const r = await this.call<{ artist: { id: string; name: string; coverArt?: string; artistImageUrl?: string; albumCount?: number } }>('getArtist', `id=${id}`);
+        return { id: `${this.source.id}:${localId}`, provider: this.source.id, type: 'artist', title: r.artist.name, poster: r.artist.artistImageUrl || this.cover(r.artist.coverArt), childCount: r.artist.albumCount, isFolder: true };
+      }
+      if (kind === 'pl') {
+        const r = await this.call<{ playlist: { id: string; name: string; coverArt?: string; songCount?: number } }>('getPlaylist', `id=${id}`);
+        return { id: `${this.source.id}:${localId}`, provider: this.source.id, type: 'playlist', title: r.playlist.name, poster: this.cover(r.playlist.coverArt), childCount: r.playlist.songCount, isFolder: true };
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  async getChildren(localId: string): Promise<MediaItem[]> {
+    const [kind, id] = [localId.slice(0, 2), localId.slice(3)];
+    if (kind === 'al') return ((await this.call<{ album: { song?: SsSong[] } }>('getAlbum', `id=${id}`)).album.song ?? []).map((s) => this.songItem(s));
+    if (kind === 'ar') return ((await this.call<{ artist: { album?: SsAlbum[] } }>('getArtist', `id=${id}`)).artist.album ?? []).map((a) => this.albumItem(a)).sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
+    if (kind === 'pl') return ((await this.call<{ playlist: { entry?: SsSong[] } }>('getPlaylist', `id=${id}`)).playlist.entry ?? []).map((s) => this.songItem(s));
+    return [];
+  }
+
+  async search(q: string, limit = 40): Promise<MediaItem[]> {
+    const r = await this.call<{ searchResult3?: { album?: SsAlbum[]; song?: SsSong[]; artist?: { id: string; name: string; coverArt?: string }[] } }>(
+      'search3',
+      `query=${encodeURIComponent(q)}&albumCount=${Math.round(limit / 2)}&songCount=${limit}&artistCount=10`,
+    );
+    const sr = r.searchResult3 ?? {};
+    return [
+      ...(sr.artist ?? []).map((a): MediaItem => ({ id: `${this.source.id}:ar-${a.id}`, provider: this.source.id, type: 'artist', title: a.name, poster: this.cover(a.coverArt), isFolder: true })),
+      ...(sr.album ?? []).map((a) => this.albumItem(a)),
+      ...(sr.song ?? []).map((s) => this.songItem(s)),
+    ];
+  }
+
+  async homeRows(): Promise<HomeRow[]> {
+    const [recent, frequent] = await Promise.all([
+      this.call<{ albumList2?: { album?: SsAlbum[] } }>('getAlbumList2', 'type=newest&size=20').catch(() => null),
+      this.call<{ albumList2?: { album?: SsAlbum[] } }>('getAlbumList2', 'type=frequent&size=20').catch(() => null),
+    ]);
+    const rows: HomeRow[] = [];
+    if (recent?.albumList2?.album?.length) rows.push({ id: `${this.source.id}:recent`, title: `Nouveaux albums · ${this.source.name}`, items: recent.albumList2.album.map((a) => this.albumItem(a)), shape: 'square', priority: 6 });
+    if (frequent?.albumList2?.album?.length) rows.push({ id: `${this.source.id}:frequent`, title: 'Albums les plus écoutés', items: frequent.albumList2.album.map((a) => this.albumItem(a)), shape: 'square', priority: 7 });
+    return rows;
+  }
+
+  async setFavorite(localId: string, favorite: boolean): Promise<void> {
+    const [kind, id] = [localId.slice(0, 2), localId.slice(3)];
+    const param = kind === 'al' ? `albumId=${id}` : kind === 'ar' ? `artistId=${id}` : `id=${id}`;
+    await this.call(favorite ? 'star' : 'unstar', param);
+  }
+
+  async reportPlayback(localId: string, state: string): Promise<void> {
+    if (state !== 'start' && state !== 'stop') return;
+    const id = localId.slice(3);
+    await this.call('scrobble', `id=${id}&submission=${state === 'stop'}`);
+  }
+
+  async getStreamInfo(localId: string): Promise<StreamInfo> {
+    const id = localId.slice(3);
+    return { kind: 'direct', url: this.url('stream', `id=${id}`), subtitles: [], audioTracks: [], qualities: [], extra: { isAudio: true } };
+  }
+}
+
+/* ============================================================== Podcasts ==== */
+
+export interface PodcastSearchResult {
+  title: string;
+  author: string;
+  feedUrl: string;
+  artwork?: string;
+  genre?: string;
+}
+
+export async function searchPodcasts(term: string): Promise<PodcastSearchResult[]> {
+  const r = await fetchJson<{ results?: { collectionName: string; artistName: string; feedUrl?: string; artworkUrl600?: string; artworkUrl100?: string; primaryGenreName?: string }[] }>(
+    `https://itunes.apple.com/search?media=podcast&limit=30&country=FR&term=${encodeURIComponent(term)}`,
+  );
+  return (r.results ?? []).filter((x) => x.feedUrl).map((x) => ({ title: x.collectionName, author: x.artistName, feedUrl: x.feedUrl!, artwork: x.artworkUrl600 ?? x.artworkUrl100, genre: x.primaryGenreName }));
+}
+
+export class PodcastDirect implements DirectProvider {
+  private feeds = new Map<string, { at: number; feed: RssFeed }>();
+
+  constructor(public source: DirectSource) {}
+
+  private urls(): string[] {
+    return (this.source.urls ?? []).map((u) => u.trim()).filter(Boolean);
+  }
+
+  private async feed(url: string): Promise<RssFeed> {
+    const c = this.feeds.get(url);
+    if (c && Date.now() - c.at < 15 * 60_000) return c.feed;
+    const feed = parseRss(await fetchText(url, { timeoutMs: 30000 }));
+    this.feeds.set(url, { at: Date.now(), feed });
+    return feed;
+  }
+
+  async health() {
+    const urls = this.urls();
+    if (!urls.length) return { ok: true, detail: 'Aucun abonnement (cherche des podcasts dans la page de la source)' };
+    const res = await Promise.allSettled(urls.map((u) => this.feed(u)));
+    const ok = res.filter((r) => r.status === 'fulfilled').length;
+    return ok ? { ok: true, detail: `${ok}/${urls.length} podcast(s)` } : { ok: false, error: (res[0] as PromiseRejectedResult).reason?.message ?? 'Flux illisibles' };
+  }
+
+  private showItem(url: string, f: RssFeed): MediaItem {
+    return {
+      id: `${this.source.id}:f-${encodeURIComponent(url)}`,
+      provider: this.source.id,
+      type: 'podcast',
+      title: f.title,
+      overview: f.description,
+      poster: f.image,
+      artist: f.author,
+      childCount: f.episodes.length,
+      dateAdded: f.episodes[0]?.pubDate ? new Date(f.episodes[0].pubDate).toISOString() : undefined,
+      isFolder: true,
+      extra: { feedUrl: url },
+    };
+  }
+
+  private epItem(url: string, f: RssFeed, i: number): MediaItem {
+    const e = f.episodes[i];
+    const d = e.pubDate ? new Date(e.pubDate) : undefined;
+    return {
+      id: `${this.source.id}:e-${encodeURIComponent(url)}|${hashStr(e.guid)}`,
+      provider: this.source.id,
+      type: 'track',
+      title: e.title,
+      overview: e.description,
+      poster: e.image ?? f.image,
+      artist: f.title,
+      album: f.title,
+      duration: e.duration,
+      dateAdded: d && !isNaN(+d) ? d.toISOString() : undefined,
+      year: d && !isNaN(+d) ? d.getFullYear() : undefined,
+      extra: { url: e.url, mime: e.mime, podcast: true, isVideo: e.mime?.startsWith('video') },
+    };
+  }
+
+  async listLibraries(): Promise<Library[]> {
+    return [{ id: 'podcasts', provider: this.source.id, name: this.source.name || 'Podcasts', type: 'podcast' }];
+  }
+
+  async listItems(_libraryId: string, opts: ListOpts = {}): Promise<ListResult> {
+    const res = await Promise.allSettled(this.urls().map(async (u) => this.showItem(u, await this.feed(u))));
+    const items = res.filter((r): r is PromiseFulfilledResult<MediaItem> => r.status === 'fulfilled').map((r) => r.value);
+    return pageLocal(items, { ...opts, sort: opts.sort ?? 'dateAdded', order: opts.order ?? 'desc' });
+  }
+
+  async getItem(localId: string): Promise<MediaItem | null> {
+    if (localId.startsWith('f-')) {
+      const url = decodeURIComponent(localId.slice(2));
+      return this.showItem(url, await this.feed(url));
+    }
+    const [u, h] = localId.slice(2).split('|');
+    const url = decodeURIComponent(u);
+    const f = await this.feed(url);
+    const i = f.episodes.findIndex((e) => hashStr(e.guid) === h);
+    return i >= 0 ? this.epItem(url, f, i) : null;
+  }
+
+  async getChildren(localId: string): Promise<MediaItem[]> {
+    if (!localId.startsWith('f-')) return [];
+    const url = decodeURIComponent(localId.slice(2));
+    const f = await this.feed(url);
+    return f.episodes.map((_, i) => this.epItem(url, f, i));
+  }
+
+  async search(q: string, limit = 40): Promise<MediaItem[]> {
+    const ql = q.toLowerCase();
+    const out: MediaItem[] = [];
+    for (const u of this.urls()) {
+      const f = this.feeds.get(u)?.feed;
+      if (!f) continue;
+      if (f.title.toLowerCase().includes(ql)) out.push(this.showItem(u, f));
+      f.episodes.forEach((e, i) => {
+        if (out.length < limit && e.title.toLowerCase().includes(ql)) out.push(this.epItem(u, f, i));
+      });
+    }
+    return out.slice(0, limit);
+  }
+
+  async homeRows(): Promise<HomeRow[]> {
+    const urls = this.urls();
+    if (!urls.length) return [];
+    const res = await Promise.allSettled(urls.map(async (u) => ({ u, f: await this.feed(u) })));
+    const eps: MediaItem[] = [];
+    for (const r of res) if (r.status === 'fulfilled') r.value.f.episodes.slice(0, 5).forEach((_, i) => eps.push(this.epItem(r.value.u, r.value.f, i)));
+    eps.sort((a, b) => (b.dateAdded ?? '').localeCompare(a.dateAdded ?? ''));
+    return eps.length ? [{ id: `${this.source.id}:latest`, title: 'Nouveaux épisodes de podcasts', items: eps.slice(0, 20), shape: 'square', priority: 7 }] : [];
+  }
+
+  async getStreamInfo(localId: string): Promise<StreamInfo> {
+    const it = await this.getItem(localId);
+    const url = it?.extra?.url as string | undefined;
+    if (!url) throw new Error('Épisode introuvable');
+    const isVideo = !!it?.extra?.isVideo;
+    return { kind: 'direct', url, mimeType: it?.extra?.mime as string | undefined, subtitles: [], audioTracks: [], qualities: [], extra: { isAudio: !isVideo } };
+  }
+}
+
+/* ====================================================== Addons Stremio ==== */
+
+interface AddonManifest {
+  id: string;
+  name: string;
+  version?: string;
+  logo?: string;
+  catalogs?: { id: string; name: string; type: string; extra?: { name: string; isRequired?: boolean }[] }[];
+  resources?: (string | { name: string })[];
+  types?: string[];
+}
+
+interface AddonMeta {
+  id: string;
+  type: string;
+  name: string;
+  poster?: string;
+  background?: string;
+  logo?: string;
+  description?: string;
+  releaseInfo?: string;
+  year?: string | number;
+  imdbRating?: string;
+  genres?: string[];
+  genre?: string[];
+  runtime?: string;
+  cast?: string[];
+  director?: string[];
+  videos?: { id: string; title?: string; name?: string; season?: number; episode?: number; released?: string; thumbnail?: string; overview?: string; description?: string }[];
+}
+
+interface AddonStream {
+  name?: string;
+  title?: string;
+  description?: string;
+  url?: string;
+  ytId?: string;
+  infoHash?: string;
+  subtitles?: { url: string; lang: string; id?: string }[];
+  behaviorHints?: { notWebReady?: boolean; proxyHeaders?: { request?: Record<string, string> } };
+}
+
+export class StremioDirect implements DirectProvider {
+  private addons: { url: string; manifest: AddonManifest }[] | null = null;
+  private loading: Promise<{ url: string; manifest: AddonManifest }[]> | null = null;
+
+  constructor(public source: DirectSource) {}
+
+  private load() {
+    if (this.addons) return Promise.resolve(this.addons);
+    if (!this.loading) {
+      this.loading = (async () => {
+        const urls = (this.source.urls ?? []).map((u) => u.trim().replace(/^stremio:\/\//, 'https://')).filter(Boolean);
+        if (!urls.length) throw new Error('Ajoute au moins une URL de manifest.json d\'addon');
+        const res = await Promise.allSettled(
+          urls.map(async (u) => {
+            const manifest = await fetchJson<AddonManifest>(u.endsWith('manifest.json') ? u : `${u.replace(/\/$/, '')}/manifest.json`);
+            if (!manifest?.id) throw new Error(`Manifest invalide : ${u}`);
+            return { url: u.replace(/\/manifest\.json$/, '').replace(/\/$/, ''), manifest };
+          }),
+        );
+        const ok = res.filter((r): r is PromiseFulfilledResult<{ url: string; manifest: AddonManifest }> => r.status === 'fulfilled').map((r) => r.value);
+        if (!ok.length) throw new Error((res[0] as PromiseRejectedResult).reason?.message ?? 'Addons injoignables');
+        this.addons = ok;
+        return ok;
+      })().catch((e) => {
+        this.loading = null;
+        throw e;
+      });
+    }
+    return this.loading;
+  }
+
+  private has(m: AddonManifest, r: string): boolean {
+    return (m.resources ?? []).some((x) => (typeof x === 'string' ? x : x.name) === r);
+  }
+
+  async health() {
+    try {
+      this.addons = null;
+      this.loading = null;
+      const a = await this.load();
+      return { ok: true, detail: a.map((x) => x.manifest.name).join(', ') };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }
+
+  async listLibraries(): Promise<Library[]> {
+    const addons = await this.load();
+    const libs: Library[] = [];
+    addons.forEach((a, idx) => {
+      for (const c of a.manifest.catalogs ?? []) {
+        if (c.extra?.some((e) => e.isRequired)) continue;
+        libs.push({ id: `${idx}|${c.type}|${c.id}`, provider: this.source.id, name: `${c.name} · ${a.manifest.name}`, type: c.type === 'series' ? 'show' : c.type === 'movie' ? 'movie' : c.type === 'tv' ? 'channel' : 'video' });
+      }
+    });
+    return libs;
+  }
+
+  private metaItem(addonIdx: number, m: AddonMeta): MediaItem {
+    const year = typeof m.year === 'number' ? m.year : parseInt(String(m.year ?? m.releaseInfo ?? ''), 10);
+    return {
+      id: `${this.source.id}:${addonIdx}|${m.type}|${m.id}`,
+      provider: this.source.id,
+      type: m.type === 'series' ? 'show' : m.type === 'movie' ? 'movie' : m.type === 'tv' ? 'channel' : 'video',
+      title: m.name,
+      overview: m.description,
+      poster: m.poster,
+      backdrop: m.background,
+      logo: m.logo,
+      year: isNaN(year) ? undefined : year,
+      rating: m.imdbRating ? parseFloat(m.imdbRating) : undefined,
+      genres: m.genres ?? m.genre,
+      people: [...(m.director ?? []).map((n) => ({ name: n, role: 'Réalisation' })), ...(m.cast ?? []).map((n) => ({ name: n }))],
+      extra: { contentType: m.type, contentId: m.id },
+    };
+  }
+
+  async listItems(libraryId: string, opts: ListOpts = {}): Promise<ListResult> {
+    const addons = await this.load();
+    const [idx, type, catId] = libraryId.split('|');
+    const a = addons[parseInt(idx, 10)];
+    if (!a) throw new Error('Addon introuvable');
+    const extras: string[] = [];
+    if (opts.offset) extras.push(`skip=${opts.offset}`);
+    if (opts.genre) extras.push(`genre=${encodeURIComponent(opts.genre)}`);
+    const r = await fetchJson<{ metas?: AddonMeta[] }>(`${a.url}/catalog/${type}/${encodeURIComponent(catId)}${extras.length ? `/${extras.join('&')}` : ''}.json`);
+    const items = (r.metas ?? []).map((m) => this.metaItem(parseInt(idx, 10), m));
+    return { items, total: (opts.offset ?? 0) + items.length + (items.length >= 50 ? 100 : 0) };
+  }
+
+  async genres(libraryId: string): Promise<string[]> {
+    const addons = await this.load();
+    const [idx, type, catId] = libraryId.split('|');
+    const c = addons[parseInt(idx, 10)]?.manifest.catalogs?.find((x) => x.id === catId && x.type === type) as { extra?: { name: string; options?: string[] }[] } | undefined;
+    return c?.extra?.find((e) => e.name === 'genre')?.options ?? [];
+  }
+
+  private async meta(idx: number, type: string, id: string): Promise<AddonMeta | null> {
+    const addons = await this.load();
+    const order = [addons[idx], ...addons.filter((_, i) => i !== idx)].filter(Boolean);
+    for (const a of order) {
+      if (!this.has(a.manifest, 'meta')) continue;
+      try {
+        const r = await fetchJson<{ meta?: AddonMeta }>(`${a.url}/meta/${type}/${encodeURIComponent(id)}.json`);
+        if (r.meta) return r.meta;
+      } catch {
+        continue;
+      }
+    }
+    return null;
+  }
+
+  async getItem(localId: string): Promise<MediaItem | null> {
+    const [idx, type, ...rest] = localId.split('|');
+    const id = rest.join('|');
+    if (type === 'episode') {
+      return { id: `${this.source.id}:${localId}`, provider: this.source.id, type: 'episode', title: id, extra: { contentType: 'series', contentId: id } };
+    }
+    const m = await this.meta(parseInt(idx, 10), type, id);
+    return m ? this.metaItem(parseInt(idx, 10), m) : null;
+  }
+
+  async getChildren(localId: string): Promise<MediaItem[]> {
+    const [idx, type, ...rest] = localId.split('|');
+    if (type !== 'series') return [];
+    const m = await this.meta(parseInt(idx, 10), type, rest.join('|'));
+    const vids = (m?.videos ?? []).slice().sort((a, b) => (a.season ?? 0) - (b.season ?? 0) || (a.episode ?? 0) - (b.episode ?? 0));
+    return vids.map((v) => ({
+      id: `${this.source.id}:${idx}|episode|${v.id}`,
+      provider: this.source.id,
+      type: 'episode' as const,
+      title: v.title ?? v.name ?? `Épisode ${v.episode ?? ''}`,
+      overview: v.overview ?? v.description,
+      seasonNumber: v.season,
+      episodeNumber: v.episode,
+      seriesTitle: m?.name,
+      thumb: v.thumbnail,
+      poster: m?.poster,
+      backdrop: m?.background,
+      dateAdded: v.released,
+      extra: { contentType: 'series', contentId: v.id },
+    }));
+  }
+
+  async search(q: string, limit = 40): Promise<MediaItem[]> {
+    const addons = await this.load();
+    const out: MediaItem[] = [];
+    await Promise.all(
+      addons.map(async (a, idx) => {
+        for (const c of a.manifest.catalogs ?? []) {
+          if (!c.extra?.some((e) => e.name === 'search')) continue;
+          try {
+            const r = await fetchJson<{ metas?: AddonMeta[] }>(`${a.url}/catalog/${c.type}/${encodeURIComponent(c.id)}/search=${encodeURIComponent(q)}.json`);
+            out.push(...(r.metas ?? []).slice(0, 15).map((m) => this.metaItem(idx, m)));
+          } catch {
+            continue;
+          }
+        }
+      }),
+    );
+    return out.slice(0, limit);
+  }
+
+  async getStreamInfo(localId: string): Promise<StreamInfo> {
+    const addons = await this.load();
+    const [, type, ...rest] = localId.split('|');
+    const contentType = type === 'episode' ? 'series' : type;
+    const id = rest.join('|');
+    const all: (AddonStream & { addon: string })[] = [];
+    await Promise.all(
+      addons
+        .filter((a) => this.has(a.manifest, 'stream'))
+        .map(async (a) => {
+          try {
+            const r = await fetchJson<{ streams?: AddonStream[] }>(`${a.url}/stream/${contentType}/${encodeURIComponent(id)}.json`, { timeoutMs: 25000 });
+            for (const s of r.streams ?? []) all.push({ ...s, addon: a.manifest.name });
+          } catch {
+            /* addon muet */
+          }
+        }),
+    );
+    const playable = all.filter((s) => s.url && /^https?:/.test(s.url));
+    if (!playable.length) throw new Error(all.length ? 'Seuls des flux non lisibles directement (torrents) ont été trouvés' : 'Aucun flux proposé par tes addons pour ce titre');
+    const score = (s: AddonStream) => (s.behaviorHints?.notWebReady ? 0 : 2) + (/2160p|4k/i.test(`${s.name} ${s.title}`) ? 0 : /1080p/i.test(`${s.name} ${s.title}`) ? 2 : 1);
+    playable.sort((a, b) => score(b) - score(a));
+    const best = playable[0];
+    const isHls = /\.m3u8(\?|$)/i.test(best.url!);
+    const label = (s: AddonStream & { addon: string }) => `${(s.name ?? s.addon).replace(/\n/g, ' ')} — ${(s.title ?? s.description ?? '').split('\n')[0]}`.trim();
+    return {
+      kind: isHls ? 'hls' : 'direct',
+      url: best.url,
+      subtitles: (best.subtitles ?? []).map((s, i) => ({ id: s.id ?? String(i), label: s.lang, language: s.lang, url: s.url, format: /\.vtt(\?|$)/i.test(s.url) ? 'vtt' : 'srt' })),
+      audioTracks: [],
+      qualities: [],
+      extra: { allStreams: playable.map((s, i) => ({ index: i, label: label(s), url: s.url })) },
+    };
+  }
+}
+
+/* ========================================================== Liens directs == */
+
+export class LinksDirect implements DirectProvider {
+  constructor(public source: DirectSource) {}
+
+  private parsed(): { title: string; url: string }[] {
+    return (this.source.urls ?? [])
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => {
+        const i = l.indexOf('|');
+        if (i > 0 && /^https?:/i.test(l.slice(i + 1).trim())) return { title: l.slice(0, i).trim(), url: l.slice(i + 1).trim() };
+        return { title: decodeURIComponent(l.split('/').pop()?.split('?')[0] || l), url: l };
+      });
+  }
+
+  private toItem(l: { title: string; url: string }): MediaItem {
+    const audio = AUDIO_EXTS.has(extOf(l.url));
+    return { id: `${this.source.id}:${hashStr(l.url)}`, provider: this.source.id, type: audio ? 'track' : 'video', title: l.title, extra: { url: l.url } };
+  }
+
+  async health() {
+    return { ok: true, detail: `${this.parsed().length} lien(s)` };
+  }
+  async listLibraries(): Promise<Library[]> {
+    return this.parsed().length ? [{ id: 'links', provider: this.source.id, name: this.source.name || 'Liens', type: 'video' }] : [];
+  }
+  async listItems(_l: string, opts: ListOpts = {}): Promise<ListResult> {
+    return pageLocal(this.parsed().map((l) => this.toItem(l)), { ...opts, sort: opts.sort === 'title' ? 'title' : undefined });
+  }
+  async getItem(localId: string): Promise<MediaItem | null> {
+    const l = this.parsed().find((x) => hashStr(x.url) === localId);
+    return l ? this.toItem(l) : null;
+  }
+  async getChildren(): Promise<MediaItem[]> {
+    return [];
+  }
+  async search(q: string): Promise<MediaItem[]> {
+    return this.parsed().filter((l) => l.title.toLowerCase().includes(q.toLowerCase())).map((l) => this.toItem(l));
+  }
+  async getStreamInfo(localId: string): Promise<StreamInfo> {
+    const l = this.parsed().find((x) => hashStr(x.url) === localId);
+    if (!l) throw new Error('Lien introuvable');
+    const isHls = /\.m3u8(\?|$)/i.test(l.url);
+    return { kind: isHls ? 'hls' : 'direct', url: l.url, mimeType: mimeFor(l.url), subtitles: [], audioTracks: [], qualities: [], extra: { isAudio: AUDIO_EXTS.has(extOf(l.url)) } };
+  }
+}

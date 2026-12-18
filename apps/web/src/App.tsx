@@ -1,96 +1,123 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
-import type { Library, MediaItem } from '@umh/types';
-import { fetchLibraries } from './backend';
-import Layout from './ui/Layout';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { Library } from '@umh/types';
+import { listLibraries, getSources, onSourcesChanged, providerErrors } from './direct/engine';
+import type { DirectSource } from './direct/vault';
+import { useRoute } from './lib/router';
+import { useStore } from './lib/store';
+import { audioStore } from './player/audioStore';
+import { Layout } from './ui/Layout';
+import { Toasts } from './ui/toast';
+import { ItemActionsHost } from './ui/ItemActions';
+import { AudioPlayer } from './player/AudioPlayer';
 import Home from './pages/Home';
-import LibraryPage from './pages/LibraryPage';
-import SettingsPage from './pages/SettingsPage';
-import PlayerPage from './pages/PlayerPage';
-import DetailModal from './ui/DetailModal';
-import SearchOverlay from './ui/SearchOverlay';
+
+import Libraries from './pages/Libraries';
+const LibraryPage = lazy(() => import('./pages/LibraryPage'));
+const ItemPage = lazy(() => import('./pages/ItemPage'));
+const BrowsePage = lazy(() => import('./pages/BrowsePage'));
+const SearchPage = lazy(() => import('./pages/SearchPage'));
+const MyListPage = lazy(() => import('./pages/MyListPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const LiveTvPage = lazy(() => import('./pages/LiveTvPage'));
+const PlayerPage = lazy(() => import('./pages/PlayerPage'));
+const RemotePage = lazy(() => import('./pages/RemotePage'));
 
 export interface AppCtxValue {
   libraries: Library[];
-  refreshLibraries: () => void;
-  openItem: (item: MediaItem) => void;
-  searchOpen: boolean;
-  setSearchOpen: (v: boolean) => void;
+  libsLoading: boolean;
+  sources: DirectSource[];
+  sourcesLoaded: boolean;
+  errors: string[];
+  refresh: (force?: boolean) => void;
 }
 
-export const AppCtx = createContext<AppCtxValue>({} as AppCtxValue);
+export const AppCtx = createContext<AppCtxValue>({ libraries: [], libsLoading: true, sources: [], sourcesLoaded: false, errors: [], refresh: () => {} });
 
-function useHash(): string {
-  const [hash, setHash] = useState(window.location.hash);
-  useEffect(() => {
-    const onChange = () => setHash(window.location.hash);
-    window.addEventListener('hashchange', onChange);
-    return () => window.removeEventListener('hashchange', onChange);
-  }, []);
-  return hash;
+export function useApp(): AppCtxValue {
+  return useContext(AppCtx);
 }
 
-export function navigate(to: string): void {
-  window.location.hash = to;
+function PageFallback() {
+  return (
+    <div className="center" style={{ paddingTop: '30vh' }}>
+      <div className="spinner" />
+    </div>
+  );
 }
 
 export default function App() {
-  const hash = useHash();
+  const route = useRoute();
   const [libraries, setLibraries] = useState<Library[]>([]);
-  const [selected, setSelected] = useState<MediaItem | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [libsLoading, setLibsLoading] = useState(true);
+  const [sources, setSources] = useState<DirectSource[]>([]);
+  const [sourcesLoaded, setSourcesLoaded] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+  const audio = useStore(audioStore, (s) => s.queue.length > 0);
 
-  const refreshLibraries = useCallback(() => {
-    fetchLibraries()
-      .then(setLibraries)
-      .catch(() => setLibraries([]));
+  const refresh = useCallback((force = false) => {
+    setLibsLoading(true);
+    getSources()
+      .then((s) => {
+        setSources(s);
+        setSourcesLoaded(true);
+      })
+      .catch(() => setSourcesLoaded(true));
+    listLibraries(force)
+      .then((l) => {
+        setLibraries(l);
+        setErrors([...providerErrors.values()]);
+      })
+      .catch(() => setLibraries([]))
+      .finally(() => setLibsLoading(false));
   }, []);
 
   useEffect(() => {
-    refreshLibraries();
-  }, [refreshLibraries]);
+    refresh();
+    return onSourcesChanged(() => refresh(true));
+  }, [refresh]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
-      if (e.key === '/' && !typing) {
-        e.preventDefault();
-        setSearchOpen((v) => !v);
-      }
-      if (e.key === 'Escape' && !typing) setSearchOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+    document.getElementById('main')?.scrollTo({ top: 0 });
+  }, [route.path, route.params.toString()]);
 
-  const ctx = useMemo<AppCtxValue>(
-    () => ({ libraries, refreshLibraries, openItem: setSelected, searchOpen, setSearchOpen }),
-    [libraries, refreshLibraries, searchOpen],
-  );
+  const ctx = useMemo<AppCtxValue>(() => ({ libraries, libsLoading, sources, sourcesLoaded, errors, refresh }), [libraries, libsLoading, sources, sourcesLoaded, errors, refresh]);
 
-  const clean = hash.replace(/^#/, '') || '/';
-  const qIndex = clean.indexOf('?');
-  const path = qIndex >= 0 ? clean.slice(0, qIndex) : clean;
-  const params = new URLSearchParams(qIndex >= 0 ? clean.slice(qIndex + 1) : '');
-
+  const p = route.path;
+  const key = `${p}?${route.params.toString()}`;
   let page: JSX.Element;
-  if (path.startsWith('/library/')) {
-    page = <LibraryPage key={path} encoded={path.slice('/library/'.length)} />;
-  } else if (path === '/settings') {
-    page = <SettingsPage />;
-  } else if (path === '/play') {
-    page = <PlayerPage refParam={params.get('ref') ?? ''} />;
-  } else {
-    page = <Home />;
-  }
+  let fullscreen = false;
+  if (p === '/play') {
+    fullscreen = true;
+    page = <PlayerPage key={key} refId={route.params.get('ref') ?? ''} start={route.params.get('start')} />;
+  } else if (p === '/remote') {
+    fullscreen = true;
+    page = <RemotePage sourceId={route.params.get('source') ?? ''} refId={route.params.get('ref') ?? undefined} />;
+  } else if (p === '/libraries') page = <Libraries />;
+  else if (p.startsWith('/library/')) page = <LibraryPage key={key} provider={route.parts[1] ?? ''} libId={route.parts.slice(2).join('/')} />;
+  else if (p === '/item') page = <ItemPage key={key} refId={route.params.get('ref') ?? ''} />;
+  else if (p === '/browse') page = <BrowsePage key={key} refId={route.params.get('ref') ?? ''} />;
+  else if (p === '/search') page = <SearchPage initial={route.params.get('q') ?? ''} genre={route.params.get('genre') ?? undefined} />;
+  else if (p === '/mylist') page = <MyListPage tab={route.params.get('tab') ?? 'list'} />;
+  else if (p === '/live') page = <LiveTvPage sourceId={route.params.get('source') ?? undefined} />;
+  else if (p.startsWith('/settings')) page = <SettingsPage section={route.parts[1]} params={route.params} />;
+  else page = <Home />;
 
   return (
     <AppCtx.Provider value={ctx}>
-      <Layout currentPath={path}>
-        {page}
-      </Layout>
-      {selected && <DetailModal item={selected} onClose={() => setSelected(null)} />}
-      {searchOpen && <SearchOverlay onClose={() => setSearchOpen(false)} />}
+      {fullscreen ? (
+        <Suspense fallback={<div className="player" />}>{page}</Suspense>
+      ) : (
+        <Layout path={p} hasMini={audio}>
+          <Suspense fallback={<PageFallback />}>
+            <div className="page-enter" key={key}>
+              {page}
+            </div>
+          </Suspense>
+        </Layout>
+      )}
+      <AudioPlayer hidden={fullscreen} />
+      <ItemActionsHost />
+      <Toasts />
     </AppCtx.Provider>
   );
 }

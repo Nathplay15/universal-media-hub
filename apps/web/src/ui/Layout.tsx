@@ -1,65 +1,83 @@
-import { useContext, type ReactNode } from 'react';
-import { AppCtx, navigate } from '../App';
+import { useEffect, useState, type ReactNode } from 'react';
+import { navigate } from '../lib/router';
 import { Icon } from './icons';
+import { haptic } from '../lib/theme';
 
-const TYPE_ICONS: Record<string, string> = {
-  movie: 'film',
-  show: 'tv',
-  season: 'tv',
-  episode: 'play',
-  track: 'music',
-  channel: 'tv',
-  video: 'folder',
-};
+const TABS = [
+  { path: '/', label: 'Accueil', icon: 'home', active: 'home-fill', match: (p: string) => p === '/' },
+  { path: '/libraries', label: 'Explorer', icon: 'library', active: 'library-fill', match: (p: string) => p.startsWith('/librar') || p.startsWith('/browse') || p.startsWith('/live') },
+  { path: '/search', label: 'Rechercher', icon: 'search', active: 'search', match: (p: string) => p.startsWith('/search') },
+  { path: '/mylist', label: 'Ma liste', icon: 'bookmark', active: 'bookmark-fill', match: (p: string) => p.startsWith('/mylist') },
+  { path: '/settings', label: 'Réglages', icon: 'settings', active: 'settings', match: (p: string) => p.startsWith('/settings') },
+];
 
-export default function Layout({ currentPath, children }: { currentPath: string; children: ReactNode }) {
-  const { libraries, setSearchOpen } = useContext(AppCtx);
-  const libPath = (lib: { provider: string; id: string }) => `#/library/${encodeURIComponent(`${lib.provider}/${lib.id}`)}`;
+function go(path: string, current: string) {
+  haptic();
+  if (current === path) document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' });
+  else navigate(path);
+}
 
+export function Layout({ path, children, hasMini }: { path: string; children: ReactNode; hasMini: boolean }) {
+  useEffect(() => {
+    document.documentElement.style.setProperty('--mini-h', hasMini ? '72px' : '0px');
+  }, [hasMini]);
   return (
     <div className="app">
-      <nav className="sidebar">
-        <div className="logo">
-          <span className="logo-badge">
-            <Icon name="play" size={17} />
-          </span>
-          <span>MediaHub</span>
-        </div>
-        <button className={`nav-item ${currentPath === '/' ? 'active' : ''}`} onClick={() => navigate('/')}>
-          <Icon name="home" size={20} />
-          <span className="nav-label">Accueil</span>
+      <nav className="rail" aria-label="Navigation principale">
+        <button className="brand-badge" onClick={() => go('/', path)} aria-label="MediaHub">
+          <Icon name="play" size={17} />
         </button>
-        <button className="nav-item" onClick={() => setSearchOpen(true)}>
-          <Icon name="search" size={20} />
-          <span className="nav-label">Rechercher</span>
-        </button>
-        <div className="nav-section">Bibliothèques</div>
-        {libraries.length === 0 && (
-          <button className="nav-item" onClick={() => navigate('/settings')}>
-            <Icon name="plus" size={20} />
-            <span className="nav-label">Ajouter une source…</span>
-          </button>
-        )}
-        {libraries.map((lib) => (
-          <button
-            key={`${lib.provider}:${lib.id}`}
-            className={`nav-item ${currentPath.startsWith('/library/') && currentPath.includes(encodeURIComponent(`${lib.provider}/${lib.id}`)) ? 'active' : ''}`}
-            onClick={() => (window.location.hash = libPath(lib))}
-            title={lib.name}
-          >
-            <Icon name={TYPE_ICONS[lib.type] ?? 'folder'} size={20} />
-            <span className="nav-label">{lib.name}</span>
+        {TABS.map((t) => (
+          <button key={t.path} className={`rail-item ${t.match(path) ? 'active' : ''}`} onClick={() => go(t.path, path)}>
+            <Icon name={t.match(path) ? t.active : t.icon} size={23} />
+            {t.label}
           </button>
         ))}
-        <div className="nav-section">Général</div>
-        <button className={`nav-item ${currentPath === '/settings' ? 'active' : ''}`} onClick={() => navigate('/settings')}>
-          <Icon name="settings" size={20} />
-          <span className="nav-label">Sources & réglages</span>
-        </button>
+        <div className="grow" />
       </nav>
-      <main className="main">
+      <main className="main" id="main">
         <div className="content">{children}</div>
       </main>
+      <nav className="tabbar" aria-label="Onglets">
+        {TABS.map((t) => (
+          <button key={t.path} className={`tab ${t.match(path) ? 'active' : ''}`} onClick={() => go(t.path, path)}>
+            <span className="tab-ico">
+              <Icon name={t.match(path) ? t.active : t.icon} size={22} />
+            </span>
+            {t.label}
+          </button>
+        ))}
+      </nav>
     </div>
+  );
+}
+
+/** Barre supérieure : transparente en haut de page, floutée au défilement. */
+export function TopBar({ title, back, right, overlay, brand }: { title?: ReactNode; back?: boolean; right?: ReactNode; overlay?: boolean; brand?: boolean }) {
+  const [solid, setSolid] = useState(false);
+  useEffect(() => {
+    const main = document.getElementById('main');
+    if (!main) return;
+    const on = () => setSolid(main.scrollTop > (overlay ? 220 : 8));
+    on();
+    main.addEventListener('scroll', on, { passive: true });
+    return () => main.removeEventListener('scroll', on);
+  }, [overlay]);
+  return (
+    <header className={`topbar ${solid ? 'solid' : ''} ${overlay ? 'overlay' : ''}`}>
+      {back && (
+        <button className={`icon-btn ${overlay && !solid ? 'glass' : ''}`} onClick={() => (window.history.length > 1 ? window.history.back() : navigate('/'))} aria-label="Retour">
+          <Icon name="arrow-left" />
+        </button>
+      )}
+      {brand && (
+        <div className="brand">
+          <span className="brand-badge"><Icon name="play" size={16} /></span>
+          MediaHub
+        </div>
+      )}
+      {title !== undefined ? <div className="title" style={{ opacity: overlay && !solid ? 0 : 1, transition: 'opacity .25s' }}>{title}</div> : <div className="spacer" />}
+      {right}
+    </header>
   );
 }

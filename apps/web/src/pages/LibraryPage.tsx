@@ -1,79 +1,188 @@
-import { useContext, useEffect, useState } from 'react';
-import type { MediaItem } from '@umh/types';
-import { fetchLibraries, fetchLibraryItems } from '../backend';
-import { AppCtx } from '../App';
-import MediaCard from '../ui/MediaCard';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ListOpts, MediaItem } from '@umh/types';
+import { useApp } from '../App';
+import { genres as loadGenres, listItems } from '../direct/engine';
+import { createStore, useStore } from '../lib/store';
+import { TopBar } from '../ui/Layout';
+import { Card, shapeFor } from '../ui/Card';
 import { Icon } from '../ui/icons';
+import { Sheet, SheetItem } from '../ui/Sheet';
+import { SkeletonGrid } from '../ui/Skeleton';
+import { Empty, Notice } from '../ui/Empty';
+import { FolderView } from './BrowsePage';
+import { ListRow } from '../ui/ListRow';
 
-const SORTS = [
-  { value: 'title', label: 'Titre A→Z' },
-  { value: 'dateAdded', label: 'Récents' },
-  { value: 'rating', label: 'Mieux notés' },
-  { value: 'duration', label: 'Durée' },
+const SORTS: { value: NonNullable<ListOpts['sort']>; label: string; defOrder: 'asc' | 'desc' }[] = [
+  { value: 'title', label: 'Titre', defOrder: 'asc' },
+  { value: 'dateAdded', label: 'Date d\'ajout', defOrder: 'desc' },
+  { value: 'year', label: 'Année de sortie', defOrder: 'desc' },
+  { value: 'rating', label: 'Note', defOrder: 'desc' },
+  { value: 'duration', label: 'Durée', defOrder: 'asc' },
+  { value: 'random', label: 'Aléatoire', defOrder: 'asc' },
 ];
 
-export default function LibraryPage({ encoded }: { encoded: string }) {
-  const { libraries } = useContext(AppCtx);
-  const decoded = decodeURIComponent(encoded);
-  const sep = decoded.indexOf('/');
-  const provider = sep >= 0 ? decoded.slice(0, sep) : decoded;
-  const libId = sep >= 0 ? decoded.slice(sep + 1) : '';
+interface LibPrefs {
+  sort: NonNullable<ListOpts['sort']>;
+  order: 'asc' | 'desc';
+  view: 'grid' | 'list';
+}
+
+const prefsStore = createStore<Record<string, LibPrefs>>('umh_lib_prefs', {}, false);
+const PAGE = 60;
+
+export default function LibraryPage({ provider, libId }: { provider: string; libId: string }) {
+  const { libraries } = useApp();
   const lib = libraries.find((l) => l.provider === provider && l.id === libId);
-  const [items, setItems] = useState<MediaItem[] | null>(null);
+  if (lib?.type === 'folder' && !['jellyfin', 'emby', 'plex'].includes(lib.sourceType ?? '')) {
+    return <FolderView title={lib.name} load={() => listItems(provider, libId, { limit: 5000 }).then((r) => r.items)} rootRef={`${provider}:${encodeURIComponent(libId)}`} />;
+  }
+  return <GridLibrary provider={provider} libId={libId} />;
+}
+
+function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
+  const { libraries } = useApp();
+  const lib = libraries.find((l) => l.provider === provider && l.id === libId);
+  const key = `${provider}:${libId}`;
+  const prefs = useStore(prefsStore, (p) => p[key]) ?? { sort: 'title', order: 'asc', view: 'grid' };
+  const setPrefs = (p: Partial<LibPrefs>) => prefsStore.set((all) => ({ ...all, [key]: { ...prefs, ...p } }));
+  const [filter, setFilter] = useState<ListOpts['filter']>('all');
+  const [genre, setGenre] = useState<string | undefined>();
+  const [genreList, setGenreList] = useState<string[]>([]);
+  const [items, setItems] = useState<MediaItem[]>([]);
   const [total, setTotal] = useState(0);
-  const [sort, setSort] = useState('title');
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<'sort' | 'genre' | null>(null);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const busy = useRef(false);
+  const gen = useRef(0);
+
+  const load = useCallback(
+    async (reset: boolean) => {
+      if (busy.current && !reset) return;
+      busy.current = true;
+      const my = reset ? ++gen.current : gen.current;
+      setLoading(true);
+      if (reset) setError(null);
+      try {
+        const offset = reset ? 0 : items.length;
+        const r = await listItems(provider, libId, { offset, limit: PAGE, sort: prefs.sort, order: prefs.order, filter, genre });
+        if (my !== gen.current) return;
+        setItems((prev) => (reset ? r.items : [...prev, ...r.items.filter((x) => !prev.some((p) => p.id === x.id))]));
+        setTotal(r.total);
+      } catch (e) {
+        if (my === gen.current) setError((e as Error).message);
+      } finally {
+        if (my === gen.current) setLoading(false);
+        busy.current = false;
+      }
+    },
+    [provider, libId, prefs.sort, prefs.order, filter, genre, items.length],
+  );
 
   useEffect(() => {
-    if (!provider || !libId) return;
-    setItems(null);
-    setError(null);
-    fetchLibraryItems(provider, libId, { limit: 200, sort })
-      .then((r) => {
-        setItems(r.items);
-        setTotal(r.total);
-      })
-      .catch((e) => setError(e.message));
-    fetchLibraries().catch(() => {});
-  }, [provider, libId, sort]);
+    setItems([]);
+    void load(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [provider, libId, prefs.sort, prefs.order, filter, genre]);
+
+  useEffect(() => {
+    loadGenres(provider, libId).then(setGenreList).catch(() => {});
+  }, [provider, libId]);
+
+  const hasMore = items.length < total;
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !hasMore) return;
+    const io = new IntersectionObserver((e) => {
+      if (e[0].isIntersecting && !busy.current) void load(false);
+    }, { rootMargin: '900px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, load]);
+
+  const shape = items[0] ? shapeFor(items[0]) : lib?.type === 'album' ? 'square' : 'poster';
+  const gridCls = shape === 'landscape' ? 'wide' : shape === 'square' || shape === 'circle' ? 'square' : '';
+  const sortLabel = SORTS.find((s) => s.value === prefs.sort)?.label ?? 'Titre';
 
   return (
     <div>
-      <div className="page-head">
-        <h1>{lib?.name ?? 'Bibliothèque'}</h1>
-        {total > 0 && <span className="count">{total} élément{total > 1 ? 's' : ''}</span>}
-        <div className="sort-bar">
-          <span>Trier :</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
-            {SORTS.map((s) => (
-              <option key={s.value} value={s.value}>{s.label}</option>
-            ))}
-          </select>
-        </div>
+      <TopBar back title={lib?.name ?? 'Bibliothèque'} right={
+        <button className="icon-btn" onClick={() => setPrefs({ view: prefs.view === 'grid' ? 'list' : 'grid' })} aria-label="Changer l'affichage">
+          <Icon name={prefs.view === 'grid' ? 'list' : 'grid'} size={20} />
+        </button>
+      } />
+      <h1 className="page-title">{lib?.name ?? 'Bibliothèque'}</h1>
+      <p className="page-sub">{total ? `${total.toLocaleString('fr-FR')} élément${total > 1 ? 's' : ''}` : loading ? 'Chargement…' : ''}{lib?.sourceName ? ` · ${lib.sourceName}` : ''}</p>
+
+      <div className="chip-row" style={{ marginTop: 14, marginBottom: 14 }}>
+        <button className="chip" onClick={() => setSheet('sort')}>
+          <Icon name="sort" size={16} /> {sortLabel} {prefs.sort !== 'random' && <Icon name={prefs.order === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} />}
+        </button>
+        {(['all', 'unwatched', 'favorites'] as const).map((f) => (
+          <button key={f} className={`chip ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
+            {f === 'all' ? 'Tout' : f === 'unwatched' ? 'Non vus' : 'Favoris'}
+          </button>
+        ))}
+        {genreList.length > 0 && (
+          <button className={`chip ${genre ? 'active' : ''}`} onClick={() => setSheet('genre')}>
+            <Icon name="filter" size={15} /> {genre ?? 'Genres'}
+          </button>
+        )}
+        {genre && <button className="chip" onClick={() => setGenre(undefined)}><Icon name="x" size={14} /></button>}
       </div>
-      {error && (
-        <div className="error-box">
-          <Icon name="alert" size={20} />
-          <div>{error}</div>
-        </div>
+
+      {error && <Notice actions={<button className="btn btn-sm btn-soft" onClick={() => load(true)}>Réessayer</button>}>{error}</Notice>}
+
+      {items.length === 0 && loading && <SkeletonGrid shape={shape === 'circle' ? 'square' : shape} />}
+      {items.length === 0 && !loading && !error && (
+        <Empty icon="filter" title="Rien ici" text={filter !== 'all' || genre ? 'Aucun élément ne correspond à ces filtres.' : 'Cette bibliothèque est vide.'} />
       )}
-      {!items && !error && (
-        <div className="loading-center">
-          <div className="spinner" />
-        </div>
-      )}
-      {items && items.length === 0 && (
-        <div className="empty">
-          <div className="big">📂</div>
-          <p>Cette bibliothèque est vide.</p>
-        </div>
-      )}
-      {items && items.length > 0 && (
-        <div className="grid">
+
+      {items.length > 0 && prefs.view === 'grid' && (
+        <div className={`grid ${gridCls}`}>
           {items.map((it) => (
-            <MediaCard key={it.id} item={it} />
+            <Card key={it.id} it={it} shape={shape} />
           ))}
         </div>
+      )}
+      {items.length > 0 && prefs.view === 'list' && (
+        <div className="list">
+          {items.map((it) => (
+            <ListRow key={it.id} it={it} />
+          ))}
+        </div>
+      )}
+      <div ref={sentinel} style={{ height: 1 }} />
+      {loading && items.length > 0 && <div className="center" style={{ padding: 30 }}><div className="spinner sm" /></div>}
+
+      {sheet === 'sort' && (
+        <Sheet onClose={() => setSheet(null)} label="Trier">
+          <div className="sheet-title">Trier par</div>
+          {SORTS.map((s) => (
+            <SheetItem
+              key={s.value}
+              label={s.label}
+              active={prefs.sort === s.value}
+              icon={<Icon name={prefs.sort === s.value ? (prefs.order === 'asc' ? 'chevron-up' : 'chevron-down') : 'sort'} />}
+              right={prefs.sort === s.value && s.value !== 'random' ? (prefs.order === 'asc' ? 'Croissant' : 'Décroissant') : undefined}
+              onClick={() => {
+                if (prefs.sort === s.value) setPrefs({ order: prefs.order === 'asc' ? 'desc' : 'asc' });
+                else setPrefs({ sort: s.value, order: s.defOrder });
+                setSheet(null);
+              }}
+            />
+          ))}
+        </Sheet>
+      )}
+      {sheet === 'genre' && (
+        <Sheet onClose={() => setSheet(null)} label="Genres">
+          <div className="sheet-title">Genres</div>
+          <SheetItem label="Tous les genres" active={!genre} icon={<Icon name="grid" />} onClick={() => { setGenre(undefined); setSheet(null); }} />
+          {genreList.map((g) => (
+            <SheetItem key={g} label={g} active={genre === g} icon={<Icon name={genre === g ? 'check' : 'filter'} />} onClick={() => { setGenre(g); setSheet(null); }} />
+          ))}
+        </Sheet>
       )}
     </div>
   );

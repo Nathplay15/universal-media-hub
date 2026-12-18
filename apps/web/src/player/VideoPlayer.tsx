@@ -1,86 +1,503 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import { Capacitor } from '@capacitor/core';
-import type { MediaItem, StreamInfo, SubtitleTrack } from '@umh/types';
-import { fetchProgress, saveProgress } from '../backend';
-import { Cast } from '../plugins';
-import { subtitleTrackUrl } from './srt';
+import type { MediaItem, StreamInfo } from '@umh/types';
+import { channelList, getChildren, getSources, getStream, nextUp, reportPlayback, sendToKodi, type StreamOpts } from '../direct/engine';
+import { recordPlayStart, recordProgress, setSetting, useSettings } from '../lib/store';
+import { endsAt, epCode, fmtClock } from '../lib/format';
+import { navigate, routes } from '../lib/router';
 import { Icon } from '../ui/icons';
-import { formatDuration } from '../ui/MediaCard';
+import { Img } from '../ui/Img';
+import { Sheet, SheetItem } from '../ui/Sheet';
+import { toast } from '../ui/toast';
+import { Cast } from '../plugins';
+import { applyCues, loadCues, parseSubtitles, type Cue } from './subs';
+import type { DirectSource } from '../direct/vault';
+
+type Stream = StreamInfo & { ref: string };
+type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'cast' | null;
+
+interface SubOption {
+  id: string;
+  label: string;
+  url?: string;
+  format?: string;
+  cues?: Cue[];
+  burn?: number;
+  language?: string;
+  default?: boolean;
+}
+
+const SPEEDS = [0.5, 0.75, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 
 interface Props {
-  refId: string;
-  item: MediaItem | null;
-  stream: StreamInfo & { ref: string };
+  item: MediaItem;
+  initial: Stream;
+  startAt?: number;
   onExit: () => void;
 }
 
-type MenuKind = 'subs' | 'audio' | 'speed' | 'quality' | null;
-
-const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3];
-
-function fmtTime(sec: number): string {
-  if (!isFinite(sec) || sec < 0) return '0:00';
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = Math.floor(sec % 60);
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
-}
-
-interface SubTrack {
-  track: SubtitleTrack;
-  url: string;
-}
-
-export default function VideoPlayer({ refId, item, stream, onExit }: Props) {
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const hlsRef = useRef<Hls | null>(null);
+export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
+  const s = useSettings();
+  const wrap = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const hls = useRef<Hls | null>(null);
+  const mpeg = useRef<{ destroy(): void; unload(): void; detachMediaElement(): void } | null>(null);
   const hideTimer = useRef<number | undefined>(undefined);
-  const tapTimer = useRef<number | undefined>(undefined);
-  const lastTap = useRef<{ t: number; x: number }>({ t: 0, x: 0 });
-  const gesture = useRef<{ x: number; y: number; startTime: number; startVol: number; startBright: number; seeking: boolean; moved: boolean } | null>(null);
-  const resumed = useRef(false);
+  const usedFallback = useRef(false);
+  const started = useRef(false);
+  const lastTick = useRef<number>(0);
+  const wakeLock = useRef<{ release(): Promise<void> } | null>(null);
 
+  const [stream, setStream] = useState<Stream>(initial);
+  const [streamOpts, setStreamOpts] = useState<StreamOpts>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
-  const [dur, setDur] = useState(0);
+  const [dur, setDur] = useState(initial.duration ?? item.duration ?? 0);
   const [buffered, setBuffered] = useState(0);
-  const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
-  const [rate, setRate] = useState(1);
-  const [visible, setVisible] = useState(true);
+  const [volume, setVolume] = useState(s.lastVolume);
+  const [rate, setRate] = useState(s.defaultSpeed);
+  const [ui, setUi] = useState(true);
   const [locked, setLocked] = useState(false);
-  const [isFs, setIsFs] = useState(false);
-  const [pipOn, setPipOn] = useState(false);
-  const [menu, setMenu] = useState<MenuKind>(null);
-  const [subTracks, setSubTracks] = useState<SubTrack[]>([]);
-  const [curSub, setCurSub] = useState(-1);
-  const [audioTracks, setAudioTracks] = useState<{ id: string; label: string }[]>([]);
-  const [curAudio, setCurAudio] = useState(0);
+  const [sheet, setSheet] = useState<SheetKind>(null);
+  const [fs, setFs] = useState(false);
+  const [pip, setPip] = useState(false);
+  const [aspect, setAspect] = useState(s.playerAspect);
+  const [subs, setSubs] = useState<SubOption[]>([]);
+  const [subIdx, setSubIdx] = useState(-1);
+  const [subDelay, setSubDelay] = useState(0);
   const [levels, setLevels] = useState<{ height?: number; bitrate?: number }[]>([]);
-  const [curLevel, setCurLevel] = useState(-1);
-  const [hoverTip, setHoverTip] = useState<{ x: number; t: number } | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const [dragPct, setDragPct] = useState(0);
-  const [flash, setFlash] = useState<{ key: number; icon: string } | null>(null);
-  const [gestureInd, setGestureInd] = useState<{ icon: string; text: string } | null>(null);
+  const [level, setLevel] = useState(-1);
+  const [hlsAudio, setHlsAudio] = useState<{ name: string; lang?: string }[]>([]);
+  const [hlsAudioIdx, setHlsAudioIdx] = useState(0);
+  const [seekDrag, setSeekDrag] = useState<number | null>(null);
+  const [seekHover, setSeekHover] = useState<{ x: number; t: number } | null>(null);
+  const [flash, setFlash] = useState<{ id: number; side: 'l' | 'r' | 'c'; icon: string; text?: string } | null>(null);
+  const [gesture, setGesture] = useState<{ icon: string; text: string; pct?: number } | null>(null);
   const [brightness, setBrightness] = useState(1);
-  const [allStreams, setAllStreams] = useState<{ index: number; label: string; url: string }[]>([]);
-  const [castOn, setCastOn] = useState(false);
+  const [next, setNext] = useState<MediaItem | null>(null);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const [upNextDismissed, setUpNextDismissed] = useState(false);
+  const [sleepAt, setSleepAt] = useState<number | 'end' | null>(null);
+  const [showStats, setShowStats] = useState(false);
+  const [episodes, setEpisodes] = useState<MediaItem[] | null>(null);
+  const [channels, setChannels] = useState<MediaItem[]>([]);
+  const [showChannels, setShowChannels] = useState(false);
+  const [kodis, setKodis] = useState<DirectSource[]>([]);
+  const [tempFast, setTempFast] = useState(false);
 
-  const v = () => videoRef.current;
+  const v = () => video.current;
+  const isLive = !!stream.isLive || item.type === 'channel';
+  const title = item.type === 'episode' && item.seriesTitle ? item.seriesTitle : item.title;
+  const subtitle = item.type === 'episode' ? `${epCode(item)} · ${item.title}` : item.type === 'channel' ? (item.extra?.nowTitle as string | undefined) : item.year ? String(item.year) : undefined;
 
-  const showUi = useCallback(() => {
-    setVisible(true);
+  /* ------------------------------------------------------------ UI auto-hide */
+  const poke = useCallback(() => {
+    setUi(true);
     window.clearTimeout(hideTimer.current);
     hideTimer.current = window.setTimeout(() => {
-      if (!locked && menu === null) setVisible(false);
-    }, 3200);
-  }, [locked, menu]);
+      if (!v()?.paused) setUi(false);
+    }, 3500);
+  }, []);
 
+  useEffect(() => {
+    if (sheet) {
+      window.clearTimeout(hideTimer.current);
+      setUi(true);
+    } else poke();
+  }, [sheet, poke]);
+
+  /* ------------------------------------------------------------ Chargement */
+  const attach = useCallback(
+    async (url: string, kind: StreamInfo['kind'], at: number, mpegts = false) => {
+      const el = v();
+      if (!el) return;
+      setError(null);
+      setLoading(true);
+      hls.current?.destroy();
+      hls.current = null;
+      if (mpeg.current) {
+        try {
+          mpeg.current.unload();
+          mpeg.current.detachMediaElement();
+          mpeg.current.destroy();
+        } catch {
+          /* déjà détruit */
+        }
+        mpeg.current = null;
+      }
+      setLevels([]);
+      setHlsAudio([]);
+      const seekStart = () => {
+        if (at > 0 && !isLive) {
+          try {
+            el.currentTime = at;
+          } catch {
+            /* pas encore prêt */
+          }
+        }
+      };
+      const isHls = kind === 'hls' || /\.m3u8(\?|$)/i.test(url);
+      if (mpegts) {
+        const mod = (await import('mpegts.js')).default;
+        if (mod.getFeatureList().mseLivePlayback) {
+          const p = mod.createPlayer({ type: 'mpegts', isLive: true, url }, { enableWorker: true, liveBufferLatencyChasing: true, lazyLoad: false });
+          p.attachMediaElement(el);
+          p.load();
+          p.on(mod.Events.ERROR, () => {
+            if (stream.fallback && !usedFallback.current) {
+              usedFallback.current = true;
+              void attach(stream.fallback.url, stream.fallback.kind, 0);
+            } else setError('Flux TV illisible (format non pris en charge ou serveur indisponible)');
+          });
+          mpeg.current = p as unknown as typeof mpeg.current;
+          void el.play().catch(() => {});
+          return;
+        }
+      }
+      if (isHls && Hls.isSupported()) {
+        const h = new Hls({
+          enableWorker: true,
+          startPosition: at > 0 ? at : -1,
+          maxBufferLength: 40,
+          backBufferLength: 60,
+          lowLatencyMode: isLive,
+          capLevelToPlayerSize: true,
+        });
+        hls.current = h;
+        h.on(Hls.Events.MANIFEST_PARSED, () => {
+          setLevels(h.levels.map((l) => ({ height: l.height, bitrate: l.bitrate })));
+          setHlsAudio(h.audioTracks.map((a) => ({ name: a.name, lang: a.lang })));
+          void el.play().catch(() => {});
+        });
+        h.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => setHlsAudio(h.audioTracks.map((a) => ({ name: a.name, lang: a.lang }))));
+        let netRetries = 0;
+        h.on(Hls.Events.ERROR, (_e, d) => {
+          if (!d.fatal) return;
+          if (d.type === Hls.ErrorTypes.NETWORK_ERROR && netRetries++ < 3) {
+            window.setTimeout(() => h.startLoad(), 1000 * netRetries);
+          } else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            h.recoverMediaError();
+          } else setError(`Lecture impossible (${d.details})`);
+        });
+        h.loadSource(url);
+        h.attachMedia(el);
+        return;
+      }
+      el.src = url;
+      el.load();
+      const onMeta = () => {
+        seekStart();
+        el.removeEventListener('loadedmetadata', onMeta);
+      };
+      el.addEventListener('loadedmetadata', onMeta);
+      void el.play().catch(() => {});
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isLive, stream.fallback],
+  );
+
+  // Premier chargement
+  useEffect(() => {
+    const el = v();
+    if (!el || !initial.url) return;
+    el.volume = s.lastVolume;
+    el.playbackRate = s.defaultSpeed;
+    let start = startAt ?? 0;
+    if (startAt === undefined && initial.startPosition && s.resumeMode !== 'never' && initial.startPosition > 15) {
+      const d = initial.duration ?? item.duration ?? 0;
+      if (!d || initial.startPosition < d * 0.95) start = initial.startPosition;
+    }
+    if (start > 0) toast(`Reprise à ${fmtClock(start)}`, 'info', { label: 'Depuis le début', run: () => { const x = v(); if (x) x.currentTime = 0; } }, 4000);
+    void attach(initial.url, initial.kind, start, !!initial.extra?.mpegts);
+    recordPlayStart(item);
+    return () => {
+      hls.current?.destroy();
+      try {
+        mpeg.current?.destroy();
+      } catch {
+        /* rien */
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Recharge le flux avec d'autres options (qualité, piste audio, transcodage) en gardant la position. */
+  const reload = useCallback(
+    async (opts: StreamOpts, label?: string) => {
+      const el = v();
+      const at = el?.currentTime ?? 0;
+      setLoading(true);
+      try {
+        const merged = { ...streamOpts, ...opts };
+        const st = await getStream(item.id, merged);
+        setStreamOpts(merged);
+        setStream(st);
+        usedFallback.current = false;
+        await attach(st.url!, st.kind, at, !!st.extra?.mpegts);
+        if (label) toast(label, 'ok');
+      } catch (e) {
+        setLoading(false);
+        toast((e as Error).message, 'err');
+      }
+    },
+    [attach, item.id, streamOpts],
+  );
+
+  /* ------------------------------------------------------- Événements vidéo */
+  useEffect(() => {
+    const el = v();
+    if (!el) return;
+    const onTime = () => {
+      setTime(el.currentTime);
+      if (el.buffered.length) setBuffered(el.buffered.end(el.buffered.length - 1));
+    };
+    const onDur = () => {
+      if (isFinite(el.duration) && el.duration > 0) setDur(el.duration);
+    };
+    const onPlay = () => {
+      setPlaying(true);
+      lastTick.current = el.currentTime;
+      if (!started.current) {
+        started.current = true;
+        void reportPlayback(item.id, 'start', el.currentTime, el.duration || dur);
+      }
+      if (s.keepScreenOn) {
+        (navigator as unknown as { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen').then((w) => (wakeLock.current = w)).catch(() => {});
+      }
+    };
+    const onPause = () => {
+      setPlaying(false);
+      setUi(true);
+      void reportPlayback(item.id, 'pause', el.currentTime, el.duration || dur, { paused: true });
+      void wakeLock.current?.release().catch(() => {});
+      wakeLock.current = null;
+    };
+    const onWaiting = () => setLoading(true);
+    const onPlaying = () => {
+      setLoading(false);
+      setError(null);
+    };
+    const onCanPlay = () => setLoading(false);
+    const onError = () => {
+      const err = el.error;
+      if (!err) return;
+      if (stream.fallback && !usedFallback.current) {
+        usedFallback.current = true;
+        const at = el.currentTime || (startAt ?? stream.startPosition ?? 0);
+        toast('Format non lisible directement : passage en transcodage', 'info');
+        void attach(stream.fallback.url, stream.fallback.kind, at);
+        return;
+      }
+      const msg: Record<number, string> = {
+        1: 'Lecture interrompue',
+        2: 'Erreur réseau pendant la lecture',
+        3: 'Ce fichier ne peut pas être décodé par l\'appareil (codec non pris en charge)',
+        4: 'Format ou codec non pris en charge par cet appareil',
+      };
+      setError(msg[err.code] ?? `Erreur de lecture (${err.code})`);
+      setLoading(false);
+    };
+    const onVol = () => {
+      setVolume(el.volume);
+      setMuted(el.muted);
+    };
+    el.addEventListener('timeupdate', onTime);
+    el.addEventListener('durationchange', onDur);
+    el.addEventListener('loadedmetadata', onDur);
+    el.addEventListener('play', onPlay);
+    el.addEventListener('pause', onPause);
+    el.addEventListener('waiting', onWaiting);
+    el.addEventListener('playing', onPlaying);
+    el.addEventListener('canplay', onCanPlay);
+    el.addEventListener('error', onError);
+    el.addEventListener('volumechange', onVol);
+    return () => {
+      el.removeEventListener('timeupdate', onTime);
+      el.removeEventListener('durationchange', onDur);
+      el.removeEventListener('loadedmetadata', onDur);
+      el.removeEventListener('play', onPlay);
+      el.removeEventListener('pause', onPause);
+      el.removeEventListener('waiting', onWaiting);
+      el.removeEventListener('playing', onPlaying);
+      el.removeEventListener('canplay', onCanPlay);
+      el.removeEventListener('error', onError);
+      el.removeEventListener('volumechange', onVol);
+    };
+  }, [attach, dur, item.id, s.keepScreenOn, startAt, stream.fallback, stream.startPosition]);
+
+  /* ------------------------------------------------ Progression / reporting */
+  useEffect(() => {
+    if (isLive) return;
+    const save = (state: 'progress' | 'stop') => {
+      const el = v();
+      if (!el || !el.duration || !isFinite(el.duration)) return;
+      const delta = Math.max(0, Math.min(15, el.currentTime - lastTick.current));
+      lastTick.current = el.currentTime;
+      recordProgress(item, el.currentTime, el.duration, delta);
+      void reportPlayback(item.id, state, el.currentTime, el.duration, { paused: el.paused });
+    };
+    const id = window.setInterval(() => {
+      if (!v()?.paused) save('progress');
+    }, 10000);
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') save('progress');
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onHide);
+      save('stop');
+      void wakeLock.current?.release().catch(() => {});
+    };
+  }, [isLive, item]);
+
+  /* ----------------------------------------------------------- Sous-titres */
+  useEffect(() => {
+    const list: SubOption[] = (stream.subtitles ?? []).map((t) =>
+      t.url.startsWith('burn:') ? { id: t.id, label: t.label, burn: parseInt(t.url.slice(5), 10), language: t.language, default: t.default } : { id: t.id, label: t.label, url: t.url, format: t.format, language: t.language, default: t.default },
+    );
+    setSubs((prev) => [...list, ...prev.filter((p) => p.cues)]);
+    let idx = list.findIndex((t) => t.default && !t.burn);
+    if (idx < 0) idx = list.findIndex((t) => !t.burn && t.language?.toLowerCase().startsWith(s.subLang) && /forc/i.test(t.label));
+    setSubIdx(idx);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stream.subtitles]);
+
+  useEffect(() => {
+    const el = v();
+    if (!el) return;
+    const opt = subs[subIdx];
+    if (!opt || opt.burn !== undefined) {
+      applyCues(el, null, 0, 0);
+      return;
+    }
+    let cancelled = false;
+    const go = (cues: Cue[]) => !cancelled && applyCues(el, cues, subDelay, s.subBottom);
+    if (opt.cues) go(opt.cues);
+    else if (opt.url)
+      loadCues(opt.url, opt.format)
+        .then(go)
+        .catch((e: Error) => toast(e.message, 'err'));
+    return () => {
+      cancelled = true;
+    };
+  }, [subIdx, subs, subDelay, s.subBottom]);
+
+  const pickSub = (i: number) => {
+    const opt = subs[i];
+    if (opt?.burn !== undefined) {
+      void reload({ subtitleBurnIndex: opt.burn }, 'Sous-titres incrustés par le serveur');
+      setSubIdx(i);
+      return;
+    }
+    if (streamOpts.subtitleBurnIndex !== undefined) void reload({ subtitleBurnIndex: undefined });
+    setSubIdx(i);
+  };
+
+  const loadExternalSub = (f: File) => {
+    void f.text().then((txt) => {
+      const cues = parseSubtitles(txt, f.name.split('.').pop());
+      if (!cues.length) return toast('Fichier de sous-titres illisible', 'err');
+      setSubs((p) => {
+        const n = [...p, { id: `file-${f.name}`, label: f.name, cues }];
+        setSubIdx(n.length - 1);
+        return n;
+      });
+      toast(`${cues.length} sous-titres chargés`, 'ok');
+    });
+  };
+
+  /* ---------------------------------------------- Épisode suivant / chaînes */
+  useEffect(() => {
+    if (isLive) {
+      channelList(item.id).then(setChannels).catch(() => {});
+      return;
+    }
+    nextUp(item).then(setNext).catch(() => {});
+    getSources().then((src) => setKodis(src.filter((x) => x.type === 'kodi' && x.enabled))).catch(() => {});
+  }, [item, isLive]);
+
+  const goNext = useCallback(() => {
+    if (next) navigate(routes.play(next.id, '&start=0'), true);
+  }, [next]);
+
+  const zap = useCallback(
+    (d: number) => {
+      if (!channels.length) return;
+      const i = channels.findIndex((c) => c.id === item.id);
+      const n = channels[(i + d + channels.length) % channels.length];
+      if (n) navigate(routes.play(n.id), true);
+    },
+    [channels, item.id],
+  );
+
+  const outro = stream.segments?.find((x) => x.type === 'outro');
+  const remaining = dur - time;
+  const upNextWindow = outro ? time >= outro.start : remaining > 0 && remaining <= Math.max(25, s.autoplayCountdown + 8);
+  const showUpNext = !!next && !isLive && dur > 60 && upNextWindow && !upNextDismissed && sleepAt !== 'end';
+
+  useEffect(() => {
+    if (!showUpNext || !s.autoplayNext) {
+      setCountdown(null);
+      return;
+    }
+    setCountdown((c) => (c === null ? s.autoplayCountdown : c));
+  }, [showUpNext, s.autoplayNext, s.autoplayCountdown]);
+
+  useEffect(() => {
+    if (countdown === null || !playing) return;
+    if (countdown <= 0) {
+      goNext();
+      return;
+    }
+    const t = window.setTimeout(() => setCountdown((c) => (c === null ? null : c - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [countdown, playing, goNext]);
+
+  useEffect(() => {
+    const el = v();
+    if (!el) return;
+    const onEnded = () => {
+      recordProgress(item, el.duration || dur, el.duration || dur, 0);
+      if (sleepAt === 'end') {
+        setSleepAt(null);
+        onExit();
+        return;
+      }
+      if (next && s.autoplayNext) goNext();
+      else setUi(true);
+    };
+    el.addEventListener('ended', onEnded);
+    return () => el.removeEventListener('ended', onEnded);
+  }, [dur, goNext, item, next, onExit, s.autoplayNext, sleepAt]);
+
+  /* ------------------------------------------------------------- Intro skip */
+  const activeSeg = stream.segments?.find((x) => (x.type === 'intro' || x.type === 'recap') && time >= x.start && time < x.end - 1);
+  useEffect(() => {
+    if (activeSeg && s.skipIntro === 'auto' && v()) {
+      v()!.currentTime = activeSeg.end;
+      toast(activeSeg.type === 'intro' ? 'Générique d\'ouverture passé' : 'Résumé passé', 'info');
+    }
+  }, [activeSeg, s.skipIntro]);
+
+  /* ------------------------------------------------------- Minuterie sommeil */
+  useEffect(() => {
+    if (typeof sleepAt !== 'number') return;
+    const t = window.setInterval(() => {
+      if (Date.now() >= sleepAt) {
+        v()?.pause();
+        setSleepAt(null);
+        toast('Minuterie : lecture mise en pause', 'info');
+      }
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [sleepAt]);
+
+  /* ---------------------------------------------------------- Commandes */
   const togglePlay = useCallback(() => {
     const el = v();
     if (!el) return;
@@ -88,175 +505,50 @@ export default function VideoPlayer({ refId, item, stream, onExit }: Props) {
     else el.pause();
   }, []);
 
-  const seekBy = useCallback((delta: number) => {
-    const el = v();
-    if (!el) return;
-    el.currentTime = Math.min(Math.max(0, el.currentTime + delta), el.duration || Infinity);
-    setFlash({ key: Date.now(), icon: delta < 0 ? 'rotate-ccw' : 'rotate-cw' });
-    showUi();
-  }, [showUi]);
-
-  const seekTo = useCallback((pct: number) => {
-    const el = v();
-    if (!el || !el.duration) return;
-    el.currentTime = pct * el.duration;
-  }, []);
-
-  useEffect(() => {
-    const el = v();
-    if (!el || !stream.url) return;
-    let cancelled = false;
-    const url = stream.url;
-    const isHls = stream.kind === 'hls' || /\.m3u8(\?|$)/i.test(url);
-    if (isHls && Hls.isSupported()) {
-      const hls = new Hls({ maxBufferLength: 30, enableWorker: true });
-      hlsRef.current = hls;
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        setLevels(hls.levels.map((l) => ({ height: l.height, bitrate: l.bitrate })));
-        setAudioTracks(hls.audioTracks.map((a, i) => ({ id: String(i), label: a.name ?? a.lang ?? `Piste ${i + 1}` })));
-        setLoading(false);
-        void el.play().catch(() => {});
-      });
-      hls.on(Hls.Events.ERROR, (_e, data) => {
-        if (data.fatal) {
-          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
-          else setError(`Erreur de lecture : ${data.details}`);
-        }
-      });
-      hls.loadSource(url);
-      hls.attachMedia(el);
-    } else if (isHls && el.canPlayType('application/vnd.apple.mpegurl')) {
-      el.src = url;
-      setLoading(false);
-      void el.play().catch(() => {});
-    } else {
-      el.src = url;
-      setLoading(false);
-      void el.play().catch(() => {});
-    }
-    if (stream.extra?.allStreams) setAllStreams(stream.extra.allStreams as { index: number; label: string; url: string }[]);
-    return () => {
-      cancelled = true;
-      void cancelled;
-      hlsRef.current?.destroy();
-      hlsRef.current = null;
-    };
-  }, [stream.url, stream.kind, stream.extra]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const subs = stream.subtitles ?? [];
-    Promise.all(
-      subs.map(async (t) => ({ track: t, url: await subtitleTrackUrl(t.url, t.format).catch(() => t.url) })),
-    ).then((tracks) => {
-      if (cancelled) return;
-      setSubTracks(tracks);
-      const def = tracks.findIndex((t) => t.track.default);
-      setCurSub(def >= 0 ? def : -1);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [stream.subtitles]);
-
-  useEffect(() => {
-    const el = v();
-    if (!el) return;
-    const tracks = el.textTracks;
-    for (let i = 0; i < tracks.length; i++) {
-      tracks[i].mode = i === curSub ? 'showing' : 'hidden';
-    }
-  }, [curSub, subTracks]);
-
-  useEffect(() => {
-    const el = v();
-    if (!el || resumed.current) return;
-    resumed.current = true;
-    fetchProgress(refId)
-      .then((p) => {
-        if (p && p.position > 5 && (!p.duration || p.position < p.duration - 15)) {
-          el.currentTime = p.position;
-        }
-      })
-      .catch(() => {});
-  }, [refId]);
-
-  useEffect(() => {
-    const el = v();
-    if (!el) return;
-    const onPlay = () => setPlaying(true);
-    const onPause = () => setPlaying(false);
-    const onTime = () => {
+  const seekTo = useCallback(
+    (t: number) => {
+      const el = v();
+      if (!el || isLive) return;
+      el.currentTime = Math.max(0, Math.min(t, (el.duration || dur) - 0.5));
       setTime(el.currentTime);
-      if (el.buffered.length) setBuffered(el.buffered.end(el.buffered.length - 1));
-    };
-    const onDur = () => setDur(el.duration || 0);
-    const onWait = () => setLoading(true);
-    const onPlaying = () => { setLoading(false); setPlaying(true); };
-    const onEnded = () => setPlaying(false);
-    const onErr = () => setError(el.error ? `Erreur média (code ${el.error.code})` : 'Erreur de lecture');
-    el.addEventListener('play', onPlay);
-    el.addEventListener('pause', onPause);
-    el.addEventListener('timeupdate', onTime);
-    el.addEventListener('durationchange', onDur);
-    el.addEventListener('loadedmetadata', onDur);
-    el.addEventListener('waiting', onWait);
-    el.addEventListener('playing', onPlaying);
-    el.addEventListener('ended', onEnded);
-    el.addEventListener('error', onErr);
-    return () => {
-      el.removeEventListener('play', onPlay);
-      el.removeEventListener('pause', onPause);
-      el.removeEventListener('timeupdate', onTime);
-      el.removeEventListener('durationchange', onDur);
-      el.removeEventListener('loadedmetadata', onDur);
-      el.removeEventListener('waiting', onWait);
-      el.removeEventListener('playing', onPlaying);
-      el.removeEventListener('ended', onEnded);
-      el.removeEventListener('error', onErr);
-    };
-  }, []);
+    },
+    [dur, isLive],
+  );
 
-  useEffect(() => {
+  const tapAcc = useRef<{ side: 'l' | 'r'; total: number; at: number } | null>(null);
+  const seekBy = useCallback(
+    (delta: number, side?: 'l' | 'r') => {
+      const el = v();
+      if (!el || isLive) return;
+      seekTo(el.currentTime + delta);
+      const sd = side ?? (delta < 0 ? 'l' : 'r');
+      const acc = tapAcc.current && tapAcc.current.side === sd && Date.now() - tapAcc.current.at < 900 ? tapAcc.current.total + delta : delta;
+      tapAcc.current = { side: sd, total: acc, at: Date.now() };
+      setFlash({ id: Date.now(), side: sd, icon: delta < 0 ? 'replay' : 'forward', text: `${acc > 0 ? '+' : ''}${acc} s` });
+    },
+    [isLive, seekTo],
+  );
+
+  const setVol = (nv: number) => {
     const el = v();
     if (!el) return;
-    const id = window.setInterval(() => {
-      if (!el.paused && el.duration) saveProgress(refId, el.currentTime, el.duration).catch(() => {});
-    }, 5000);
-    const onUnload = () => {
-      if (el.duration) saveProgress(refId, el.currentTime, el.duration).catch(() => {});
-    };
-    window.addEventListener('beforeunload', onUnload);
-    return () => {
-      window.clearInterval(id);
-      window.removeEventListener('beforeunload', onUnload);
-    };
-  }, [refId]);
+    el.volume = Math.max(0, Math.min(1, nv));
+    el.muted = false;
+    setSetting('lastVolume', el.volume);
+  };
 
-  useEffect(() => {
-    const onFs = () => setIsFs(!!document.fullscreenElement);
-    document.addEventListener('fullscreenchange', onFs);
-    const onPip = () => setPipOn(!!document.pictureInPictureElement);
-    document.addEventListener('enterpictureinpicture', onPip);
-    document.addEventListener('leavepictureinpicture', onPip);
-    return () => {
-      document.removeEventListener('fullscreenchange', onFs);
-      document.removeEventListener('enterpictureinpicture', onPip);
-      document.removeEventListener('leavepictureinpicture', onPip);
-    };
-  }, []);
-
-
-  const toggleFs = useCallback(() => {
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-    else void wrapRef.current?.requestFullscreen().catch(() => {});
-  }, []);
-
-  const toggleMute = useCallback(() => {
-    const el = v();
-    if (!el) return;
-    el.muted = !el.muted;
-    setMuted(el.muted);
+  const toggleFs = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        (screen.orientation as unknown as { unlock?: () => void })?.unlock?.();
+      } else {
+        await wrap.current?.requestFullscreen({ navigationUI: 'hide' });
+        if (v() && v()!.videoWidth > v()!.videoHeight) await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock?.('landscape').catch(() => {});
+      }
+    } catch {
+      /* plein écran refusé */
+    }
   }, []);
 
   const togglePip = useCallback(async () => {
@@ -264,449 +556,714 @@ export default function VideoPlayer({ refId, item, stream, onExit }: Props) {
     if (!el) return;
     try {
       if (document.pictureInPictureElement) await document.exitPictureInPicture();
-      else if (document.pictureInPictureEnabled) await el.requestPictureInPicture();
+      else await el.requestPictureInPicture();
     } catch {
-      /* PiP non disponible */
+      toast('Picture-in-Picture indisponible', 'err');
     }
   }, []);
 
-  const cycleSub = useCallback(() => {
-    setCurSub((c) => (c + 1 >= subTracks.length ? -1 : c + 1));
-  }, [subTracks.length]);
+  useEffect(() => {
+    const onFs = () => setFs(!!document.fullscreenElement);
+    const el = v();
+    const onPipIn = () => setPip(true);
+    const onPipOut = () => setPip(false);
+    document.addEventListener('fullscreenchange', onFs);
+    el?.addEventListener('enterpictureinpicture', onPipIn);
+    el?.addEventListener('leavepictureinpicture', onPipOut);
+    // Plein écran automatique sur mobile
+    if (Capacitor.isNativePlatform() || window.matchMedia('(pointer: coarse)').matches) void toggleFs();
+    return () => {
+      document.removeEventListener('fullscreenchange', onFs);
+      el?.removeEventListener('enterpictureinpicture', onPipIn);
+      el?.removeEventListener('leavepictureinpicture', onPipOut);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+      (screen.orientation as unknown as { unlock?: () => void })?.unlock?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
+  /* ------------------------------------------------------- Media Session */
+  useEffect(() => {
+    const ms = navigator.mediaSession;
+    if (!ms) return;
+    const art = item.thumb ?? item.backdrop ?? item.poster;
+    ms.metadata = new MediaMetadata({ title: item.type === 'episode' ? `${epCode(item)} · ${item.title}` : item.title, artist: item.seriesTitle ?? '', album: '', artwork: art ? [{ src: art, sizes: '512x512' }] : [] });
+    ms.setActionHandler('play', () => void v()?.play());
+    ms.setActionHandler('pause', () => v()?.pause());
+    ms.setActionHandler('seekbackward', () => seekBy(-s.seekStep));
+    ms.setActionHandler('seekforward', () => seekBy(s.seekStep));
+    ms.setActionHandler('seekto', (d) => d.seekTime !== undefined && seekTo(d.seekTime));
+    ms.setActionHandler('nexttrack', next ? goNext : isLive ? () => zap(1) : null);
+    ms.setActionHandler('previoustrack', isLive ? () => zap(-1) : null);
+    return () => {
+      for (const a of ['play', 'pause', 'seekbackward', 'seekforward', 'seekto', 'nexttrack', 'previoustrack'] as MediaSessionAction[]) {
+        try {
+          ms.setActionHandler(a, null);
+        } catch {
+          /* non supporté */
+        }
+      }
+    };
+  }, [goNext, isLive, item, next, s.seekStep, seekBy, seekTo, zap]);
+
+  /* --------------------------------------------------------------- Clavier */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      if (sheet || showChannels) {
+        if (e.key === 'Escape' || e.key === 'Backspace') {
+          setShowChannels(false);
+        }
+        return;
+      }
+      const el = v();
       switch (e.key) {
         case ' ':
         case 'k':
+        case 'MediaPlayPause':
           e.preventDefault();
           togglePlay();
           break;
-        case 'j': seekBy(-10); break;
-        case 'l': seekBy(10); break;
-        case 'ArrowLeft': e.preventDefault(); seekBy(-5); break;
-        case 'ArrowRight': e.preventDefault(); seekBy(5); break;
-        case 'ArrowUp': {
-          e.preventDefault();
-          const el = v();
-          if (el) {
-            el.volume = Math.min(1, el.volume + 0.05);
-            el.muted = false;
-            setVolume(el.volume);
-            setMuted(false);
+        case 'Enter':
+          if (!ui) {
+            e.preventDefault();
+            poke();
+            return;
           }
-          showUi();
-          break;
-        }
-        case 'ArrowDown': {
+          return;
+        case 'ArrowLeft':
+        case 'j':
+          if (ui && e.key === 'ArrowLeft' && document.activeElement && document.activeElement !== document.body && !(document.activeElement as HTMLElement).classList.contains('seek')) return;
           e.preventDefault();
-          const el = v();
-          if (el) {
-            el.volume = Math.max(0, el.volume - 0.05);
-            setVolume(el.volume);
-          }
-          showUi();
+          seekBy(e.key === 'j' ? -10 : -s.seekStep);
           break;
-        }
-        case 'f': toggleFs(); break;
-        case 'm': toggleMute(); break;
-        case 'c': cycleSub(); break;
-        case 'p': togglePip(); break;
-        case 'Escape': if (!document.fullscreenElement) onExit(); break;
-        default: return;
+        case 'ArrowRight':
+        case 'l':
+          if (ui && e.key === 'ArrowRight' && document.activeElement && document.activeElement !== document.body && !(document.activeElement as HTMLElement).classList.contains('seek')) return;
+          e.preventDefault();
+          seekBy(e.key === 'l' ? 10 : s.seekStep);
+          break;
+        case 'ArrowUp':
+          e.preventDefault();
+          if (isLive && !ui) zap(-1);
+          else if (el) setVol(el.volume + 0.05);
+          break;
+        case 'ArrowDown':
+          e.preventDefault();
+          if (isLive && !ui) zap(1);
+          else if (el) setVol(el.volume - 0.05);
+          break;
+        case 'ChannelUp':
+          zap(-1);
+          break;
+        case 'ChannelDown':
+          zap(1);
+          break;
+        case 'f':
+          void toggleFs();
+          break;
+        case 'm':
+          if (el) el.muted = !el.muted;
+          break;
+        case 'c':
+          setSubIdx((i) => (i + 1 >= subs.length ? -1 : i + 1));
+          break;
+        case 'n':
+        case 'MediaTrackNext':
+          goNext();
+          break;
+        case 'p':
+          void togglePip();
+          break;
+        case 'i':
+          setShowStats((x) => !x);
+          break;
+        case 'Escape':
+        case 'Backspace':
+        case 'GoBack':
+          e.preventDefault();
+          if (ui) onExit();
+          else setUi(true);
+          return;
+        default:
+          return;
       }
-      showUi();
+      poke();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [togglePlay, seekBy, showUi, onExit, toggleFs, toggleMute, togglePip, cycleSub]);
+  }, [goNext, isLive, onExit, poke, s.seekStep, seekBy, sheet, showChannels, subs.length, togglePip, togglePlay, toggleFs, ui, zap]);
 
-  const changeSource = useCallback((url: string, kind: string) => {
+  /* --------------------------------------------------------------- Gestes */
+  const g = useRef<{ x: number; y: number; t: number; vol: number; br: number; time: number; mode: 'none' | 'seek' | 'vol' | 'br'; moved: boolean; longTimer?: number } | null>(null);
+  const lastTap = useRef<{ t: number; x: number } | null>(null);
+  const tapTimer = useRef<number | undefined>(undefined);
+
+  const onDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('.p-ui')) return;
+    if (locked) {
+      poke();
+      return;
+    }
     const el = v();
-    if (!el) return;
-    hlsRef.current?.destroy();
-    hlsRef.current = null;
-    setError(null);
-    setLoading(true);
-    if (kind === 'hls' || /\.m3u8(\?|$)/i.test(url)) {
-      if (Hls.isSupported()) {
-        const hls = new Hls({ maxBufferLength: 30 });
-        hlsRef.current = hls;
-        hls.on(Hls.Events.MANIFEST_PARSED, () => {
-          setLevels(hls.levels.map((l) => ({ height: l.height, bitrate: l.bitrate })));
-          void el.play().catch(() => {});
-          setLoading(false);
-        });
-        hls.on(Hls.Events.ERROR, (_e, d) => {
-          if (d.fatal && d.type !== Hls.ErrorTypes.NETWORK_ERROR) setError(`Erreur de lecture : ${d.details}`);
-          else if (d.fatal) hls.startLoad();
-        });
-        hls.loadSource(url);
-        hls.attachMedia(el);
-      } else el.src = url;
-    } else {
-      el.src = url;
-      setLoading(false);
-      void el.play().catch(() => {});
-    }
-  }, []);
-
-  const setAudio = (idx: number) => {
-    setCurAudio(idx);
-    const hls = hlsRef.current;
-    if (hls) hls.audioTrack = idx;
-    else {
-      const el = v();
-      const at = el ? (el as unknown as { audioTracks?: { length: number; enabled: boolean }[] }).audioTracks : undefined;
-      if (at) {
-        for (let i = 0; i < at.length; i++) at[i].enabled = i === idx;
+    g.current = { x: e.clientX, y: e.clientY, t: Date.now(), vol: el?.volume ?? 1, br: brightness, time: el?.currentTime ?? 0, mode: 'none', moved: false };
+    g.current.longTimer = window.setTimeout(() => {
+      if (g.current && !g.current.moved && el && !el.paused && !isLive) {
+        setTempFast(true);
+        el.playbackRate = 2;
       }
+    }, 550);
+  };
+
+  const onMove = (e: React.PointerEvent) => {
+    const st = g.current;
+    if (!st || locked) return;
+    const dx = e.clientX - st.x;
+    const dy = e.clientY - st.y;
+    const w = wrap.current?.clientWidth ?? 1;
+    const h = wrap.current?.clientHeight ?? 1;
+    if (!st.moved && Math.hypot(dx, dy) > 14) {
+      st.moved = true;
+      window.clearTimeout(st.longTimer);
+      if (Math.abs(dx) > Math.abs(dy)) st.mode = isLive ? 'none' : 'seek';
+      else st.mode = st.x > w / 2 ? 'vol' : 'br';
+    }
+    if (st.mode === 'seek' && dur) {
+      const target = Math.max(0, Math.min(dur, st.time + (dx / w) * Math.min(dur, 600)));
+      setGesture({ icon: dx > 0 ? 'forward' : 'replay', text: `${fmtClock(target)}  (${dx > 0 ? '+' : '−'}${fmtClock(Math.abs(target - st.time))})`, pct: target / dur });
+    } else if (st.mode === 'vol') {
+      const nv = Math.max(0, Math.min(1, st.vol - dy / (h * 0.6)));
+      setVol(nv);
+      setGesture({ icon: nv === 0 ? 'volume-x' : 'volume', text: `${Math.round(nv * 100)} %`, pct: nv });
+    } else if (st.mode === 'br') {
+      const nb = Math.max(0.25, Math.min(1.6, st.br - dy / (h * 0.6)));
+      setBrightness(nb);
+      setGesture({ icon: 'sun', text: `${Math.round(nb * 100)} %`, pct: (nb - 0.25) / 1.35 });
     }
   };
 
-  const setQuality = (lvl: number) => {
-    setCurLevel(lvl);
-    if (hlsRef.current) hlsRef.current.currentLevel = lvl;
-  };
-
-  const setSpeed = (s: number) => {
-    setRate(s);
-    if (v()) v()!.playbackRate = s;
-  };
-
-  const onSeekPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dur) return;
-    setDragging(true);
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    const rect = e.currentTarget.getBoundingClientRect();
-    const pct = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-    setDragPct(pct);
-    seekTo(pct);
-    showUi();
-  };
-  const onSeekPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const pct = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-    if (dragging) {
-      setDragPct(pct);
-      seekTo(pct);
-    } else if (dur) {
-      setHoverTip({ x: e.clientX - rect.left, t: pct * dur });
+  const onUp = (e: React.PointerEvent) => {
+    const st = g.current;
+    g.current = null;
+    if (!st) return;
+    window.clearTimeout(st.longTimer);
+    if (tempFast) {
+      setTempFast(false);
+      if (v()) v()!.playbackRate = rate;
+      return;
     }
+    if (st.mode === 'seek' && dur) {
+      const w = wrap.current?.clientWidth ?? 1;
+      seekTo(st.time + ((e.clientX - st.x) / w) * Math.min(dur, 600));
+    }
+    setGesture(null);
+    if (st.moved) return;
+    const w = wrap.current?.clientWidth ?? 1;
+    const now = Date.now();
+    const side: 'l' | 'r' | 'c' = e.clientX < w * 0.35 ? 'l' : e.clientX > w * 0.65 ? 'r' : 'c';
+    if (lastTap.current && now - lastTap.current.t < 300 && side !== 'c') {
+      window.clearTimeout(tapTimer.current);
+      seekBy(side === 'l' ? -s.seekStep : s.seekStep, side);
+      lastTap.current = { t: now, x: e.clientX };
+      return;
+    }
+    if (lastTap.current && now - lastTap.current.t < 300 && side === 'c') {
+      window.clearTimeout(tapTimer.current);
+      lastTap.current = null;
+      void toggleFs();
+      return;
+    }
+    lastTap.current = { t: now, x: e.clientX };
+    window.clearTimeout(tapTimer.current);
+    tapTimer.current = window.setTimeout(() => {
+      if (e.pointerType === 'mouse') {
+        togglePlay();
+        poke();
+      } else if (ui && !v()?.paused) {
+        window.clearTimeout(hideTimer.current);
+        setUi(false);
+      } else poke();
+    }, 260);
   };
-  const onSeekPointerUp = () => {
-    setDragging(false);
-    showUi();
-  };
-  const onSeekPointerLeave = () => setHoverTip(null);
 
-  const onWrapPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (locked) return;
-    const target = e.target as HTMLElement;
-    if (target.closest('.player-controls') || target.closest('.player-top') || target.closest('.pmenu')) return;
-    gesture.current = {
-      x: e.clientX,
-      y: e.clientY,
-      startTime: v()?.currentTime ?? 0,
-      startVol: v()?.volume ?? 1,
-      startBright: brightness,
-      seeking: false,
-      moved: false,
-    };
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  /* --------------------------------------------------------- Barre de temps */
+  const seekRef = useRef<HTMLDivElement>(null);
+  const pctAt = (clientX: number) => {
+    const r = seekRef.current!.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+  };
+  const chapterAt = (t: number) => {
+    const ch = stream.chapters;
+    if (!ch?.length) return undefined;
+    let cur = ch[0];
+    for (const c of ch) if (c.start <= t) cur = c;
+    return cur.title;
   };
 
-  const onWrapPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const g = gesture.current;
-    if (!g || locked) return;
-    const dx = e.clientX - g.x;
-    const dy = e.clientY - g.y;
-    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) g.moved = true;
-    if (!g.moved) return;
-    const width = wrapRef.current?.clientWidth ?? 1;
-    if (Math.abs(dx) > Math.abs(dy)) {
-      g.seeking = true;
-      const delta = (dx / width) * (dur || 0) * 0.6;
-      setGestureInd({ icon: dx > 0 ? 'rotate-cw' : 'rotate-ccw', text: `${dx > 0 ? '+' : ''}${fmtTime(delta)}` });
-    } else {
-      const isVol = g.x > width / 2;
-      if (isVol) {
-        const nv = Math.min(1, Math.max(0, g.startVol - dy / 180));
-        if (v()) {
-          v()!.volume = nv;
-          v()!.muted = false;
-          setVolume(nv);
-          setMuted(false);
-        }
-        setGestureInd({ icon: 'volume', text: `${Math.round(nv * 100)}%` });
-      } else {
-        const nb = Math.min(2, Math.max(0.3, g.startBright - dy / 160));
-        setBrightness(nb);
-        setGestureInd({ icon: 'gauge', text: `${Math.round(nb * 100)}%` });
+  /* -------------------------------------------------------------- Stats */
+  const stats = useMemo(() => {
+    if (!showStats) return null;
+    const el = v();
+    const q = el?.getVideoPlaybackQuality?.();
+    const host = (() => {
+      try {
+        return new URL(stream.url ?? '').host;
+      } catch {
+        return '?';
       }
-    }
-    showUi();
-  };
+    })();
+    return [
+      `Résolution : ${el?.videoWidth}×${el?.videoHeight}`,
+      `Méthode : ${String(stream.extra?.playMethod ?? (hls.current ? 'HLS' : mpeg.current ? 'MPEG-TS' : 'Direct'))}${usedFallback.current ? ' (repli)' : ''}`,
+      `Conteneur : ${String(stream.extra?.container ?? item.mediaInfo?.container ?? '?')}`,
+      `Codecs : ${item.mediaInfo?.videoCodec ?? '?'} / ${item.mediaInfo?.audioCodec ?? '?'}`,
+      `Tampon : ${Math.max(0, buffered - time).toFixed(1)} s`,
+      `Images perdues : ${q?.droppedVideoFrames ?? 0} / ${q?.totalVideoFrames ?? 0}`,
+      `Niveau HLS : ${level < 0 ? 'auto' : level}${hls.current ? ` (${hls.current.currentLevel})` : ''}`,
+      `Serveur : ${host}`,
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showStats, time]);
 
-  const onWrapPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    const g = gesture.current;
-    gesture.current = null;
-    if (!g) return;
-    if (g.seeking && dur) {
-      const width = wrapRef.current?.clientWidth ?? 1;
-      const dx = e.clientX - g.x;
-      seekTo(Math.min(1, Math.max(0, (g.startTime + (dx / width) * dur * 0.6) / dur)));
-    }
-    setGestureInd(null);
-    if (locked) return;
-    if (!g.moved) {
-      const now = Date.now();
-      const isDouble = now - lastTap.current.t < 300 && Math.abs(e.clientX - lastTap.current.x) < 50;
-      if (isDouble) {
-        window.clearTimeout(tapTimer.current);
-        const width = wrapRef.current?.clientWidth ?? 1;
-        seekBy(e.clientX < width / 2 ? -10 : 10);
-        lastTap.current = { t: 0, x: 0 };
-      } else {
-        lastTap.current = { t: now, x: e.clientX };
-        window.clearTimeout(tapTimer.current);
-        tapTimer.current = window.setTimeout(() => {
-          setVisible((v) => !v);
-          showUi();
-        }, 260);
-      }
-    }
-  };
+  const audioOptions = hlsAudio.length > 1 ? hlsAudio.map((a, i) => ({ id: String(i), label: a.name || a.lang || `Piste ${i + 1}` })) : stream.audioTracks;
+  const curAudioId = hlsAudio.length > 1 ? String(hlsAudioIdx) : String(streamOpts.audioIndex ?? stream.audioTracks.find((a) => a.default)?.id ?? stream.audioTracks[0]?.id);
+  const qualityLabel = level >= 0 && levels[level]?.height ? `${levels[level].height}p` : streamOpts.maxBitrate ? stream.qualities.find((q) => q.bitrate === streamOpts.maxBitrate)?.label ?? 'Personnalisée' : 'Auto';
+  const allStreams = (stream.extra?.allStreams as { index: number; label: string; url: string }[] | undefined) ?? [];
+  const shownTime = seekDrag !== null ? seekDrag * dur : time;
+  const pct = dur ? (shownTime / dur) * 100 : 0;
+  const sleepLabel = sleepAt === 'end' ? 'Fin de l\'épisode' : typeof sleepAt === 'number' ? `${Math.max(1, Math.round((sleepAt - Date.now()) / 60000))} min` : 'Désactivée';
 
-  const pctPlayed = dur ? (time / dur) * 100 : 0;
-  const pctBuffered = dur ? (buffered / dur) * 100 : 0;
-  const shownPct = dragging ? dragPct * 100 : pctPlayed;
-  const title = item ? (item.seriesTitle ? `${item.seriesTitle} — ${item.title}` : item.title) : 'Lecture';
+  const subStyle = {
+    ['--sub-size' as string]: String(s.subSize),
+    ['--sub-color' as string]: s.subColor,
+    ['--sub-bg' as string]: String(s.subBg),
+    ['--sub-weight' as string]: s.subBold ? '800' : '600',
+  };
 
   return (
     <div
-      ref={wrapRef}
-      className={`player ${visible ? '' : 'hidden-ui'}`}
-      onPointerDown={onWrapPointerDown}
+      ref={wrap}
+      className={`player ${ui || sheet ? '' : 'ui-hidden'}`}
+      style={subStyle}
+      onPointerDown={onDown}
       onPointerMove={(e) => {
-        onWrapPointerMove(e);
-        showUi();
+        onMove(e);
+        if (e.pointerType === 'mouse') poke();
       }}
-      onPointerUp={onWrapPointerUp}
-      onPointerLeave={() => setHoverTip(null)}
+      onPointerUp={onUp}
+      onPointerCancel={() => {
+        g.current = null;
+        setGesture(null);
+      }}
     >
-      <video
-        ref={videoRef}
-        playsInline
-        crossOrigin="anonymous"
-        style={{ filter: `brightness(${brightness})` }}
-        onClick={() => {
-          togglePlay();
-          showUi();
-        }}
-      >
-        {subTracks.map((st, i) => (
-          <track key={st.track.id ?? i} kind="subtitles" src={st.url} srcLang={st.track.language ?? 'fr'} label={st.track.label} default={i === curSub} />
-        ))}
-      </video>
+      <video ref={video} playsInline crossOrigin={stream.url?.startsWith('blob:') ? undefined : 'anonymous'} className={aspect === 'cover' ? 'fit-cover' : aspect === 'fill' ? 'fit-fill' : ''} style={{ filter: brightness !== 1 ? `brightness(${brightness})` : undefined }} />
 
-      <div className="player-top">
-        <button className="pbtn" onClick={onExit} aria-label="Retour" title="Retour (Échap)">
-          <Icon name="arrow-left" size={24} />
-        </button>
-        <div className="player-title">{title}</div>
-        <div className="spacer" />
-        <button className={`pbtn ${locked ? 'active' : ''}`} onClick={() => { setLocked((l) => !l); showUi(); }} title="Verrouiller les contrôles">
-          <Icon name={locked ? 'lock' : 'unlock'} size={20} />
-        </button>
-      </div>
-
-      <div className="player-center">
-        {loading && <div className="spinner" />}
-        {flash && (
-          <div className="flash-icon" key={flash.key}>
-            <Icon name={flash.icon} size={44} />
-          </div>
-        )}
-        {gestureInd && !loading && (
-          <div className="gesture-indicator">
-            <Icon name={gestureInd.icon} size={22} />
-            {gestureInd.text}
-          </div>
-        )}
-        {error && (
-          <div style={{ background: 'rgba(0,0,0,.8)', padding: '18px 26px', borderRadius: 14, color: '#fca5a5', maxWidth: 420, textAlign: 'center' }}>
-            <Icon name="alert" size={30} />
-            <p style={{ margin: '10px 0' }}>{error}</p>
-            <button className="btn btn-ghost btn-small" onClick={() => stream.url && changeSource(stream.url, stream.kind)}>Réessayer</button>
-          </div>
-        )}
-      </div>
-
-      {!locked && (
-        <div className="player-controls">
-          <div
-            className="seek"
-            onPointerDown={onSeekPointerDown}
-            onPointerMove={onSeekPointerMove}
-            onPointerUp={onSeekPointerUp}
-            onPointerLeave={onSeekPointerLeave}
-          >
-            <div className="seek-track">
-              <div className="seek-buffered" style={{ width: `${pctBuffered}%` }} />
-              <div className="seek-played" style={{ width: `${shownPct}%` }} />
-              <div className="seek-thumb" style={{ left: `${shownPct}%` }} />
-            </div>
-            {hoverTip && !dragging && <div className="seek-tip" style={{ left: hoverTip.x }}>{fmtTime(hoverTip.t)}</div>}
-          </div>
-          <div className="controls-row">
-            <button className="pbtn" onClick={() => seekBy(-10)} title="-10 s (J)"><Icon name="rotate-ccw" size={22} /></button>
-            <button className="pbtn" onClick={togglePlay} title={playing ? 'Pause (Espace)' : 'Lecture (Espace)'}>
-              <Icon name={playing ? 'pause' : 'play'} size={26} />
-            </button>
-            <button className="pbtn" onClick={() => seekBy(10)} title="+10 s (L)"><Icon name="rotate-cw" size={22} /></button>
-            <div className="vol-group">
-              <button className="pbtn" onClick={toggleMute} title="Muet (M)">
-                <Icon name={muted || volume === 0 ? 'volume-x' : 'volume'} size={22} />
-              </button>
-              <input
-                className="vol-slider"
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={muted ? 0 : volume}
-                onChange={(e) => {
-                  const nv = parseFloat(e.target.value);
-                  if (v()) {
-                    v()!.volume = nv;
-                    v()!.muted = false;
-                  }
-                  setVolume(nv);
-                  setMuted(false);
-                }}
-              />
-            </div>
-            <span className="time">{fmtTime(dragging ? dragPct * dur : time)} / {fmtTime(dur)}</span>
-            <div className="spacer" />
-            {subTracks.length > 0 && (
-              <button className={`pbtn ${curSub >= 0 ? 'active' : ''}`} onClick={() => { setMenu(menu === 'subs' ? null : 'subs'); showUi(); }} title="Sous-titres (C)">
-                <Icon name="cc" size={22} />
-              </button>
-            )}
-            {audioTracks.length > 1 && (
-              <button className="pbtn" onClick={() => { setMenu(menu === 'audio' ? null : 'audio'); showUi(); }} title="Piste audio">
-                <Icon name="music" size={22} />
-              </button>
-            )}
-            <button className={`pbtn ${rate !== 1 ? 'active' : ''}`} onClick={() => { setMenu(menu === 'speed' ? null : 'speed'); showUi(); }} title="Vitesse de lecture">
-              <Icon name="gauge" size={22} />
-            </button>
-            {(levels.length > 1 || allStreams.length > 1) && (
-              <button className="pbtn" onClick={() => { setMenu(menu === 'quality' ? null : 'quality'); showUi(); }} title="Qualité / flux">
-                <Icon name="layers" size={22} />
-              </button>
-            )}
-            {Capacitor.isNativePlatform() && stream.url && !stream.url.startsWith('http://127.0.0.1') && (
-              <button
-                className={`pbtn ${castOn ? 'active' : ''}`}
-                title="Caster sur Chromecast (connecte d'abord un Chromecast via le menu Cast d'Android)"
-                onClick={async () => {
-                  try {
-                    if (castOn) {
-                      await Cast.stop();
-                      setCastOn(false);
-                    } else {
-                      await Cast.cast({ url: stream.url!, contentType: stream.mimeType ?? 'video/mp4', title });
-                      setCastOn(true);
-                    }
-                  } catch (e) {
-                    setError((e as Error).message);
-                  }
-                  showUi();
-                }}
-              >
-                <Icon name="cast" size={22} />
-              </button>
-            )}
-            {document.pictureInPictureEnabled && (
-              <button className={`pbtn ${pipOn ? 'active' : ''}`} onClick={togglePip} title="Picture-in-Picture (P)">
-                <Icon name="pip" size={22} />
-              </button>
-            )}
-            <button className="pbtn" onClick={toggleFs} title="Plein écran (F)">
-              <Icon name={isFs ? 'minimize' : 'maximize'} size={22} />
-            </button>
-          </div>
-
-          {menu === 'subs' && (
-            <div className="pmenu" style={{ right: 150 }}>
-              <div className="pmenu-title">Sous-titres</div>
-              <button className={`pmenu-item ${curSub === -1 ? 'active' : ''}`} onClick={() => { setCurSub(-1); setMenu(null); }}>Désactivés {curSub === -1 && <Icon name="check" size={16} />}</button>
-              {subTracks.map((st, i) => (
-                <button key={st.track.id ?? i} className={`pmenu-item ${curSub === i ? 'active' : ''}`} onClick={() => { setCurSub(i); setMenu(null); }}>
-                  {st.track.label} {curSub === i && <Icon name="check" size={16} />}
-                </button>
-              ))}
-            </div>
-          )}
-          {menu === 'audio' && (
-            <div className="pmenu" style={{ right: 108 }}>
-              <div className="pmenu-title">Piste audio</div>
-              {audioTracks.map((a, i) => (
-                <button key={a.id} className={`pmenu-item ${curAudio === i ? 'active' : ''}`} onClick={() => { setAudio(i); setMenu(null); }}>
-                  {a.label} {curAudio === i && <Icon name="check" size={16} />}
-                </button>
-              ))}
-            </div>
-          )}
-          {menu === 'speed' && (
-            <div className="pmenu" style={{ right: 66 }}>
-              <div className="pmenu-title">Vitesse</div>
-              {SPEEDS.map((s) => (
-                <button key={s} className={`pmenu-item ${rate === s ? 'active' : ''}`} onClick={() => { setSpeed(s); setMenu(null); }}>
-                  {s === 1 ? 'Normale' : `${s}×`} {rate === s && <Icon name="check" size={16} />}
-                </button>
-              ))}
-            </div>
-          )}
-          {menu === 'quality' && (
-            <div className="pmenu" style={{ right: 16 }}>
-              {levels.length > 1 && (
-                <>
-                  <div className="pmenu-title">Qualité</div>
-                  <button className={`pmenu-item ${curLevel === -1 ? 'active' : ''}`} onClick={() => { setQuality(-1); setMenu(null); }}>
-                    Auto {curLevel === -1 && <Icon name="check" size={16} />}
-                  </button>
-                  {levels.map((l, i) => (
-                    <button key={i} className={`pmenu-item ${curLevel === i ? 'active' : ''}`} onClick={() => { setQuality(i); setMenu(null); }}>
-                      {l.height ? `${l.height}p` : `Niveau ${i + 1}`}{l.bitrate ? ` (${Math.round(l.bitrate / 1000)} kb/s)` : ''} {curLevel === i && <Icon name="check" size={16} />}
-                    </button>
-                  ))}
-                </>
-              )}
-              {allStreams.length > 1 && (
-                <>
-                  <div className="pmenu-title">Flux</div>
-                  {allStreams.map((s) => (
-                    <button key={s.index} className="pmenu-item" onClick={() => { changeSource(s.url, /\.m3u8(\?|$)/i.test(s.url) ? 'hls' : 'direct'); setMenu(null); }}>
-                      {s.label}
-                    </button>
-                  ))}
-                </>
-              )}
-            </div>
-          )}
+      {flash && (
+        <div key={flash.id} className={`p-flash ${flash.side}`}>
+          <div className="ring"><Icon name={flash.icon} size={30} /></div>
+          {flash.text}
         </div>
       )}
-      {locked && (
-        <div className="player-controls" style={{ padding: '10px 22px' }}>
-          <div className="controls-row">
-            <span className="time">{title} — {fmtTime(time)}</span>
+      {gesture && (
+        <div className="p-gesture">
+          <Icon name={gesture.icon} size={20} />
+          {gesture.pct !== undefined && <div className="bar"><div style={{ width: `${gesture.pct * 100}%` }} /></div>}
+          <span>{gesture.text}</span>
+        </div>
+      )}
+      {tempFast && <div className="p-gesture"><Icon name="forward" size={18} /> Vitesse ×2</div>}
+      {stats && <div className="p-stats">{stats.map((l) => <div key={l}>{l}</div>)}</div>}
+
+      {loading && !error && (
+        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', zIndex: 4, pointerEvents: 'none' }}>
+          <div className="spinner" style={{ width: 56, height: 56 }} />
+        </div>
+      )}
+
+      {activeSeg && s.skipIntro !== 'off' && !locked && (
+        <button className="p-skip p-ui" onClick={() => seekTo(activeSeg.end)}>
+          <Icon name="skip-intro" size={20} /> {activeSeg.type === 'intro' ? 'Passer l\'intro' : 'Passer le résumé'}
+        </button>
+      )}
+
+      {showUpNext && next && (
+        <div className="p-upnext p-ui">
+          <div className="img">
+            <Img src={next.thumb ?? next.backdrop ?? next.poster} />
+            {countdown !== null && (
+              <div className="ring-wrap">
+                <svg width="64" height="64" viewBox="0 0 64 64">
+                  <circle cx="32" cy="32" r="28" stroke="rgba(255,255,255,.25)" strokeWidth="4" fill="none" />
+                  <circle cx="32" cy="32" r="28" stroke="#fff" strokeWidth="4" fill="none" strokeDasharray={`${(countdown / s.autoplayCountdown) * 176} 176`} transform="rotate(-90 32 32)" strokeLinecap="round" style={{ transition: 'stroke-dasharray 1s linear' }} />
+                  <text x="32" y="38" textAnchor="middle" fill="#fff" fontSize="18" fontWeight="800">{countdown}</text>
+                </svg>
+              </div>
+            )}
+          </div>
+          <div className="b">
+            <div className="k">À suivre</div>
+            <div className="t">{next.type === 'episode' ? `${epCode(next)} · ${next.title}` : next.title}</div>
+            <div className="a">
+              <button className="btn btn-primary btn-sm" onClick={goNext}><Icon name="play" size={16} /> Lire</button>
+              <button className="btn btn-glass btn-sm" onClick={() => { setUpNextDismissed(true); setCountdown(null); }}>Annuler</button>
+            </div>
           </div>
         </div>
+      )}
+
+      {error && (
+        <div className="p-error p-ui">
+          <div className="box">
+            <Icon name="alert" size={40} />
+            <h3>Lecture impossible</h3>
+            <p>{error}</p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <button className="btn btn-primary btn-sm" onClick={() => void attach(stream.url!, stream.kind, time, !!stream.extra?.mpegts)}><Icon name="refresh" size={16} /> Réessayer</button>
+              {(stream.fallback || stream.qualities.length > 0) && (
+                <button className="btn btn-glass btn-sm" onClick={() => (stream.fallback ? void attach(stream.fallback.url, stream.fallback.kind, time) : void reload({ transcode: true }, 'Transcodage activé'))}>
+                  <Icon name="zap" size={16} /> Forcer le transcodage
+                </button>
+              )}
+              {kodis.length > 0 && <button className="btn btn-glass btn-sm" onClick={() => setSheet('cast')}><Icon name="tv" size={16} /> Lire sur Kodi</button>}
+              <button className="btn btn-glass btn-sm" onClick={onExit}>Retour</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showChannels && (
+        <div className="p-channels p-ui">
+          <div className="sheet-title" style={{ color: '#fff' }}>Chaînes</div>
+          {channels.map((c) => (
+            <button key={c.id} className={`list-item ${c.id === item.id ? 'playing' : ''}`} style={{ margin: 0, width: '100%' }} onClick={() => navigate(routes.play(c.id), true)}>
+              <div className="list-thumb" style={{ width: 52, height: 38, background: 'rgba(255,255,255,.08)' }}><Img src={c.poster} fallback={<Icon name="live" size={18} />} /></div>
+              <div className="list-body">
+                <div className="list-title" style={{ color: c.id === item.id ? 'var(--accent-2)' : '#fff' }}>{c.channelNumber ? `${c.channelNumber}. ` : ''}{c.title}</div>
+                {typeof c.extra?.nowTitle === 'string' && <div className="list-sub">{c.extra.nowTitle as string}</div>}
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {locked ? (
+        <div className="p-layer">
+          <button className="p-pill p-locked p-ui" onClick={() => { setLocked(false); poke(); }}>
+            <Icon name="unlock" size={18} /> Déverrouiller
+          </button>
+        </div>
+      ) : (
+        <div className="p-layer">
+          <div className="p-top p-ui">
+            <button className="pbtn" onClick={onExit} aria-label="Retour"><Icon name="arrow-left" size={24} /></button>
+            <div className="p-titles">
+              <div className="p-title">{title}</div>
+              {subtitle && <div className="p-subtitle">{subtitle}</div>}
+            </div>
+            {sleepAt !== null && <span className="sleep-badge"><Icon name="moon" size={11} /> {sleepLabel}</span>}
+            {(kodis.length > 0 || Capacitor.isNativePlatform()) && !isLive && <button className="pbtn" onClick={() => setSheet('cast')} aria-label="Lire sur un autre appareil"><Icon name="cast" size={22} /></button>}
+            <button className="pbtn" onClick={() => setLocked(true)} aria-label="Verrouiller l'écran"><Icon name="lock" size={21} /></button>
+            <button className="pbtn" onClick={() => setSheet('settings')} aria-label="Réglages de lecture"><Icon name="settings" size={22} /></button>
+          </div>
+
+          <div className="p-center p-ui">
+            {isLive ? (
+              <button className="p-big sm" onClick={() => zap(-1)} aria-label="Chaîne précédente"><Icon name="chevron-up" size={30} /></button>
+            ) : (
+              <button className="p-big sm" onClick={() => seekBy(-s.seekStep)} aria-label={`Reculer de ${s.seekStep} s`}><Icon name="replay" size={28} /></button>
+            )}
+            <button className="p-big" onClick={togglePlay} aria-label={playing ? 'Pause' : 'Lecture'}>
+              <Icon name={playing ? 'pause' : 'play'} size={36} />
+            </button>
+            {isLive ? (
+              <button className="p-big sm" onClick={() => zap(1)} aria-label="Chaîne suivante"><Icon name="chevron-down" size={30} /></button>
+            ) : (
+              <button className="p-big sm" onClick={() => seekBy(s.seekStep)} aria-label={`Avancer de ${s.seekStep} s`}><Icon name="forward" size={28} /></button>
+            )}
+          </div>
+
+          <div className="p-bottom p-ui">
+            {!isLive ? (
+              <div className="p-timeline">
+                <span className="t">{fmtClock(shownTime)}</span>
+                <div
+                  ref={seekRef}
+                  className={`seek ${seekDrag !== null ? 'drag' : ''}`}
+                  tabIndex={0}
+                  role="slider"
+                  aria-valuemin={0}
+                  aria-valuemax={Math.round(dur)}
+                  aria-valuenow={Math.round(time)}
+                  aria-label="Position"
+                  onPointerDown={(e) => {
+                    if (!dur) return;
+                    e.stopPropagation();
+                    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                    setSeekDrag(pctAt(e.clientX));
+                  }}
+                  onPointerMove={(e) => {
+                    if (!dur || !seekRef.current) return;
+                    const p = pctAt(e.clientX);
+                    if (seekDrag !== null) setSeekDrag(p);
+                    const r = seekRef.current.getBoundingClientRect();
+                    setSeekHover({ x: e.clientX - r.left, t: p * dur });
+                  }}
+                  onPointerUp={(e) => {
+                    e.stopPropagation();
+                    if (seekDrag !== null) seekTo(seekDrag * dur);
+                    setSeekDrag(null);
+                    setSeekHover(null);
+                    poke();
+                  }}
+                  onPointerLeave={() => seekDrag === null && setSeekHover(null)}
+                >
+                  <div className="seek-track">
+                    <div className="seek-buf" style={{ width: `${dur ? (buffered / dur) * 100 : 0}%` }} />
+                    {stream.segments?.map((sg, i) => <div key={i} className="seek-seg" style={{ left: `${(sg.start / dur) * 100}%`, width: `${((sg.end - sg.start) / dur) * 100}%` }} />)}
+                    <div className="seek-fill" style={{ width: `${pct}%` }} />
+                    {dur > 0 && stream.chapters?.map((c, i) => (c.start > 1 ? <div key={i} className="seek-chap" style={{ left: `${(c.start / dur) * 100}%` }} /> : null))}
+                    <div className="seek-knob" style={{ left: `${pct}%` }} />
+                  </div>
+                  {seekHover && (
+                    <div className="seek-tip" style={{ left: seekHover.x }}>
+                      {fmtClock(seekDrag !== null ? seekDrag * dur : seekHover.t)}
+                      {chapterAt(seekDrag !== null ? seekDrag * dur : seekHover.t) && <div className="c">{chapterAt(seekDrag !== null ? seekDrag * dur : seekHover.t)}</div>}
+                    </div>
+                  )}
+                </div>
+                <span className="t">{dur ? `-${fmtClock(dur - shownTime)}` : '--:--'}</span>
+              </div>
+            ) : (
+              <div className="p-timeline"><span className="badge live" style={{ height: 24 }}>EN DIRECT</span><span style={{ opacity: 0.8 }}>{(item.extra?.nowTitle as string) ?? ''}</span></div>
+            )}
+            <div className="p-controls">
+              <button className="pbtn" onClick={togglePlay} aria-label={playing ? 'Pause' : 'Lecture'}><Icon name={playing ? 'pause' : 'play'} size={24} /></button>
+              {next && !isLive && <button className="pbtn" onClick={goNext} aria-label="Suivant"><Icon name="skip-fwd" size={22} /></button>}
+              <button className="pbtn hide-mobile" onClick={() => { if (v()) v()!.muted = !v()!.muted; }} aria-label="Muet"><Icon name={muted || volume === 0 ? 'volume-x' : 'volume'} size={22} /></button>
+              {!isLive && dur > 0 && <span style={{ fontSize: '.78rem', opacity: 0.7, marginLeft: 6, whiteSpace: 'nowrap' }}>Fin à {endsAt((dur - time) / (rate || 1))}</span>}
+              <div className="grow" />
+              {isLive && channels.length > 0 && <button className="p-pill" onClick={() => setShowChannels(true)}><Icon name="list" size={16} /> Chaînes</button>}
+              {item.seasonId && <button className="pbtn" onClick={() => { setSheet('episodes'); if (!episodes) getChildren(item.seasonId!).then(setEpisodes).catch(() => setEpisodes([])); }} aria-label="Épisodes"><Icon name="list" size={22} /></button>}
+              {stream.chapters && stream.chapters.length > 1 && <button className="pbtn" onClick={() => setSheet('chapters')} aria-label="Chapitres"><Icon name="list_ol" size={22} /></button>}
+              <button className={`pbtn ${subIdx >= 0 ? 'on' : ''}`} onClick={() => setSheet('subs')} aria-label="Sous-titres"><Icon name="cc" size={23} /></button>
+              {(audioOptions.length > 1) && <button className="pbtn" onClick={() => setSheet('audio')} aria-label="Audio"><Icon name="music" size={21} /></button>}
+              {document.pictureInPictureEnabled && <button className={`pbtn ${pip ? 'on' : ''}`} onClick={togglePip} aria-label="Picture-in-Picture"><Icon name="pip" size={22} /></button>}
+              <button className="pbtn" onClick={toggleFs} aria-label="Plein écran"><Icon name={fs ? 'minimize' : 'maximize'} size={21} /></button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------------------------------------------------------- Feuilles */}
+      {sheet === 'settings' && (
+        <Sheet onClose={() => setSheet(null)} label="Réglages de lecture">
+          <div className="sheet-title">Lecture</div>
+          <SheetItem icon={<Icon name="cc" />} label="Sous-titres" right={subIdx >= 0 ? subs[subIdx]?.label : 'Désactivés'} onClick={() => setSheet('subs')} />
+          {audioOptions.length > 1 && <SheetItem icon={<Icon name="music" />} label="Piste audio" right={audioOptions.find((a) => a.id === curAudioId)?.label} onClick={() => setSheet('audio')} />}
+          {(levels.length > 1 || stream.qualities.length > 0 || allStreams.length > 1) && <SheetItem icon={<Icon name="layers" />} label="Qualité" right={qualityLabel} onClick={() => setSheet('quality')} />}
+          {!isLive && <SheetItem icon={<Icon name="gauge" />} label="Vitesse" right={rate === 1 ? 'Normale' : `${rate}×`} onClick={() => setSheet('speed')} />}
+          <SheetItem icon={<Icon name="aspect" />} label="Format d'image" right={aspect === 'contain' ? 'Adapter' : aspect === 'cover' ? 'Remplir (zoom)' : 'Étirer'} onClick={() => setSheet('aspect')} />
+          <SheetItem icon={<Icon name="moon" />} label="Minuterie de sommeil" right={sleepLabel} onClick={() => setSheet('sleep')} />
+          <SheetItem icon={<Icon name="sliders" />} label="Style des sous-titres" onClick={() => setSheet('subStyle')} />
+          <SheetItem icon={<Icon name="bug" />} label="Statistiques de lecture" right={showStats ? 'Affichées' : 'Masquées'} onClick={() => { setShowStats(!showStats); setSheet(null); }} />
+        </Sheet>
+      )}
+      {sheet === 'subs' && (
+        <Sheet onClose={() => setSheet(null)} label="Sous-titres">
+          <div className="sheet-title">Sous-titres</div>
+          <SheetItem icon={<Icon name={subIdx === -1 ? 'check' : 'x'} />} active={subIdx === -1} label="Désactivés" onClick={() => { pickSub(-1); setSheet(null); }} />
+          {subs.map((t, i) => (
+            <SheetItem key={t.id} icon={<Icon name={subIdx === i ? 'check' : 'cc'} />} active={subIdx === i} label={t.label} right={t.burn !== undefined ? 'Transcodage' : t.cues ? 'Fichier' : undefined} onClick={() => { pickSub(i); setSheet(null); }} />
+          ))}
+          <label className="sheet-item" style={{ cursor: 'pointer' }}>
+            <Icon name="upload" />
+            <span>Charger un fichier (.srt, .vtt, .ass)…</span>
+            <input type="file" accept=".srt,.vtt,.ass,.ssa,text/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) loadExternalSub(f); setSheet(null); }} />
+          </label>
+          {subIdx >= 0 && (
+            <div style={{ padding: '10px 22px 4px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontWeight: 650 }}>
+                <span>Décalage</span>
+                <span className="muted">{subDelay > 0 ? '+' : ''}{subDelay.toFixed(1)} s</span>
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                {[-1, -0.1, 0, 0.1, 1].map((d) => (
+                  <button key={d} className="btn btn-soft btn-sm" style={{ flex: 1 }} onClick={() => setSubDelay(d === 0 ? 0 : Math.round((subDelay + d) * 10) / 10)}>
+                    {d === 0 ? 'Réinit.' : `${d > 0 ? '+' : ''}${d}`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </Sheet>
+      )}
+      {sheet === 'subStyle' && (
+        <Sheet onClose={() => setSheet(null)} label="Style des sous-titres">
+          <div className="sheet-title">Style des sous-titres</div>
+          <div className="form">
+            <div className="field"><label>Taille · {s.subSize} %</label><input type="range" min={60} max={200} step={10} value={s.subSize} onChange={(e) => setSetting('subSize', +e.target.value)} /></div>
+            <div className="field"><label>Opacité du fond · {Math.round(s.subBg * 100)} %</label><input type="range" min={0} max={1} step={0.05} value={s.subBg} onChange={(e) => setSetting('subBg', +e.target.value)} /></div>
+            <div className="field"><label>Hauteur · {s.subBottom} %</label><input type="range" min={2} max={40} step={1} value={s.subBottom} onChange={(e) => setSetting('subBottom', +e.target.value)} /></div>
+            <div className="field">
+              <label>Couleur</label>
+              <div style={{ display: 'flex', gap: 10 }}>
+                {['#ffffff', '#ffe14d', '#7df9ff', '#b6ff8a', '#ffb0d0'].map((c) => (
+                  <button key={c} className={`swatch ${s.subColor === c ? 'active' : ''}`} style={{ background: c }} onClick={() => setSetting('subColor', c)} aria-label={c} />
+                ))}
+              </div>
+            </div>
+            <button className="setting" style={{ padding: '8px 0' }} onClick={() => setSetting('subBold', !s.subBold)}>
+              <div className="b"><div className="t">Texte gras</div></div>
+              <span className={`switch ${s.subBold ? 'on' : ''}`} />
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {sheet === 'audio' && (
+        <Sheet onClose={() => setSheet(null)} label="Piste audio">
+          <div className="sheet-title">Piste audio</div>
+          {audioOptions.map((a, i) => (
+            <SheetItem
+              key={a.id}
+              icon={<Icon name={curAudioId === a.id ? 'check' : 'music'} />}
+              active={curAudioId === a.id}
+              label={a.label}
+              onClick={() => {
+                setSheet(null);
+                if (hlsAudio.length > 1 && hls.current) {
+                  hls.current.audioTrack = i;
+                  setHlsAudioIdx(i);
+                } else void reload({ audioIndex: parseInt(a.id, 10) }, `Piste audio : ${a.label}`);
+              }}
+            />
+          ))}
+        </Sheet>
+      )}
+      {sheet === 'quality' && (
+        <Sheet onClose={() => setSheet(null)} label="Qualité">
+          <div className="sheet-title">Qualité</div>
+          {levels.length > 1 && (
+            <>
+              <SheetItem icon={<Icon name={level === -1 ? 'check' : 'sparkles'} />} active={level === -1} label="Automatique" onClick={() => { setLevel(-1); if (hls.current) hls.current.currentLevel = -1; setSheet(null); }} />
+              {levels.map((l, i) => (
+                <SheetItem key={i} icon={<Icon name={level === i ? 'check' : 'layers'} />} active={level === i} label={l.height ? `${l.height}p` : `Niveau ${i + 1}`} right={l.bitrate ? `${(l.bitrate / 1e6).toFixed(1)} Mb/s` : undefined} onClick={() => { setLevel(i); if (hls.current) hls.current.currentLevel = i; setSheet(null); }} />
+              ))}
+            </>
+          )}
+          {levels.length <= 1 && stream.qualities.map((q) => {
+            const active = q.bitrate ? streamOpts.maxBitrate === q.bitrate : !streamOpts.maxBitrate;
+            return (
+              <SheetItem
+                key={q.id}
+                icon={<Icon name={active ? 'check' : 'layers'} />}
+                active={active}
+                label={q.label}
+                onClick={() => {
+                  setSheet(null);
+                  void reload(q.bitrate ? { maxBitrate: q.bitrate, transcode: true } : { maxBitrate: undefined, transcode: false }, `Qualité : ${q.label}`);
+                }}
+              />
+            );
+          })}
+          {allStreams.length > 1 && (
+            <>
+              <div className="sheet-title" style={{ fontSize: '.9rem', paddingTop: 14 }}>Sources du flux</div>
+              {allStreams.map((st) => (
+                <SheetItem key={st.index} icon={<Icon name={st.url === stream.url ? 'check' : 'link'} />} active={st.url === stream.url} label={st.label} onClick={() => { setSheet(null); setStream({ ...stream, url: st.url }); void attach(st.url, /\.m3u8/i.test(st.url) ? 'hls' : 'direct', time); }} />
+              ))}
+            </>
+          )}
+        </Sheet>
+      )}
+      {sheet === 'speed' && (
+        <Sheet onClose={() => setSheet(null)} label="Vitesse">
+          <div className="sheet-title">Vitesse de lecture</div>
+          {SPEEDS.map((sp) => (
+            <SheetItem key={sp} icon={<Icon name={rate === sp ? 'check' : 'gauge'} />} active={rate === sp} label={sp === 1 ? 'Normale' : `${sp}×`} onClick={() => { setRate(sp); if (v()) v()!.playbackRate = sp; setSheet(null); }} />
+          ))}
+        </Sheet>
+      )}
+      {sheet === 'aspect' && (
+        <Sheet onClose={() => setSheet(null)} label="Format d'image">
+          <div className="sheet-title">Format d'image</div>
+          {([['contain', 'Adapter à l\'écran'], ['cover', 'Remplir (zoom)'], ['fill', 'Étirer']] as const).map(([k, l]) => (
+            <SheetItem key={k} icon={<Icon name={aspect === k ? 'check' : 'aspect'} />} active={aspect === k} label={l} onClick={() => { setAspect(k); setSetting('playerAspect', k); setSheet(null); }} />
+          ))}
+        </Sheet>
+      )}
+      {sheet === 'sleep' && (
+        <Sheet onClose={() => setSheet(null)} label="Minuterie">
+          <div className="sheet-title">Minuterie de sommeil</div>
+          <SheetItem icon={<Icon name={sleepAt === null ? 'check' : 'x'} />} active={sleepAt === null} label="Désactivée" onClick={() => { setSleepAt(null); setSheet(null); }} />
+          {[10, 15, 30, 45, 60, 90].map((m) => (
+            <SheetItem key={m} icon={<Icon name="timer" />} label={`${m} minutes`} onClick={() => { setSleepAt(Date.now() + m * 60000); setSheet(null); toast(`Pause dans ${m} min`, 'ok'); }} />
+          ))}
+          {!isLive && <SheetItem icon={<Icon name={sleepAt === 'end' ? 'check' : 'moon'} />} active={sleepAt === 'end'} label="À la fin de cette vidéo" onClick={() => { setSleepAt('end'); setSheet(null); }} />}
+        </Sheet>
+      )}
+      {sheet === 'chapters' && stream.chapters && (
+        <Sheet onClose={() => setSheet(null)} label="Chapitres">
+          <div className="sheet-title">Chapitres</div>
+          {stream.chapters.map((c, i) => (
+            <SheetItem key={i} icon={<Icon name="bookmark" />} active={chapterAt(time) === c.title && c.start <= time} label={c.title || `Chapitre ${i + 1}`} right={fmtClock(c.start)} onClick={() => { seekTo(c.start); setSheet(null); }} />
+          ))}
+        </Sheet>
+      )}
+      {sheet === 'episodes' && (
+        <Sheet onClose={() => setSheet(null)} label="Épisodes" wide>
+          <div className="sheet-title">Épisodes · Saison {item.seasonNumber ?? ''}</div>
+          {!episodes && <div className="center" style={{ padding: 30 }}><div className="spinner sm" /></div>}
+          {episodes?.map((e) => (
+            <button key={e.id} className={`list-item ${e.id === item.id ? 'playing' : ''}`} style={{ margin: 0, width: '100%', padding: '10px 18px', borderRadius: 0 }} onClick={() => { setSheet(null); if (e.id !== item.id) navigate(routes.play(e.id), true); }}>
+              <div className="list-thumb wide"><Img src={e.thumb ?? e.poster} fallback={<Icon name="tv" size={20} />} /></div>
+              <div className="list-body">
+                <div className="list-title">{e.episodeNumber !== undefined ? `${e.episodeNumber}. ` : ''}{e.title}</div>
+                <div className="list-sub">{e.id === item.id ? 'En cours de lecture' : e.watched ? 'Vu' : e.duration ? fmtClock(e.duration) : ''}</div>
+              </div>
+            </button>
+          ))}
+        </Sheet>
+      )}
+      {sheet === 'cast' && (
+        <Sheet onClose={() => setSheet(null)} label="Lire sur…">
+          <div className="sheet-title">Lire sur un autre appareil</div>
+          {kodis.map((k) => (
+            <SheetItem
+              key={k.id}
+              icon={<Icon name="tv" />}
+              label={k.name}
+              right="Kodi"
+              onClick={async () => {
+                setSheet(null);
+                try {
+                  if (!stream.url || /127\.0\.0\.1|localhost|^blob:/.test(stream.url)) throw new Error('Ce flux n\'est pas accessible depuis Kodi');
+                  await sendToKodi(k.id, stream.url);
+                  v()?.pause();
+                  toast(`Lecture lancée sur ${k.name}`, 'ok', { label: 'Télécommande', run: () => navigate(routes.remote(k.id), true) });
+                } catch (e) {
+                  toast((e as Error).message, 'err');
+                }
+              }}
+            />
+          ))}
+          {Capacitor.isNativePlatform() && (
+            <SheetItem
+              icon={<Icon name="cast" />}
+              label="Chromecast"
+              right="Choisis l'appareil dans Android"
+              onClick={async () => {
+                setSheet(null);
+                try {
+                  await Cast.cast({ url: stream.url!, contentType: stream.kind === 'hls' ? 'application/x-mpegURL' : stream.mimeType ?? 'video/mp4', title: item.title });
+                  v()?.pause();
+                  toast('Envoyé au Chromecast', 'ok');
+                } catch (e) {
+                  toast((e as Error).message, 'err');
+                }
+              }}
+            />
+          )}
+          {!kodis.length && !Capacitor.isNativePlatform() && <p className="page-sub" style={{ padding: '6px 22px 14px' }}>Ajoute une source Kodi pour envoyer la lecture vers ta TV.</p>}
+        </Sheet>
       )}
     </div>
   );

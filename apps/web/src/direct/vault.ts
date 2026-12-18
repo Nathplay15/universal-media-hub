@@ -1,4 +1,19 @@
-export type DirectSourceType = 'jellyfin' | 'emby' | 'plex' | 'kodi' | 'webdav' | 'smb' | 'ftp' | 'sftp' | 'dlna';
+export type DirectSourceType =
+  | 'jellyfin'
+  | 'emby'
+  | 'plex'
+  | 'kodi'
+  | 'subsonic'
+  | 'iptv'
+  | 'podcast'
+  | 'stremio'
+  | 'links'
+  | 'webdav'
+  | 'smb'
+  | 'ftp'
+  | 'sftp'
+  | 'dlna'
+  | 'device';
 
 export interface DirectSource {
   id: string;
@@ -14,6 +29,12 @@ export interface DirectSource {
   username?: string;
   password?: string;
   token?: string;
+  /** Liste d'URLs (flux podcasts, addons Stremio, liens directs…) */
+  urls?: string[];
+  /** Guide des programmes XMLTV (IPTV) */
+  epgUrl?: string;
+  /** Couleur/ordre/options diverses */
+  options?: Record<string, unknown>;
 }
 
 const SRC_KEY = 'umh_direct_sources';
@@ -64,7 +85,11 @@ export async function loadSources(): Promise<DirectSource[]> {
     for (const e of arr) {
       const s = { ...e.config };
       for (const [k, v] of Object.entries(e.secrets ?? {})) {
-        (s as unknown as Record<string, string>)[k] = await decryptText(v);
+        try {
+          (s as unknown as Record<string, string>)[k] = await decryptText(v);
+        } catch {
+          /* secret illisible (clé d'appareil changée) : à ressaisir */
+        }
       }
       out.push(s);
     }
@@ -89,4 +114,13 @@ export async function saveSources(list: DirectSource[]): Promise<void> {
     stored.push({ config: copy, secrets });
   }
   localStorage.setItem(SRC_KEY, JSON.stringify(stored));
+  cachedSources = null;
+}
+
+let cachedSources: Promise<DirectSource[]> | null = null;
+
+/** Version mémorisée de loadSources (le déchiffrement coûte cher). */
+export function loadSourcesCached(): Promise<DirectSource[]> {
+  if (!cachedSources) cachedSources = loadSources();
+  return cachedSources;
 }

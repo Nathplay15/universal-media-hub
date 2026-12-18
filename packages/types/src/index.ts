@@ -1,4 +1,17 @@
-export type MediaType = 'movie' | 'show' | 'season' | 'episode' | 'track' | 'channel' | 'video';
+export type MediaType =
+  | 'movie'
+  | 'show'
+  | 'season'
+  | 'episode'
+  | 'track'
+  | 'channel'
+  | 'video'
+  | 'folder'
+  | 'album'
+  | 'artist'
+  | 'podcast'
+  | 'playlist'
+  | 'collection';
 
 export type ProviderType = 'local' | 'jellyfin' | 'emby' | 'plex' | 'kodi' | 'streamio';
 
@@ -25,7 +38,33 @@ export interface MediaItem {
   seasonNumber?: number;
   episodeNumber?: number;
   dateAdded?: string;
+  /** Dossier navigable (sources fichiers) */
+  isFolder?: boolean;
+  watched?: boolean;
+  favorite?: boolean;
+  /** Image 16:9 (vignette d'épisode) */
+  thumb?: string;
+  people?: Person[];
+  studio?: string;
+  officialRating?: string;
+  tagline?: string;
+  seriesId?: string;
+  seasonId?: string;
+  artist?: string;
+  album?: string;
+  albumId?: string;
+  channelNumber?: string;
+  size?: number;
+  childCount?: number;
+  unplayedCount?: number;
+  mediaInfo?: { resolution?: string; videoCodec?: string; audioCodec?: string; container?: string; hdr?: boolean; channels?: number };
   extra?: Record<string, unknown>;
+}
+
+export interface Person {
+  name: string;
+  role?: string;
+  image?: string;
 }
 
 export interface Library {
@@ -34,12 +73,17 @@ export interface Library {
   name: string;
   type: MediaType;
   itemCount?: number;
+  sourceName?: string;
+  sourceType?: string;
 }
 
 export interface ListOpts {
   offset?: number;
   limit?: number;
-  sort?: 'title' | 'dateAdded' | 'rating' | 'duration';
+  sort?: 'title' | 'dateAdded' | 'rating' | 'duration' | 'year' | 'random';
+  order?: 'asc' | 'desc';
+  filter?: 'all' | 'unwatched' | 'watched' | 'favorites';
+  genre?: string;
 }
 
 export interface ListResult {
@@ -83,6 +127,14 @@ export interface StreamInfo {
   subtitles: SubtitleTrack[];
   audioTracks: AudioTrack[];
   qualities: QualityLevel[];
+  /** Flux de repli (ex : transcodage HLS) si la lecture directe échoue */
+  fallback?: { url: string; kind: StreamKind; label?: string };
+  chapters?: { start: number; title: string }[];
+  /** Segments à sauter (intro, générique) */
+  segments?: { type: 'intro' | 'outro' | 'recap'; start: number; end: number }[];
+  /** Position de reprise connue côté serveur (secondes) */
+  startPosition?: number;
+  isLive?: boolean;
   extra?: Record<string, unknown>;
 }
 

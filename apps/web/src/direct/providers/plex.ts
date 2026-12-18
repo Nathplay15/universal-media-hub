@@ -1,0 +1,386 @@
+import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/types';
+import type { DirectSource } from '../vault';
+import { fetchJson, httpText } from '../http';
+import { deviceId, deviceName, normalizeBaseUrl } from '../caps';
+import type { DirectProvider, HomeRow, PlaybackState } from '../types';
+
+interface PlexStream {
+  id: number | string;
+  streamType: number;
+  displayTitle?: string;
+  extendedDisplayTitle?: string;
+  language?: string;
+  languageCode?: string;
+  selected?: boolean;
+  default?: boolean;
+  key?: string;
+  codec?: string;
+  height?: number;
+  channels?: number;
+  index?: number;
+}
+
+interface PlexMeta {
+  ratingKey: string;
+  key?: string;
+  type: string;
+  title: string;
+  originalTitle?: string;
+  titleSort?: string;
+  year?: number;
+  summary?: string;
+  tagline?: string;
+  studio?: string;
+  contentRating?: string;
+  thumb?: string;
+  art?: string;
+  grandparentThumb?: string;
+  grandparentArt?: string;
+  parentThumb?: string;
+  grandparentTitle?: string;
+  grandparentRatingKey?: string;
+  parentRatingKey?: string;
+  parentTitle?: string;
+  parentIndex?: number;
+  index?: number;
+  duration?: number;
+  viewOffset?: number;
+  viewCount?: number;
+  leafCount?: number;
+  viewedLeafCount?: number;
+  childCount?: number;
+  addedAt?: number;
+  rating?: number;
+  audienceRating?: number;
+  userRating?: number;
+  librarySectionID?: number;
+  Genre?: { tag: string }[];
+  Role?: { tag: string; role?: string; thumb?: string }[];
+  Director?: { tag: string }[];
+  Chapter?: { startTimeOffset: number; tag?: string }[];
+  Marker?: { type: string; startTimeOffset: number; endTimeOffset: number }[];
+  Image?: { type: string; url: string }[];
+  Media?: { videoResolution?: string; videoCodec?: string; audioCodec?: string; container?: string; audioChannels?: number; Part?: { id: number; key: string; size?: number; Stream?: PlexStream[] }[] }[];
+}
+
+interface PlexContainer {
+  MediaContainer?: { Metadata?: PlexMeta[]; Directory?: PlexMeta[]; totalSize?: number; size?: number; Hub?: { title: string; hubIdentifier: string; type: string; Metadata?: PlexMeta[] }[]; SearchResult?: { Metadata?: PlexMeta }[] };
+}
+
+export class PlexDirect implements DirectProvider {
+  private base = '';
+  private token = '';
+  private ready: Promise<void> | null = null;
+  private session = `mh-${Math.random().toString(36).slice(2)}`;
+
+  constructor(public source: DirectSource) {}
+
+  private headers(): Record<string, string> {
+    return {
+      Accept: 'application/json',
+      'X-Plex-Token': this.token,
+      'X-Plex-Client-Identifier': deviceId(),
+      'X-Plex-Product': 'MediaHub',
+      'X-Plex-Version': '2.0.0',
+      'X-Plex-Platform': deviceName(),
+      'X-Plex-Device-Name': `MediaHub ${deviceName()}`,
+    };
+  }
+
+  private get<T = PlexContainer>(path: string): Promise<T> {
+    const sep = path.includes('?') ? '&' : '?';
+    return fetchJson<T>(`${this.base}${path}${sep}X-Plex-Token=${this.token}`, { headers: this.headers() });
+  }
+
+  private init(): Promise<void> {
+    if (!this.ready) {
+      this.ready = this.doInit().catch((e) => {
+        this.ready = null;
+        throw e;
+      });
+    }
+    return this.ready;
+  }
+
+  private async doInit(): Promise<void> {
+    if (!this.source.token) throw new Error('Token X-Plex-Token requis (Plex Web → un média → ⋯ → Infos → Afficher le XML : le token est dans l\'URL)');
+    this.token = this.source.token;
+    if (this.source.baseUrl) {
+      this.base = normalizeBaseUrl(this.source.baseUrl);
+      return;
+    }
+    const resources = await fetchJson<{ name: string; provides?: string; accessToken?: string; connections?: { uri: string; local?: boolean; relay?: boolean }[] }[]>(
+      'https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1',
+      { headers: this.headers() },
+    );
+    const servers = resources.filter((r) => r.provides?.includes('server'));
+    if (!servers.length) throw new Error('Aucun serveur Plex trouvé pour ce compte');
+    // Essaie les connexions dans l'ordre : locales, distantes, relais.
+    for (const srv of servers) {
+      const conns = [...(srv.connections ?? [])].sort((a, b) => Number(!!b.local) - Number(!!a.local) || Number(!!a.relay) - Number(!!b.relay));
+      for (const c of conns) {
+        try {
+          const r = await httpText(`${c.uri}/identity`, { headers: { Accept: 'application/json' }, timeoutMs: 5000 });
+          if (r.ok) {
+            this.base = c.uri.replace(/\/+$/, '');
+            if (srv.accessToken) this.token = srv.accessToken;
+            return;
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+    throw new Error('Serveur Plex trouvé mais injoignable depuis cet appareil (renseigne l\'URL manuellement)');
+  }
+
+  async health() {
+    try {
+      this.ready = null;
+      await this.init();
+      const id = await this.get<{ MediaContainer?: { friendlyName?: string; version?: string } }>('/');
+      return { ok: true, detail: `${id.MediaContainer?.friendlyName ?? 'Plex'} · v${id.MediaContainer?.version ?? '?'}` };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }
+
+  private mapType(t: string): MediaItem['type'] {
+    const m: Record<string, MediaItem['type']> = { movie: 'movie', show: 'show', season: 'season', episode: 'episode', artist: 'artist', album: 'album', track: 'track', collection: 'collection', playlist: 'playlist', clip: 'video' };
+    return m[t] ?? 'video';
+  }
+
+  private img(path: string | undefined, w: number, h?: number): string | undefined {
+    if (!path) return undefined;
+    if (/^https?:/.test(path)) return path;
+    return `${this.base}/photo/:/transcode?width=${w}&height=${h ?? Math.round(w * 1.5)}&minSize=1&upscale=1&url=${encodeURIComponent(path)}&X-Plex-Token=${this.token}`;
+  }
+
+  private toItem(m: PlexMeta): MediaItem {
+    const type = this.mapType(m.type);
+    const media = m.Media?.[0];
+    const res = media?.videoResolution ? (media.videoResolution === '4k' ? '4K' : /^\d+$/.test(media.videoResolution) ? `${media.videoResolution}p` : media.videoResolution.toUpperCase()) : undefined;
+    const logo = m.Image?.find((i) => i.type === 'clearLogo')?.url;
+    const watched = type === 'show' || type === 'season' ? !!m.leafCount && m.viewedLeafCount === m.leafCount : (m.viewCount ?? 0) > 0;
+    return {
+      id: `${this.source.id}:${m.ratingKey}`,
+      provider: this.source.id,
+      type,
+      title: m.title,
+      originalTitle: m.originalTitle,
+      year: m.year,
+      overview: m.summary,
+      tagline: m.tagline,
+      studio: m.studio,
+      officialRating: m.contentRating,
+      poster: this.img(type === 'episode' ? m.grandparentThumb ?? m.thumb : m.thumb, 400, type === 'album' || type === 'track' || type === 'artist' ? 400 : 600),
+      backdrop: this.img(m.art ?? m.grandparentArt, 1600, 900),
+      thumb: type === 'episode' ? this.img(m.thumb, 640, 360) : this.img(m.art, 640, 360),
+      logo: logo ? this.img(logo, 600, 240) : undefined,
+      duration: m.duration ? Math.round(m.duration / 1000) : undefined,
+      genres: m.Genre?.map((g) => g.tag),
+      rating: m.audienceRating ?? m.rating,
+      people: [
+        ...(m.Director ?? []).map((d) => ({ name: d.tag, role: 'Réalisation' })),
+        ...(m.Role ?? []).slice(0, 25).map((r) => ({ name: r.tag, role: r.role, image: r.thumb })),
+      ],
+      progress: m.duration && m.viewOffset ? m.viewOffset / m.duration : undefined,
+      watched,
+      unplayedCount: m.leafCount !== undefined ? m.leafCount - (m.viewedLeafCount ?? 0) : undefined,
+      dateAdded: m.addedAt ? new Date(m.addedAt * 1000).toISOString() : undefined,
+      seriesTitle: m.grandparentTitle ?? (type === 'season' ? m.parentTitle : undefined),
+      seriesId: m.grandparentRatingKey ? `${this.source.id}:${m.grandparentRatingKey}` : type === 'season' && m.parentRatingKey ? `${this.source.id}:${m.parentRatingKey}` : undefined,
+      seasonId: type === 'episode' && m.parentRatingKey ? `${this.source.id}:${m.parentRatingKey}` : undefined,
+      seasonNumber: type === 'season' ? m.index : m.parentIndex,
+      episodeNumber: type === 'episode' ? m.index : undefined,
+      artist: type === 'track' ? m.grandparentTitle : type === 'album' ? m.parentTitle : undefined,
+      album: type === 'track' ? m.parentTitle : undefined,
+      albumId: type === 'track' && m.parentRatingKey ? `${this.source.id}:${m.parentRatingKey}` : undefined,
+      childCount: m.childCount ?? m.leafCount,
+      isFolder: type === 'collection' || type === 'playlist' || type === 'artist',
+      size: media?.Part?.[0]?.size,
+      mediaInfo: media ? { resolution: res, videoCodec: media.videoCodec?.toUpperCase(), audioCodec: media.audioCodec?.toUpperCase(), container: media.container?.toUpperCase(), channels: media.audioChannels } : undefined,
+      extra: { ratingKey: m.ratingKey, viewOffset: m.viewOffset },
+    };
+  }
+
+  async listLibraries(): Promise<Library[]> {
+    await this.init();
+    const res = await this.get('/library/sections');
+    return (res.MediaContainer?.Directory ?? [])
+      .filter((d) => ['movie', 'show', 'artist'].includes(d.type))
+      .map((d) => ({ id: String(d.key), provider: this.source.id, name: d.title, type: d.type === 'artist' ? 'album' : this.mapType(d.type) }));
+  }
+
+  async listItems(libraryId: string, opts: ListOpts = {}): Promise<ListResult> {
+    await this.init();
+    const sortMap: Record<string, string> = { title: 'titleSort', dateAdded: 'addedAt', rating: 'audienceRating', duration: 'duration', year: 'year', random: 'random' };
+    const p = new URLSearchParams({
+      sort: `${sortMap[opts.sort ?? 'title'] ?? 'titleSort'}${opts.order === 'desc' ? ':desc' : ''}`,
+      'X-Plex-Container-Start': String(opts.offset ?? 0),
+      'X-Plex-Container-Size': String(opts.limit ?? 100),
+      includeGuids: '1',
+    });
+    if (opts.filter === 'unwatched') p.set('unwatched', '1');
+    if (opts.filter === 'watched') p.set('unwatched', '0');
+    if (opts.genre) p.set('genre', opts.genre);
+    const libs = await this.listLibraries().catch(() => [] as Library[]);
+    if (libs.find((l) => l.id === libraryId)?.type === 'album') p.set('type', '9');
+    const res = await this.get(`/library/sections/${libraryId}/all?${p}`);
+    const mc = res.MediaContainer;
+    return { items: (mc?.Metadata ?? []).map((m) => this.toItem(m)), total: mc?.totalSize ?? mc?.size ?? mc?.Metadata?.length ?? 0 };
+  }
+
+  async genres(libraryId: string): Promise<string[]> {
+    await this.init();
+    const r = await this.get<{ MediaContainer?: { Directory?: { title: string }[] } }>(`/library/sections/${libraryId}/genre`);
+    return (r.MediaContainer?.Directory ?? []).map((d) => d.title);
+  }
+
+  private async meta(rk: string): Promise<PlexMeta> {
+    const res = await this.get(`/library/metadata/${rk}?includeChapters=1&includeMarkers=1`);
+    const m = res.MediaContainer?.Metadata?.[0];
+    if (!m) throw new Error('Métadonnée introuvable');
+    return m;
+  }
+
+  async getItem(localId: string): Promise<MediaItem | null> {
+    await this.init();
+    try {
+      return this.toItem(await this.meta(localId));
+    } catch {
+      return null;
+    }
+  }
+
+  async getChildren(localId: string): Promise<MediaItem[]> {
+    await this.init();
+    const m = await this.meta(localId).catch(() => null);
+    const path = m?.type === 'playlist' ? `/playlists/${localId}/items` : m?.type === 'collection' ? `/library/collections/${localId}/children` : `/library/metadata/${localId}/children`;
+    const res = await this.get(`${path}?X-Plex-Container-Size=1000`);
+    return (res.MediaContainer?.Metadata ?? []).map((x) => this.toItem(x));
+  }
+
+  async search(q: string, limit = 40): Promise<MediaItem[]> {
+    await this.init();
+    try {
+      const res = await this.get(`/hubs/search?query=${encodeURIComponent(q)}&limit=${limit}`);
+      const metas = (res.MediaContainer?.Hub ?? []).flatMap((h) => h.Metadata ?? []);
+      return metas.filter((m) => ['movie', 'show', 'episode', 'artist', 'album', 'track', 'collection'].includes(m.type)).map((m) => this.toItem(m));
+    } catch {
+      const res = await this.get(`/search?query=${encodeURIComponent(q)}`);
+      return (res.MediaContainer?.Metadata ?? []).map((m) => this.toItem(m));
+    }
+  }
+
+  async homeRows(): Promise<HomeRow[]> {
+    await this.init();
+    const rows: HomeRow[] = [];
+    const [deck, recent] = await Promise.all([
+      this.get('/library/onDeck?X-Plex-Container-Size=24').catch(() => null),
+      this.get('/library/recentlyAdded?X-Plex-Container-Size=30').catch(() => null),
+    ]);
+    const d = deck?.MediaContainer?.Metadata ?? [];
+    if (d.length) rows.push({ id: `${this.source.id}:ondeck`, title: `En cours · ${this.source.name}`, items: d.map((m) => this.toItem(m)), shape: 'landscape', priority: 0 });
+    const r = recent?.MediaContainer?.Metadata ?? [];
+    if (r.length) rows.push({ id: `${this.source.id}:recent`, title: `Ajouts récents · ${this.source.name}`, items: r.map((m) => this.toItem(m)), priority: 5 });
+    return rows;
+  }
+
+  async setWatched(localId: string, watched: boolean): Promise<void> {
+    await this.init();
+    await httpText(`${this.base}/:/${watched ? 'scrobble' : 'unscrobble'}?identifier=com.plexapp.plugins.library&key=${localId}&X-Plex-Token=${this.token}`, { headers: this.headers() });
+  }
+
+  async related(localId: string): Promise<MediaItem[]> {
+    await this.init();
+    const r = await this.get(`/library/metadata/${localId}/similar?count=18`).catch(() => null);
+    return (r?.MediaContainer?.Metadata ?? []).map((m) => this.toItem(m));
+  }
+
+  async nextEpisode(localId: string): Promise<MediaItem | null> {
+    await this.init();
+    const m = await this.meta(localId);
+    if (m.type !== 'episode' || !m.grandparentRatingKey) return null;
+    const all = await this.get(`/library/metadata/${m.grandparentRatingKey}/allLeaves`);
+    const eps = all.MediaContainer?.Metadata ?? [];
+    const i = eps.findIndex((e) => e.ratingKey === localId);
+    return i >= 0 && eps[i + 1] ? this.toItem(eps[i + 1]) : null;
+  }
+
+  async getStreamInfo(localId: string, opts: { transcode?: boolean; maxBitrate?: number } = {}): Promise<StreamInfo> {
+    await this.init();
+    const m = await this.meta(localId);
+    const media = m.Media?.[0];
+    const part = media?.Part?.[0];
+    if (!part?.key) throw new Error('Aucun fichier pour cet élément');
+    const isAudio = m.type === 'track';
+    const direct = `${this.base}${part.key}${part.key.includes('?') ? '&' : '?'}X-Plex-Token=${this.token}`;
+    const tq = new URLSearchParams({
+      path: `/library/metadata/${localId}`,
+      mediaIndex: '0',
+      partIndex: '0',
+      protocol: 'hls',
+      fastSeek: '1',
+      directPlay: '0',
+      directStream: '1',
+      directStreamAudio: '1',
+      videoQuality: '100',
+      maxVideoBitrate: String(Math.round((opts.maxBitrate ?? 20_000_000) / 1000)),
+      subtitles: 'auto',
+      copyts: '1',
+      session: this.session,
+      'X-Plex-Session-Identifier': this.session,
+      'X-Plex-Client-Identifier': deviceId(),
+      'X-Plex-Product': 'MediaHub',
+      'X-Plex-Platform': 'Chrome',
+      'X-Plex-Client-Profile-Extra': 'add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264&audioCodec=aac,mp3)',
+      'X-Plex-Token': this.token,
+    });
+    const hls = `${this.base}/video/:/transcode/universal/start.m3u8?${tq}`;
+    const streams = part.Stream ?? [];
+    const subtitles = streams
+      .filter((s) => s.streamType === 3 && s.key)
+      .map((s) => ({
+        id: String(s.id),
+        label: s.extendedDisplayTitle ?? s.displayTitle ?? s.language ?? `Sous-titres ${s.id}`,
+        language: s.languageCode ?? s.language,
+        url: `${this.base}${s.key}${s.key!.includes('?') ? '&' : '?'}X-Plex-Token=${this.token}`,
+        format: (s.codec === 'srt' ? 'srt' : s.codec === 'ass' || s.codec === 'ssa' ? 'ass' : 'vtt') as 'vtt' | 'srt' | 'ass',
+        default: s.selected,
+      }));
+    const audioTracks = streams
+      .filter((s) => s.streamType === 2)
+      .map((s) => ({ id: String(s.id), label: s.extendedDisplayTitle ?? s.displayTitle ?? s.language ?? `Audio ${s.id}`, language: s.languageCode, default: s.selected }));
+    const useHls = !!opts.transcode || !!opts.maxBitrate;
+    return {
+      kind: useHls ? 'hls' : 'direct',
+      url: useHls ? hls : direct,
+      duration: m.duration ? Math.round(m.duration / 1000) : undefined,
+      subtitles,
+      audioTracks,
+      qualities: isAudio
+        ? []
+        : [
+            { id: 'original', label: 'Original (lecture directe)' },
+            { id: '20000000', label: '1080p · 20 Mb/s', bitrate: 20_000_000 },
+            { id: '8000000', label: '1080p · 8 Mb/s', bitrate: 8_000_000 },
+            { id: '4000000', label: '720p · 4 Mb/s', bitrate: 4_000_000 },
+            { id: '2000000', label: '480p · 2 Mb/s', bitrate: 2_000_000 },
+          ],
+      fallback: !useHls && !isAudio ? { url: hls, kind: 'hls', label: 'Transcodage Plex' } : undefined,
+      chapters: m.Chapter?.map((c) => ({ start: c.startTimeOffset / 1000, title: c.tag ?? '' })),
+      segments: m.Marker?.filter((x) => x.type === 'intro' || x.type === 'credits').map((x) => ({ type: x.type === 'intro' ? 'intro' : 'outro', start: x.startTimeOffset / 1000, end: x.endTimeOffset / 1000 })),
+      startPosition: m.viewOffset ? m.viewOffset / 1000 : undefined,
+    };
+  }
+
+  async reportPlayback(localId: string, state: PlaybackState, position: number, duration: number): Promise<void> {
+    await this.init();
+    const st = state === 'stop' ? 'stopped' : state === 'pause' ? 'paused' : 'playing';
+    await httpText(
+      `${this.base}/:/timeline?ratingKey=${localId}&key=/library/metadata/${localId}&state=${st}&time=${Math.round(position * 1000)}&duration=${Math.round(duration * 1000)}&X-Plex-Token=${this.token}`,
+      { headers: this.headers() },
+    );
+  }
+}

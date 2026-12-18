@@ -1,52 +1,74 @@
 import { useEffect, useState } from 'react';
-import type { MediaItem, StreamInfo } from '@umh/types';
-import { fetchItem, fetchStream } from '../backend';
-import { navigate } from '../App';
-import VideoPlayer from '../player/VideoPlayer';
-import RemotePlayer from '../player/RemotePlayer';
+import { splitRef, type MediaItem } from '@umh/types';
+import { cachedItem, getItem, getStream } from '../direct/engine';
+import { back, navigate, routes } from '../lib/router';
 import { Icon } from '../ui/icons';
+import VideoPlayer from '../player/VideoPlayer';
+import { audioCmd, audioStore } from '../player/audioStore';
 
-export default function PlayerPage({ refParam }: { refParam: string }) {
-  const [stream, setStream] = useState<(StreamInfo & { ref: string }) | null>(null);
-  const [item, setItem] = useState<MediaItem | null>(null);
+type Loaded = { item: MediaItem; stream: Awaited<ReturnType<typeof getStream>> };
+
+export default function PlayerPage({ refId, start }: { refId: string; start: string | null }) {
+  const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const cached = cachedItem(refId);
 
   useEffect(() => {
-    if (!refParam) {
-      setError('Aucun média sélectionné');
-      return;
-    }
-    fetchItem(refParam).then(setItem).catch(() => {});
-    fetchStream(refParam)
-      .then(setStream)
-      .catch((e) => setError(e.message));
-  }, [refParam]);
+    let alive = true;
+    // Coupe la musique éventuelle
+    if (audioStore.get().playing) audioCmd({ type: 'toggle' });
+    (async () => {
+      try {
+        const [item, stream] = await Promise.all([getItem(refId), getStream(refId)]);
+        if (!alive) return;
+        const it = item ?? cached;
+        if (!it) throw new Error('Élément introuvable');
+        if (stream.kind === 'remote') {
+          navigate(routes.remote(splitRef(refId).instanceId, refId), true);
+          return;
+        }
+        if (!stream.url) throw new Error('Aucun flux disponible pour cet élément');
+        setData({ item: it, stream });
+      } catch (e) {
+        if (alive) setError((e as Error).message);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refId]);
 
-  if (error) {
+  const exit = () => back();
+
+  if (error)
     return (
-      <div className="player" style={{ display: 'grid', placeItems: 'center' }}>
-        <div style={{ textAlign: 'center', color: '#fff' }}>
-          <Icon name="alert" size={40} />
-          <p style={{ margin: '14px 0 20px' }}>{error}</p>
-          <button className="btn btn-ghost" onClick={() => navigate('/')}>
-            <Icon name="arrow-left" size={18} /> Retour à l'accueil
-          </button>
+      <div className="player">
+        <div className="p-error">
+          <div className="box">
+            <Icon name="alert" size={40} />
+            <h3>Lecture impossible</h3>
+            <p>{error}</p>
+            <button className="btn btn-glass btn-sm" onClick={exit}>Retour</button>
+          </div>
         </div>
       </div>
     );
-  }
 
-  if (!stream) {
+  if (!data)
     return (
       <div className="player" style={{ display: 'grid', placeItems: 'center' }}>
-        <div className="spinner" />
+        {cached?.backdrop && <img src={cached.backdrop} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.25, filter: 'blur(8px)' }} />}
+        <div style={{ position: 'relative', textAlign: 'center', color: '#fff' }}>
+          <div className="spinner" style={{ width: 56, height: 56, margin: '0 auto 16px' }} />
+          {cached && <div style={{ fontWeight: 700 }}>{cached.seriesTitle ?? cached.title}</div>}
+        </div>
+        <button className="pbtn" style={{ position: 'absolute', top: 'calc(var(--safe-top) + 12px)', left: 12 }} onClick={exit} aria-label="Retour">
+          <Icon name="arrow-left" size={24} />
+        </button>
       </div>
     );
-  }
 
-  if (stream.kind === 'remote') {
-    return <RemotePlayer refId={refParam} item={item} onExit={() => (window.location.hash = '#/')} />;
-  }
-
-  return <VideoPlayer refId={refParam} item={item} stream={stream} onExit={() => (window.location.hash = '#/')} />;
+  const startAt = start !== null && start !== '' ? Math.max(0, parseFloat(start) || 0) : undefined;
+  return <VideoPlayer item={data.item} initial={data.stream} startAt={startAt} onExit={exit} />;
 }

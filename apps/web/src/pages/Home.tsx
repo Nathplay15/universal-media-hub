@@ -1,117 +1,178 @@
-import { useContext, useEffect, useState } from 'react';
-import type { Library, MediaItem, ProgressEntry, ProviderStatus } from '@umh/types';
-import { fetchContinue, fetchLibraryItems, fetchProviders } from '../backend';
-import { providerErrors } from '../direct/engine';
-import { AppCtx, navigate } from '../App';
-import Hero from '../ui/Hero';
-import Row from '../ui/Row';
+import { useEffect, useMemo, useState } from 'react';
+import type { Library, MediaItem } from '@umh/types';
+import { useApp } from '../App';
+import { homeRows, listItems, decorate, type HomeRow } from '../direct/engine';
+import { continueEntries, favoritesStore, historyStore, useSettings, useStore } from '../lib/store';
+import { navigate, routes } from '../lib/router';
+import { TopBar } from '../ui/Layout';
+import { Hero } from '../ui/Hero';
+import { Row, Section } from '../ui/Row';
+import { SkeletonRow } from '../ui/Skeleton';
+import { Notice } from '../ui/Empty';
 import { Icon } from '../ui/icons';
+import { Welcome } from './Welcome';
+import { LibTile } from './Libraries';
+
+interface LibRow {
+  lib: Library;
+  items: MediaItem[];
+}
+
+/** Cache mémoire : retour instantané sur l'accueil (après le lecteur, par ex.). */
+let memo: { rows: HomeRow[]; libRows: LibRow[]; at: number } | null = null;
 
 export default function Home() {
-  const { libraries, refreshLibraries } = useContext(AppCtx);
-  const [continueWatching, setContinueWatching] = useState<ProgressEntry[]>([]);
-  const [rows, setRows] = useState<{ lib: Library; items: MediaItem[] }[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [providers, setProviders] = useState<ProviderStatus[]>([]);
+  const { libraries, libsLoading, sources, sourcesLoaded, errors, refresh } = useApp();
+  const s = useSettings();
+  const history = useStore(historyStore);
+  const favs = useStore(favoritesStore);
+  const [rows, setRows] = useState<HomeRow[]>(memo?.rows ?? []);
+  const [libRows, setLibRows] = useState<LibRow[]>(memo?.libRows ?? []);
+  const [loading, setLoading] = useState(!memo);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    fetchProviders()
-      .then((ps) => {
-        setProviders(ps);
-        if (ps.length === 0) setError('Aucune source configurée');
-      })
-      .catch(() => {});
-    fetchContinue()
-      .then((r) => setContinueWatching(r.items.filter((e) => e.item)))
-      .catch(() => {});
-    refreshLibraries();
-  }, [refreshLibraries]);
-
-  useEffect(() => {
-    if (!libraries.length) return;
+    if (libsLoading) return;
     let cancelled = false;
-    Promise.all(
-      libraries.slice(0, 12).map((lib) =>
-        fetchLibraryItems(lib.provider, lib.id, { limit: 18, sort: 'dateAdded' })
-          .then((r) => ({ lib, items: r.items }))
+    if (!memo || Date.now() - memo.at > 60_000 || tick > 0) setLoading(!memo);
+    const pRows = homeRows((partial) => {
+      if (!cancelled) setRows(partial);
+    }).then((r) => {
+      if (!cancelled) setRows(r);
+      return r;
+    });
+    // Ajouts récents pour les sources sans rangées dédiées
+    const libsToShow = libraries.filter((l) => ['movie', 'show', 'album', 'video', 'collection'].includes(l.type) && !['jellyfin', 'emby', 'plex', 'kodi', 'subsonic', 'podcast', 'iptv'].includes(l.sourceType ?? ''));
+    const pLibs = Promise.all(
+      libsToShow.slice(0, 10).map((lib) =>
+        listItems(lib.provider, lib.id, { limit: 20, sort: 'dateAdded', order: 'desc' })
+          .then((r) => ({ lib, items: r.items.filter((i) => !i.isFolder || i.poster) }))
           .catch(() => ({ lib, items: [] as MediaItem[] })),
       ),
-    ).then((rs) => {
-      if (!cancelled) setRows(rs.filter((r) => r.items.length > 0));
+    ).then((r) => {
+      const ok = r.filter((x) => x.items.length > 0);
+      if (!cancelled) setLibRows(ok);
+      return ok;
+    });
+    Promise.all([pRows, pLibs]).then(([r, l]) => {
+      memo = { rows: r, libRows: l, at: Date.now() };
+      if (!cancelled) setLoading(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [libraries]);
+  }, [libraries, libsLoading, tick]);
 
-  const heroItem = continueWatching[0]?.item ?? rows[0]?.items.find((i) => i.backdrop) ?? rows[0]?.items[0];
-  const unhealthy = providers.find((p) => p.enabled && !p.healthy);
-  const listError = libraries.length === 0 && providerErrors.size > 0 ? [...providerErrors.values()][0] : null;
+  const localContinue = useMemo(() => {
+    const serverIds = new Set(rows.filter((r) => /resume|ondeck|inprogress/.test(r.id)).flatMap((r) => r.items.map((i) => i.id)));
+    return continueEntries(20)
+      .filter((e) => !serverIds.has(e.ref))
+      .map((e) => decorate({ ...e.item, progress: e.position / e.duration }));
+  }, [history, rows]);
+
+  const myList = useMemo(() => Object.values(favs).sort((a, b) => b.addedAt.localeCompare(a.addedAt)).map((f) => decorate(f.item)), [favs]);
+
+  const heroItems = useMemo(() => {
+    const seen = new Set<string>();
+    const out: MediaItem[] = [];
+    const push = (it: MediaItem) => {
+      const key = it.seriesId ?? it.id;
+      if (seen.has(key) || !(it.backdrop || it.thumb)) return;
+      seen.add(key);
+      out.push(it);
+    };
+    for (const r of rows) if (/latest|recent/.test(r.id)) r.items.filter((i) => i.type === 'movie' || i.type === 'show').slice(0, 3).forEach(push);
+    for (const r of rows) if (/resume|ondeck|nextup/.test(r.id)) r.items.slice(0, 2).forEach(push);
+    for (const r of libRows) r.items.slice(0, 2).forEach(push);
+    return out.slice(0, 8);
+  }, [rows, libRows]);
+
+  if (sourcesLoaded && sources.length === 0) return <Welcome />;
+
+  const hidden = new Set(s.hiddenRows);
+  const resumeRows = rows.filter((r) => /resume|ondeck|inprogress/.test(r.id));
+  const otherRows = rows.filter((r) => !/resume|ondeck|inprogress/.test(r.id));
+  const continueAll = [...resumeRows.flatMap((r) => r.items), ...localContinue];
+  const nothing = !loading && !libsLoading && !rows.length && !libRows.length && !continueAll.length;
+  const browsable = libraries.filter((l) => l.type !== 'channel');
 
   return (
     <div>
-      {heroItem && <Hero item={heroItem} />}
-      {error && (
-        <div className="error-box">
-          <Icon name="alert" size={20} />
-          <div>
-            {error}. <button className="btn btn-accent btn-small" onClick={() => navigate('/settings')}>Connecter une source</button>
-          </div>
-        </div>
-      )}
-      {!error && unhealthy && libraries.length === 0 && (
-        <div className="error-box">
-          <Icon name="alert" size={20} />
-          <div>
-            La source « <b>{unhealthy.name}</b> » est enregistrée mais injoignable : {unhealthy.error ?? 'erreur inconnue'}
-            <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
-              <button className="btn btn-accent btn-small" onClick={refreshLibraries}><Icon name="rotate-cw" size={15} /> Réessayer</button>
-              <button className="btn btn-ghost btn-small" onClick={() => navigate('/settings')}>Modifier la source</button>
-            </div>
-          </div>
-        </div>
-      )}
-      {!error && !unhealthy && !listError && !heroItem && rows.length === 0 && (
-        <div className="empty">
-          <div className="big">🎬</div>
-          <p>Bienvenue dans MediaHub.<br />Connectez Plex, Jellyfin, Emby, Kodi, Streamio ou un dossier local pour commencer.</p>
-          <button className="btn btn-accent" onClick={() => navigate('/settings')}>
-            <Icon name="plus" size={18} /> Ajouter ma première source
-          </button>
-        </div>
-      )}
-      {!error && !unhealthy && listError && (
-        <div className="error-box">
-          <Icon name="alert" size={20} />
-          <div>
-            Le listage des bibliothèques a échoué : {listError}
-            <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
-              <button className="btn btn-accent btn-small" onClick={refreshLibraries}><Icon name="rotate-cw" size={15} /> Réessayer</button>
-              <button className="btn btn-ghost btn-small" onClick={() => navigate('/settings')}>Réglages des sources</button>
-            </div>
-          </div>
-        </div>
-      )}
-      {continueWatching.length > 0 && (
-        <Row title="Reprendre la lecture" items={continueWatching.map((e) => e.item!).filter(Boolean)} />
-      )}
-      {rows.map(({ lib, items }) => (
-        <Row
-          key={`${lib.provider}:${lib.id}`}
-          title={
-            <a
-              href={`#/library/${encodeURIComponent(`${lib.provider}/${lib.id}`)}`}
-              onClick={(e) => {
-                e.preventDefault();
-                window.location.hash = `#/library/${encodeURIComponent(`${lib.provider}/${lib.id}`)}`;
+      <TopBar
+        brand
+        overlay={heroItems.length > 0}
+        right={
+          <>
+            <button className="icon-btn glass" onClick={() => navigate(routes.search())} aria-label="Rechercher"><Icon name="search" size={20} /></button>
+            <button
+              className="icon-btn glass"
+              aria-label="Actualiser"
+              onClick={() => {
+                memo = null;
+                refresh(true);
+                setTick((t) => t + 1);
               }}
             >
-              {lib.name}
-            </a>
+              <Icon name="refresh" size={19} className={libsLoading || loading ? 'spin' : ''} />
+            </button>
+          </>
+        }
+      />
+      {heroItems.length > 0 ? <Hero items={heroItems} /> : loading ? <div className="hero skeleton" style={{ borderRadius: 0 }} /> : null}
+
+      {errors.length > 0 && (
+        <Notice
+          actions={
+            <>
+              <button className="btn btn-sm btn-soft" onClick={() => refresh(true)}><Icon name="refresh" size={16} /> Réessayer</button>
+              <button className="btn btn-sm btn-soft" onClick={() => navigate(routes.settings('sources'))}>Gérer les sources</button>
+            </>
           }
-          items={items}
-        />
+        >
+          <b>{errors.length === 1 ? 'Une source ne répond pas' : `${errors.length} sources ne répondent pas`}</b>
+          {errors.slice(0, 3).map((e) => <div key={e} style={{ fontSize: '.82rem', opacity: 0.85, marginTop: 4 }}>{e}</div>)}
+        </Notice>
+      )}
+
+      {!hidden.has('continue') && <Row title="Reprendre la lecture" items={continueAll} shape="landscape" />}
+      {otherRows.filter((r) => r.id.endsWith(':nextup')).map((r) => !hidden.has('nextup') && <Row key={r.id} title={r.title} items={r.items} shape={r.shape} />)}
+      {!hidden.has('mylist') && myList.length > 0 && <Row title="Ma liste" items={myList} more={{ onClick: () => navigate('/mylist') }} />}
+
+      {s.homeShowLibraries && browsable.length > 0 && (
+        <Section title="Vos bibliothèques" more={{ label: 'Explorer', onClick: () => navigate('/libraries') }}>
+          <div className="row-scroll">
+            {browsable.slice(0, 14).map((l) => (
+              <div key={`${l.provider}:${l.id}`} style={{ width: 168, flex: 'none' }}>
+                <LibTile lib={l} />
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {otherRows
+        .filter((r) => !r.id.endsWith(':nextup') && !hidden.has(r.id))
+        .map((r) => (
+          <Row key={r.id} title={r.title} items={r.items} shape={r.shape} />
+        ))}
+      {libRows.map(({ lib, items }) => (
+        <Row key={`${lib.provider}:${lib.id}`} title={`Ajouts récents · ${lib.name}`} items={items} more={{ onClick: () => navigate(routes.library(lib.provider, lib.id)) }} />
       ))}
+
+      {(loading || libsLoading) && rows.length === 0 && (
+        <>
+          <SkeletonRow shape="landscape" count={4} />
+          <SkeletonRow />
+          <SkeletonRow />
+        </>
+      )}
+
+      {nothing && errors.length === 0 && (
+        <Notice kind="info" actions={<button className="btn btn-sm btn-accent" onClick={() => navigate('/libraries')}>Parcourir mes sources</button>}>
+          Tes sources sont connectées, mais elles ne proposent pas encore de rangées d'accueil (dossiers réseau, DLNA…). Ouvre l'onglet Explorer pour les parcourir.
+        </Notice>
+      )}
+      <div style={{ height: 20 }} />
     </div>
   );
 }
