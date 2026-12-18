@@ -60,7 +60,9 @@ export function parseName(fileName: string): ParsedName {
       episodeTitle: rest && rest.length < 80 ? rest.replace(/^[-–\s]+/, '') : undefined,
     };
   }
-  const ym = base.match(/[ ._([](19\d{2}|20\d{2})(?:[ ._)\]]|$)/);
+  // On retient la dernière année du nom (« Blade.Runner.2049.2017 » → 2017)
+  const years = [...base.matchAll(/[ ._([](19\d{2}|20\d{2})(?=[ ._)\]]|$)/g)];
+  const ym = years[years.length - 1];
   const year = ym ? parseInt(ym[1], 10) : undefined;
   let titlePart = base;
   if (ym && ym.index !== undefined && ym.index > 0) titlePart = base.slice(0, ym.index);

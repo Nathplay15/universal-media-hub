@@ -5,13 +5,10 @@ export default defineConfig({
   resolve: {
     alias: {
       '@umh/types': fileURLToPath(new URL('./packages/types/src/index.ts', import.meta.url)),
-      '@umh/providers': fileURLToPath(new URL('./packages/providers/src/index.ts', import.meta.url)),
     },
   },
   test: {
-    include: ['packages/**/*.test.ts', 'apps/server/**/*.test.ts'],
+    include: ['apps/web/src/**/*.test.ts', 'packages/**/*.test.ts'],
     environment: 'node',
-    testTimeout: 30000,
-    hookTimeout: 30000,
   },
 });
