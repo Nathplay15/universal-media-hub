@@ -1,0 +1,58 @@
+# Roadmap
+
+Media Hub est une **app mobile autonome** : pas de serveur à installer, l'app se connecte directement à tes sources.
+Cette feuille de route liste ce qui est fait et ce qui reste à faire, par ordre de priorité.
+
+## ✅ v1.0 : la base
+
+- [x] Abandon du serveur intermédiaire : tout tourne dans l'app
+- [x] Nouveau design mobile (thèmes, couleur d'accent, barre d'onglets, feuilles glissables)
+- [x] Accueil façon Moonfin : bannière avec fond et logo, rangées multi-sources
+- [x] Jellyfin et Emby complets (transcodage auto, reprise, À suivre, favoris, saut d'intro, chapitres)
+- [x] Plex (On Deck, transcodage HLS, scrobble), Kodi (bibliothèque et télécommande)
+- [x] IPTV M3U et Xtream avec guide XMLTV, Navidrome/Subsonic, podcasts, addons Stremio, liens directs
+- [x] WebDAV, SMB, FTP, SFTP, DLNA, fichiers du téléphone
+- [x] Lecteur vidéo avancé (gestes, sous-titres stylables, pistes, qualité, PiP, minuterie, verrouillage)
+- [x] Lecteur audio avec file d'attente, mini lecteur et écran « en cours de lecture »
+- [x] Ma liste, historique, statistiques, sauvegarde et restauration
+- [x] Releases GitHub automatiques avec APK signé
+- [x] Compatibilité Android TV (lanceur, navigation à la télécommande)
+
+## 🚧 v1.1 : demandes et découverte
+
+- [ ] **Jellyseerr / Overseerr** (comme Moonfin) : parcourir les tendances, demander un film ou une série, suivre l'état des demandes
+- [ ] Fiches enrichies via TMDB : bandes-annonces, casting complet, recommandations hors bibliothèque
+- [ ] Connexion Jellyfin par **Quick Connect** (code à 6 chiffres, sans mot de passe)
+- [ ] Choix du profil au démarrage (plusieurs utilisateurs Jellyfin/Plex)
+- [ ] Connexion Plex par code (plex.tv/link) et découverte automatique des serveurs
+- [ ] Découverte automatique des serveurs Jellyfin sur le réseau local
+
+## 🎬 v1.2 : lecteur natif
+
+- [ ] **Lecteur natif ExoPlayer (Media3)** en plugin Capacitor, utilisé automatiquement quand la WebView ne sait pas lire :
+  MKV, DTS, TrueHD, AC-3 sans transcodage, sous-titres PGS et VobSub, HDR10 et Dolby Vision
+- [ ] Passthrough audio (Dolby / DTS vers l'ampli)
+- [ ] Changement automatique de la fréquence d'affichage (24p) sur Android TV
+- [ ] Lecture en arrière-plan avec notification média native
+
+## 📥 v1.3 : hors ligne
+
+- [ ] Téléchargement de films, d'épisodes et d'albums pour les regarder sans connexion (avec transcodage serveur optionnel pour gagner de la place)
+- [ ] Synchronisation différée de la progression une fois la connexion revenue
+- [ ] Téléchargement automatique des nouveaux épisodes de podcasts
+
+## 📺 v1.4 : TV et musique
+
+- [ ] Guide TV en grille horaire, rappels de programmes
+- [ ] Enregistrements via Jellyfin Live TV / DVR
+- [ ] Paroles synchronisées (LRC) et égaliseur
+- [ ] Playlists : création et modification depuis l'app
+
+## 💡 Idées
+
+- [ ] SyncPlay (regarder à plusieurs, synchronisé, via Jellyfin)
+- [ ] Widgets Android (Reprendre, À suivre)
+- [ ] Android Auto pour la musique et les podcasts
+- [ ] Version iOS (Capacitor iOS, le code est déjà compatible)
+- [ ] Traductions (anglais, espagnol)
+- [ ] Contrôle parental et code PIN par profil
