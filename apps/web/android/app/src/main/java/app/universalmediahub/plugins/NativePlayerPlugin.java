@@ -1,0 +1,492 @@
+package app.universalmediahub.plugins;
+
+import android.app.UiModeManager;
+import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Display;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.WebView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.OptIn;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
+import androidx.media3.common.Format;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.PlaybackParameters;
+import androidx.media3.common.Player;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.VideoSize;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
+import androidx.media3.ui.AspectRatioFrameLayout;
+import androidx.media3.ui.CaptionStyleCompat;
+import androidx.media3.ui.PlayerView;
+import androidx.media3.ui.SubtitleView;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+
+/**
+ * Lecteur natif ExoPlayer (Media3) + décodeurs audio FFmpeg de Jellyfin (EAC3, DTS, TrueHD…).
+ *
+ * La vidéo est affichée DERRIÈRE la WebView, rendue transparente : toute l'interface du lecteur
+ * (gestes, menus, saut d'intro, épisode suivant…) reste celle de l'app web, qui pilote ExoPlayer
+ * par ce plugin. Les événements remontent sous le nom « event » avec un champ « type ».
+ */
+@OptIn(markerClass = UnstableApi.class)
+@CapacitorPlugin(name = "NativePlayer")
+public class NativePlayerPlugin extends Plugin {
+
+    private ExoPlayer player;
+    private PlayerView view;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private Runnable ticker;
+    /** Sélections demandées avant que les pistes soient connues (-2 = rien à faire, -1 = désactivé) */
+    private int pendingAudio = -2;
+    private int pendingText = -2;
+    private boolean matchFrameRate = false;
+    private boolean frameRateDone = false;
+
+    @PluginMethod
+    public void isAvailable(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("available", true);
+        r.put("tv", isTv());
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void load(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null || url.isEmpty()) {
+            call.reject("Adresse du flux manquante");
+            return;
+        }
+        long startMs = call.getLong("startMs", 0L);
+        String kind = call.getString("kind", "direct");
+        JSObject headers = call.getObject("headers", new JSObject());
+        pendingAudio = call.getInt("audioOrdinal", -2);
+        pendingText = call.getInt("textOrdinal", -2);
+        matchFrameRate = Boolean.TRUE.equals(call.getBoolean("matchFrameRate", true));
+        frameRateDone = false;
+
+        getActivity().runOnUiThread(() -> {
+            try {
+                ensurePlayer();
+                Map<String, String> props = new HashMap<>();
+                Iterator<String> keys = headers.keys();
+                while (keys.hasNext()) {
+                    String k = keys.next();
+                    props.put(k, headers.optString(k));
+                }
+                DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+                        .setUserAgent("MediaHub/Android ExoPlayer")
+                        .setAllowCrossProtocolRedirects(true)
+                        .setConnectTimeoutMs(20000)
+                        .setReadTimeoutMs(40000)
+                        .setDefaultRequestProperties(props);
+                DefaultMediaSourceFactory factory = new DefaultMediaSourceFactory(new DefaultDataSource.Factory(getContext(), http));
+                MediaItem.Builder b = new MediaItem.Builder().setUri(Uri.parse(url));
+                if ("hls".equals(kind)) b.setMimeType(MimeTypes.APPLICATION_M3U8);
+                MediaSource source = factory.createMediaSource(b.build());
+                player.setMediaSource(source, Math.max(0, startMs));
+                player.prepare();
+                player.setPlayWhenReady(true);
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("ExoPlayer : " + e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void play(PluginCall call) {
+        ui(call, () -> {
+            if (player.getPlaybackState() == Player.STATE_ENDED) player.seekTo(0);
+            player.play();
+        });
+    }
+
+    @PluginMethod
+    public void pause(PluginCall call) {
+        ui(call, () -> player.pause());
+    }
+
+    @PluginMethod
+    public void seek(PluginCall call) {
+        long ms = call.getLong("ms", 0L);
+        ui(call, () -> {
+            player.seekTo(Math.max(0, ms));
+            emitTime();
+        });
+    }
+
+    @PluginMethod
+    public void setRate(PluginCall call) {
+        float rate = call.getFloat("rate", 1f);
+        ui(call, () -> player.setPlaybackParameters(new PlaybackParameters(rate)));
+    }
+
+    @PluginMethod
+    public void setVolume(PluginCall call) {
+        float v = call.getFloat("volume", 1f);
+        ui(call, () -> player.setVolume(Math.max(0f, Math.min(1f, v))));
+    }
+
+    /** type : "audio" ou "text" ; ordinal : rang de la piste dans le fichier (-1 = sous-titres désactivés) */
+    @PluginMethod
+    public void selectTrack(PluginCall call) {
+        String type = call.getString("type", "audio");
+        int ordinal = call.getInt("ordinal", 0);
+        ui(call, () -> {
+            boolean ok = applyTrack("text".equals(type) ? C.TRACK_TYPE_TEXT : C.TRACK_TYPE_AUDIO, ordinal);
+            if (!ok) {
+                if ("text".equals(type)) pendingText = ordinal;
+                else pendingAudio = ordinal;
+            }
+        });
+    }
+
+    /** mode : contain (adapter), cover (remplir/zoom), fill (étirer) */
+    @PluginMethod
+    public void setResizeMode(PluginCall call) {
+        String mode = call.getString("mode", "contain");
+        ui(call, () -> {
+            if (view == null) return;
+            view.setResizeMode("cover".equals(mode) ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    : "fill".equals(mode) ? AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    : AspectRatioFrameLayout.RESIZE_MODE_FIT);
+        });
+    }
+
+    /** Luminosité de l'écran (0–1), -1 pour revenir au réglage du système */
+    @PluginMethod
+    public void setBrightness(PluginCall call) {
+        float value = call.getFloat("value", -1f);
+        getActivity().runOnUiThread(() -> {
+            Window w = getActivity().getWindow();
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.screenBrightness = value < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : Math.max(0.01f, Math.min(1f, value));
+            w.setAttributes(lp);
+            call.resolve();
+        });
+    }
+
+    /** Style des sous-titres dessinés par ExoPlayer (PGS et pistes intégrées) */
+    @PluginMethod
+    public void setSubtitleStyle(PluginCall call) {
+        float scale = call.getFloat("scale", 1f);
+        float bottom = call.getFloat("bottom", 0.08f);
+        ui(call, () -> {
+            if (view == null) return;
+            SubtitleView sv = view.getSubtitleView();
+            if (sv == null) return;
+            sv.setApplyEmbeddedStyles(true);
+            sv.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * scale);
+            sv.setBottomPaddingFraction(bottom);
+        });
+    }
+
+    @PluginMethod
+    public void release(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            releaseAll();
+            call.resolve();
+        });
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        releaseAll();
+    }
+
+    /* ---------------------------------------------------------------- interne */
+
+    private void ui(PluginCall call, Runnable r) {
+        getActivity().runOnUiThread(() -> {
+            if (player == null) {
+                call.reject("Lecteur natif non initialisé");
+                return;
+            }
+            try {
+                r.run();
+                call.resolve();
+            } catch (Exception e) {
+                call.reject(e.getMessage());
+            }
+        });
+    }
+
+    private void ensurePlayer() {
+        if (player != null) return;
+        Context ctx = getContext();
+        // Décodeurs du système en priorité (matériel), FFmpeg seulement pour ce que l'appareil ne sait pas décoder
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(ctx)
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+                .setEnableDecoderFallback(true);
+        DefaultTrackSelector selector = new DefaultTrackSelector(ctx);
+        // Les sous-titres texte sont affichés par l'interface web : ExoPlayer ne dessine que ceux qu'on lui demande
+        selector.setParameters(selector.buildUponParameters().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true));
+        player = new ExoPlayer.Builder(ctx, renderers)
+                .setTrackSelector(selector)
+                .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+                .setHandleAudioBecomingNoisy(true)
+                .setSeekBackIncrementMs(10000)
+                .setSeekForwardIncrementMs(10000)
+                .build();
+        player.setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS);
+        player.addListener(new Player.Listener() {
+            @Override
+            public void onPlaybackStateChanged(int state) {
+                if (state == Player.STATE_BUFFERING) emit("waiting", null);
+                else if (state == Player.STATE_READY) {
+                    JSObject o = new JSObject();
+                    o.put("duration", durationSec());
+                    VideoSize vs = player.getVideoSize();
+                    o.put("width", vs.width);
+                    o.put("height", vs.height);
+                    emit("ready", o);
+                    applyPending();
+                    maybeMatchFrameRate();
+                } else if (state == Player.STATE_ENDED) emit("ended", null);
+            }
+
+            @Override
+            public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+                emit(playWhenReady ? "play" : "pause", null);
+            }
+
+            @Override
+            public void onIsPlayingChanged(boolean isPlaying) {
+                if (isPlaying) {
+                    emit("playing", null);
+                    startTicker();
+                } else {
+                    emitTime();
+                    stopTicker();
+                }
+            }
+
+            @Override
+            public void onPlayerError(@NonNull PlaybackException error) {
+                JSObject o = new JSObject();
+                o.put("code", error.errorCode);
+                o.put("name", error.getErrorCodeName());
+                String msg = error.getMessage();
+                Throwable cause = error.getCause();
+                if (cause != null && cause.getMessage() != null) msg = msg + " — " + cause.getMessage();
+                o.put("message", msg);
+                emit("error", o);
+            }
+
+            @Override
+            public void onTracksChanged(@NonNull Tracks tracks) {
+                applyPending();
+                emit("tracks", describeTracks(tracks));
+            }
+
+            @Override
+            public void onVideoSizeChanged(@NonNull VideoSize size) {
+                JSObject o = new JSObject();
+                o.put("width", size.width);
+                o.put("height", size.height);
+                emit("size", o);
+            }
+        });
+
+        view = new PlayerView(getActivity());
+        view.setUseController(false);
+        view.setKeepScreenOn(true);
+        view.setShutterBackgroundColor(Color.BLACK);
+        view.setBackgroundColor(Color.BLACK);
+        view.setPlayer(player);
+        SubtitleView sv = view.getSubtitleView();
+        if (sv != null) {
+            sv.setStyle(new CaptionStyleCompat(Color.WHITE, Color.TRANSPARENT, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW, Color.BLACK, null));
+            sv.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION);
+        }
+        WebView web = getBridge().getWebView();
+        ViewGroup parent = (ViewGroup) web.getParent();
+        parent.addView(view, 0, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        web.setBackgroundColor(Color.TRANSPARENT);
+    }
+
+    private void releaseAll() {
+        stopTicker();
+        if (player != null) {
+            player.release();
+            player = null;
+        }
+        if (view != null) {
+            ViewGroup parent = (ViewGroup) view.getParent();
+            if (parent != null) parent.removeView(view);
+            view = null;
+            try {
+                getBridge().getWebView().setBackgroundColor(Color.BLACK);
+                Window w = getActivity().getWindow();
+                WindowManager.LayoutParams lp = w.getAttributes();
+                lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                lp.preferredDisplayModeId = 0;
+                w.setAttributes(lp);
+            } catch (Exception ignored) {}
+        }
+        pendingAudio = -2;
+        pendingText = -2;
+    }
+
+    private void applyPending() {
+        if (player == null) return;
+        if (pendingAudio != -2 && applyTrack(C.TRACK_TYPE_AUDIO, pendingAudio)) pendingAudio = -2;
+        if (pendingText != -2 && applyTrack(C.TRACK_TYPE_TEXT, pendingText)) pendingText = -2;
+    }
+
+    /** Sélectionne la n-ième piste d'un type, dans l'ordre du fichier. Faux si les pistes ne sont pas encore connues. */
+    private boolean applyTrack(int type, int ordinal) {
+        TrackSelectionParameters.Builder p = player.getTrackSelectionParameters().buildUpon();
+        if (ordinal < 0) {
+            if (type != C.TRACK_TYPE_TEXT) return true;
+            player.setTrackSelectionParameters(p.clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
+            return true;
+        }
+        Tracks tracks = player.getCurrentTracks();
+        if (tracks.isEmpty()) return false;
+        int n = 0;
+        for (Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != type) continue;
+            if (n == ordinal) {
+                player.setTrackSelectionParameters(p
+                        .setTrackTypeDisabled(type, false)
+                        .setOverrideForType(new TrackSelectionOverride(g.getMediaTrackGroup(), 0))
+                        .build());
+                return true;
+            }
+            n++;
+        }
+        return true; // rang introuvable : on ne retente pas
+    }
+
+    private JSObject describeTracks(Tracks tracks) {
+        JSArray audio = new JSArray();
+        JSArray text = new JSArray();
+        int na = 0;
+        int nt = 0;
+        for (Tracks.Group g : tracks.getGroups()) {
+            int type = g.getType();
+            if (type != C.TRACK_TYPE_AUDIO && type != C.TRACK_TYPE_TEXT) continue;
+            Format f = g.getTrackFormat(0);
+            JSObject o = new JSObject();
+            o.put("ordinal", type == C.TRACK_TYPE_AUDIO ? na++ : nt++);
+            o.put("language", f.language);
+            o.put("label", f.label);
+            o.put("mime", f.sampleMimeType);
+            o.put("channels", f.channelCount);
+            o.put("selected", g.isSelected());
+            o.put("supported", g.isSupported());
+            (type == C.TRACK_TYPE_AUDIO ? audio : text).put(o);
+        }
+        JSObject r = new JSObject();
+        r.put("audio", audio);
+        r.put("text", text);
+        Format v = player.getVideoFormat();
+        if (v != null) {
+            r.put("videoCodec", v.sampleMimeType);
+            r.put("videoDecoder", v.codecs);
+        }
+        Format a = player.getAudioFormat();
+        if (a != null) r.put("audioCodec", a.sampleMimeType);
+        return r;
+    }
+
+    /** Sur Android TV : bascule l'écran sur une fréquence multiple de celle du film (24p…). */
+    private void maybeMatchFrameRate() {
+        if (frameRateDone || !matchFrameRate || !isTv() || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        Format f = player.getVideoFormat();
+        if (f == null || f.frameRate <= 0) return;
+        frameRateDone = true;
+        float fps = f.frameRate;
+        Display d = getActivity().getWindowManager().getDefaultDisplay();
+        Display.Mode cur = d.getMode();
+        Display.Mode best = null;
+        for (Display.Mode m : d.getSupportedModes()) {
+            if (m.getPhysicalWidth() != cur.getPhysicalWidth() || m.getPhysicalHeight() != cur.getPhysicalHeight()) continue;
+            float ratio = m.getRefreshRate() / fps;
+            long mult = Math.round(ratio);
+            if (mult < 1 || Math.abs(ratio - mult) > 0.012f) continue;
+            if (best == null || m.getRefreshRate() < best.getRefreshRate()) best = m;
+        }
+        if (best != null && best.getModeId() != cur.getModeId()) {
+            Window w = getActivity().getWindow();
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.preferredDisplayModeId = best.getModeId();
+            w.setAttributes(lp);
+        }
+    }
+
+    private boolean isTv() {
+        UiModeManager m = (UiModeManager) getContext().getSystemService(Context.UI_MODE_SERVICE);
+        return m != null && m.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+    }
+
+    private double durationSec() {
+        long d = player.getDuration();
+        return d == C.TIME_UNSET ? 0 : d / 1000.0;
+    }
+
+    private void emitTime() {
+        if (player == null) return;
+        JSObject o = new JSObject();
+        o.put("position", player.getCurrentPosition() / 1000.0);
+        o.put("duration", durationSec());
+        o.put("buffered", player.getBufferedPosition() / 1000.0);
+        emit("time", o);
+    }
+
+    private void startTicker() {
+        stopTicker();
+        ticker = new Runnable() {
+            @Override
+            public void run() {
+                emitTime();
+                handler.postDelayed(this, 500);
+            }
+        };
+        handler.post(ticker);
+    }
+
+    private void stopTicker() {
+        if (ticker != null) handler.removeCallbacks(ticker);
+        ticker = null;
+    }
+
+    private void emit(String type, JSObject data) {
+        JSObject o = data != null ? data : new JSObject();
+        o.put("type", type);
+        notifyListeners("event", o);
+    }
+}
