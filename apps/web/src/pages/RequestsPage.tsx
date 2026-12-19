@@ -13,6 +13,7 @@ import {
   type SeerrResult,
 } from '../direct/providers/seerr';
 import { navigate, routes } from '../lib/router';
+import { openExternal, serviceSearchUrl } from '../lib/external';
 import { haptic } from '../lib/theme';
 import { Empty, Notice } from '../ui/Empty';
 import { Img } from '../ui/Img';
@@ -350,9 +351,9 @@ function DetailSheet({ client, target, onClose }: { client: SeerrClient; target:
         {d && (d.streaming.length > 0 || d.rentBuy.length > 0) && (
           <div className="seerr-block">
             <h3>Où regarder</h3>
-            {d.streaming.length > 0 && <ProviderList label="Abonnement" list={d.streaming} />}
-            {d.rentBuy.length > 0 && <ProviderList label="Location / achat" list={d.rentBuy} />}
-            <div className="seerr-note">Données JustWatch via TMDB, pour ton pays.</div>
+            {d.streaming.length > 0 && <ProviderList label="Abonnement" list={d.streaming} title={d.title} />}
+            {d.rentBuy.length > 0 && <ProviderList label="Location / achat" list={d.rentBuy} title={d.title} />}
+            <div className="seerr-note">Touche un service pour y chercher le titre · données JustWatch via TMDB.</div>
           </div>
         )}
 
@@ -393,15 +394,25 @@ function DetailSheet({ client, target, onClose }: { client: SeerrClient; target:
   );
 }
 
-function ProviderList({ label, list }: { label: string; list: { name: string; logo?: string }[] }) {
+function ProviderList({ label, list, title }: { label: string; list: { name: string; logo?: string }[]; title: string }) {
   return (
     <div className="seerr-providers">
       <span className="lbl">{label}</span>
       <div className="logos">
         {list.slice(0, 10).map((p) => (
-          <span key={p.name} className="prov" title={p.name}>
+          <button
+            key={p.name}
+            className="prov"
+            title={p.name}
+            aria-label={`Ouvrir dans ${p.name}`}
+            onClick={() => {
+              const url = serviceSearchUrl(p.name, title);
+              if (url) openExternal(url);
+              else toast(`Disponible sur ${p.name}`, 'info');
+            }}
+          >
             {p.logo ? <img src={p.logo} alt={p.name} loading="lazy" /> : <span>{p.name}</span>}
-          </span>
+          </button>
         ))}
       </div>
     </div>

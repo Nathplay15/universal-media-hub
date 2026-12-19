@@ -18,11 +18,18 @@ Cette feuille de route liste ce qui est fait et ce qui reste à faire, par ordre
 - [x] Releases GitHub automatiques avec APK signé
 - [x] Compatibilité Android TV (lanceur, navigation à la télécommande)
 
-## 🚧 v1.1 : demandes et découverte
+## ✅ Correctifs récents
 
-- [ ] **Jellyseerr / Overseerr** (comme Moonfin) : parcourir les tendances, demander un film ou une série, suivre l'état des demandes
+- [x] Fin du chargement infini sur certains fichiers (MKV, EAC3…) : détection fiable de ce que le téléphone sait lire, bascule automatique sur le transcodage si la lecture ne démarre pas
+- [x] Sessions Jellyfin partagées (plus d'erreurs 401 aléatoires)
+- [x] Boutons du lecteur fiables, page épisode, barre d'état et interface plus dense
+
+## 🚧 v1.1 : demandes et découverte (en cours)
+
+- [x] **Jellyseerr / Overseerr** (comme Moonfin) : parcourir les tendances, demander un film ou des saisons, suivre et annuler les demandes
+- [x] « Où regarder » (plateformes de streaming du pays) avec ouverture directe dans l'appli du service
 - [ ] Fiches enrichies via TMDB : bandes-annonces, casting complet, recommandations hors bibliothèque
-- [ ] Connexion Jellyfin par **Quick Connect** (code à 6 chiffres, sans mot de passe)
+- [x] Connexion Jellyfin par **Quick Connect** (code à 6 chiffres, sans mot de passe)
 - [ ] Choix du profil au démarrage (plusieurs utilisateurs Jellyfin/Plex)
 - [ ] Connexion Plex par code (plex.tv/link) et découverte automatique des serveurs
 - [ ] Découverte automatique des serveurs Jellyfin sur le réseau local

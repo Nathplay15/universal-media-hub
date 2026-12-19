@@ -31,6 +31,11 @@ avec une seule interface et un seul lecteur. Sans serveur intermédiaire, sans c
 | **SMB, FTP, SFTP** | Partages Windows, NAS, Freebox, seedbox (app Android) |
 | **UPnP / DLNA** | Serveurs découverts automatiquement sur le réseau (app Android) |
 | **Fichiers du téléphone** | Lecture des vidéos et musiques de l'appareil |
+| **Jellyseerr / Overseerr** | Page « Demandes » : tendances, films et séries populaires ou à venir, recherche TMDB, demande d'un film ou de saisons précises, suivi et annulation des demandes, « Où regarder » |
+
+### Netflix, Prime Video, Crunchyroll, Spotify…
+
+Ces services ne proposent **aucune API publique** qui permette à une autre app de lire leurs contenus : impossible de les intégrer comme Jellyfin. Media Hub fait ce qui est faisable honnêtement : la fiche Jellyseerr d'un titre indique sur quelles plateformes il est disponible dans ton pays (données JustWatch via TMDB), et toucher un logo ouvre directement la recherche du titre dans l'appli du service (Netflix, Prime Video, Disney+, Crunchyroll, Max, Paramount+, Apple TV, Canal+, ADN…).
 
 ### Interface
 
@@ -68,7 +73,12 @@ L'app parle **directement** à tes serveurs. Les identifiants sont chiffrés (AE
 
 - **Adresse** : `http://IP-DU-SERVEUR:8096`, par exemple `http://192.168.1.10:8096`. Le `http://` est ajouté si tu l'oublies, et une adresse copiée depuis l'interface web (`…/web/#/home`) est nettoyée automatiquement.
 - **Identifiant et mot de passe** de ton compte Jellyfin : c'est la méthode recommandée, car la progression et les favoris restent liés à ton compte.
+- **Ou bien Quick Connect** : renseigne l'adresse, touche « Se connecter avec un code », puis saisis le code affiché dans Jellyfin (Profil → Quick Connect) depuis un appareil déjà connecté. Pas de mot de passe à taper sur le téléphone. Quick Connect doit être activé sur le serveur (Tableau de bord → Général).
 - **Ou bien une clé API** (Tableau de bord → Clés API), avec éventuellement le nom de l'utilisateur à utiliser.
+
+### Se connecter à Jellyseerr
+
+Ajoute une source **Jellyseerr / Overseerr** avec l'adresse (port 5055 par défaut) et la clé API (Jellyseerr → Paramètres → Général). Une tuile **Demandes** apparaît dans Explorer, et la recherche principale propose « Demander via Jellyseerr » quand un titre est introuvable.
 
 Hors de chez toi, utilise l'adresse publique de ton serveur (reverse proxy en HTTPS, Tailscale, etc.).
 
