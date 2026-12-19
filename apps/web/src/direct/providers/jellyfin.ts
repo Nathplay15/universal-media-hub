@@ -589,8 +589,9 @@ export class JellyfinDirect implements DirectProvider {
 
   async getStreamInfo(localId: string, opts: { transcode?: boolean; maxBitrate?: number; audioIndex?: number; subtitleBurnIndex?: number } = {}): Promise<StreamInfo> {
     await this.init();
-    const item = await this.raw(localId);
-    const isAudio = item.MediaType === 'Audio' || item.Type === 'Audio';
+    // Fiche, infos de lecture et marqueurs d'intro sont demandés en parallèle (démarrage plus rapide)
+    const itemP = this.raw(localId);
+    const segP = this.get(`/MediaSegments/${localId}?IncludeSegmentTypes=Intro&IncludeSegmentTypes=Outro&IncludeSegmentTypes=Recap`, 4000).catch(() => null) as Promise<{ Items?: { Type: string; StartTicks: number; EndTicks: number }[] } | null>;
     const q = new URLSearchParams({ UserId: this.userId, StartTimeTicks: '0', IsPlayback: 'true', AutoOpenLiveStream: 'true' });
     if (opts.maxBitrate) q.set('MaxStreamingBitrate', String(opts.maxBitrate));
     if (opts.audioIndex !== undefined) q.set('AudioStreamIndex', String(opts.audioIndex));
@@ -598,8 +599,7 @@ export class JellyfinDirect implements DirectProvider {
     const forceTranscode = !!opts.transcode || opts.audioIndex !== undefined || opts.subtitleBurnIndex !== undefined || !!opts.maxBitrate;
 
     let pb: { MediaSources?: JfMediaSource[]; PlaySessionId?: string; ErrorCode?: string } = {};
-    try {
-      pb = JSON.parse(await this.call(`/Items/${localId}/PlaybackInfo?${q}`, {
+    const pbP = this.call(`/Items/${localId}/PlaybackInfo?${q}`, {
         method: 'POST',
         body: {
           DeviceProfile: jellyfinDeviceProfile(opts.maxBitrate),
@@ -612,7 +612,11 @@ export class JellyfinDirect implements DirectProvider {
           SubtitleStreamIndex: opts.subtitleBurnIndex,
           MaxStreamingBitrate: opts.maxBitrate,
         },
-      })) as typeof pb;
+      });
+    const [item, pbText] = await Promise.all([itemP, pbP.catch(() => null)]);
+    const isAudio = item.MediaType === 'Audio' || item.Type === 'Audio';
+    try {
+      pb = pbText ? (JSON.parse(pbText) as typeof pb) : { MediaSources: item.MediaSources };
     } catch {
       pb = { MediaSources: item.MediaSources };
     }
@@ -667,15 +671,10 @@ export class JellyfinDirect implements DirectProvider {
         default: opts.audioIndex !== undefined ? s.Index === opts.audioIndex : s.Index === ms.DefaultAudioStreamIndex,
       }));
 
-    let segments: StreamInfo['segments'];
-    try {
-      const seg = (await fetchJson(`${this.base}/MediaSegments/${localId}`, { headers: this.headers(), timeoutMs: 4000 })) as { Items?: { Type: string; StartTicks: number; EndTicks: number }[] };
-      segments = (seg.Items ?? [])
-        .filter((s) => ['Intro', 'Outro', 'Recap'].includes(s.Type))
-        .map((s) => ({ type: s.Type.toLowerCase() as 'intro' | 'outro' | 'recap', start: s.StartTicks / TICKS, end: s.EndTicks / TICKS }));
-    } catch {
-      segments = undefined;
-    }
+    const seg = await segP;
+    const segments: StreamInfo['segments'] = seg?.Items
+      ?.filter((s) => ['Intro', 'Outro', 'Recap'].includes(s.Type))
+      .map((s) => ({ type: s.Type.toLowerCase() as 'intro' | 'outro' | 'recap', start: s.StartTicks / TICKS, end: s.EndTicks / TICKS }));
 
     const isLive = item.Type === 'TvChannel';
     return {

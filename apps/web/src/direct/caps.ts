@@ -1,11 +1,29 @@
 /** Détection des capacités de lecture du WebView / navigateur. */
 
-let cached: { containers: string[]; videoCodecs: string[]; audioCodecs: string[]; hls: boolean } | null = null;
+export interface PlaybackCaps {
+  /** Lecture directe (<video src>) : décodeur natif de la WebView */
+  containers: string[];
+  videoCodecs: string[];
+  audioCodecs: string[];
+  /** Lecture HLS via hls.js (Media Source Extensions) */
+  hlsVideoCodecs: string[];
+  hlsAudioCodecs: string[];
+  hls: boolean;
+}
 
-function can(type: string): boolean {
+let cached: PlaybackCaps | null = null;
+
+/** Réponse du décodeur natif uniquement. « maybe » compte, mais pas les réponses MSE. */
+function native(type: string): boolean {
   try {
-    const v = document.createElement('video');
-    if (v.canPlayType(type).replace('no', '')) return true;
+    return document.createElement('video').canPlayType(type) !== '';
+  } catch {
+    return false;
+  }
+}
+
+function mse(type: string): boolean {
+  try {
     const ms = (window as unknown as { MediaSource?: { isTypeSupported(t: string): boolean } }).MediaSource;
     return !!ms?.isTypeSupported?.(type);
   } catch {
@@ -13,25 +31,33 @@ function can(type: string): boolean {
   }
 }
 
-export function playbackCaps() {
+/**
+ * Capacités réelles de l'appareil. On reste volontairement prudent : annoncer un format que
+ * la WebView ne sait pas décoder (EAC3, DTS, MKV…) provoque un chargement infini en lecture
+ * directe. Dans le doute, Jellyfin/Plex remuxent ou transcodent, ce qui marche toujours.
+ */
+export function playbackCaps(): PlaybackCaps {
   if (cached) return cached;
   const videoCodecs = ['h264'];
-  if (can('video/mp4; codecs="hvc1.1.6.L93.B0"') || can('video/mp4; codecs="hev1.1.6.L93.B0"')) videoCodecs.push('hevc');
-  if (can('video/webm; codecs="vp9"')) videoCodecs.push('vp9');
-  if (can('video/webm; codecs="vp8"')) videoCodecs.push('vp8');
-  if (can('video/mp4; codecs="av01.0.05M.08"')) videoCodecs.push('av1');
+  if (native('video/mp4; codecs="hvc1.1.6.L93.B0"') || native('video/mp4; codecs="hev1.1.6.L93.B0"')) videoCodecs.push('hevc');
+  if (native('video/webm; codecs="vp9"')) videoCodecs.push('vp9');
+  if (native('video/webm; codecs="vp8"')) videoCodecs.push('vp8');
+  if (native('video/mp4; codecs="av01.0.05M.08"')) videoCodecs.push('av1');
   const audioCodecs = ['aac', 'mp3'];
-  if (can('audio/webm; codecs="opus"') || can('audio/ogg; codecs="opus"')) audioCodecs.push('opus');
-  if (can('audio/ogg; codecs="vorbis"')) audioCodecs.push('vorbis');
-  if (can('audio/flac') || can('audio/mp4; codecs="flac"')) audioCodecs.push('flac');
-  if (can('audio/mp4; codecs="ac-3"')) audioCodecs.push('ac3');
-  if (can('audio/mp4; codecs="ec-3"')) audioCodecs.push('eac3');
+  if (native('audio/webm; codecs="opus"') || native('audio/ogg; codecs="opus"')) audioCodecs.push('opus');
+  if (native('audio/ogg; codecs="vorbis"')) audioCodecs.push('vorbis');
+  if (native('audio/flac')) audioCodecs.push('flac');
+  if (native('audio/mp4; codecs="ac-3"')) audioCodecs.push('ac3');
+  if (native('audio/mp4; codecs="ec-3"')) audioCodecs.push('eac3');
   const containers = ['mp4', 'm4v', 'mov'];
-  if (can('video/webm')) containers.push('webm');
-  // Chrome / WebView Android lisent le Matroska (h264/hevc/vp9 + aac/opus…)
-  if (can('video/x-matroska') || /Chrome\//.test(navigator.userAgent)) containers.push('mkv');
-  const hls = can('application/vnd.apple.mpegurl') || !!(window as unknown as { MediaSource?: unknown }).MediaSource;
-  cached = { containers, videoCodecs, audioCodecs, hls };
+  if (native('video/webm')) containers.push('webm');
+  if (native('video/x-matroska') || native('video/x-matroska; codecs="avc1.640028, mp4a.40.2"')) containers.push('mkv');
+
+  const hlsVideoCodecs = ['h264'];
+  if (mse('video/mp4; codecs="hvc1.1.6.L93.B0"')) hlsVideoCodecs.push('hevc');
+  const hlsAudioCodecs = ['aac', 'mp3'];
+  const hls = native('application/vnd.apple.mpegurl') || !!(window as unknown as { MediaSource?: unknown }).MediaSource;
+  cached = { containers, videoCodecs, audioCodecs, hlsVideoCodecs, hlsAudioCodecs, hls };
   return cached;
 }
 
@@ -48,11 +74,19 @@ export function jellyfinDeviceProfile(maxBitrate?: number) {
       { Container: 'mp3,flac,m4a,aac,ogg,opus,webm,wav', Type: 'Audio' },
     ],
     TranscodingProfiles: [
-      { Container: 'ts', Type: 'Video', AudioCodec: 'aac,mp3', VideoCodec: c.videoCodecs.includes('hevc') ? 'h264,hevc' : 'h264', Context: 'Streaming', Protocol: 'hls', MaxAudioChannels: '2', MinSegments: 1, BreakOnNonKeyFrames: true },
+      // Remux/transcodage HLS : la vidéo est copiée telle quelle si possible (rapide), seul l'audio est converti en AAC
+      { Container: 'ts', Type: 'Video', AudioCodec: c.hlsAudioCodecs.join(','), VideoCodec: c.hlsVideoCodecs.join(','), Context: 'Streaming', Protocol: 'hls', MaxAudioChannels: '6', MinSegments: 1, BreakOnNonKeyFrames: true, CopyTimestamps: false },
       { Container: 'mp3', Type: 'Audio', AudioCodec: 'mp3', Context: 'Streaming', Protocol: 'http', MaxAudioChannels: '2' },
     ],
     ContainerProfiles: [],
-    CodecProfiles: [],
+    CodecProfiles: [
+      // Les décodeurs matériels Android ne gèrent pas toujours le H.264 10 bits ou les niveaux très élevés
+      { Type: 'Video', Codec: 'h264', Conditions: [
+        { Condition: 'NotEquals', Property: 'IsAnamorphic', Value: 'true', IsRequired: false },
+        { Condition: 'LessThanEqual', Property: 'VideoBitDepth', Value: '8', IsRequired: false },
+        { Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '52', IsRequired: false },
+      ] },
+    ],
     SubtitleProfiles: [
       { Format: 'vtt', Method: 'External' },
       { Format: 'srt', Method: 'External' },

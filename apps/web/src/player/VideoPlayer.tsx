@@ -48,6 +48,9 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   const started = useRef(false);
   const lastTick = useRef<number>(0);
   const wakeLock = useRef<{ release(): Promise<void> } | null>(null);
+  /** Délai de garde : si rien ne démarre, on bascule sur le transcodage au lieu de tourner à l'infini */
+  const watchdog = useRef<number | undefined>(undefined);
+  const g = useRef<{ x: number; y: number; t: number; vol: number; br: number; time: number; mode: 'none' | 'seek' | 'vol' | 'br'; moved: boolean; longTimer?: number } | null>(null);
 
   const [stream, setStream] = useState<Stream>(initial);
   const [streamOpts, setStreamOpts] = useState<StreamOpts>({});
@@ -99,8 +102,8 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     setUi(true);
     window.clearTimeout(hideTimer.current);
     hideTimer.current = window.setTimeout(() => {
-      if (!v()?.paused) setUi(false);
-    }, 3500);
+      if (!v()?.paused && !g.current) setUi(false);
+    }, 4500);
   }, []);
 
   useEffect(() => {
@@ -131,6 +134,24 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       }
       setLevels([]);
       setHlsAudio([]);
+      window.clearTimeout(watchdog.current);
+      const armedAt = Date.now();
+      const check = () => {
+        const cur = v();
+        if (!cur || cur !== el) return;
+        const started = cur.readyState >= 3 && (cur.currentTime > at + 0.2 || !cur.paused);
+        if (started) return;
+        if (cur.paused && cur.readyState >= 2 && Date.now() - armedAt > 3000) return; // en pause volontaire, prêt à lire
+        if (stream.fallback && !usedFallback.current && url !== stream.fallback.url) {
+          usedFallback.current = true;
+          toast('Le fichier ne démarre pas : passage en transcodage', 'info');
+          void attach(stream.fallback.url, stream.fallback.kind, at || cur.currentTime);
+        } else if (!cur.error) {
+          setLoading(false);
+          setError('La lecture ne démarre pas. Le serveur est peut-être lent ou le format non pris en charge.');
+        }
+      };
+      watchdog.current = window.setTimeout(check, kind === 'hls' || /\.m3u8/i.test(url) ? 25000 : 9000);
       const seekStart = () => {
         if (at > 0 && !isLive) {
           try {
@@ -163,9 +184,15 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
           enableWorker: true,
           startPosition: at > 0 ? at : -1,
           maxBufferLength: 40,
+          maxMaxBufferLength: 90,
           backBufferLength: 60,
           lowLatencyMode: isLive,
           capLevelToPlayerSize: true,
+          startFragPrefetch: true,
+          // Le premier segment d'un transcodage Jellyfin peut mettre plusieurs secondes à arriver
+          manifestLoadingTimeOut: 20000,
+          fragLoadingTimeOut: 40000,
+          fragLoadingMaxRetry: 4,
         });
         hls.current = h;
         h.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -215,6 +242,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     void attach(initial.url, initial.kind, start, !!initial.extra?.mpegts);
     recordPlayStart(item);
     return () => {
+      window.clearTimeout(watchdog.current);
       hls.current?.destroy();
       try {
         mpeg.current?.destroy();
@@ -278,6 +306,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     };
     const onWaiting = () => setLoading(true);
     const onPlaying = () => {
+      window.clearTimeout(watchdog.current);
       setLoading(false);
       setError(null);
     };
@@ -694,12 +723,20 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   }, [goNext, isLive, onExit, poke, s.seekStep, seekBy, sheet, showChannels, subs.length, togglePip, togglePlay, toggleFs, ui, zap]);
 
   /* --------------------------------------------------------------- Gestes */
-  const g = useRef<{ x: number; y: number; t: number; vol: number; br: number; time: number; mode: 'none' | 'seek' | 'vol' | 'br'; moved: boolean; longTimer?: number } | null>(null);
   const lastTap = useRef<{ t: number; x: number } | null>(null);
   const tapTimer = useRef<number | undefined>(undefined);
 
+  /** Les feuilles (portails) remontent leurs événements React jusqu'ici : on les ignore. */
+  const isControl = (e: React.PointerEvent) => {
+    const t = e.target as HTMLElement;
+    return !wrap.current?.contains(t) || !!t.closest('.p-ui, button, input, label, a, [role="slider"]');
+  };
+
   const onDown = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest('.p-ui')) return;
+    if (isControl(e)) {
+      poke();
+      return;
+    }
     if (locked) {
       poke();
       return;
@@ -744,7 +781,10 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   const onUp = (e: React.PointerEvent) => {
     const st = g.current;
     g.current = null;
-    if (!st) return;
+    if (!st || isControl(e)) {
+      setGesture(null);
+      return;
+    }
     window.clearTimeout(st.longTimer);
     if (tempFast) {
       setTempFast(false);
@@ -846,6 +886,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       style={subStyle}
       onPointerDown={onDown}
       onPointerMove={(e) => {
+        if (!wrap.current?.contains(e.target as Node)) return;
         onMove(e);
         if (e.pointerType === 'mouse') poke();
       }}
