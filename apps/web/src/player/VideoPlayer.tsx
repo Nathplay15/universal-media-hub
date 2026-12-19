@@ -389,7 +389,18 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     el.addEventListener('canplay', onCanPlay);
     el.addEventListener('error', onError);
     el.addEventListener('volumechange', onVol);
+    // Fichier sans index (certains MKV) : ExoPlayer ne sait que repartir du début → flux HLS du serveur
+    const onUnseekable = () => {
+      const t = nativeEl?.seekTarget ?? 0;
+      if (stream.fallback && !usedFallback.current) {
+        usedFallback.current = true;
+        toast('Ce fichier ne permet pas de se déplacer en lecture directe : passage en transcodage', 'info');
+        void attach(stream.fallback.url, stream.fallback.kind, t);
+      } else toast('Impossible de se déplacer dans ce fichier', 'err');
+    };
+    el.addEventListener('unseekable', onUnseekable);
     return () => {
+      el.removeEventListener('unseekable', onUnseekable);
       el.removeEventListener('timeupdate', onTime);
       el.removeEventListener('durationchange', onDur);
       el.removeEventListener('loadedmetadata', onDur);
@@ -922,7 +933,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     })();
     return [
       `Résolution : ${el?.videoWidth}×${el?.videoHeight}`,
-      `Méthode : ${nativeEl ? `ExoPlayer natif (${nativeEl.firstFrame ? 'image OK' : 'pas d’image'}, ${nativeEl.events} évts) · ` : ''}${String(stream.extra?.playMethod ?? (hls.current ? 'HLS' : mpeg.current ? 'MPEG-TS' : 'Direct'))}${usedFallback.current ? ' (repli)' : ''}`,
+      `Méthode : ${nativeEl ? `ExoPlayer natif (${nativeEl.firstFrame ? 'image OK' : 'pas d’image'}${nativeEl.seekable ? '' : ', sans index'}, ${nativeEl.events} évts) · ` : ''}${String(stream.extra?.playMethod ?? (hls.current ? 'HLS' : mpeg.current ? 'MPEG-TS' : 'Direct'))}${usedFallback.current ? ' (repli)' : ''}`,
       ...(nativeEl ? [`Flux natif : ${nativeEl.tracks.videoCodec ?? '?'} / ${nativeEl.tracks.audioCodec ?? '?'}`] : []),
       `Conteneur : ${String(stream.extra?.container ?? item.mediaInfo?.container ?? '?')}`,
       `Codecs : ${item.mediaInfo?.videoCodec ?? '?'} / ${item.mediaInfo?.audioCodec ?? '?'}`,

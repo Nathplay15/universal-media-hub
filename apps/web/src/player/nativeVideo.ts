@@ -51,6 +51,11 @@ export class NativeVideo extends EventTarget {
   readyState = 0;
   /** Première image vidéo affichée par ExoPlayer (diagnostic) */
   firstFrame = false;
+  /** Faux pour un fichier sans index (certains MKV) : ExoPlayer ne peut que repartir du début */
+  seekable = true;
+  /** Position demandée quand le fichier ne permet pas de s'y rendre (événement « unseekable ») */
+  seekTarget = 0;
+  private wantStart = 0;
   /** Nombre d'événements reçus du natif (diagnostic) */
   events = 0;
   videoWidth = 0;
@@ -90,6 +95,12 @@ export class NativeVideo extends EventTarget {
         break;
       case 'ready':
         this.error = null;
+        this.seekable = e.seekable !== false;
+        if (!this.seekable && this.wantStart > 2 && this.readyState < 4) {
+          this.seekTarget = this.wantStart;
+          this.wantStart = 0;
+          queueMicrotask(() => this.fire('unseekable'));
+        }
         if (e.duration && e.duration > 0) this._dur = e.duration;
         if (e.width) this.videoWidth = e.width;
         if (e.height) this.videoHeight = e.height;
@@ -145,6 +156,8 @@ export class NativeVideo extends EventTarget {
   load(url: string, kind: string, at: number, opts: { headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number } = {}): void {
     this.readyState = 0;
     this.firstFrame = false;
+    this.seekable = true;
+    this.wantStart = at;
     this.error = null;
     this.pos = at;
     this.stamp = performance.now();
@@ -163,6 +176,11 @@ export class NativeVideo extends EventTarget {
 
   set currentTime(t: number) {
     const v = Math.max(0, t);
+    if (!this.seekable && this.readyState >= 4) {
+      this.seekTarget = v;
+      this.fire('unseekable');
+      return;
+    }
     this.pos = v;
     this.stamp = performance.now();
     void NativePlayer.seek({ ms: Math.round(v * 1000) }).catch(() => {});

@@ -71,6 +71,7 @@ export interface NativePlayerEvent {
   position?: number;
   duration?: number;
   buffered?: number;
+  seekable?: boolean;
   width?: number;
   height?: number;
   message?: string;

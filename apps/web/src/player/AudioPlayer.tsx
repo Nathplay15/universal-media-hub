@@ -9,6 +9,7 @@ import { Img } from '../ui/Img';
 import { Sheet } from '../ui/Sheet';
 import { toast } from '../ui/toast';
 import { audioStore, closeAudio, jumpTo, onAudioCmd, removeFromQueue, skip } from './audioStore';
+import { useImageSrc } from '../lib/nativeImage';
 
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 
@@ -21,6 +22,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const [queueOpen, setQueueOpen] = useState(false);
   const [drag, setDrag] = useState<number | null>(null);
   const cur = st.queue[st.index];
+  const art = useImageSrc(cur?.poster);
 
   // Mini-lecteur visible → réserve de la place en bas de page
   useEffect(() => {
@@ -188,7 +190,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       {cur && !hidden && !st.expanded && (
         <div className="mini" role="region" aria-label="Lecteur audio">
           <button style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }} onClick={() => setExpanded(true)}>
-            {cur.poster ? <img src={cur.poster} alt="" /> : <div className="ph"><Icon name="music" size={20} /></div>}
+            {cur.poster ? <img src={art} alt="" /> : <div className="ph"><Icon name="music" size={20} /></div>}
             <div className="b">
               <div className="t">{cur.title}</div>
               <div className="s">{st.error ?? sub}</div>
@@ -204,7 +206,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
 
       {cur && !hidden && st.expanded && (
         <div className="np" role="dialog" aria-label="En cours de lecture">
-          <div className="np-bg" style={{ backgroundImage: cur.poster ? `url("${cur.poster}")` : undefined }} />
+          <div className="np-bg" style={{ backgroundImage: art ? `url("${art}")` : undefined }} />
           <div className="np-top">
             <button className="pbtn" onClick={() => setExpanded(false)} aria-label="Réduire"><Icon name="chevron-down" size={28} /></button>
             <div className="k">{isPodcast ? 'Podcast' : 'En cours de lecture'}<div style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 650, opacity: 0.85, marginTop: 2 }}>{st.index + 1} / {st.queue.length}</div></div>

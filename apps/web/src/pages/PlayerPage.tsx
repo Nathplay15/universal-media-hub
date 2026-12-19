@@ -6,6 +6,7 @@ import { back, navigate, routes } from '../lib/router';
 import { Icon } from '../ui/icons';
 import VideoPlayer from '../player/VideoPlayer';
 import { audioCmd, audioStore } from '../player/audioStore';
+import { useImageSrc } from '../lib/nativeImage';
 
 type Loaded = { item: MediaItem; stream: Awaited<ReturnType<typeof getStream>> };
 
@@ -13,6 +14,7 @@ export default function PlayerPage({ refId, start }: { refId: string; start: str
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cached = cachedItem(refId);
+  const backdrop = useImageSrc(cached?.backdrop);
 
   useEffect(() => {
     let alive = true;
@@ -59,7 +61,7 @@ export default function PlayerPage({ refId, start }: { refId: string; start: str
   if (!data)
     return (
       <div className="player" style={{ display: 'grid', placeItems: 'center' }}>
-        {cached?.backdrop && <img src={cached.backdrop} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.25, filter: 'blur(8px)' }} />}
+        {backdrop && <img src={backdrop} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.25, filter: 'blur(8px)' }} />}
         <div style={{ position: 'relative', textAlign: 'center', color: '#fff' }}>
           <div className="spinner" style={{ width: 56, height: 56, margin: '0 auto 16px' }} />
           {cached && <div style={{ fontWeight: 700 }}>{cached.seriesTitle ?? cached.title}</div>}

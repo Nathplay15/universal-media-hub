@@ -6,6 +6,7 @@ import { back } from '../lib/router';
 import { haptic } from '../lib/theme';
 import { Icon } from '../ui/icons';
 import { toast } from '../ui/toast';
+import { useImageSrc } from '../lib/nativeImage';
 
 interface KState {
   active: boolean;
@@ -22,6 +23,7 @@ interface KState {
 export default function RemotePage({ sourceId, refId }: { sourceId: string; refId?: string }) {
   const [src, setSrc] = useState<DirectSource | null>(null);
   const [st, setSt] = useState<KState>({ active: false });
+  const art = useImageSrc(st.art);
   const [err, setErr] = useState<string | null>(null);
   const [drag, setDrag] = useState<number | null>(null);
   const opened = useRef(false);
@@ -92,7 +94,7 @@ export default function RemotePage({ sourceId, refId }: { sourceId: string; refI
       {err && <div className="form-msg err">{err}</div>}
 
       <div className="remote-np">
-        {st.art ? <img src={st.art} alt="" /> : <div className="remote-np-ph" style={{ width: 74, height: 110, borderRadius: 12, background: 'var(--surface-3)', display: 'grid', placeItems: 'center', flex: 'none' }}><Icon name="tv" size={28} /></div>}
+        {st.art ? <img src={art} alt="" /> : <div className="remote-np-ph" style={{ width: 74, height: 110, borderRadius: 12, background: 'var(--surface-3)', display: 'grid', placeItems: 'center', flex: 'none' }}><Icon name="tv" size={28} /></div>}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: '.72rem', fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--text-3)' }}>{st.active ? 'En cours sur Kodi' : 'Rien en lecture'}</div>
           <div style={{ fontWeight: 800, fontSize: '1.1rem', marginTop: 4, lineHeight: 1.25 }}>{st.title ?? (st.active ? 'Lecture' : 'Utilise le pavé pour naviguer dans Kodi')}</div>

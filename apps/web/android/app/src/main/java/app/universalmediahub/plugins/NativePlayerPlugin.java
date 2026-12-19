@@ -39,6 +39,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.CaptionStyleCompat;
@@ -120,7 +121,9 @@ public class NativePlayerPlugin extends Plugin {
                         .setConnectTimeoutMs(20000)
                         .setReadTimeoutMs(40000)
                         .setDefaultRequestProperties(props);
-                DefaultMediaSourceFactory factory = new DefaultMediaSourceFactory(new DefaultDataSource.Factory(getContext(), http));
+                DefaultMediaSourceFactory factory = new DefaultMediaSourceFactory(
+                        new DefaultDataSource.Factory(getContext(), http),
+                        new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true));
                 MediaItem.Builder b = new MediaItem.Builder().setUri(Uri.parse(url));
                 if ("hls".equals(kind)) b.setMimeType(MimeTypes.APPLICATION_M3U8);
                 MediaSource source = factory.createMediaSource(b.build());
@@ -310,6 +313,7 @@ public class NativePlayerPlugin extends Plugin {
                 else if (state == Player.STATE_READY) {
                     JSObject o = new JSObject();
                     o.put("duration", durationSec());
+                    o.put("seekable", player.isCurrentMediaItemSeekable());
                     VideoSize vs = player.getVideoSize();
                     o.put("width", vs.width);
                     o.put("height", vs.height);

@@ -87,4 +87,19 @@ describe('NativeVideo (pont vers ExoPlayer)', () => {
     expect(nativeCanPlay('https://srv/a.mkv')).toBe(true);
     expect(nativeCanPlay(undefined)).toBe(false);
   });
+
+  it('signale un fichier sans index au lieu de repartir du début', async () => {
+    const v = new NativeVideo();
+    const hits: number[] = [];
+    v.addEventListener('unseekable', () => hits.push(v.seekTarget));
+    v.load('http://srv/Videos/2/stream?static=true', 'direct', 600);
+    emit({ type: 'ready', duration: 5000, seekable: false });
+    await Promise.resolve();
+    expect(hits).toEqual([600]);
+    calls.length = 0;
+    v.currentTime = 1200;
+    expect(hits).toEqual([600, 1200]);
+    expect(calls.some((c) => c.m === 'seek')).toBe(false);
+    v.destroy();
+  });
 });
