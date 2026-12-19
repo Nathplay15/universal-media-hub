@@ -2,6 +2,7 @@ package app.universalmediahub.plugins;
 
 import android.app.UiModeManager;
 import android.content.Context;
+import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -16,6 +17,9 @@ import android.webkit.WebView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
@@ -72,6 +76,10 @@ public class NativePlayerPlugin extends Plugin {
     private int pendingText = -2;
     private boolean matchFrameRate = false;
     private boolean frameRateDone = false;
+    /** Plein écran natif : le plein écran web (requestFullscreen) poserait un calque noir opaque sur la vidéo */
+    private boolean fullscreen = false;
+    private int videoW = 0;
+    private int videoH = 0;
 
     @PluginMethod
     public void isAvailable(PluginCall call) {
@@ -99,6 +107,7 @@ public class NativePlayerPlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             try {
                 ensurePlayer();
+                getBridge().getWebView().setBackgroundColor(Color.TRANSPARENT);
                 Map<String, String> props = new HashMap<>();
                 Iterator<String> keys = headers.keys();
                 while (keys.hasNext()) {
@@ -214,6 +223,15 @@ public class NativePlayerPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setFullscreen(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", true));
+        getActivity().runOnUiThread(() -> {
+            applyFullscreen(on);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
     public void release(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             releaseAll();
@@ -227,6 +245,30 @@ public class NativePlayerPlugin extends Plugin {
     }
 
     /* ---------------------------------------------------------------- interne */
+
+    private void applyFullscreen(boolean on) {
+        fullscreen = on;
+        try {
+            Window w = getActivity().getWindow();
+            WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+            if (on) {
+                c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsetsCompat.Type.systemBars());
+            } else {
+                c.show(WindowInsetsCompat.Type.systemBars());
+            }
+            applyOrientation();
+        } catch (Exception ignored) {}
+    }
+
+    private void applyOrientation() {
+        if (isTv()) return;
+        int o = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+        if (fullscreen && videoW > 0 && videoH > 0) {
+            o = videoW >= videoH ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
+        }
+        getActivity().setRequestedOrientation(o);
+    }
 
     private void ui(PluginCall call, Runnable r) {
         getActivity().runOnUiThread(() -> {
@@ -312,7 +354,18 @@ public class NativePlayerPlugin extends Plugin {
             }
 
             @Override
+            public void onRenderedFirstFrame() {
+                emit("firstFrame", null);
+            }
+
+            @Override
             public void onVideoSizeChanged(@NonNull VideoSize size) {
+                if (size.width > 0 && size.height > 0) {
+                    float ratio = size.pixelWidthHeightRatio > 0 ? size.pixelWidthHeightRatio : 1f;
+                    videoW = Math.round(size.width * ratio);
+                    videoH = size.height;
+                    applyOrientation();
+                }
                 JSObject o = new JSObject();
                 o.put("width", size.width);
                 o.put("height", size.height);
@@ -347,8 +400,11 @@ public class NativePlayerPlugin extends Plugin {
             ViewGroup parent = (ViewGroup) view.getParent();
             if (parent != null) parent.removeView(view);
             view = null;
+            if (fullscreen) applyFullscreen(false);
+            videoW = 0;
+            videoH = 0;
             try {
-                getBridge().getWebView().setBackgroundColor(Color.BLACK);
+                getBridge().getWebView().setBackgroundColor(Color.parseColor("#0b0b0f"));
                 Window w = getActivity().getWindow();
                 WindowManager.LayoutParams lp = w.getAttributes();
                 lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;

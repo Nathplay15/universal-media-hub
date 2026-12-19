@@ -6,6 +6,8 @@ import { loadSources, saveSources, type DirectSource, type DirectSourceType } fr
 import { searchPodcasts, type PodcastSearchResult } from '../direct/providers/online';
 import { jellyfinQuickConnect } from '../direct/providers/jellyfin';
 import { Dlna } from '../plugins';
+import { httpText } from '../direct/http';
+import { imgDiag, plainImageUrl, redactUrl } from '../lib/imgDiag';
 import { ACCENTS, BACKUP_KEYS, clearHistory, setSetting, useSettings, type Settings } from '../lib/store';
 import { SOURCE_TYPES, sourceMeta, type Field, type SourceTypeMeta } from '../lib/sourceTypes';
 import { back, navigate, routes } from '../lib/router';
@@ -771,6 +773,47 @@ function Toggle_({ on, set, title, sub }: { on: boolean; set: (v: boolean) => vo
 
 /* ---------------------------------------------------------------- À propos */
 
+function ImageDiag() {
+  const [lines, setLines] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const failed = imgDiag.failed;
+  const run = async () => {
+    const url = failed[0];
+    if (!url) return;
+    setBusy(true);
+    const out: string[] = [];
+    const tryImg = (u: string) =>
+      new Promise<string>((res) => {
+        const im = new Image();
+        const t0 = performance.now();
+        const done = (r: string) => res(`${r} en ${Math.round(performance.now() - t0)} ms`);
+        im.onload = () => done(`affichée (${im.naturalWidth}×${im.naturalHeight})`);
+        im.onerror = () => done('refusée par la WebView');
+        setTimeout(() => done('délai dépassé'), 15000);
+        im.src = u;
+      });
+    out.push(`Image : ${await tryImg(url)}`);
+    const plain = plainImageUrl(url);
+    if (plain) out.push(`Sans redimensionnement : ${await tryImg(plain)}`);
+    try {
+      const r = await httpText(url, { timeoutMs: 15000 });
+      out.push(`Requête directe : HTTP ${r.status} · ${r.headers['Content-Type'] ?? r.headers['content-type'] ?? 'type inconnu'}${r.ok ? '' : ` · ${r.text.slice(0, 160)}`}`);
+    } catch (e) {
+      out.push(`Requête directe : échec (${(e as Error).message})`);
+    }
+    setLines(out);
+    setBusy(false);
+  };
+  return (
+    <Group title="Images">
+      <Row title="Chargées" value={String(imgDiag.ok)} />
+      <Row title="En échec" value={String(failed.length)} sub={failed[0] ? redactUrl(failed[0]) : 'Aucune'} />
+      {failed.length > 0 && <Row icon="refresh" color="linear-gradient(135deg,#5b8cff,#3a5bd9)" title={busy ? 'Test en cours…' : 'Tester la dernière image en échec'} onClick={busy ? undefined : () => void run()} />}
+      {lines.map((l) => <Row key={l} title={l} />)}
+    </Group>
+  );
+}
+
 function About() {
   const caps = useMemo(() => {
     const v = document.createElement('video');
@@ -794,6 +837,7 @@ function About() {
         <p className="page-sub">Version {APP_VERSION}</p>
         <p className="page-sub" style={{ maxWidth: 420, margin: '10px auto 0' }}>Un seul lecteur pour Jellyfin, Plex, Kodi, la TV, tes NAS et tes podcasts. Sans serveur intermédiaire, sans compte, sans pub.</p>
       </div>
+      <ImageDiag />
       <Group title="Décodage sur cet appareil">
         {caps.map(([k, v]) => <Row key={k} title={k} value={v} />)}
       </Group>

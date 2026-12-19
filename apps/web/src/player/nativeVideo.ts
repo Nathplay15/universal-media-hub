@@ -49,6 +49,10 @@ export class NativeVideo extends EventTarget {
   private _muted = false;
   private sub: { remove: () => Promise<void> } | null = null;
   readyState = 0;
+  /** Première image vidéo affichée par ExoPlayer (diagnostic) */
+  firstFrame = false;
+  /** Nombre d'événements reçus du natif (diagnostic) */
+  events = 0;
   videoWidth = 0;
   videoHeight = 0;
   error: { code: number; message: string } | null = null;
@@ -67,7 +71,11 @@ export class NativeVideo extends EventTarget {
   }
 
   private onEvent(e: NativePlayerEvent) {
+    this.events++;
     switch (e.type) {
+      case 'firstFrame':
+        this.firstFrame = true;
+        break;
       case 'time':
         if (e.position !== undefined) {
           this.pos = e.position;
@@ -136,6 +144,7 @@ export class NativeVideo extends EventTarget {
 
   load(url: string, kind: string, at: number, opts: { headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number } = {}): void {
     this.readyState = 0;
+    this.firstFrame = false;
     this.error = null;
     this.pos = at;
     this.stamp = performance.now();
@@ -218,6 +227,11 @@ export class NativeVideo extends EventTarget {
 
   selectTrack(type: 'audio' | 'text', ordinal: number): void {
     void NativePlayer.selectTrack({ type, ordinal }).catch(() => {});
+  }
+
+  /** Plein écran géré par Android (barres système masquées + paysage selon la vidéo) */
+  setFullscreen(on: boolean): void {
+    void NativePlayer.setFullscreen({ on }).catch(() => {});
   }
 
   getVideoPlaybackQuality(): undefined {

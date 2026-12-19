@@ -67,7 +67,7 @@ export interface NativeTrack {
 }
 
 export interface NativePlayerEvent {
-  type: 'ready' | 'play' | 'pause' | 'playing' | 'waiting' | 'ended' | 'error' | 'time' | 'tracks' | 'size';
+  type: 'ready' | 'play' | 'pause' | 'playing' | 'waiting' | 'ended' | 'error' | 'time' | 'tracks' | 'size' | 'firstFrame';
   position?: number;
   duration?: number;
   buffered?: number;
@@ -94,6 +94,7 @@ export interface NativePlayerPlugin {
   setResizeMode(req: { mode: 'contain' | 'cover' | 'fill' }): Promise<void>;
   setBrightness(req: { value: number }): Promise<void>;
   setSubtitleStyle(req: { scale: number; bottom: number }): Promise<void>;
+  setFullscreen(req: { on: boolean }): Promise<void>;
   release(): Promise<void>;
   addListener(event: 'event', fn: (e: NativePlayerEvent) => void): Promise<{ remove: () => Promise<void> }>;
 }

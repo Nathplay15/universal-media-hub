@@ -75,6 +75,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   const [locked, setLocked] = useState(false);
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [fs, setFs] = useState(false);
+  const nativeFs = useRef(false);
   const [pip, setPip] = useState(false);
   const [aspect, setAspect] = useState(s.playerAspect);
   const [subs, setSubs] = useState<SubOption[]>([]);
@@ -155,7 +156,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
           usedFallback.current = true;
           toast('Le fichier ne démarre pas : passage en transcodage', 'info');
           void attach(stream.fallback.url, stream.fallback.kind, at || cur.currentTime);
-        } else if (!cur.error) {
+        } else if (!cur.error && !autoTranscode.current()) {
           setLoading(false);
           setError('La lecture ne démarre pas. Le serveur est peut-être lent ou le format non pris en charge.');
         }
@@ -300,6 +301,17 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     [attach, item.id, streamOpts],
   );
 
+  /** Dernier recours automatique (une fois par titre) : demander au serveur un transcodage complet. */
+  const triedTranscode = useRef(false);
+  const autoTranscode = useRef<() => boolean>(() => false);
+  autoTranscode.current = () => {
+    if (nativeEl || triedTranscode.current || streamOpts.transcode || stream.qualities.length === 0) return false;
+    triedTranscode.current = true;
+    toast('Le fichier ne démarre pas : passage en transcodage', 'info');
+    void reload({ transcode: true });
+    return true;
+  };
+
   /* ------------------------------------------------------- Événements vidéo */
   useEffect(() => {
     const el = v();
@@ -353,6 +365,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         void attach(stream.fallback.url, stream.fallback.kind, at);
         return;
       }
+      if (!nativeEl && autoTranscode.current()) return;
       const msg: Record<number, string> = {
         1: 'Lecture interrompue',
         2: 'Erreur réseau pendant la lecture',
@@ -615,6 +628,13 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   };
 
   const toggleFs = useCallback(async () => {
+    if (nativeEl) {
+      // Pas de requestFullscreen : la WebView poserait un calque noir opaque devant la vidéo native
+      nativeFs.current = !nativeFs.current;
+      nativeEl.setFullscreen(nativeFs.current);
+      setFs(nativeFs.current);
+      return;
+    }
     try {
       if (document.fullscreenElement) {
         await document.exitFullscreen();
@@ -640,7 +660,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   }, []);
 
   useEffect(() => {
-    const onFs = () => setFs(!!document.fullscreenElement);
+    const onFs = () => !nativeEl && setFs(!!document.fullscreenElement);
     const el = v();
     const onPipIn = () => setPip(true);
     const onPipOut = () => setPip(false);
@@ -902,7 +922,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     })();
     return [
       `Résolution : ${el?.videoWidth}×${el?.videoHeight}`,
-      `Méthode : ${nativeEl ? 'ExoPlayer natif · ' : ''}${String(stream.extra?.playMethod ?? (hls.current ? 'HLS' : mpeg.current ? 'MPEG-TS' : 'Direct'))}${usedFallback.current ? ' (repli)' : ''}`,
+      `Méthode : ${nativeEl ? `ExoPlayer natif (${nativeEl.firstFrame ? 'image OK' : 'pas d’image'}, ${nativeEl.events} évts) · ` : ''}${String(stream.extra?.playMethod ?? (hls.current ? 'HLS' : mpeg.current ? 'MPEG-TS' : 'Direct'))}${usedFallback.current ? ' (repli)' : ''}`,
       ...(nativeEl ? [`Flux natif : ${nativeEl.tracks.videoCodec ?? '?'} / ${nativeEl.tracks.audioCodec ?? '?'}`] : []),
       `Conteneur : ${String(stream.extra?.container ?? item.mediaInfo?.container ?? '?')}`,
       `Codecs : ${item.mediaInfo?.videoCodec ?? '?'} / ${item.mediaInfo?.audioCodec ?? '?'}`,
