@@ -51,6 +51,7 @@ export default function Libraries() {
     bySource.set(l.provider, arr);
   }
   const hasIptv = sources.some((s) => s.type === 'iptv' && s.enabled);
+  const hasSeerr = sources.some((s) => s.type === 'jellyseerr' && s.enabled);
 
   return (
     <div>
@@ -64,6 +65,13 @@ export default function Libraries() {
             <div className="glow" style={{ background: 'linear-gradient(135deg,#ff3b4e,#ff8a00)' }} />
             <span className="ico" style={{ background: 'linear-gradient(135deg,#ff3b4e,#ff8a00)' }}><Icon name="live" size={20} /></span>
             <div><div className="n">TV en direct</div><div className="c">Guide des programmes</div></div>
+          </button>
+        )}
+        {hasSeerr && (
+          <button className="lib-tile" onClick={() => navigate('/requests')}>
+            <div className="glow" style={{ background: 'linear-gradient(135deg,#6366f1,#a855f7)' }} />
+            <span className="ico" style={{ background: 'linear-gradient(135deg,#6366f1,#a855f7)' }}><Icon name="sparkles" size={20} /></span>
+            <div><div className="n">Demandes</div><div className="c">Découvrir et demander</div></div>
           </button>
         )}
         <button className="lib-tile" onClick={() => fileRef.current?.click()}>

@@ -4,6 +4,7 @@ import { JellyfinDirect } from './jellyfin';
 import { PlexDirect } from './plex';
 import { KodiDirect } from './kodi';
 import { DeviceDirect, DlnaDirect, LanDirect, WebDavDirect } from './files';
+import { SeerrDirect } from './seerr';
 import { IptvDirect, LinksDirect, PodcastDirect, StremioDirect, SubsonicDirect } from './online';
 
 export function makeProvider(source: DirectSource): DirectProvider {
@@ -35,6 +36,8 @@ export function makeProvider(source: DirectSource): DirectProvider {
       return new DlnaDirect(source);
     case 'device':
       return new DeviceDirect(source);
+    case 'jellyseerr':
+      return new SeerrDirect(source);
     default:
       throw new Error(`Type de source inconnu : ${(source as DirectSource).type}`);
   }

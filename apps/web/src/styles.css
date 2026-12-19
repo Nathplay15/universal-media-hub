@@ -813,3 +813,43 @@ button.setting:hover { background: var(--surface-3); }
 .qc-box { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 18px 16px; margin-top: 10px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); }
 .qc-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); }
 .qc-code { font-size: 2.4rem; font-weight: 800; letter-spacing: .25em; font-variant-numeric: tabular-nums; color: var(--accent); padding-left: .25em; }
+
+/* Jellyseerr : demandes */
+.badge.warn { background: var(--warn); border-color: transparent; color: #241500; }
+.pill { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: 12px; font-size: .74rem; font-weight: 700; background: var(--surface-3); color: var(--text-2); }
+.pill.ok { background: rgb(52 211 153 / .16); color: var(--ok); }
+.pill.accent { background: rgb(var(--accent-rgb) / .18); color: var(--accent); }
+.pill.warn { background: rgb(245 165 36 / .16); color: var(--warn); }
+.pill.err { background: rgb(255 93 108 / .16); color: var(--err); }
+.req-list { display: flex; flex-direction: column; gap: 8px; padding: 4px var(--pad); }
+.req-row { display: flex; align-items: center; gap: 6px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 8px 8px 8px 8px; }
+.req-main { display: flex; gap: 12px; align-items: center; flex: 1; min-width: 0; text-align: left; }
+.req-poster { width: 52px; height: 78px; border-radius: 9px; overflow: hidden; flex: none; background: var(--surface-3); display: grid; place-items: center; color: var(--text-3); }
+.req-poster img { width: 100%; height: 100%; object-fit: cover; }
+.req-body { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.req-title { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.req-sub { font-size: .8rem; color: var(--text-3); }
+.seerr-detail { padding: 0 0 8px; }
+.seerr-bd { position: relative; margin: -18px 0 0; height: 170px; overflow: hidden; mask-image: linear-gradient(to bottom, #000 40%, transparent); -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent); }
+.seerr-bd img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .4s; }
+.seerr-bd img.loaded { opacity: .85; }
+.seerr-head { position: relative; display: flex; gap: 14px; align-items: flex-end; padding: 0 20px; }
+.seerr-bd + .seerr-head { margin-top: -70px; }
+.seerr-poster { width: 96px; aspect-ratio: 2/3; border-radius: 12px; overflow: hidden; flex: none; background: var(--surface-3); box-shadow: var(--shadow); display: grid; place-items: center; color: var(--text-3); }
+.seerr-poster img { width: 100%; height: 100%; object-fit: cover; }
+.seerr-title { font-size: 1.3rem; font-weight: 800; line-height: 1.15; margin: 0; }
+.seerr-meta { font-size: .84rem; color: var(--text-2); margin-top: 4px; }
+.seerr-tagline { padding: 0 20px; margin: 14px 0 0; font-style: italic; color: var(--text-2); }
+.seerr-overview { padding: 0 20px; margin: 10px 0 0; line-height: 1.5; color: var(--text-2); font-size: .93rem; }
+.seerr-genres { padding: 0 20px; margin-top: 8px; font-size: .8rem; color: var(--text-3); }
+.seerr-block { padding: 0 20px; margin-top: 18px; }
+.seerr-block h3 { font-size: .95rem; margin: 0 0 10px; }
+.seerr-seasons { display: flex; flex-wrap: wrap; gap: 8px; }
+.seerr-seasons .chip:disabled { opacity: .55; }
+.seerr-providers { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.seerr-providers .lbl { font-size: .78rem; color: var(--text-3); width: 96px; flex: none; }
+.seerr-providers .logos { display: flex; flex-wrap: wrap; gap: 8px; }
+.seerr-providers .prov { width: 40px; height: 40px; border-radius: 10px; overflow: hidden; background: var(--surface-3); display: grid; place-items: center; font-size: .6rem; text-align: center; }
+.seerr-providers .prov img { width: 100%; height: 100%; object-fit: cover; }
+.seerr-actions { display: flex; flex-direction: column; gap: 10px; padding: 0 20px; margin-top: 20px; }
+.seerr-note { font-size: .74rem; color: var(--text-3); margin-top: 2px; }

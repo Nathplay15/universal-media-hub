@@ -55,6 +55,18 @@ export const SOURCE_TYPES: SourceTypeMeta[] = [
     hints: { baseUrl: 'Kodi → Paramètres → Services → Contrôle : active « Autoriser le contrôle à distance via HTTP ».', username: 'Sans identifiants, la lecture peut aussi se faire sur le téléphone.' },
   },
   {
+    type: 'jellyseerr', label: 'Jellyseerr / Overseerr', short: 'JS', icon: 'sparkles', color: 'linear-gradient(135deg,#6366f1,#a855f7)', category: 'server',
+    desc: 'Découvre les tendances et demande des films ou séries à ajouter.',
+    fields: ['baseUrl', 'token'],
+    placeholders: { baseUrl: 'http://192.168.1.10:5055', token: 'Clé API' },
+    labels: { token: 'Clé API' },
+    hints: {
+      baseUrl: 'Adresse de Jellyseerr ou Overseerr (port 5055 par défaut).',
+      token: 'Jellyseerr → Paramètres → Général → « Clé API ». Les demandes sont faites au nom du compte administrateur.',
+    },
+    help: 'Ajoute une page « Demandes » (dans Explorer) : tendances, films et séries populaires, recherche TMDB, où regarder en streaming, demande en un geste et suivi des demandes.',
+  },
+  {
     type: 'subsonic', label: 'Navidrome / Subsonic', short: 'ND', icon: 'music', color: 'linear-gradient(135deg,#0084ff,#00c6ff)', category: 'server',
     desc: 'Musique : Navidrome, Airsonic, Gonic, Ampache…',
     fields: ['baseUrl', 'username', 'password'],

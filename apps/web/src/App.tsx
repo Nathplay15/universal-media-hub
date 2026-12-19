@@ -21,6 +21,7 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const LiveTvPage = lazy(() => import('./pages/LiveTvPage'));
 const PlayerPage = lazy(() => import('./pages/PlayerPage'));
 const RemotePage = lazy(() => import('./pages/RemotePage'));
+const RequestsPage = lazy(() => import('./pages/RequestsPage'));
 
 export interface AppCtxValue {
   libraries: Library[];
@@ -98,6 +99,7 @@ export default function App() {
   else if (p === '/browse') page = <BrowsePage key={key} refId={route.params.get('ref') ?? ''} />;
   else if (p === '/search') page = <SearchPage initial={route.params.get('q') ?? ''} genre={route.params.get('genre') ?? undefined} />;
   else if (p === '/mylist') page = <MyListPage tab={route.params.get('tab') ?? 'list'} />;
+  else if (p === '/requests') page = <RequestsPage key={key} tab={route.params.get('tab') ?? undefined} q={route.params.get('q') ?? undefined} />;
   else if (p === '/live') page = <LiveTvPage sourceId={route.params.get('source') ?? undefined} />;
   else if (p.startsWith('/settings')) page = <SettingsPage section={route.parts[1]} params={route.params} />;
   else page = <Home />;

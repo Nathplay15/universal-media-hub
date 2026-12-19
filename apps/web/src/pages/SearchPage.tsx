@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MediaItem } from '@umh/types';
 import { search } from '../direct/engine';
 import { pushRecentSearch, recentSearchStore, useStore } from '../lib/store';
-import { routes } from '../lib/router';
+import { navigate, routes } from '../lib/router';
 import { TopBar } from '../ui/Layout';
 import { Icon } from '../ui/icons';
 import { Row } from '../ui/Row';
@@ -30,7 +30,8 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
   const [pending, setPending] = useState(0);
   const [filter, setFilter] = useState<string>('all');
   const recent = useStore(recentSearchStore);
-  const { libraries } = useApp();
+  const { libraries, sources } = useApp();
+  const hasSeerr = sources.some((x) => x.type === 'jellyseerr' && x.enabled);
   const input = useRef<HTMLInputElement>(null);
   const gen = useRef(0);
 
@@ -131,7 +132,13 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
 
       {q.trim().length >= 2 && !results && <><SkeletonRow /><SkeletonRow shape="landscape" count={4} /></>}
       {results && results.length === 0 && pending === 0 && (
-        <Empty icon="search" title="Aucun résultat" text={`Rien trouvé pour « ${q.trim()} » dans tes sources. Vérifie l'orthographe ou essaie un autre mot.`} />
+        <Empty icon="search" title="Aucun résultat" text={`Rien trouvé pour « ${q.trim()} » dans tes sources. Vérifie l'orthographe ou essaie un autre mot.`}>
+          {hasSeerr && (
+            <button className="btn btn-accent" onClick={() => navigate(`/requests?tab=search&q=${encodeURIComponent(q.trim())}`)}>
+              <Icon name="sparkles" size={18} /> Demander via Jellyseerr
+            </button>
+          )}
+        </Empty>
       )}
       {shown.map((g) => (
         <Row key={g.key} title={g.label} sub={`${g.items.length}`} items={g.items} shape={g.shape} />
