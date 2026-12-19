@@ -124,6 +124,40 @@ function persistSessions(): void {
   }
 }
 
+/**
+ * Connexion par code (Quick Connect, Jellyfin 10.8+) : l'utilisateur saisit le code affiché dans
+ * Jellyfin (Profil → Quick Connect) et l'app reçoit un jeton sans jamais voir le mot de passe.
+ */
+export async function jellyfinQuickConnect(
+  baseUrl: string,
+  onCode: (code: string) => void,
+  signal: AbortSignal,
+): Promise<{ token: string; userId: string; userName: string }> {
+  const base = normalizeBaseUrl(baseUrl);
+  if (!base) throw new Error('Indique d\'abord l\'adresse du serveur');
+  const auth = `MediaBrowser Client="MediaHub", Device="${deviceName()}", DeviceId="${deviceId()}", Version="2.0.0"`;
+  const headers = { 'X-Emby-Authorization': auth, Authorization: auth };
+  const init = await httpText(`${base}/QuickConnect/Initiate`, { method: 'POST', headers, timeoutMs: 10000 });
+  if (init.status === 401 || init.status === 403) throw new Error('Quick Connect est désactivé sur ce serveur (Tableau de bord → Général → Activer Quick Connect)');
+  if (!init.ok) throw new Error(`Quick Connect indisponible (HTTP ${init.status})`);
+  const { Secret, Code } = JSON.parse(init.text) as { Secret: string; Code: string };
+  onCode(Code);
+  const deadline = Date.now() + 5 * 60_000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 2000));
+    if (signal.aborted) throw new Error('Annulé');
+    const st = await httpText(`${base}/QuickConnect/Connect?Secret=${encodeURIComponent(Secret)}`, { headers, timeoutMs: 8000 }).catch(() => null);
+    if (!st?.ok) continue;
+    if ((JSON.parse(st.text) as { Authenticated?: boolean }).Authenticated) {
+      const res = await httpText(`${base}/Users/AuthenticateWithQuickConnect`, { method: 'POST', headers, body: { Secret }, timeoutMs: 10000 });
+      if (!res.ok) throw new Error(`Connexion refusée (HTTP ${res.status})`);
+      const a = JSON.parse(res.text) as { AccessToken: string; User: { Id: string; Name: string } };
+      return { token: a.AccessToken, userId: a.User.Id, userName: a.User.Name };
+    }
+  }
+  throw new Error('Code expiré : recommence');
+}
+
 export class JellyfinDirect implements DirectProvider {
   private base = '';
   private token = '';
@@ -261,6 +295,14 @@ export class JellyfinDirect implements DirectProvider {
       } catch (e) {
         if (!this.source.token) throw e;
       }
+    }
+
+    // Session obtenue par Quick Connect : jeton d'utilisateur + identifiant déjà connus
+    const qcUser = this.source.options?.userId as string | undefined;
+    if (this.source.token && qcUser) {
+      this.token = this.source.token;
+      this.userId = qcUser;
+      return;
     }
 
     if (!this.source.token) throw new Error('Renseigne un utilisateur + mot de passe, ou une clé API');

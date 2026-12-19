@@ -4,6 +4,7 @@ import type { ProviderStatus } from '@umh/types';
 import { deleteSource, getSources, invalidateLibraries, listSourceStatuses, onSourcesChanged, reorderSources, saveSource } from '../direct/engine';
 import { loadSources, saveSources, type DirectSource, type DirectSourceType } from '../direct/vault';
 import { searchPodcasts, type PodcastSearchResult } from '../direct/providers/online';
+import { jellyfinQuickConnect } from '../direct/providers/jellyfin';
 import { ACCENTS, BACKUP_KEYS, clearHistory, setSetting, useSettings, type Settings } from '../lib/store';
 import { SOURCE_TYPES, sourceMeta, type Field, type SourceTypeMeta } from '../lib/sourceTypes';
 import { back, navigate, routes } from '../lib/router';
@@ -352,6 +353,7 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
                 />
               )}
               {hint && <div className="hint">{hint}</div>}
+              {f === 'baseUrl' && src.type === 'jellyfin' && <QuickConnect src={src} onDone={(patch) => set(patch)} />}
             </div>
           );
         })}
@@ -375,6 +377,51 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
         </button>
       </div>
       <div style={{ height: 40 }} />
+    </div>
+  );
+}
+
+function QuickConnect({ src, onDone }: { src: DirectSource; onDone: (patch: Partial<DirectSource>) => void }) {
+  const [code, setCode] = useState<string | null>(null);
+  const [ctrl, setCtrl] = useState<AbortController | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const linked = !!(src.token && src.options?.userId && !src.username);
+  useEffect(() => () => ctrl?.abort(), [ctrl]);
+
+  const start = async () => {
+    const c = new AbortController();
+    setCtrl(c);
+    setErr(null);
+    setCode('······');
+    try {
+      const r = await jellyfinQuickConnect(src.baseUrl ?? '', setCode, c.signal);
+      haptic(15);
+      onDone({ token: r.token, username: undefined, password: undefined, options: { ...src.options, userId: r.userId, userName: r.userName } });
+      toast(`Connecté en tant que ${r.userName} — appuie sur Connecter`, 'ok');
+    } catch (e) {
+      if (!c.signal.aborted) setErr((e as Error).message);
+    } finally {
+      setCode(null);
+      setCtrl(null);
+    }
+  };
+
+  if (code) {
+    return (
+      <div className="qc-box" ref={(el) => el?.scrollIntoView({ block: 'center', behavior: 'smooth' })}>
+        <div className="qc-label">Code Quick Connect</div>
+        <div className="qc-code">{code}</div>
+        <div className="hint">Dans Jellyfin (web ou autre appareil connecté) : Profil → Quick Connect → saisis ce code. L'app attend la validation…</div>
+        <button type="button" className="btn btn-soft btn-sm" onClick={() => ctrl?.abort()}>Annuler</button>
+      </div>
+    );
+  }
+  return (
+    <div style={{ marginTop: 10 }}>
+      <button type="button" className="btn btn-soft btn-sm" onClick={() => void start()} disabled={!src.baseUrl}>
+        <Icon name="sparkles" size={16} /> {linked ? `Connecté via code${src.options?.userName ? ` (${String(src.options.userName)})` : ''} · refaire` : 'Se connecter avec un code (Quick Connect)'}
+      </button>
+      {err && <div className="form-msg err" style={{ marginTop: 8 }}>{err}</div>}
     </div>
   );
 }

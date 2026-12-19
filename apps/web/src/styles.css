@@ -808,3 +808,8 @@ button.setting:hover { background: var(--surface-3); }
 .hidden { display: none !important; }
 .muted { color: var(--text-3); }
 .nowrap { white-space: nowrap; }
+
+/* Quick Connect */
+.qc-box { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 18px 16px; margin-top: 10px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); }
+.qc-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); }
+.qc-code { font-size: 2.4rem; font-weight: 800; letter-spacing: .25em; font-variant-numeric: tabular-nums; color: var(--accent); padding-left: .25em; }
