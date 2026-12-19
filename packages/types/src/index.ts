@@ -138,6 +138,8 @@ export interface StreamInfo {
   /** Position de reprise connue côté serveur (secondes) */
   startPosition?: number;
   isLive?: boolean;
+  /** Vignettes de la barre de lecture : planches d'images (cols × rows), `{i}` = numéro de planche */
+  trickplay?: { url: string; width: number; height: number; cols: number; rows: number; interval: number; count: number };
   extra?: Record<string, unknown>;
 }
 

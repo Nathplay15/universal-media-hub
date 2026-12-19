@@ -62,7 +62,7 @@ Cette feuille de route liste ce qui est fait et ce qui reste à faire, par ordre
 
 ## 🎨 v1.4 : personnalisation et Jellyfin avancé
 
-- [ ] Aperçus d'images sur la barre de lecture (trickplay Jellyfin)
+- [x] Aperçus d'images sur la barre de lecture (trickplay Jellyfin)
 - [ ] Accueil personnalisable : rangées à masquer ou réordonner, page de démarrage, taille des affiches
 - [ ] Profils avec code PIN et contrôle parental
 - [ ] Paroles des musiques (Jellyfin)

@@ -868,3 +868,5 @@ html.native-video .player { visibility: visible; }
 /* Feuilles ouvertes depuis l'écran « En cours de lecture » (audio) : au-dessus de lui */
 body:has(.np) .scrim { z-index: 270; }
 body:has(.np) .sheet { z-index: 280; }
+.seek-tip.has-thumb { padding: 4px 4px 6px; }
+.seek-thumb { border-radius: 6px; background-color: #111; background-repeat: no-repeat; margin-bottom: 5px; }

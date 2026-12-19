@@ -15,6 +15,7 @@ import { applyCues, loadCues, parseSubtitles, type Cue } from './subs';
 import type { DirectSource } from '../direct/vault';
 import { NativePlayer } from '../plugins';
 import { NativeVideo, disableNativeFor, nativeCanPlay, nativePlayerEnabled } from './nativeVideo';
+import { TrickThumb } from './TrickThumb';
 
 type Stream = StreamInfo & { ref: string };
 type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'cast' | null;
@@ -1124,6 +1125,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
                     e.stopPropagation();
                     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
                     setSeekDrag(pctAt(e.clientX));
+                    if (seekRef.current) setSeekHover({ x: e.clientX - seekRef.current.getBoundingClientRect().left, t: pctAt(e.clientX) * dur });
                   }}
                   onPointerMove={(e) => {
                     if (!dur || !seekRef.current) return;
@@ -1149,7 +1151,8 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
                     <div className="seek-knob" style={{ left: `${pct}%` }} />
                   </div>
                   {seekHover && (
-                    <div className="seek-tip" style={{ left: seekHover.x }}>
+                    <div className={`seek-tip ${stream.trickplay ? 'has-thumb' : ''}`} style={{ left: stream.trickplay && seekRef.current ? Math.min(Math.max(seekHover.x, 96), seekRef.current.clientWidth - 96) : seekHover.x }}>
+                      {stream.trickplay && <TrickThumb tp={stream.trickplay} t={seekDrag !== null ? seekDrag * dur : seekHover.t} />}
                       {fmtClock(seekDrag !== null ? seekDrag * dur : seekHover.t)}
                       {chapterAt(seekDrag !== null ? seekDrag * dur : seekHover.t) && <div className="c">{chapterAt(seekDrag !== null ? seekDrag * dur : seekHover.t)}</div>}
                     </div>

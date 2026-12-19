@@ -40,6 +40,7 @@ interface JfMediaSource {
 }
 
 interface JfItem {
+  Trickplay?: Record<string, Record<string, { Width: number; Height: number; TileWidth: number; TileHeight: number; ThumbnailCount: number; Interval: number }>>;
   Id: string;
   Name: string;
   OriginalTitle?: string;
@@ -94,7 +95,7 @@ const FIELDS = [
   'RecursiveItemCount', 'PrimaryImageAspectRatio', 'MediaSourceCount', 'UserData', 'Path',
 ].join(',');
 
-const DETAIL_FIELDS = `${FIELDS},People,Studios,Taglines,MediaSources,MediaStreams,Chapters,OriginalTitle,CriticRating`;
+const DETAIL_FIELDS = `${FIELDS},People,Studios,Taglines,MediaSources,MediaStreams,Chapters,OriginalTitle,CriticRating,Trickplay`;
 
 const TICKS = 10_000_000;
 
@@ -629,6 +630,17 @@ export class JellyfinDirect implements DirectProvider {
     return next ? this.toItem(next) : null;
   }
 
+  /** Vignettes Jellyfin 10.9+ : la plus petite résolution suffisante pour l'aperçu */
+  private trickplay(item: JfItem, localId: string, msId: string, key: string): StreamInfo['trickplay'] {
+    const set = item.Trickplay?.[msId] ?? Object.values(item.Trickplay ?? {})[0];
+    if (!set) return undefined;
+    const widths = Object.keys(set).map(Number).sort((a, b) => a - b);
+    const w = widths.find((x) => x >= 240) ?? widths[widths.length - 1];
+    const t = set[String(w)];
+    if (!t?.ThumbnailCount) return undefined;
+    return { url: `${this.base}/Videos/${localId}/Trickplay/${w}/{i}.jpg?MediaSourceId=${msId}&${key}`, width: t.Width, height: t.Height, cols: t.TileWidth, rows: t.TileHeight, interval: t.Interval, count: t.ThumbnailCount };
+  }
+
   async getStreamInfo(localId: string, opts: { transcode?: boolean; maxBitrate?: number; audioIndex?: number; subtitleBurnIndex?: number; native?: boolean } = {}): Promise<StreamInfo> {
     await this.init();
     // Fiche, infos de lecture et marqueurs d'intro sont demandés en parallèle (démarrage plus rapide)
@@ -746,6 +758,7 @@ export class JellyfinDirect implements DirectProvider {
       segments,
       startPosition: item.UserData?.PlaybackPositionTicks ? item.UserData.PlaybackPositionTicks / TICKS : undefined,
       isLive,
+      trickplay: this.trickplay(item, localId, ms.Id, key),
       extra: { playMethod: method, container: ms.Container },
     };
   }
