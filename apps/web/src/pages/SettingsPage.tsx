@@ -526,6 +526,7 @@ function Appearance() {
 const LANGS: [string, string][] = [['fr', 'Français'], ['en', 'Anglais'], ['es', 'Espagnol'], ['de', 'Allemand'], ['it', 'Italien'], ['pt', 'Portugais'], ['ja', 'Japonais'], ['ko', 'Coréen']];
 
 function Playback() {
+  const s = useSettings();
   return (
     <div className="page">
       <TopBar back title="Lecture" />
@@ -539,6 +540,12 @@ function Playback() {
           sub="Au-delà, Jellyfin/Plex transcodent. Utile en 4G."
           options={[[0, 'Original'], [40_000_000, '40 Mb/s · 4K'], [20_000_000, '20 Mb/s · 1080p'], [8_000_000, '8 Mb/s · 1080p'], [4_000_000, '4 Mb/s · 720p'], [2_000_000, '2 Mb/s · 480p'], [1_000_000, '1 Mb/s']]}
         />
+ {Capacitor.isNativePlatform() && (
+          <>
+            <Toggle k="nativePlayer" icon="sparkles" color="linear-gradient(135deg,#00c6ff,#0072ff)" title="Lecteur natif ExoPlayer (bêta)" sub="Lit MKV, EAC3, DTS, TrueHD, PGS, HDR et Dolby Vision sans transcodage. Repasse sur le lecteur classique en cas d'échec." />
+            {s.nativePlayer && <Toggle k="matchFrameRate" icon="tv" title="Fréquence de l'écran adaptée (Android TV)" sub="Bascule la TV en 24p, 25p… selon le film" />}
+          </>
+        )}
         <Toggle k="preferTranscode" icon="zap" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title="Toujours transcoder" sub="À activer si certains fichiers ne se lisent pas" />
         <Select k="resumeMode" icon="history" title="Reprise de lecture" options={[['auto', 'Reprendre automatiquement'], ['never', 'Toujours depuis le début']]} />
         <Toggle k="keepScreenOn" icon="sun" title="Garder l'écran allumé" />

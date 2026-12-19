@@ -13,6 +13,8 @@ import { toast, Toasts } from '../ui/toast';
 import { Cast } from '../plugins';
 import { applyCues, loadCues, parseSubtitles, type Cue } from './subs';
 import type { DirectSource } from '../direct/vault';
+import { NativePlayer } from '../plugins';
+import { NativeVideo, disableNativeFor, nativeCanPlay, nativePlayerEnabled } from './nativeVideo';
 
 type Stream = StreamInfo & { ref: string };
 type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'cast' | null;
@@ -26,6 +28,7 @@ interface SubOption {
   burn?: number;
   language?: string;
   default?: boolean;
+  ordinal?: number;
 }
 
 const SPEEDS = [0.5, 0.75, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
@@ -52,8 +55,13 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   const watchdog = useRef<number | undefined>(undefined);
   const g = useRef<{ x: number; y: number; t: number; vol: number; br: number; time: number; mode: 'none' | 'seek' | 'vol' | 'br'; moved: boolean; longTimer?: number } | null>(null);
 
+  /** Lecteur natif ExoPlayer (bêta) : un faux élément vidéo qui pilote la vidéo affichée derrière la WebView */
+  const [nativeEl] = useState(() => (nativePlayerEnabled(item.id) && nativeCanPlay(initial.url) ? new NativeVideo() : null));
+  const [nativeAudio, setNativeAudio] = useState(() => Math.max(0, initial.audioTracks.findIndex((a) => a.default)));
+  const brightnessTouched = useRef(false);
+
   const [stream, setStream] = useState<Stream>(initial);
-  const [streamOpts, setStreamOpts] = useState<StreamOpts>({});
+  const [streamOpts, setStreamOpts] = useState<StreamOpts>(nativeEl ? { native: true } : {});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -91,8 +99,9 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   const [showChannels, setShowChannels] = useState(false);
   const [kodis, setKodis] = useState<DirectSource[]>([]);
   const [tempFast, setTempFast] = useState(false);
+  const [nativeCues, setNativeCues] = useState<Cue[] | null>(null);
 
-  const v = () => video.current;
+  const v = () => (nativeEl as unknown as HTMLVideoElement | null) ?? video.current;
   const isLive = !!stream.isLive || item.type === 'channel';
   const title = item.type === 'episode' && item.seriesTitle ? item.seriesTitle : item.title;
   const subtitle = item.type === 'episode' ? `${epCode(item)} · ${item.title}` : item.type === 'channel' ? (item.extra?.nowTitle as string | undefined) : item.year ? String(item.year) : undefined;
@@ -151,7 +160,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
           setError('La lecture ne démarre pas. Le serveur est peut-être lent ou le format non pris en charge.');
         }
       };
-      watchdog.current = window.setTimeout(check, kind === 'hls' || /\.m3u8/i.test(url) ? 25000 : 9000);
+      watchdog.current = window.setTimeout(check, nativeEl ? 20000 : kind === 'hls' || /\.m3u8/i.test(url) ? 25000 : 9000);
       const seekStart = () => {
         if (at > 0 && !isLive) {
           try {
@@ -162,6 +171,10 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         }
       };
       const isHls = kind === 'hls' || /\.m3u8(\?|$)/i.test(url);
+      if (nativeEl) {
+        nativeEl.load(url, isHls ? 'hls' : 'direct', isLive ? 0 : at, { audioOrdinal: nativeAudio > 0 ? nativeAudio : undefined });
+        return;
+      }
       if (mpegts) {
         const mod = (await import('mpegts.js')).default;
         if (mod.getFeatureList().mseLivePlayback) {
@@ -253,6 +266,18 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /* ------------------------------------------------- Lecteur natif (réglages) */
+  useEffect(() => () => nativeEl?.destroy(), [nativeEl]);
+  useEffect(() => {
+    if (nativeEl) void NativePlayer.setResizeMode({ mode: aspect }).catch(() => {});
+  }, [nativeEl, aspect]);
+  useEffect(() => {
+    if (nativeEl && brightnessTouched.current) void NativePlayer.setBrightness({ value: (brightness - 0.25) / 1.35 }).catch(() => {});
+  }, [nativeEl, brightness]);
+  useEffect(() => {
+    if (nativeEl) void NativePlayer.setSubtitleStyle({ scale: s.subSize / 100, bottom: Math.max(0.02, s.subBottom / 100) }).catch(() => {});
+  }, [nativeEl, s.subSize, s.subBottom]);
+
   /** Recharge le flux avec d'autres options (qualité, piste audio, transcodage) en gardant la position. */
   const reload = useCallback(
     async (opts: StreamOpts, label?: string) => {
@@ -314,6 +339,13 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     const onError = () => {
       const err = el.error;
       if (!err) return;
+      if (nativeEl && (!stream.fallback || usedFallback.current)) {
+        // ExoPlayer n'y arrive pas, même en transcodage : retour au lecteur classique pour ce titre
+        disableNativeFor(item.id);
+        toast('Lecteur natif en échec : passage au lecteur classique', 'info');
+        navigate(routes.play(item.id, `&start=${Math.floor(el.currentTime || (startAt ?? 0))}`), true);
+        return;
+      }
       if (stream.fallback && !usedFallback.current) {
         usedFallback.current = true;
         const at = el.currentTime || (startAt ?? stream.startPosition ?? 0);
@@ -327,7 +359,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         3: 'Ce fichier ne peut pas être décodé par l\'appareil (codec non pris en charge)',
         4: 'Format ou codec non pris en charge par cet appareil',
       };
-      setError(msg[err.code] ?? `Erreur de lecture (${err.code})`);
+      setError(nativeEl && 'message' in err ? `${msg[err.code] ?? 'Erreur de lecture'} (${(err as { message: string }).message})` : msg[err.code] ?? `Erreur de lecture (${err.code})`);
       setLoading(false);
     };
     const onVol = () => {
@@ -387,10 +419,10 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   /* ----------------------------------------------------------- Sous-titres */
   useEffect(() => {
     const list: SubOption[] = (stream.subtitles ?? []).map((t) =>
-      t.url.startsWith('burn:') ? { id: t.id, label: t.label, burn: parseInt(t.url.slice(5), 10), language: t.language, default: t.default } : { id: t.id, label: t.label, url: t.url, format: t.format, language: t.language, default: t.default },
+      t.url.startsWith('burn:') ? { id: t.id, label: t.label, burn: parseInt(t.url.slice(5), 10), language: t.language, default: t.default, ordinal: t.ordinal } : { id: t.id, label: t.label, url: t.url, format: t.format, language: t.language, default: t.default, ordinal: t.ordinal },
     );
     setSubs((prev) => [...list, ...prev.filter((p) => p.cues)]);
-    let idx = list.findIndex((t) => t.default && !t.burn);
+    let idx = list.findIndex((t) => t.default && (!t.burn || !!nativeEl));
     if (idx < 0) idx = list.findIndex((t) => !t.burn && t.language?.toLowerCase().startsWith(s.subLang) && /forc/i.test(t.label));
     setSubIdx(idx);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -400,12 +432,23 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     const el = v();
     if (!el) return;
     const opt = subs[subIdx];
-    if (!opt || opt.burn !== undefined) {
+    if (nativeEl) {
+      // Sous-titres image (PGS…) : dessinés par ExoPlayer ; texte : dessinés par l'interface
+      nativeEl.selectTrack('text', opt?.burn !== undefined && opt.ordinal !== undefined ? opt.ordinal : -1);
+      if (!opt || opt.burn !== undefined) {
+        setNativeCues(null);
+        return;
+      }
+    } else if (!opt || opt.burn !== undefined) {
       applyCues(el, null, 0, 0);
       return;
     }
     let cancelled = false;
-    const go = (cues: Cue[]) => !cancelled && applyCues(el, cues, subDelay, s.subBottom);
+    const go = (cues: Cue[]) => {
+      if (cancelled) return;
+      if (nativeEl) setNativeCues(cues);
+      else applyCues(el, cues, subDelay, s.subBottom);
+    };
     if (opt.cues) go(opt.cues);
     else if (opt.url)
       loadCues(opt.url, opt.format)
@@ -418,6 +461,11 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
 
   const pickSub = (i: number) => {
     const opt = subs[i];
+    if (nativeEl) {
+      if (opt?.burn !== undefined && opt.ordinal === undefined) toast('Piste introuvable dans le fichier', 'err');
+      setSubIdx(i);
+      return;
+    }
     if (opt?.burn !== undefined) {
       void reload({ subtitleBurnIndex: opt.burn }, 'Sous-titres incrustés par le serveur');
       setSubIdx(i);
@@ -582,7 +630,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
 
   const togglePip = useCallback(async () => {
     const el = v();
-    if (!el) return;
+    if (!el || nativeEl) return;
     try {
       if (document.pictureInPictureElement) await document.exitPictureInPicture();
       else await el.requestPictureInPicture();
@@ -773,6 +821,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       setGesture({ icon: nv === 0 ? 'volume-x' : 'volume', text: `${Math.round(nv * 100)} %`, pct: nv });
     } else if (st.mode === 'br') {
       const nb = Math.max(0.25, Math.min(1.6, st.br - dy / (h * 0.6)));
+      brightnessTouched.current = true;
       setBrightness(nb);
       setGesture({ icon: 'sun', text: `${Math.round(nb * 100)} %`, pct: (nb - 0.25) / 1.35 });
     }
@@ -853,7 +902,8 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     })();
     return [
       `Résolution : ${el?.videoWidth}×${el?.videoHeight}`,
-      `Méthode : ${String(stream.extra?.playMethod ?? (hls.current ? 'HLS' : mpeg.current ? 'MPEG-TS' : 'Direct'))}${usedFallback.current ? ' (repli)' : ''}`,
+      `Méthode : ${nativeEl ? 'ExoPlayer natif · ' : ''}${String(stream.extra?.playMethod ?? (hls.current ? 'HLS' : mpeg.current ? 'MPEG-TS' : 'Direct'))}${usedFallback.current ? ' (repli)' : ''}`,
+      ...(nativeEl ? [`Flux natif : ${nativeEl.tracks.videoCodec ?? '?'} / ${nativeEl.tracks.audioCodec ?? '?'}`] : []),
       `Conteneur : ${String(stream.extra?.container ?? item.mediaInfo?.container ?? '?')}`,
       `Codecs : ${item.mediaInfo?.videoCodec ?? '?'} / ${item.mediaInfo?.audioCodec ?? '?'}`,
       `Tampon : ${Math.max(0, buffered - time).toFixed(1)} s`,
@@ -864,8 +914,8 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showStats, time]);
 
-  const audioOptions = hlsAudio.length > 1 ? hlsAudio.map((a, i) => ({ id: String(i), label: a.name || a.lang || `Piste ${i + 1}` })) : stream.audioTracks;
-  const curAudioId = hlsAudio.length > 1 ? String(hlsAudioIdx) : String(streamOpts.audioIndex ?? stream.audioTracks.find((a) => a.default)?.id ?? stream.audioTracks[0]?.id);
+  const audioOptions = nativeEl ? stream.audioTracks : hlsAudio.length > 1 ? hlsAudio.map((a, i) => ({ id: String(i), label: a.name || a.lang || `Piste ${i + 1}` })) : stream.audioTracks;
+  const curAudioId = nativeEl && stream.audioTracks[nativeAudio] ? stream.audioTracks[nativeAudio].id : hlsAudio.length > 1 ? String(hlsAudioIdx) : String(streamOpts.audioIndex ?? stream.audioTracks.find((a) => a.default)?.id ?? stream.audioTracks[0]?.id);
   const qualityLabel = level >= 0 && levels[level]?.height ? `${levels[level].height}p` : streamOpts.maxBitrate ? stream.qualities.find((q) => q.bitrate === streamOpts.maxBitrate)?.label ?? 'Personnalisée' : 'Auto';
   const allStreams = (stream.extra?.allStreams as { index: number; label: string; url: string }[] | undefined) ?? [];
   const shownTime = seekDrag !== null ? seekDrag * dur : time;
@@ -882,7 +932,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   return (
     <div
       ref={wrap}
-      className={`player ${ui || sheet ? '' : 'ui-hidden'}`}
+      className={`player ${nativeEl ? 'native' : ''} ${ui || sheet ? '' : 'ui-hidden'}`}
       style={subStyle}
       onPointerDown={onDown}
       onPointerMove={(e) => {
@@ -897,8 +947,9 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       }}
     >
       {/* En plein écran, seul le lecteur est affiché : il porte ses propres notifications */}
-      {fs && <Toasts />}
-      <video ref={video} playsInline crossOrigin={stream.url?.startsWith('blob:') ? undefined : 'anonymous'} className={aspect === 'cover' ? 'fit-cover' : aspect === 'fill' ? 'fit-fill' : ''} style={{ filter: brightness !== 1 ? `brightness(${brightness})` : undefined }} />
+      {(fs || nativeEl) && <Toasts />}
+      {nativeEl && nativeCues && <NativeCues el={nativeEl} cues={nativeCues} delay={subDelay} bottom={s.subBottom} />}
+      {!nativeEl && <video ref={video} playsInline crossOrigin={stream.url?.startsWith('blob:') ? undefined : 'anonymous'} className={aspect === 'cover' ? 'fit-cover' : aspect === 'fill' ? 'fit-fill' : ''} style={{ filter: brightness !== 1 ? `brightness(${brightness})` : undefined }} />}
 
       {flash && (
         <div key={flash.id} className={`p-flash ${flash.side}`}>
@@ -1089,7 +1140,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
               {stream.chapters && stream.chapters.length > 1 && <button className="pbtn" onClick={() => setSheet('chapters')} aria-label="Chapitres"><Icon name="list_ol" size={22} /></button>}
               <button className={`pbtn ${subIdx >= 0 ? 'on' : ''}`} onClick={() => setSheet('subs')} aria-label="Sous-titres"><Icon name="cc" size={23} /></button>
               {(audioOptions.length > 1) && <button className="pbtn" onClick={() => setSheet('audio')} aria-label="Audio"><Icon name="music" size={21} /></button>}
-              {document.pictureInPictureEnabled && <button className={`pbtn ${pip ? 'on' : ''}`} onClick={togglePip} aria-label="Picture-in-Picture"><Icon name="pip" size={22} /></button>}
+              {document.pictureInPictureEnabled && !nativeEl && <button className={`pbtn ${pip ? 'on' : ''}`} onClick={togglePip} aria-label="Picture-in-Picture"><Icon name="pip" size={22} /></button>}
               <button className="pbtn" onClick={toggleFs} aria-label="Plein écran"><Icon name={fs ? 'minimize' : 'maximize'} size={21} /></button>
             </div>
           </div>
@@ -1172,7 +1223,11 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
               label={a.label}
               onClick={() => {
                 setSheet(null);
-                if (hlsAudio.length > 1 && hls.current) {
+                if (nativeEl && streamOpts.native) {
+                  nativeEl.selectTrack('audio', i);
+                  setNativeAudio(i);
+                  toast(`Piste audio : ${a.label}`, 'ok');
+                } else if (hlsAudio.length > 1 && hls.current) {
                   hls.current.audioTrack = i;
                   setHlsAudioIdx(i);
                 } else void reload({ audioIndex: parseInt(a.id, 10) }, `Piste audio : ${a.label}`);
@@ -1308,6 +1363,34 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
           {!kodis.length && !Capacitor.isNativePlatform() && <p className="page-sub" style={{ padding: '6px 22px 14px' }}>Ajoute une source Kodi pour envoyer la lecture vers ta TV.</p>}
         </Sheet>
       )}
+    </div>
+  );
+}
+
+/** Sous-titres texte affichés par-dessus la vidéo native (même style que ceux du lecteur classique). */
+function NativeCues({ el, cues, delay, bottom }: { el: NativeVideo; cues: Cue[]; delay: number; bottom: number }) {
+  const [text, setText] = useState('');
+  useEffect(() => {
+    let last = '';
+    const id = window.setInterval(() => {
+      const t = el.currentTime - delay;
+      let cur = '';
+      for (const c of cues) {
+        if (c.start <= t && t < c.end) cur = cur ? `${cur}\n${c.text}` : c.text;
+      }
+      if (cur !== last) {
+        last = cur;
+        setText(cur);
+      }
+    }, 120);
+    return () => window.clearInterval(id);
+  }, [el, cues, delay]);
+  if (!text) return null;
+  return (
+    <div className="p-cues" style={{ bottom: `${bottom}%` }}>
+      {text.split('\n').map((l, i) => (
+        <span key={i}>{l.replace(/<[^>]+>/g, '')}</span>
+      ))}
     </div>
   );
 }

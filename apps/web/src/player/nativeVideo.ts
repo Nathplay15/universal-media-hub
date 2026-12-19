@@ -1,0 +1,233 @@
+import { Capacitor } from '@capacitor/core';
+import { NativePlayer, type NativePlayerEvent, type NativeTrack } from '../plugins';
+import { settingsStore } from '../lib/store';
+
+const OFF_KEY = 'umh_native_off';
+
+/** Le lecteur natif est-il utilisable ici (app Android + réglage activé, sans échec récent pour ce titre) ? */
+export function nativePlayerEnabled(ref?: string): boolean {
+  if (!settingsStore.get().nativePlayer || !Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('NativePlayer')) return false;
+  if (ref) {
+    try {
+      if ((JSON.parse(sessionStorage.getItem(OFF_KEY) ?? '[]') as string[]).includes(ref)) return false;
+    } catch {
+      /* rien */
+    }
+  }
+  return true;
+}
+
+/** Après un échec, ce titre repasse sur le lecteur classique jusqu'au prochain lancement de l'app. */
+export function disableNativeFor(ref: string): void {
+  try {
+    const l = JSON.parse(sessionStorage.getItem(OFF_KEY) ?? '[]') as string[];
+    if (!l.includes(ref)) sessionStorage.setItem(OFF_KEY, JSON.stringify([...l, ref]));
+  } catch {
+    /* rien */
+  }
+}
+
+/** URL lisible par ExoPlayer (pas les blob: du navigateur ni les fichiers choisis dans la WebView) */
+export function nativeCanPlay(url?: string): boolean {
+  return !!url && /^(https?|file|content|rtsp):/i.test(url);
+}
+
+/**
+ * Imite un HTMLVideoElement au-dessus d'ExoPlayer : le lecteur web garde exactement le même code
+ * (événements play/pause/timeupdate…, currentTime, volume…) et pilote la vidéo native affichée
+ * derrière la WebView.
+ */
+export class NativeVideo extends EventTarget {
+  private pos = 0;
+  private stamp = 0;
+  private _dur = NaN;
+  private _buf = 0;
+  private _paused = true;
+  private _playing = false;
+  private _rate = 1;
+  private _volume = 1;
+  private _muted = false;
+  private sub: { remove: () => Promise<void> } | null = null;
+  readyState = 0;
+  videoWidth = 0;
+  videoHeight = 0;
+  error: { code: number; message: string } | null = null;
+  tracks: { audio: NativeTrack[]; text: NativeTrack[]; videoCodec?: string; audioCodec?: string } = { audio: [], text: [] };
+  /** Pas de pistes de texte côté WebView : les sous-titres sont dessinés par l'interface */
+  readonly textTracks = { length: 0 } as unknown as TextTrackList;
+
+  constructor() {
+    super();
+    void NativePlayer.addListener('event', (e) => this.onEvent(e)).then((h) => (this.sub = h));
+    document.documentElement.classList.add('native-video');
+  }
+
+  private fire(type: string) {
+    this.dispatchEvent(new Event(type));
+  }
+
+  private onEvent(e: NativePlayerEvent) {
+    switch (e.type) {
+      case 'time':
+        if (e.position !== undefined) {
+          this.pos = e.position;
+          this.stamp = performance.now();
+        }
+        if (e.duration && e.duration > 0 && e.duration !== this._dur) {
+          this._dur = e.duration;
+          this.fire('durationchange');
+        }
+        if (e.buffered !== undefined) this._buf = e.buffered;
+        this.fire('timeupdate');
+        break;
+      case 'ready':
+        this.error = null;
+        if (e.duration && e.duration > 0) this._dur = e.duration;
+        if (e.width) this.videoWidth = e.width;
+        if (e.height) this.videoHeight = e.height;
+        if (this.readyState < 4) {
+          this.readyState = 4;
+          this.fire('loadedmetadata');
+          this.fire('durationchange');
+        }
+        this.fire('canplay');
+        break;
+      case 'size':
+        this.videoWidth = e.width ?? 0;
+        this.videoHeight = e.height ?? 0;
+        break;
+      case 'play':
+        this._paused = false;
+        this.stamp = performance.now();
+        this.fire('play');
+        break;
+      case 'pause':
+        this._paused = true;
+        this._playing = false;
+        this.fire('pause');
+        break;
+      case 'playing':
+        this._playing = true;
+        this.stamp = performance.now();
+        this.fire('playing');
+        break;
+      case 'waiting':
+        this._playing = false;
+        this.fire('waiting');
+        break;
+      case 'ended':
+        this._playing = false;
+        this._paused = true;
+        this.fire('pause');
+        this.fire('ended');
+        break;
+      case 'tracks':
+        this.tracks = { audio: e.audio ?? [], text: e.text ?? [], videoCodec: e.videoCodec, audioCodec: e.audioCodec };
+        this.fire('tracks');
+        break;
+      case 'error':
+        // Codes 4xxx (décodage) et 3xxx (format) : le fichier n'est pas lisible ; 2xxx : réseau
+        this.error = { code: e.code && e.code >= 2000 && e.code < 3000 ? 2 : 4, message: `${e.name ?? 'Erreur'} : ${e.message ?? ''}` };
+        this._playing = false;
+        this.fire('error');
+        break;
+    }
+  }
+
+  load(url: string, kind: string, at: number, opts: { headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number } = {}): void {
+    this.readyState = 0;
+    this.error = null;
+    this.pos = at;
+    this.stamp = performance.now();
+    void NativePlayer.load({ url, kind, startMs: Math.round(at * 1000), headers: opts.headers, audioOrdinal: opts.audioOrdinal, textOrdinal: opts.textOrdinal, matchFrameRate: settingsStore.get().matchFrameRate }).catch((err: Error) => {
+      this.error = { code: 4, message: err.message };
+      this.fire('error');
+    });
+    void NativePlayer.setRate({ rate: this._rate }).catch(() => {});
+    void NativePlayer.setVolume({ volume: this._muted ? 0 : this._volume }).catch(() => {});
+  }
+
+  get currentTime(): number {
+    if (this._playing) return this.pos + ((performance.now() - this.stamp) / 1000) * this._rate;
+    return this.pos;
+  }
+
+  set currentTime(t: number) {
+    const v = Math.max(0, t);
+    this.pos = v;
+    this.stamp = performance.now();
+    void NativePlayer.seek({ ms: Math.round(v * 1000) }).catch(() => {});
+    this.fire('seeking');
+    this.fire('timeupdate');
+  }
+
+  get duration(): number {
+    return this._dur;
+  }
+
+  get paused(): boolean {
+    return this._paused;
+  }
+
+  get buffered(): TimeRanges {
+    const end = this._buf;
+    return { length: end > 0 ? 1 : 0, start: () => 0, end: () => end } as TimeRanges;
+  }
+
+  play(): Promise<void> {
+    this._paused = false;
+    return NativePlayer.play().catch(() => {});
+  }
+
+  pause(): void {
+    this._paused = true;
+    void NativePlayer.pause().catch(() => {});
+  }
+
+  get playbackRate(): number {
+    return this._rate;
+  }
+
+  set playbackRate(r: number) {
+    this.pos = this.currentTime;
+    this.stamp = performance.now();
+    this._rate = r;
+    void NativePlayer.setRate({ rate: r }).catch(() => {});
+    this.fire('ratechange');
+  }
+
+  get volume(): number {
+    return this._volume;
+  }
+
+  set volume(v: number) {
+    this._volume = Math.max(0, Math.min(1, v));
+    void NativePlayer.setVolume({ volume: this._muted ? 0 : this._volume }).catch(() => {});
+    this.fire('volumechange');
+  }
+
+  get muted(): boolean {
+    return this._muted;
+  }
+
+  set muted(m: boolean) {
+    this._muted = m;
+    void NativePlayer.setVolume({ volume: m ? 0 : this._volume }).catch(() => {});
+    this.fire('volumechange');
+  }
+
+  selectTrack(type: 'audio' | 'text', ordinal: number): void {
+    void NativePlayer.selectTrack({ type, ordinal }).catch(() => {});
+  }
+
+  getVideoPlaybackQuality(): undefined {
+    return undefined;
+  }
+
+  destroy(): void {
+    void this.sub?.remove();
+    this.sub = null;
+    document.documentElement.classList.remove('native-video');
+    void NativePlayer.release().catch(() => {});
+  }
+}

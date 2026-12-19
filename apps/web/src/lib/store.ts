@@ -74,6 +74,10 @@ export interface Settings {
   defaultSpeed: number;
   maxBitrate: number;
   preferTranscode: boolean;
+  /** Lecteur natif ExoPlayer (app Android uniquement, bêta) */
+  nativePlayer: boolean;
+  /** Android TV : caler la fréquence de l'écran sur celle du film */
+  matchFrameRate: boolean;
   resumeMode: 'auto' | 'ask' | 'never';
   keepScreenOn: boolean;
   hiddenRows: string[];
@@ -106,6 +110,8 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultSpeed: 1,
   maxBitrate: 0,
   preferTranscode: false,
+  nativePlayer: false,
+  matchFrameRate: true,
   resumeMode: 'auto',
   keepScreenOn: true,
   hiddenRows: [],

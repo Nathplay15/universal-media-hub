@@ -98,6 +98,8 @@ export interface SubtitleTrack {
   url: string;
   format: 'vtt' | 'srt' | 'ass';
   default?: boolean;
+  /** Rang parmi les pistes de sous-titres intégrées au fichier (pour le lecteur natif) */
+  ordinal?: number;
 }
 
 export interface AudioTrack {

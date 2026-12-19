@@ -56,6 +56,49 @@ export interface CastPlugin {
   stop(): Promise<{ ok: boolean }>;
 }
 
+export interface NativeTrack {
+  ordinal: number;
+  language?: string;
+  label?: string;
+  mime?: string;
+  channels?: number;
+  selected: boolean;
+  supported: boolean;
+}
+
+export interface NativePlayerEvent {
+  type: 'ready' | 'play' | 'pause' | 'playing' | 'waiting' | 'ended' | 'error' | 'time' | 'tracks' | 'size';
+  position?: number;
+  duration?: number;
+  buffered?: number;
+  width?: number;
+  height?: number;
+  message?: string;
+  name?: string;
+  code?: number;
+  audio?: NativeTrack[];
+  text?: NativeTrack[];
+  videoCodec?: string;
+  audioCodec?: string;
+}
+
+export interface NativePlayerPlugin {
+  isAvailable(): Promise<{ available: boolean; tv: boolean }>;
+  load(req: { url: string; kind?: string; startMs?: number; headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; matchFrameRate?: boolean }): Promise<void>;
+  play(): Promise<void>;
+  pause(): Promise<void>;
+  seek(req: { ms: number }): Promise<void>;
+  setRate(req: { rate: number }): Promise<void>;
+  setVolume(req: { volume: number }): Promise<void>;
+  selectTrack(req: { type: 'audio' | 'text'; ordinal: number }): Promise<void>;
+  setResizeMode(req: { mode: 'contain' | 'cover' | 'fill' }): Promise<void>;
+  setBrightness(req: { value: number }): Promise<void>;
+  setSubtitleStyle(req: { scale: number; bottom: number }): Promise<void>;
+  release(): Promise<void>;
+  addListener(event: 'event', fn: (e: NativePlayerEvent) => void): Promise<{ remove: () => Promise<void> }>;
+}
+
+export const NativePlayer = registerPlugin<NativePlayerPlugin>('NativePlayer');
 export const LanFiles = registerPlugin<LanFilesPlugin>('LanFiles');
 export const Dlna = registerPlugin<DlnaPlugin>('Dlna');
 export const Cast = registerPlugin<CastPlugin>('Cast');

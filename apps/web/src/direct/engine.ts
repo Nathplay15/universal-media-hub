@@ -268,6 +268,8 @@ export interface StreamOpts {
   maxBitrate?: number;
   audioIndex?: number;
   subtitleBurnIndex?: number;
+  /** Lecteur natif ExoPlayer : demande le fichier d'origine (il sait tout décoder) */
+  native?: boolean;
 }
 
 export async function getStream(ref: string, opts: StreamOpts = {}): Promise<StreamInfo & { ref: string }> {

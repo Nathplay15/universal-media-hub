@@ -34,12 +34,14 @@ Cette feuille de route liste ce qui est fait et ce qui reste à faire, par ordre
 - [ ] Connexion Plex par code (plex.tv/link) et découverte automatique des serveurs
 - [ ] Découverte automatique des serveurs Jellyfin sur le réseau local
 
-## 🎬 v1.2 : lecteur natif
+## 🎬 v1.2 : lecteur natif (en cours)
 
-- [ ] **Lecteur natif ExoPlayer (Media3)** en plugin Capacitor, utilisé automatiquement quand la WebView ne sait pas lire :
+- [x] **Lecteur natif ExoPlayer (Media3)** en plugin Capacitor (bêta, à activer dans les réglages), vidéo affichée sous l'interface web :
   MKV, DTS, TrueHD, AC-3 sans transcodage, sous-titres PGS et VobSub, HDR10 et Dolby Vision
-- [ ] Passthrough audio (Dolby / DTS vers l'ampli)
-- [ ] Changement automatique de la fréquence d'affichage (24p) sur Android TV
+- [x] Passthrough audio (Dolby / DTS vers l'ampli), via ExoPlayer
+- [ ] Activer le lecteur natif par défaut une fois validé sur de vrais appareils
+- [ ] Lecteur natif : Picture-in-Picture
+- [x] Changement automatique de la fréquence d'affichage (24p) sur Android TV
 - [ ] Lecture en arrière-plan avec notification média native
 
 ## 📥 v1.3 : hors ligne

@@ -629,7 +629,7 @@ export class JellyfinDirect implements DirectProvider {
     return next ? this.toItem(next) : null;
   }
 
-  async getStreamInfo(localId: string, opts: { transcode?: boolean; maxBitrate?: number; audioIndex?: number; subtitleBurnIndex?: number } = {}): Promise<StreamInfo> {
+  async getStreamInfo(localId: string, opts: { transcode?: boolean; maxBitrate?: number; audioIndex?: number; subtitleBurnIndex?: number; native?: boolean } = {}): Promise<StreamInfo> {
     await this.init();
     // Fiche, infos de lecture et marqueurs d'intro sont demandés en parallèle (démarrage plus rapide)
     const itemP = this.raw(localId);
@@ -677,7 +677,9 @@ export class JellyfinDirect implements DirectProvider {
     let kind: StreamInfo['kind'] = 'direct';
     let url = staticUrl;
     let method = 'DirectPlay';
-    if (ms.TranscodingUrl && (forceTranscode || !ms.SupportsDirectPlay)) {
+    if (opts.native && !forceTranscode && !isAudio && item.Type !== 'TvChannel') {
+      // ExoPlayer + FFmpeg lisent le fichier tel quel : pas de transcodage
+    } else if (ms.TranscodingUrl && (forceTranscode || !ms.SupportsDirectPlay)) {
       url = `${this.base}${ms.TranscodingUrl}${ms.TranscodingUrl.includes('api_key') ? '' : `&${key}`}`;
       kind = /\.m3u8/i.test(ms.TranscodingUrl) ? 'hls' : 'direct';
       method = 'Transcode';
@@ -689,11 +691,14 @@ export class JellyfinDirect implements DirectProvider {
     this.playSessions.set(localId, { playSessionId: pb.PlaySessionId, mediaSourceId: ms.Id, method });
 
     const streams = ms.MediaStreams ?? item.MediaStreams ?? [];
+    let embedded = 0;
     const subtitles: SubtitleTrack[] = streams
       .filter((s) => s.Type === 'Subtitle')
       .map((s) => {
         const text = s.IsTextSubtitleStream !== false;
+        const ordinal = s.IsExternal ? undefined : embedded++;
         return {
+          ordinal,
           id: String(s.Index),
           label: `${s.DisplayTitle ?? s.Title ?? s.Language ?? `Piste ${s.Index}`}${s.IsForced ? ' (forcés)' : ''}${text ? '' : ' · incrustés'}`,
           language: s.Language,

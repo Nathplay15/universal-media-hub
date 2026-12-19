@@ -856,3 +856,11 @@ button.setting:hover { background: var(--surface-3); }
 .server-finder { margin-top: 8px; }
 .player .toasts { bottom: calc(var(--safe-bottom) + 110px); }
 .p-error .box { pointer-events: auto; }
+
+/* Lecteur natif ExoPlayer : la vidéo est dessinée derrière la WebView transparente */
+html.native-video, html.native-video body, html.native-video #root { background: transparent !important; }
+html.native-video #root { visibility: hidden; }
+html.native-video .player { visibility: visible; }
+.player.native { background: transparent; }
+.p-cues { position: absolute; left: 6%; right: 6%; bottom: 8%; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; text-align: center; }
+.p-cues span { display: inline-block; padding: 1px 8px; border-radius: 4px; background: rgba(0, 0, 0, var(--sub-bg, 0.35)); color: var(--sub-color, #fff); font-size: calc(var(--sub-size, 100) * 0.034vmax); font-weight: var(--sub-weight, 600); line-height: 1.35; text-shadow: 0 0 4px #000, 0 0 2px #000, 1px 1px 2px #000; white-space: pre-wrap; }

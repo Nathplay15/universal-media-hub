@@ -50,6 +50,7 @@ Ces services ne proposent **aucune API publique** qui permette à une autre app 
 ### Lecteur
 
 - Lecture directe, HLS ou MPEG-TS. Si l'appareil ne sait pas lire un fichier, l'app bascule seule sur le transcodage, à la même position.
+- **Lecteur natif ExoPlayer (bêta, app Android)** : à activer dans Réglages → Lecture. ExoPlayer (Media3) et les décodeurs audio FFmpeg publiés par Jellyfin lisent le fichier d'origine sans transcodage : MKV, EAC3, DTS, TrueHD, sous-titres PGS, HDR10 et Dolby Vision si l'appareil les gère, son Dolby/DTS envoyé tel quel à l'ampli. Sur Android TV, la fréquence de l'écran peut se caler sur celle du film (24p, 25p…). La vidéo est affichée sous l'interface habituelle : gestes, menus, saut d'intro et épisode suivant restent identiques. En cas d'échec, l'app repasse seule sur le lecteur classique.
 - Gestes : double appui pour avancer ou reculer (avec cumul), glisser à gauche pour la luminosité, à droite pour le volume, horizontalement pour se déplacer, appui long pour lire en ×2.
 - Sous-titres SRT, VTT et ASS, réglables en taille, couleur, fond, position et décalage. On peut charger un fichier depuis le téléphone ; les sous-titres image (PGS) sont incrustés par le serveur.
 - Pistes audio, qualité, vitesse, format d'image, chapitres.
@@ -120,7 +121,7 @@ Pour ajouter une source, il suffit d'implémenter l'interface `DirectProvider` (
 
 L'app est écrite en **TypeScript + React**, empaquetée pour Android avec **Capacitor**. Les parties qui exigent du natif (partages SMB/FTP/SFTP, DLNA, Chromecast) sont des plugins Java. Ce choix donne une interface riche et rapide à faire évoluer, et une seule base de code pour le téléphone, la tablette et Android TV.
 
-La seule vraie limite concerne le **décodage vidéo** : le lecteur s'appuie sur la WebView, qui ne lit pas certains formats (MKV avec DTS/TrueHD, sous-titres PGS, Dolby Vision). Avec Jellyfin et Plex, ce n'est pas bloquant puisque le serveur transcode automatiquement. Pour lire ces formats sans transcodage, la [roadmap](ROADMAP.md) prévoit un lecteur natif ExoPlayer (Media3) sous forme de plugin, sans réécrire le reste de l'app.
+La seule vraie limite concerne le **décodage vidéo** : le lecteur s'appuie sur la WebView, qui ne lit pas certains formats (MKV avec DTS/TrueHD, sous-titres PGS, Dolby Vision). Avec Jellyfin et Plex, ce n'est pas bloquant puisque le serveur transcode automatiquement. Pour lire ces formats sans transcodage, l'app Android propose un lecteur natif ExoPlayer (Media3), en bêta : c'est un plugin qui affiche la vidéo derrière la WebView transparente, piloté par la même interface que le lecteur classique.
 
 ---
 
@@ -152,3 +153,9 @@ Ajoute ensuite ces secrets dans *Settings → Secrets and variables → Actions*
 | `ANDROID_KEY_PASSWORD` | le mot de passe de la clé (souvent le même) |
 
 Conserve `mediahub.keystore` en lieu sûr et **ne le commite jamais**.
+
+---
+
+## Licence
+
+Media Hub est un logiciel libre distribué sous licence **GNU GPL v3 ou ultérieure** (voir [LICENSE](LICENSE)). Elle est imposée par les décodeurs FFmpeg du lecteur natif : tu peux réutiliser et modifier le code, à condition de publier tes modifications sous la même licence.
