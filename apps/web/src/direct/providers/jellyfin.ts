@@ -1,6 +1,7 @@
 import type { Library, ListOpts, ListResult, MediaItem, Person, StreamInfo, SubtitleTrack } from '@umh/types';
 import type { DirectSource } from '../vault';
-import { fetchJson, httpText } from '../http';
+import { fetchJson, httpText, shortUrl } from '../http';
+import { hashStr } from '../util';
 import { deviceId, deviceName, jellyfinDeviceProfile, normalizeBaseUrl } from '../caps';
 import type { DirectProvider, HomeRow, PlaybackState } from '../types';
 
@@ -97,6 +98,32 @@ const DETAIL_FIELDS = `${FIELDS},People,Studios,Taglines,MediaSources,MediaStrea
 
 const TICKS = 10_000_000;
 
+/**
+ * Sessions partagées entre toutes les instances du fournisseur.
+ * Jellyfin révoque l'ancien jeton quand un même appareil se reconnecte : il faut donc
+ * réutiliser la session existante au lieu de s'authentifier à chaque fois.
+ */
+interface JfSession {
+  token: string;
+  userId: string;
+}
+const SESSION_KEY = 'umh_jf_sessions';
+const sessions = new Map<string, JfSession>(Object.entries((() => {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY) ?? '{}') as Record<string, JfSession>;
+  } catch {
+    return {};
+  }
+})()));
+const pendingAuth = new Map<string, Promise<JfSession>>();
+function persistSessions(): void {
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(Object.fromEntries(sessions)));
+  } catch {
+    /* stockage plein : la session reste en mémoire */
+  }
+}
+
 export class JellyfinDirect implements DirectProvider {
   private base = '';
   private token = '';
@@ -126,13 +153,79 @@ export class JellyfinDirect implements DirectProvider {
     return h;
   }
 
-  private get(path: string, timeoutMs?: number) {
-    return fetchJson<unknown>(`${this.base}${path}`, { headers: this.headers(), timeoutMs });
+  /** Requête authentifiée ; sur 401, se reconnecte une fois puis réessaie. */
+  private async call(path: string, opts: { method?: string; body?: unknown; timeoutMs?: number } = {}): Promise<string> {
+    const send = () => httpText(`${this.base}${path}`, { method: opts.method, headers: { Accept: 'application/json', ...this.headers() }, body: opts.body, timeoutMs: opts.timeoutMs });
+    let r = await send();
+    if (r.status === 401 && this.source.username) {
+      const shared = sessions.get(this.sessionKey());
+      if (shared && shared.token !== this.token) {
+        // Une autre instance a déjà renouvelé la session : on la reprend
+        this.token = shared.token;
+        this.userId = shared.userId;
+      } else {
+        sessions.delete(this.sessionKey());
+        persistSessions();
+        await this.authenticate();
+      }
+      r = await send();
+    }
+    if (!r.ok) {
+      if (r.status === 401) throw new Error(`${this.label} : accès refusé. Vérifie tes identifiants dans Réglages → Sources.`);
+      throw new Error(`${this.label} : erreur HTTP ${r.status} (${shortUrl(`${this.base}${path}`)})`);
+    }
+    return r.text;
+  }
+
+  private async get(path: string, timeoutMs?: number): Promise<unknown> {
+    const t = await this.call(path, { timeoutMs });
+    if (!t) return undefined;
+    try {
+      return JSON.parse(t) as unknown;
+    } catch {
+      throw new Error(`${this.label} : réponse inattendue du serveur (${shortUrl(`${this.base}${path}`)})`);
+    }
   }
 
   private async post(path: string, body?: unknown, method = 'POST'): Promise<void> {
-    const r = await httpText(`${this.base}${path}`, { method, headers: this.headers(), body: body ?? {} });
-    if (!r.ok) throw new Error(`${this.label} : HTTP ${r.status} ${r.text.slice(0, 160)}`);
+    await this.call(path, { method, body: body ?? {} });
+  }
+
+  private sessionKey(): string {
+    return `${this.source.id}|${this.base}|${this.source.username ?? ''}|${hashStr(this.source.password ?? '')}`;
+  }
+
+  /** Authentification par identifiants, dédupliquée entre instances. */
+  private async authenticate(): Promise<void> {
+    const key = this.sessionKey();
+    let p = pendingAuth.get(key);
+    if (!p) {
+      p = (async () => {
+        this.token = '';
+        const res = await httpText(`${this.base}/Users/AuthenticateByName`, {
+          method: 'POST',
+          headers: { 'X-Emby-Authorization': this.authHeader(), Authorization: this.authHeader() },
+          body: { Username: this.source.username, Pw: this.source.password ?? '', Password: this.source.password ?? '' },
+          timeoutMs: 15000,
+        });
+        if (!res.ok) {
+          throw new Error(
+            res.status === 401
+              ? 'Identifiants refusés : vérifie le nom d\'utilisateur et le mot de passe.'
+              : `Authentification échouée (HTTP ${res.status})`,
+          );
+        }
+        const auth = JSON.parse(res.text) as { AccessToken: string; User: { Id: string } };
+        const sess = { token: auth.AccessToken, userId: auth.User.Id };
+        sessions.set(key, sess);
+        persistSessions();
+        return sess;
+      })().finally(() => pendingAuth.delete(key));
+      pendingAuth.set(key, p);
+    }
+    const sess = await p;
+    this.token = sess.token;
+    this.userId = sess.userId;
   }
 
   /** Initialisation unique (mémorisée) : vérification d'accès + authentification. */
@@ -156,24 +249,17 @@ export class JellyfinDirect implements DirectProvider {
     if (pub.status >= 500 || pub.status === 404) throw new Error(`${this.base} ne ressemble pas à un serveur ${this.label} (HTTP ${pub.status})`);
 
     if (this.source.username) {
-      const res = await httpText(`${this.base}/Users/AuthenticateByName`, {
-        method: 'POST',
-        headers: { 'X-Emby-Authorization': this.authHeader(), Authorization: this.authHeader() },
-        body: { Username: this.source.username, Pw: this.source.password ?? '', Password: this.source.password ?? '' },
-        timeoutMs: 15000,
-      });
-      if (res.ok) {
-        const auth = JSON.parse(res.text) as { AccessToken: string; User: { Id: string } };
-        this.token = auth.AccessToken;
-        this.userId = auth.User.Id;
+      const cached = sessions.get(this.sessionKey());
+      if (cached) {
+        this.token = cached.token;
+        this.userId = cached.userId;
         return;
       }
-      if (!this.source.token) {
-        throw new Error(
-          res.status === 401
-            ? 'Identifiants refusés : vérifie le nom d\'utilisateur et le mot de passe.'
-            : `Authentification échouée (HTTP ${res.status}) ${res.text.slice(0, 120)}`,
-        );
+      try {
+        await this.authenticate();
+        return;
+      } catch (e) {
+        if (!this.source.token) throw e;
       }
     }
 
@@ -513,9 +599,8 @@ export class JellyfinDirect implements DirectProvider {
 
     let pb: { MediaSources?: JfMediaSource[]; PlaySessionId?: string; ErrorCode?: string } = {};
     try {
-      pb = (await fetchJson(`${this.base}/Items/${localId}/PlaybackInfo?${q}`, {
+      pb = JSON.parse(await this.call(`/Items/${localId}/PlaybackInfo?${q}`, {
         method: 'POST',
-        headers: this.headers(),
         body: {
           DeviceProfile: jellyfinDeviceProfile(opts.maxBitrate),
           EnableDirectPlay: !forceTranscode,

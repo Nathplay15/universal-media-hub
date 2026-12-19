@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Library, MediaItem } from '@umh/types';
 import { useApp } from '../App';
-import { homeRows, listItems, decorate, type HomeRow } from '../direct/engine';
+import { homeRows, homeErrors, listItems, decorate, type HomeRow } from '../direct/engine';
 import { continueEntries, favoritesStore, historyStore, useSettings, useStore } from '../lib/store';
 import { navigate, routes } from '../lib/router';
 import { TopBar } from '../ui/Layout';
@@ -167,9 +167,15 @@ export default function Home() {
         </>
       )}
 
-      {nothing && errors.length === 0 && (
+      {nothing && errors.length === 0 && homeErrors.size > 0 && (
+        <Notice kind="err" actions={<button className="btn btn-sm btn-soft" onClick={() => refresh(true)}>Réessayer</button>}>
+          <b>L'accueil n'a pas pu être chargé</b>
+          {[...homeErrors].slice(0, 3).map(([n, m]) => <div key={n} style={{ fontSize: '.82rem', opacity: 0.85, marginTop: 4 }}>{n} : {m}</div>)}
+        </Notice>
+      )}
+      {nothing && errors.length === 0 && homeErrors.size === 0 && (
         <Notice kind="info" actions={<button className="btn btn-sm btn-accent" onClick={() => navigate('/libraries')}>Parcourir mes sources</button>}>
-          Tes sources sont connectées, mais elles ne proposent pas encore de rangées d'accueil (dossiers réseau, DLNA…). Ouvre l'onglet Explorer pour les parcourir.
+          Rien à reprendre pour l'instant. Lance un film ou un épisode et il apparaîtra ici ; en attendant, parcours tes bibliothèques dans l'onglet Explorer.
         </Notice>
       )}
       <div style={{ height: 20 }} />

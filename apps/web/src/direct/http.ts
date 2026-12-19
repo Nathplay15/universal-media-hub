@@ -19,6 +19,17 @@ export interface HttpResult {
   headers: Record<string, string>;
 }
 
+/** Hôte + chemin, sans paramètres : pour des messages d'erreur lisibles. */
+export function shortUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    const path = u.pathname.length > 40 ? `…${u.pathname.slice(-38)}` : u.pathname;
+    return `${u.host}${path}`;
+  } catch {
+    return redactUrl(url).split('?')[0];
+  }
+}
+
 /** Version abrégée d'une URL pour les messages d'erreur (masque les jetons). */
 export function redactUrl(url: string): string {
   return url.replace(/([?&](?:api_?key|apiKey|X-Plex-Token|token|t|s|p)=)[^&]+/gi, '$1•••');
@@ -68,8 +79,8 @@ export async function httpText(url: string, opts: HttpOpts = {}): Promise<HttpRe
     return { status: res.status, ok: res.ok, text, headers: h };
   } catch (e) {
     const err = e as Error;
-    if (err.name === 'AbortError') throw new Error(`Délai dépassé (${Math.round(timeout / 1000)} s) — ${redactUrl(url)}`);
-    throw new Error(`Réseau injoignable — ${redactUrl(url)} (${err.message})`);
+    if (err.name === 'AbortError') throw new Error(`Délai dépassé (${Math.round(timeout / 1000)} s) — ${shortUrl(url)}`);
+    throw new Error(`Serveur injoignable — ${shortUrl(url)}`);
   } finally {
     clearTimeout(t);
   }
@@ -77,7 +88,7 @@ export async function httpText(url: string, opts: HttpOpts = {}): Promise<HttpRe
 
 export async function fetchText(url: string, opts: HttpOpts = {}): Promise<string> {
   const r = await httpText(url, opts);
-  if (!r.ok) throw new Error(`HTTP ${r.status} — ${redactUrl(url)}${r.text ? ` — ${r.text.slice(0, 300)}` : ''}`);
+  if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? `Accès refusé (HTTP ${r.status}) — ${shortUrl(url)}` : `Erreur HTTP ${r.status} — ${shortUrl(url)}`);
   return r.text;
 }
 
@@ -88,7 +99,7 @@ export async function fetchJson<T>(url: string, opts: HttpOpts = {}): Promise<T>
   try {
     return JSON.parse(text) as T;
   } catch {
-    throw new Error(`Réponse non-JSON — ${redactUrl(url)} — ${text.slice(0, 160)}`);
+    throw new Error(`Réponse inattendue du serveur — ${shortUrl(url)}`);
   }
 }
 

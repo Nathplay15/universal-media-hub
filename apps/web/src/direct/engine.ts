@@ -238,7 +238,11 @@ export async function search(q: string, limit = 40, onPartial?: (items: MediaIte
 
 /* ----------------------------------------------------------------- Accueil */
 
+/** Erreurs rencontrées lors du dernier chargement de l'accueil (nom de source → message). */
+export const homeErrors = new Map<string, string>();
+
 export async function homeRows(onPartial?: (rows: HomeRow[]) => void): Promise<HomeRow[]> {
+  homeErrors.clear();
   const providers = await enabledProviders();
   const rows: HomeRow[] = [];
   await Promise.all(
@@ -249,8 +253,8 @@ export async function homeRows(onPartial?: (rows: HomeRow[]) => void): Promise<H
         for (const row of r) row.items = remember(row.items);
         rows.push(...r);
         onPartial?.([...rows].sort((a, b) => (a.priority ?? 5) - (b.priority ?? 5)));
-      } catch {
-        /* ignorée */
+      } catch (e) {
+        homeErrors.set(p.source.name, (e as Error).message);
       }
     }),
   );

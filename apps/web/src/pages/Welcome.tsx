@@ -36,9 +36,6 @@ export function Welcome() {
           <button className="btn btn-accent" style={{ height: 54, padding: '0 26px', fontSize: '1.02rem' }} onClick={() => navigate(routes.settings('add'))}>
             <Icon name="plus" size={20} /> Ajouter ma première source
           </button>
-          <button className="btn btn-soft" style={{ height: 54 }} onClick={() => navigate(routes.settings('add') + '?type=jellyfin')}>
-            Connexion Jellyfin
-          </button>
         </div>
       </div>
     </div>
