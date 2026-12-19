@@ -9,7 +9,7 @@ import { navigate, routes } from '../lib/router';
 import { Icon } from '../ui/icons';
 import { Img } from '../ui/Img';
 import { Sheet, SheetItem } from '../ui/Sheet';
-import { toast } from '../ui/toast';
+import { toast, Toasts } from '../ui/toast';
 import { Cast } from '../plugins';
 import { applyCues, loadCues, parseSubtitles, type Cue } from './subs';
 import type { DirectSource } from '../direct/vault';
@@ -729,7 +729,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   /** Les feuilles (portails) remontent leurs événements React jusqu'ici : on les ignore. */
   const isControl = (e: React.PointerEvent) => {
     const t = e.target as HTMLElement;
-    return !wrap.current?.contains(t) || !!t.closest('.p-ui, button, input, label, a, [role="slider"]');
+    return !wrap.current?.contains(t) || !!t.closest('.p-ui, .sheet, .scrim, .p-panel, button, input, label, a, [role="slider"]');
   };
 
   const onDown = (e: React.PointerEvent) => {
@@ -896,6 +896,8 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         setGesture(null);
       }}
     >
+      {/* En plein écran, seul le lecteur est affiché : il porte ses propres notifications */}
+      {fs && <Toasts />}
       <video ref={video} playsInline crossOrigin={stream.url?.startsWith('blob:') ? undefined : 'anonymous'} className={aspect === 'cover' ? 'fit-cover' : aspect === 'fill' ? 'fit-fill' : ''} style={{ filter: brightness !== 1 ? `brightness(${brightness})` : undefined }} />
 
       {flash && (
@@ -1096,7 +1098,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
 
       {/* ---------------------------------------------------------- Feuilles */}
       {sheet === 'settings' && (
-        <Sheet onClose={() => setSheet(null)} label="Réglages de lecture">
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Réglages de lecture">
           <div className="sheet-title">Lecture</div>
           <SheetItem icon={<Icon name="cc" />} label="Sous-titres" right={subIdx >= 0 ? subs[subIdx]?.label : 'Désactivés'} onClick={() => setSheet('subs')} />
           {audioOptions.length > 1 && <SheetItem icon={<Icon name="music" />} label="Piste audio" right={audioOptions.find((a) => a.id === curAudioId)?.label} onClick={() => setSheet('audio')} />}
@@ -1109,7 +1111,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         </Sheet>
       )}
       {sheet === 'subs' && (
-        <Sheet onClose={() => setSheet(null)} label="Sous-titres">
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Sous-titres">
           <div className="sheet-title">Sous-titres</div>
           <SheetItem icon={<Icon name={subIdx === -1 ? 'check' : 'x'} />} active={subIdx === -1} label="Désactivés" onClick={() => { pickSub(-1); setSheet(null); }} />
           {subs.map((t, i) => (
@@ -1138,7 +1140,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         </Sheet>
       )}
       {sheet === 'subStyle' && (
-        <Sheet onClose={() => setSheet(null)} label="Style des sous-titres">
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Style des sous-titres">
           <div className="sheet-title">Style des sous-titres</div>
           <div className="form">
             <div className="field"><label>Taille · {s.subSize} %</label><input type="range" min={60} max={200} step={10} value={s.subSize} onChange={(e) => setSetting('subSize', +e.target.value)} /></div>
@@ -1160,7 +1162,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         </Sheet>
       )}
       {sheet === 'audio' && (
-        <Sheet onClose={() => setSheet(null)} label="Piste audio">
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Piste audio">
           <div className="sheet-title">Piste audio</div>
           {audioOptions.map((a, i) => (
             <SheetItem
@@ -1180,7 +1182,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         </Sheet>
       )}
       {sheet === 'quality' && (
-        <Sheet onClose={() => setSheet(null)} label="Qualité">
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Qualité">
           <div className="sheet-title">Qualité</div>
           {levels.length > 1 && (
             <>
@@ -1216,7 +1218,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         </Sheet>
       )}
       {sheet === 'speed' && (
-        <Sheet onClose={() => setSheet(null)} label="Vitesse">
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Vitesse">
           <div className="sheet-title">Vitesse de lecture</div>
           {SPEEDS.map((sp) => (
             <SheetItem key={sp} icon={<Icon name={rate === sp ? 'check' : 'gauge'} />} active={rate === sp} label={sp === 1 ? 'Normale' : `${sp}×`} onClick={() => { setRate(sp); if (v()) v()!.playbackRate = sp; setSheet(null); }} />
@@ -1224,7 +1226,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         </Sheet>
       )}
       {sheet === 'aspect' && (
-        <Sheet onClose={() => setSheet(null)} label="Format d'image">
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Format d'image">
           <div className="sheet-title">Format d'image</div>
           {([['contain', 'Adapter à l\'écran'], ['cover', 'Remplir (zoom)'], ['fill', 'Étirer']] as const).map(([k, l]) => (
             <SheetItem key={k} icon={<Icon name={aspect === k ? 'check' : 'aspect'} />} active={aspect === k} label={l} onClick={() => { setAspect(k); setSetting('playerAspect', k); setSheet(null); }} />
@@ -1232,7 +1234,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         </Sheet>
       )}
       {sheet === 'sleep' && (
-        <Sheet onClose={() => setSheet(null)} label="Minuterie">
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Minuterie">
           <div className="sheet-title">Minuterie de sommeil</div>
           <SheetItem icon={<Icon name={sleepAt === null ? 'check' : 'x'} />} active={sleepAt === null} label="Désactivée" onClick={() => { setSleepAt(null); setSheet(null); }} />
           {[10, 15, 30, 45, 60, 90].map((m) => (
@@ -1242,7 +1244,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         </Sheet>
       )}
       {sheet === 'chapters' && stream.chapters && (
-        <Sheet onClose={() => setSheet(null)} label="Chapitres">
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Chapitres">
           <div className="sheet-title">Chapitres</div>
           {stream.chapters.map((c, i) => (
             <SheetItem key={i} icon={<Icon name="bookmark" />} active={chapterAt(time) === c.title && c.start <= time} label={c.title || `Chapitre ${i + 1}`} right={fmtClock(c.start)} onClick={() => { seekTo(c.start); setSheet(null); }} />
@@ -1250,7 +1252,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         </Sheet>
       )}
       {sheet === 'episodes' && (
-        <Sheet onClose={() => setSheet(null)} label="Épisodes" wide>
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Épisodes" wide>
           <div className="sheet-title">Épisodes · Saison {item.seasonNumber ?? ''}</div>
           {!episodes && <div className="center" style={{ padding: 30 }}><div className="spinner sm" /></div>}
           {episodes?.map((e) => (
@@ -1265,7 +1267,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         </Sheet>
       )}
       {sheet === 'cast' && (
-        <Sheet onClose={() => setSheet(null)} label="Lire sur…">
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Lire sur…">
           <div className="sheet-title">Lire sur un autre appareil</div>
           {kodis.map((k) => (
             <SheetItem

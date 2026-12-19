@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-export function Sheet({ onClose, children, wide, label }: { onClose: () => void; children: ReactNode; wide?: boolean; label?: string }) {
+export function Sheet({ onClose, children, wide, label, container }: { onClose: () => void; children: ReactNode; wide?: boolean; label?: string; container?: HTMLElement | null }) {
   const ref = useRef<HTMLDivElement>(null);
   const start = useRef<{ y: number; t: number } | null>(null);
   useEffect(() => {
@@ -47,7 +47,7 @@ export function Sheet({ onClose, children, wide, label }: { onClose: () => void;
         {children}
       </div>
     </>,
-    document.body,
+    container ?? document.body,
   );
 }
 
