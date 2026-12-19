@@ -42,7 +42,7 @@ export default function Home() {
       return r;
     });
     // Ajouts récents pour les sources sans rangées dédiées
-    const libsToShow = libraries.filter((l) => ['movie', 'show', 'album', 'video', 'collection'].includes(l.type) && !['jellyfin', 'emby', 'plex', 'kodi', 'subsonic', 'podcast', 'iptv'].includes(l.sourceType ?? ''));
+    const libsToShow = libraries.filter((l) => ['movie', 'show', 'album', 'video', 'collection'].includes(l.type) && !['jellyfin', 'emby', 'plex', 'kodi', 'subsonic', 'podcast', 'iptv', 'audiobookshelf'].includes(l.sourceType ?? ''));
     const pLibs = Promise.all(
       libsToShow.slice(0, 10).map((lib) =>
         listItems(lib.provider, lib.id, { limit: 20, sort: 'dateAdded', order: 'desc' })

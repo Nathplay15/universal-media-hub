@@ -4,6 +4,7 @@ import type { ReactNode, SVGProps } from 'react';
 const P: Record<string, ReactNode> = {
   home: (<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9v11a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9" /></>),
   'home-fill': (<path d="M12 2.6 2.4 10.6a1 1 0 0 0 .64 1.77H4.5V20a2 2 0 0 0 2 2h3.5v-6.5h4V22h3.5a2 2 0 0 0 2-2v-7.63h1.46a1 1 0 0 0 .64-1.77Z" fill="currentColor" stroke="none" />),
+  headphones: (<><path d="M3 14v-2a9 9 0 0 1 18 0v2" /><path d="M21 15a2 2 0 0 1-2 2h-1a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3Z" /><path d="M3 15a2 2 0 0 0 2 2h1a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1H3Z" /></>),
   search: (<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" /></>),
   library: (<><rect x="3" y="3" width="7" height="7" rx="1.8" /><rect x="14" y="3" width="7" height="7" rx="1.8" /><rect x="3" y="14" width="7" height="7" rx="1.8" /><rect x="14" y="14" width="7" height="7" rx="1.8" /></>),
   'library-fill': (<><rect x="3" y="3" width="7" height="7" rx="1.8" fill="currentColor" /><rect x="14" y="3" width="7" height="7" rx="1.8" fill="currentColor" /><rect x="3" y="14" width="7" height="7" rx="1.8" fill="currentColor" /><rect x="14" y="14" width="7" height="7" rx="1.8" fill="currentColor" /></>),

@@ -14,7 +14,8 @@ export type DirectSourceType =
   | 'sftp'
   | 'dlna'
   | 'device'
-  | 'jellyseerr';
+  | 'jellyseerr'
+  | 'audiobookshelf';
 
 export interface DirectSource {
   id: string;

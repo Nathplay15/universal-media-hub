@@ -6,7 +6,7 @@ import { fmtDuration, subLine, typeLabel } from '../lib/format';
 import { formatBytes, extOf } from '../direct/util';
 
 const ICON: Record<string, string> = {
-  folder: 'folder-fill', track: 'music', movie: 'film', episode: 'tv', video: 'film', album: 'disc', artist: 'user', channel: 'live', podcast: 'podcast', playlist: 'queue', collection: 'layers', show: 'tv', season: 'tv',
+  folder: 'folder-fill', track: 'music', movie: 'film', episode: 'tv', video: 'film', album: 'disc', artist: 'user', channel: 'live', podcast: 'podcast', playlist: 'queue', collection: 'layers', book: 'headphones', show: 'tv', season: 'tv',
 };
 
 export function ListRow({ it, onPress, playing, right }: { it: MediaItem; onPress?: () => void; playing?: boolean; right?: React.ReactNode }) {

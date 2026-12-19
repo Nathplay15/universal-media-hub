@@ -12,7 +12,7 @@ import { playItem } from '../lib/actions';
 import { haptic } from '../lib/theme';
 
 const LIB_ICON: Record<string, string> = {
-  movie: 'film', show: 'tv', album: 'disc', artist: 'user', channel: 'live', playlist: 'queue', collection: 'layers', podcast: 'podcast', folder: 'folder', video: 'film', track: 'music',
+  movie: 'film', show: 'tv', album: 'disc', artist: 'user', channel: 'live', playlist: 'queue', collection: 'layers', podcast: 'podcast', book: 'headphones', folder: 'folder', video: 'film', track: 'music',
 };
 
 const LIB_LABEL: Record<string, string> = {

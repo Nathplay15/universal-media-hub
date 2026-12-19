@@ -24,6 +24,7 @@ avec une seule interface et un seul lecteur. Sans serveur intermédiaire, sans c
 | **Kodi** | Bibliothèque films et séries, lecture sur l'appareil, **télécommande complète** (pavé, volume, pistes), envoi d'une vidéo vers la TV |
 | **TV / IPTV** | Listes M3U/M3U8 et comptes Xtream Codes, guide des programmes XMLTV (y compris `.gz`), zapping, flux `.ts` via mpegts.js |
 | **Navidrome / Subsonic** | Artistes, albums, morceaux, lecteur audio avec file d'attente |
+| **Audiobookshelf** | Livres audio et podcasts : reprise synchronisée entre appareils, chapitres, vitesse, minuterie de sommeil (dont « fin du chapitre ») |
 | **Podcasts** | Flux RSS, recherche et abonnement en un geste (annuaire iTunes), reprise par épisode |
 | **Addons Stremio** | Catalogues et flux HTTP des addons |
 | **Liens directs** | N'importe quelle URL de vidéo, de flux HLS ou d'audio |
@@ -76,6 +77,10 @@ L'app parle **directement** à tes serveurs. Les identifiants sont chiffrés (AE
 - **Identifiant et mot de passe** de ton compte Jellyfin : c'est la méthode recommandée, car la progression et les favoris restent liés à ton compte.
 - **Ou bien Quick Connect** : renseigne l'adresse, touche « Se connecter avec un code », puis saisis le code affiché dans Jellyfin (Profil → Quick Connect) depuis un appareil déjà connecté. Pas de mot de passe à taper sur le téléphone. Quick Connect doit être activé sur le serveur (Tableau de bord → Général).
 - **Ou bien une clé API** (Tableau de bord → Clés API), avec éventuellement le nom de l'utilisateur à utiliser.
+
+### Se connecter à Audiobookshelf
+
+Ajoute une source **Audiobookshelf** avec l'adresse (port 13378 par défaut) et ton identifiant + mot de passe, ou une clé API. Les livres en cours apparaissent dans « Reprendre l'écoute » sur l'accueil ; la progression est envoyée au serveur pendant l'écoute.
 
 ### Se connecter à Jellyseerr
 

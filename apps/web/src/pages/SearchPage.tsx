@@ -19,6 +19,7 @@ const GROUPS: { key: string; label: string; types: string[]; shape?: 'poster' | 
   { key: 'artist', label: 'Artistes', types: ['artist'], shape: 'circle' },
   { key: 'album', label: 'Albums', types: ['album', 'playlist'], shape: 'square' },
   { key: 'track', label: 'Titres', types: ['track'], shape: 'square' },
+  { key: 'book', label: 'Livres audio', types: ['book'], shape: 'square' },
   { key: 'podcast', label: 'Podcasts', types: ['podcast'], shape: 'square' },
   { key: 'channel', label: 'Chaînes', types: ['channel'], shape: 'square' },
   { key: 'file', label: 'Fichiers & dossiers', types: ['video', 'folder'] },

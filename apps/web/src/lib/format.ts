@@ -30,7 +30,7 @@ export function typeLabel(t: string): string {
   return (
     {
       movie: 'Film', show: 'Série', season: 'Saison', episode: 'Épisode', track: 'Titre', channel: 'Chaîne', video: 'Vidéo', folder: 'Dossier',
-      album: 'Album', artist: 'Artiste', podcast: 'Podcast', playlist: 'Playlist', collection: 'Collection',
+      album: 'Album', artist: 'Artiste', podcast: 'Podcast', playlist: 'Playlist', collection: 'Collection', book: 'Livre audio',
     } as Record<string, string>
   )[t] ?? t;
 }
@@ -59,6 +59,8 @@ export function subLine(it: MediaItem): string {
       return [it.year, it.childCount ? `${it.childCount} ép.` : ''].filter(Boolean).join(' · ');
     case 'folder':
       return it.childCount ? `${it.childCount} éléments` : 'Dossier';
+    case 'book':
+      return [it.artist, it.duration ? fmtDuration(it.duration) : ''].filter(Boolean).join(' · ');
     case 'podcast':
       return [it.artist, it.childCount ? `${it.childCount} épisodes` : ''].filter(Boolean).join(' · ');
     default:

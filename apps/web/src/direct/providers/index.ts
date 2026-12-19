@@ -5,6 +5,7 @@ import { PlexDirect } from './plex';
 import { KodiDirect } from './kodi';
 import { DeviceDirect, DlnaDirect, LanDirect, WebDavDirect } from './files';
 import { SeerrDirect } from './seerr';
+import { AudiobookshelfDirect } from './audiobookshelf';
 import { IptvDirect, LinksDirect, PodcastDirect, StremioDirect, SubsonicDirect } from './online';
 
 export function makeProvider(source: DirectSource): DirectProvider {
@@ -38,6 +39,8 @@ export function makeProvider(source: DirectSource): DirectProvider {
       return new DeviceDirect(source);
     case 'jellyseerr':
       return new SeerrDirect(source);
+    case 'audiobookshelf':
+      return new AudiobookshelfDirect(source);
     default:
       throw new Error(`Type de source inconnu : ${(source as DirectSource).type}`);
   }

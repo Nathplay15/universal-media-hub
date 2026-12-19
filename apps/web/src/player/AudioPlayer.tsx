@@ -6,12 +6,16 @@ import { fmtClock } from '../lib/format';
 import { haptic } from '../lib/theme';
 import { Icon } from '../ui/icons';
 import { Img } from '../ui/Img';
-import { Sheet } from '../ui/Sheet';
+import { Sheet, SheetItem } from '../ui/Sheet';
 import { toast } from '../ui/toast';
 import { audioStore, closeAudio, jumpTo, onAudioCmd, removeFromQueue, skip } from './audioStore';
 import { useImageSrc } from '../lib/nativeImage';
 
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+const SLEEP = [15, 30, 45, 60, 90];
+
+/** Livre audio ou podcast : sauts de 15/30 s, reprise de la position serveur */
+const spoken = (it?: { type: string; extra?: Record<string, unknown> }) => !!it && (it.type === 'book' || it.type === 'podcast' || it.type === 'episode' || !!it.extra?.podcast);
 
 export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const st = useStore(audioStore);
@@ -21,6 +25,14 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const lastTick = useRef(0);
   const [queueOpen, setQueueOpen] = useState(false);
   const [drag, setDrag] = useState<number | null>(null);
+  const [chapters, setChapters] = useState<{ start: number; title: string }[]>([]);
+  const [panel, setPanel] = useState<'chapters' | 'sleep' | null>(null);
+  /** Minuterie : heure d'arrêt (ms) ou fin du chapitre en cours */
+  const [sleepAt, setSleepAt] = useState<number | 'chapter' | null>(null);
+  const sleepRef = useRef(sleepAt);
+  sleepRef.current = sleepAt;
+  const chaptersRef = useRef(chapters);
+  chaptersRef.current = chapters;
   const cur = st.queue[st.index];
   const art = useImageSrc(cur?.poster);
 
@@ -41,16 +53,26 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         if (!alive || !stream.url) throw new Error('Aucun flux audio');
         hls.current?.destroy();
         hls.current = null;
-        if ((stream.kind === 'hls' || /\.m3u8/i.test(stream.url)) && Hls.isSupported() && !a.canPlayType('application/vnd.apple.mpegurl')) {
-          const h = new Hls();
+        setChapters(stream.chapters ?? []);
+        const headers = stream.extra?.headers as Record<string, string> | undefined;
+        const isHls = stream.kind === 'hls' || /\.m3u8/i.test(stream.url);
+        if (isHls && Hls.isSupported() && (headers || !a.canPlayType('application/vnd.apple.mpegurl'))) {
+          const h = new Hls(headers ? { xhrSetup: (x) => Object.entries(headers).forEach(([k, v]) => x.setRequestHeader(k, v)) } : {});
           h.loadSource(stream.url);
           h.attachMedia(a);
           hls.current = h;
         } else a.src = stream.url;
         a.playbackRate = audioStore.get().rate;
         const resume = audioStore.get().position;
-        if (resume > 3) a.currentTime = resume;
-        else if (stream.startPosition && cur.type === 'podcast') a.currentTime = stream.startPosition;
+        const startAt = resume > 3 ? resume : stream.startPosition && spoken(cur) ? stream.startPosition : 0;
+        if (startAt > 0) {
+          // La position n'est prise en compte qu'une fois les métadonnées chargées
+          const go = () => {
+            if (a.currentTime < startAt - 2) a.currentTime = startAt;
+          };
+          if (a.readyState >= 1) go();
+          else a.addEventListener('loadedmetadata', go, { once: true });
+        }
         recordPlayStart(cur);
         void reportPlayback(cur.id, 'start', 0, stream.duration ?? cur.duration ?? 0);
         if (audioStore.get().playing) void a.play().catch(() => audioStore.set((s) => ({ ...s, playing: false })));
@@ -107,6 +129,17 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       const s = audioStore.get();
       const item = s.queue[s.index];
       audioStore.set((x) => ({ ...x, position: a.currentTime, duration: isFinite(a.duration) ? a.duration : x.duration }));
+      const sl = sleepRef.current;
+      if (sl !== null && !a.paused) {
+        const chs = chaptersRef.current;
+        const nextCh = chs.find((c) => c.start > a.currentTime + 0.5);
+        const due = sl === 'chapter' ? !!nextCh && a.currentTime >= nextCh.start - 0.4 : Date.now() >= sl;
+        if (due) {
+          setSleepAt(null);
+          audioStore.set((x) => ({ ...x, playing: false }));
+          toast('Minuterie : lecture en pause', 'info');
+        }
+      }
       if (item && Date.now() - lastSave > 10000 && a.duration) {
         lastSave = Date.now();
         const delta = Math.max(0, Math.min(15, a.currentTime - lastTick.current));
@@ -179,7 +212,9 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     audioStore.set((s) => ({ ...s, playing: !s.playing }));
   };
   const setExpanded = (v: boolean) => audioStore.set((s) => ({ ...s, expanded: v }));
-  const isPodcast = cur?.type === 'podcast' || cur?.type === 'episode';
+  const isPodcast = spoken(cur);
+  const chIndex = chapters.reduce((acc, c, i) => (c.start <= (drag ?? st.position) + 0.5 ? i : acc), -1);
+  const seek = (t: number) => el.current && (el.current.currentTime = t);
   const pos = drag ?? st.position;
   const pct = st.duration ? (pos / st.duration) * 100 : 0;
   const sub = cur ? cur.artist ?? cur.seriesTitle ?? cur.album ?? '' : '';
@@ -209,7 +244,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
           <div className="np-bg" style={{ backgroundImage: art ? `url("${art}")` : undefined }} />
           <div className="np-top">
             <button className="pbtn" onClick={() => setExpanded(false)} aria-label="Réduire"><Icon name="chevron-down" size={28} /></button>
-            <div className="k">{isPodcast ? 'Podcast' : 'En cours de lecture'}<div style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 650, opacity: 0.85, marginTop: 2 }}>{st.index + 1} / {st.queue.length}</div></div>
+            <div className="k">{cur.type === 'book' ? 'Livre audio' : isPodcast ? 'Podcast' : 'En cours de lecture'}<div style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 650, opacity: 0.85, marginTop: 2 }}>{st.index + 1} / {st.queue.length}</div></div>
             <button className="pbtn" onClick={closeAudio} aria-label="Fermer"><Icon name="x" size={24} /></button>
           </div>
           <div className="np-body">
@@ -218,7 +253,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
             </div>
             <div className="np-info">
               <div className="t">{cur.title}</div>
-              <div className="a">{sub}</div>
+              <div className="a">{chIndex >= 0 ? `${chapters[chIndex].title} · ${sub}` : sub}</div>
             </div>
             <div>
               <input
@@ -269,9 +304,32 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
             <button className="pbtn" onClick={() => { const i = RATES.indexOf(st.rate); audioStore.set((s) => ({ ...s, rate: RATES[(i + 1) % RATES.length] })); }} aria-label="Vitesse" style={{ fontWeight: 800, fontSize: '.9rem', width: 'auto', padding: '0 12px' }}>
               {st.rate}×
             </button>
+            {chapters.length > 1 && <button className="pbtn" onClick={() => setPanel('chapters')} aria-label="Chapitres"><Icon name="list" size={24} /></button>}
+            <button className={`pbtn ${sleepAt !== null ? 'on' : ''}`} onClick={() => setPanel('sleep')} aria-label="Minuterie de sommeil"><Icon name="moon" size={22} /></button>
             <button className="pbtn" onClick={() => setQueueOpen(true)} aria-label="File d'attente"><Icon name="queue" size={24} /></button>
           </div>
         </div>
+      )}
+
+      {panel === 'chapters' && (
+        <Sheet onClose={() => setPanel(null)} label="Chapitres" wide>
+          <div className="sheet-title">Chapitres · {chapters.length}</div>
+          {chapters.map((c, i) => (
+            <SheetItem key={`${c.start}-${i}`} icon={<Icon name="bookmark" />} active={i === chIndex} label={c.title || `Chapitre ${i + 1}`} right={fmtClock(c.start)} onClick={() => { seek(c.start); setPanel(null); }} />
+          ))}
+        </Sheet>
+      )}
+
+      {panel === 'sleep' && (
+        <Sheet onClose={() => setPanel(null)} label="Minuterie de sommeil">
+          <div className="sheet-title">Minuterie de sommeil</div>
+          <SheetItem icon={<Icon name={sleepAt === null ? 'check' : 'x'} />} active={sleepAt === null} label="Désactivée" onClick={() => { setSleepAt(null); setPanel(null); }} />
+          {SLEEP.map((m) => (
+            <SheetItem key={m} icon={<Icon name="timer" />} label={`${m} minutes`} onClick={() => { setSleepAt(Date.now() + m * 60000); setPanel(null); toast(`Pause dans ${m} min`, 'ok'); }} />
+          ))}
+          {chapters.length > 1 && <SheetItem icon={<Icon name={sleepAt === 'chapter' ? 'check' : 'moon'} />} active={sleepAt === 'chapter'} label="À la fin du chapitre" onClick={() => { setSleepAt('chapter'); setPanel(null); toast('Pause à la fin du chapitre', 'ok'); }} />}
+          {typeof sleepAt === 'number' && <div className="section-sub" style={{ padding: '10px 18px' }}>Pause dans {Math.max(1, Math.round((sleepAt - Date.now()) / 60000))} min</div>}
+        </Sheet>
       )}
 
       {queueOpen && (

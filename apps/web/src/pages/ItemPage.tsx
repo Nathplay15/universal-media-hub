@@ -133,7 +133,7 @@ export default function ItemPage({ refId }: { refId: string }) {
   const trackLike = ['album', 'playlist', 'podcast'].includes(it.type) && children?.length && children.every((c) => c.type === 'track' || isAudio(c));
   const nextEp = (eps ?? []).find((e) => !e.watched) ?? eps?.[0];
   const resume = it.progress && it.progress > 0.01 && it.progress < 0.97;
-  const squareArt = ['album', 'track', 'podcast', 'playlist', 'artist', 'channel'].includes(it.type);
+  const squareArt = ['album', 'track', 'book', 'podcast', 'playlist', 'artist', 'channel'].includes(it.type);
   const director = it.people?.filter((p) => p.role === 'Réalisation').map((p) => p.name);
   const cast = it.people?.filter((p) => p.role !== 'Réalisation' && p.role !== 'Scénario') ?? [];
 
@@ -299,7 +299,7 @@ export default function ItemPage({ refId }: { refId: string }) {
       )}
 
       {cast.length > 0 && (
-        <Section title="Distribution">
+        <Section title={it.type === 'book' ? 'Auteur et narration' : 'Distribution'}>
           <div className="row-scroll">
             {cast.map((p, i) => (
               <button key={`${p.name}${i}`} className="person" onClick={() => navigate(routes.search(p.name))}>

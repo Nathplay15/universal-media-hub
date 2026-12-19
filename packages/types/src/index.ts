@@ -11,7 +11,8 @@ export type MediaType =
   | 'artist'
   | 'podcast'
   | 'playlist'
-  | 'collection';
+  | 'collection'
+  | 'book';
 
 export type ProviderType = 'local' | 'jellyfin' | 'emby' | 'plex' | 'kodi' | 'streamio';
 

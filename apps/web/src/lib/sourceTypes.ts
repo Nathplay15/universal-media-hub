@@ -73,6 +73,18 @@ export const SOURCE_TYPES: SourceTypeMeta[] = [
     placeholders: { baseUrl: 'http://192.168.1.10:4533' },
   },
   {
+    type: 'audiobookshelf', label: 'Audiobookshelf', short: 'AB', icon: 'headphones', color: 'linear-gradient(135deg,#c4762b,#8a4b14)', category: 'server',
+    desc: 'Livres audio et podcasts, avec chapitres et progression synchronisée.',
+    fields: ['baseUrl', 'username', 'password', 'token'],
+    placeholders: { baseUrl: 'http://192.168.1.10:13378', token: 'Optionnel' },
+    labels: { token: 'Clé API (alternative)' },
+    hints: {
+      baseUrl: 'Adresse d\'Audiobookshelf (port 13378 par défaut, ou 80 avec Docker).',
+      token: 'Laisse vide si tu utilises ton identifiant + mot de passe. Sinon : Audiobookshelf → Paramètres → Clés API.',
+    },
+    help: 'Reprise là où tu t\'étais arrêté, sur tous tes appareils. Chapitres, vitesse de lecture et minuterie de sommeil dans le lecteur.',
+  },
+  {
     type: 'iptv', label: 'TV / IPTV', short: 'TV', icon: 'live', color: 'linear-gradient(135deg,#ff3b4e,#ff8a00)', category: 'online',
     desc: 'Playlist M3U ou compte Xtream, avec guide des programmes.',
     fields: ['baseUrl', 'username', 'password', 'epgUrl'],

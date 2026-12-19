@@ -4,10 +4,10 @@ import { playQueue } from '../player/audioStore';
 import { playableSiblings } from '../direct/engine';
 import { haptic } from './theme';
 
-const DETAIL_TYPES = new Set(['movie', 'show', 'season', 'episode', 'album', 'artist', 'collection', 'playlist', 'podcast']);
+const DETAIL_TYPES = new Set(['movie', 'show', 'season', 'episode', 'album', 'artist', 'collection', 'playlist', 'podcast', 'book']);
 
 export function isAudio(it: MediaItem): boolean {
-  return it.type === 'track' || (!!it.extra?.podcast && !it.extra?.isVideo);
+  return it.type === 'track' || it.type === 'book' || (!!it.extra?.podcast && !it.extra?.isVideo);
 }
 
 /** Élément issu d'un explorateur de fichiers sans métadonnées riches. */
@@ -29,6 +29,7 @@ export function openItem(it: MediaItem): void {
 /** Lance la lecture : lecteur audio pour la musique / les podcasts, lecteur vidéo sinon. */
 export async function playItem(it: MediaItem, context?: MediaItem[]): Promise<void> {
   haptic(12);
+  if (it.type === 'book') return playQueue([it], 0);
   if (isAudio(it)) {
     let queue = context?.filter(isAudio);
     if (!queue || !queue.length) queue = (await playableSiblings(it).catch(() => [it])).filter(isAudio);

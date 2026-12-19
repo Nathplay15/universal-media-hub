@@ -32,7 +32,7 @@ Cette feuille de route liste ce qui est fait et ce qui reste à faire, par ordre
 - [x] Connexion Jellyfin par **Quick Connect** (code à 6 chiffres, sans mot de passe)
 - [ ] Choix du profil au démarrage (plusieurs utilisateurs Jellyfin/Plex)
 - [ ] Connexion Plex par code (plex.tv/link) et découverte automatique des serveurs
-- [ ] Découverte automatique des serveurs Jellyfin sur le réseau local
+- [x] Découverte automatique des serveurs Jellyfin sur le réseau local
 
 ## 🎬 v1.2 : lecteur natif (en cours)
 
@@ -44,13 +44,37 @@ Cette feuille de route liste ce qui est fait et ce qui reste à faire, par ordre
 - [x] Changement automatique de la fréquence d'affichage (24p) sur Android TV
 - [ ] Lecture en arrière-plan avec notification média native
 
-## 📥 v1.3 : hors ligne
+## 📚 v1.3 : livres audio, BD et nouvelles sources
+
+- [x] **Audiobookshelf** : livres audio et podcasts, chapitres, progression synchronisée, minuterie de sommeil
+- [ ] Audiobookshelf : signets et téléchargement hors ligne
+- [ ] **Kavita** et **Komga** : lecteur de BD / mangas (page par page, défilement webtoon, zoom), puis EPUB
+- [ ] **Trakt** : synchronisation du vu, liste « à voir », calendrier des sorties
+- [ ] **Sonarr / Radarr** : calendrier des épisodes à venir, ajout de films et séries
+- [ ] **Radios** du monde entier (annuaire Radio Browser)
+- [ ] **Chaînes TV gratuites et légales** (listes publiques), dans l'onglet TV
+- [ ] « Où regarder » sur chaque fiche, sans Jellyseerr (via TMDB)
+- [ ] YouTube (lecteur officiel intégré, recherche, abonnements ; clé Google requise)
+- [ ] Spotify : parcourir sa bibliothèque et lancer la lecture dans l'appli Spotify
+
+> Netflix, Prime Video, Disney+, Crunchyroll, Max, Paramount+ : la lecture dans l'app est impossible
+> (vidéos protégées, aucune API ouverte). L'app indique où regarder et ouvre directement leur appli.
+
+## 🎨 v1.4 : personnalisation et Jellyfin avancé
+
+- [ ] Aperçus d'images sur la barre de lecture (trickplay Jellyfin)
+- [ ] Accueil personnalisable : rangées à masquer ou réordonner, page de démarrage, taille des affiches
+- [ ] Profils avec code PIN et contrôle parental
+- [ ] Paroles des musiques (Jellyfin)
+- [ ] Navigation à la télécommande peaufinée sur Android TV
+
+## 📥 v1.5 : hors ligne
 
 - [ ] Téléchargement de films, d'épisodes et d'albums pour les regarder sans connexion (avec transcodage serveur optionnel pour gagner de la place)
 - [ ] Synchronisation différée de la progression une fois la connexion revenue
 - [ ] Téléchargement automatique des nouveaux épisodes de podcasts
 
-## 📺 v1.4 : TV et musique
+## 📺 v1.6 : TV et musique
 
 - [ ] Guide TV en grille horaire, rappels de programmes
 - [ ] Enregistrements via Jellyfin Live TV / DVR
@@ -64,4 +88,3 @@ Cette feuille de route liste ce qui est fait et ce qui reste à faire, par ordre
 - [ ] Android Auto pour la musique et les podcasts
 - [ ] Version iOS (Capacitor iOS, le code est déjà compatible)
 - [ ] Traductions (anglais, espagnol)
-- [ ] Contrôle parental et code PIN par profil
