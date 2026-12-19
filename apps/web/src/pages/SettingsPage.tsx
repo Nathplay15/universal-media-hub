@@ -5,6 +5,7 @@ import { deleteSource, getSources, invalidateLibraries, listSourceStatuses, onSo
 import { loadSources, saveSources, type DirectSource, type DirectSourceType } from '../direct/vault';
 import { searchPodcasts, type PodcastSearchResult } from '../direct/providers/online';
 import { jellyfinQuickConnect } from '../direct/providers/jellyfin';
+import { Dlna } from '../plugins';
 import { ACCENTS, BACKUP_KEYS, clearHistory, setSetting, useSettings, type Settings } from '../lib/store';
 import { SOURCE_TYPES, sourceMeta, type Field, type SourceTypeMeta } from '../lib/sourceTypes';
 import { back, navigate, routes } from '../lib/router';
@@ -353,6 +354,7 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
                 />
               )}
               {hint && <div className="hint">{hint}</div>}
+              {f === 'baseUrl' && (src.type === 'jellyfin' || src.type === 'emby') && native && <ServerFinder emby={src.type === 'emby'} hasUrl={!!src.baseUrl} onPick={(url, name) => set({ baseUrl: url, name: src.name === meta.label ? name : src.name })} />}
               {f === 'baseUrl' && src.type === 'jellyfin' && <QuickConnect src={src} onDone={(patch) => set(patch)} />}
             </div>
           );
@@ -377,6 +379,47 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
         </button>
       </div>
       <div style={{ height: 40 }} />
+    </div>
+  );
+}
+
+function ServerFinder({ emby, hasUrl, onPick }: { emby: boolean; hasUrl: boolean; onPick: (url: string, name: string) => void }) {
+  const [list, setList] = useState<{ id: string; name: string; address: string }[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const scan = async () => {
+    setBusy(true);
+    try {
+      const r = await Dlna.discoverJellyfin();
+      const l = r.servers.filter((x) => !!x.emby === emby || !emby);
+      setList(l);
+      if (l.length === 1 && !hasUrl) onPick(l[0].address, l[0].name);
+    } catch (e) {
+      toast((e as Error).message, 'err');
+      setList([]);
+    } finally {
+      setBusy(false);
+    }
+  };
+  useEffect(() => {
+    if (!hasUrl) void scan();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (hasUrl && !list && !busy) return null;
+  return (
+    <div className="server-finder">
+      {busy && <div className="hint" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><div className="spinner sm" /> Recherche de serveurs sur le Wi-Fi…</div>}
+      {!busy && list && list.length > 0 && (
+        <div className="chip-row" style={{ padding: 0, flexWrap: 'wrap' }}>
+          {list.map((x) => (
+            <button key={x.id} type="button" className="chip" onClick={() => { haptic(); onPick(x.address, x.name); }}>
+              <Icon name="server" size={14} /> {x.name} <span style={{ opacity: 0.6 }}>{x.address.replace(/^https?:\/\//, '')}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {!busy && list && list.length === 0 && (
+        <button type="button" className="hint" style={{ textDecoration: 'underline' }} onClick={() => void scan()}>Aucun serveur trouvé sur le Wi-Fi · relancer</button>
+      )}
     </div>
   );
 }

@@ -85,6 +85,52 @@ public class DlnaPlugin extends Plugin {
         }).start();
     }
 
+    /** Découverte Jellyfin/Emby : diffusion « who is JellyfinServer? » sur le port UDP 7359. */
+    @PluginMethod
+    public void discoverJellyfin(PluginCall call) {
+        new Thread(() -> {
+            try {
+                JSArray arr = new JSArray();
+                Set<String> seen = new HashSet<>();
+                DatagramSocket socket = new DatagramSocket();
+                socket.setBroadcast(true);
+                socket.setSoTimeout(800);
+                String[] probes = {"who is JellyfinServer?", "who is EmbyServer?"};
+                for (String probe : probes) {
+                    byte[] data = probe.getBytes(StandardCharsets.UTF_8);
+                    socket.send(new DatagramPacket(data, data.length, InetAddress.getByName("255.255.255.255"), 7359));
+                }
+                long deadline = System.currentTimeMillis() + 3000;
+                while (System.currentTimeMillis() < deadline) {
+                    try {
+                        byte[] buf = new byte[4096];
+                        DatagramPacket resp = new DatagramPacket(buf, buf.length);
+                        socket.receive(resp);
+                        String s = new String(buf, 0, resp.getLength(), StandardCharsets.UTF_8);
+                        JSObject o = new JSObject(s);
+                        String address = o.optString("Address", "");
+                        String id = o.optString("Id", address);
+                        if (address.isEmpty() || seen.contains(id)) continue;
+                        seen.add(id);
+                        JSObject r = new JSObject();
+                        r.put("id", id);
+                        r.put("name", o.optString("Name", address));
+                        r.put("address", address);
+                        r.put("emby", s.contains("Emby") && !s.contains("Jellyfin"));
+                        arr.put(r);
+                    } catch (SocketTimeoutException ignored) {
+                    } catch (org.json.JSONException ignored) {}
+                }
+                socket.close();
+                JSObject res = new JSObject();
+                res.put("servers", arr);
+                call.resolve(res);
+            } catch (Exception e) {
+                call.reject("Découverte Jellyfin : " + e.getMessage());
+            }
+        }).start();
+    }
+
     @PluginMethod
     public void browse(PluginCall call) {
         String udn = call.getString("deviceId");

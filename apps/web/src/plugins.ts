@@ -46,6 +46,7 @@ export interface DlnaItem {
 export interface DlnaPlugin {
   discover(): Promise<{ devices: DlnaDevice[] }>;
   browse(req: { deviceId: string; objectId?: string }): Promise<{ items: DlnaItem[] }>;
+  discoverJellyfin(): Promise<{ servers: { id: string; name: string; address: string; emby?: boolean }[] }>;
 }
 
 export interface CastPlugin {
