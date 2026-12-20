@@ -430,7 +430,7 @@ export class JellyfinDirect implements DirectProvider {
       mediaInfo: v || a
         ? { resolution: res, videoCodec: v?.Codec?.toUpperCase(), audioCodec: a?.Codec?.toUpperCase(), container: ms?.Container?.toUpperCase(), hdr: !!v?.VideoRange && v.VideoRange !== 'SDR', channels: a?.Channels }
         : undefined,
-      extra: { jfType: it.Type, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType, tmdbId: it.ProviderIds?.Tmdb, imdbId: it.ProviderIds?.Imdb },
+      extra: { jfType: it.Type, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType, tmdbId: it.ProviderIds?.Tmdb, imdbId: it.ProviderIds?.Imdb, tvdbId: it.ProviderIds?.Tvdb },
     };
   }
 

@@ -340,8 +340,18 @@ export async function sendToKodi(kodiSourceId: string, url: string): Promise<voi
 /** Positions qui n'ont pas pu être envoyées (lecture hors ligne) : renvoyées dès que le réseau revient */
 const pendingProgress = createStore<Record<string, { position: number; duration: number; at: number }>>('umh_pending_progress', {}, false);
 
+const traktSent = new Set<string>();
+
 export async function reportPlayback(ref: string, state: PlaybackState, position: number, duration: number, ctx?: Record<string, unknown>): Promise<void> {
   const { instanceId, localId } = splitRef(ref);
+  // Film ou épisode vu (90 %) : ajouté à l'historique Trakt
+  if (state === 'stop' && duration > 0 && position / duration >= 0.9 && !traktSent.has(ref)) {
+    const it = cachedItem(ref);
+    if (it && (it.type === 'movie' || it.type === 'episode')) {
+      traktSent.add(ref);
+      void import('../lib/trakt').then((t) => t.traktMarkWatched(it)).catch(() => traktSent.delete(ref));
+    }
+  }
   try {
     const p = await providerFor(instanceId);
     if (!p.reportPlayback) return;

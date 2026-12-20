@@ -35,6 +35,9 @@ audiobooks and comics behind one interface and one player. No middle server, no 
 | **UPnP / DLNA** | Servers found automatically on the network (Android app) |
 | **Phone files** | Videos and music stored on the device |
 | **Seerr (Jellyseerr / Overseerr)** | Each user signs in with their own account (Jellyfin/Emby or local Seerr), or an admin API key. Requests page: trending, popular and upcoming movies and shows, TMDB search, request a movie or specific seasons, track and cancel requests, "Where to watch" |
+| **Sonarr / Radarr** | API key. "Calendar" page: upcoming episodes and movie releases for the next 30 days, add a show or a movie in one tap (default folder and quality profile, search starts right away) |
+| **TMDB** (optional key) | Detail pages gain the trailer, "Where to watch", cast and recommendations, even without Seerr (Settings → Services) |
+| **Trakt** | Sign in with a code. Watched movies and episodes are added to your Trakt history, Trakt watchlist in My List, your shows' episodes in the Calendar (needs your own free app on trakt.tv) |
 
 ### Netflix, Prime Video, Crunchyroll, Spotify…
 
@@ -48,6 +51,7 @@ These services offer **no public API** that would let another app play their con
 - Rich detail pages: overview, cast, seasons and episodes, similar titles, technical info (4K, HDR, codecs).
 - My List, watch history and statistics, stored locally and synced with Jellyfin and Plex.
 - TV guide with what's on now and next.
+- Comics, manga and **EPUB books** (Kavita, Komga): page or webtoon mode for images, vertical reading with adjustable text size for books.
 - **Profiles**: several people on one device, each with their own accounts (Jellyfin, Plex…), history, My List and settings. "Who's watching?" screen at startup, optional 4-digit code per profile (Settings → Profiles).
 - **Parental controls**: maximum age (FR, US, UK… ratings), option to hide unrated titles, 4-digit PIN to lock the settings.
 - Interface in English, French, Spanish, Portuguese, German, Italian and Chinese (Simplified and Traditional), following the phone's language or chosen in the settings.

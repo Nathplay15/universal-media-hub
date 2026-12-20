@@ -12,6 +12,7 @@ import { playItem } from '../lib/actions';
 import { haptic } from '../lib/theme';
 import { useStore } from '../lib/store';
 import { canUseDownloads, downloadsStore } from '../lib/downloads';
+import { traktConnected } from '../lib/trakt';
 import { tr } from '../i18n';
 
 const LIB_ICON: Record<string, string> = {
@@ -55,7 +56,7 @@ export default function Libraries() {
   }
   const hasIptv = sources.some((s) => s.type === 'iptv' && s.enabled);
   const hasSeerr = sources.some((s) => s.type === 'jellyseerr' && s.enabled);
-  const hasArr = sources.some((s) => (s.type === 'sonarr' || s.type === 'radarr') && s.enabled);
+  const hasArr = sources.some((s) => (s.type === 'sonarr' || s.type === 'radarr') && s.enabled) || traktConnected();
   const hasDownloads = useStore(downloadsStore, (d) => Object.values(d).filter((x) => x.state === 'done').length);
 
   return (

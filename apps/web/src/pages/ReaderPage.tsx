@@ -4,7 +4,7 @@ import { cachedItem, getChildren, getItem, getPages, reportPage } from '../direc
 import type { ReaderInfo } from '../direct/types';
 import { setSetting, useSettings } from '../lib/store';
 import { back, navigate, routes } from '../lib/router';
-import { authFor, useImageSrc } from '../lib/nativeImage';
+import { authFor, canProxyImage, proxyImage, useImageSrc } from '../lib/nativeImage';
 import { httpText } from '../direct/http';
 import { Icon } from '../ui/icons';
 import { toast } from '../ui/toast';
@@ -49,12 +49,79 @@ function Page({ info, index, vertical, zoomed, onZoom }: { info: ReaderInfo; ind
   );
 }
 
+/** Nettoie un chapitre EPUB : pas de scripts ni de styles externes, adresses rendues absolues */
+function cleanChapter(html: string, base: string): string {
+  const doc = new DOMParser().parseFromString(html, html.trimStart().startsWith('<?xml') ? 'application/xhtml+xml' : 'text/html');
+  const body = doc.body ?? doc.querySelector('body') ?? doc.documentElement;
+  body.querySelectorAll('script, style, link, iframe, object, embed, form, meta').forEach((n) => n.remove());
+  // Images SVG (<image xlink:href>) → <img>
+  body.querySelectorAll('image').forEach((n) => {
+    const href = n.getAttribute('xlink:href') ?? n.getAttribute('href');
+    const svg = n.closest('svg');
+    if (!href || !svg) return;
+    const img = doc.createElement('img');
+    img.setAttribute('src', href);
+    svg.replaceWith(img);
+  });
+  body.querySelectorAll('*').forEach((el) => {
+    for (const a of [...el.attributes]) if (/^on/i.test(a.name) || a.name === 'style' || a.name === 'class' || a.name === 'id') el.removeAttribute(a.name);
+    if (el.tagName.toLowerCase() === 'img') {
+      const src = el.getAttribute('src');
+      if (src) {
+        try {
+          el.setAttribute('data-src', new URL(src, base).href);
+        } catch {
+          /* adresse invalide */
+        }
+        el.removeAttribute('src');
+      }
+      el.setAttribute('loading', 'lazy');
+    }
+    if (el.tagName.toLowerCase() === 'a') el.removeAttribute('href');
+  });
+  return body.innerHTML;
+}
+
+/** Chapitre d'un livre, chargé quand il approche de l'écran */
+function Chapter({ info, index }: { info: ReaderInfo; index: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const [html, setHtml] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setNear(true), { rootMargin: '1500px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!near || html !== null) return;
+    info.book!(index).then((c) => setHtml(cleanChapter(c.html, c.base)), (e: Error) => setErr(e.message));
+  }, [near, html, info, index]);
+  // Images : directes, ou via la couche native quand le serveur exige une authentification
+  useEffect(() => {
+    ref.current?.querySelectorAll<HTMLImageElement>('img[data-src]').forEach((img) => {
+      const u = img.dataset.src!;
+      img.removeAttribute('data-src');
+      if (canProxyImage(u)) void proxyImage(u).then((b) => (img.src = b)).catch(() => (img.src = u));
+      else img.src = u;
+    });
+  }, [html]);
+  return (
+    <div ref={ref} className="rd-chapter" data-i={index}>
+      {html !== null ? <article dangerouslySetInnerHTML={{ __html: html }} /> : <div className="rd-ph" style={{ minHeight: '60vh' }}>{err ? <>{tr("Chapitre illisible")}<small style={{ display: 'block', opacity: 0.6, marginTop: 6 }}>{err}</small></> : <div className="spinner" />}</div>}
+    </div>
+  );
+}
+
 export default function ReaderPage({ refId }: { refId: string }) {
   const s = useSettings();
-  const mode = s.readerMode;
+  const [info, setInfo] = useState<ReaderInfo | null>(null);
+  const isBook = !!info?.book;
+  const mode = isBook ? 'vertical' : s.readerMode;
   const vertical = mode === 'vertical';
   const [item, setItem] = useState<MediaItem | null>(() => cachedItem(refId) ?? null);
-  const [info, setInfo] = useState<ReaderInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [ui, setUi] = useState(true);
@@ -68,8 +135,10 @@ export default function ReaderPage({ refId }: { refId: string }) {
     getPages(refId)
       .then((i) => {
         if (!i.count) throw new Error(tr("Aucune page dans ce tome"));
+        // Livres : position mémorisée sur l'appareil (chapitre)
+        const saved = i.book ? Number(JSON.parse(localStorage.getItem('umh_book_pos') ?? '{}')[refId] ?? 0) : 0;
         setInfo(i);
-        setPage(i.start);
+        setPage(i.book ? Math.min(saved || i.start, i.count - 1) : i.start);
       })
       .catch((e: Error) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -91,7 +160,7 @@ export default function ReaderPage({ refId }: { refId: string }) {
     if (!sc || !info) return;
     let i: number;
     if (vertical) {
-      const pages = sc.querySelectorAll<HTMLElement>('.rd-page');
+      const pages = sc.querySelectorAll<HTMLElement>('.rd-page, .rd-chapter');
       i = 0;
       for (const p of pages) if (p.offsetTop <= sc.scrollTop + sc.clientHeight / 3) i = +(p.dataset.i ?? 0);
     } else i = Math.round(Math.abs(sc.scrollLeft) / sc.clientWidth);
@@ -101,7 +170,17 @@ export default function ReaderPage({ refId }: { refId: string }) {
   // Progression envoyée au serveur (après un court arrêt sur la page)
   useEffect(() => {
     if (!info) return;
-    const t = window.setTimeout(() => void reportPage(refId, page, info.count).catch(() => {}), 1200);
+    const t = window.setTimeout(() => {
+      void reportPage(refId, page, info.count).catch(() => {});
+      if (info.book) {
+        try {
+          const m = JSON.parse(localStorage.getItem('umh_book_pos') ?? '{}') as Record<string, number>;
+          localStorage.setItem('umh_book_pos', JSON.stringify({ ...m, [refId]: page }));
+        } catch {
+          /* rien */
+        }
+      }
+    }, 1200);
     return () => window.clearTimeout(t);
   }, [page, info, refId]);
 
@@ -132,7 +211,7 @@ export default function ReaderPage({ refId }: { refId: string }) {
   const onTap = (e: MouseEvent) => {
     if (zoom !== null) return;
     const x = e.clientX / window.innerWidth;
-    if (x > 0.3 && x < 0.7) return setUi((u) => !u);
+    if ((x > 0.3 && x < 0.7) || isBook) return setUi((u) => !u);
     const forward = x >= 0.7 ? 1 : -1;
     step(mode === 'rtl' ? -forward : forward);
   };
@@ -160,10 +239,10 @@ export default function ReaderPage({ refId }: { refId: string }) {
       {!info ? (
         <div className="center" style={{ height: '100%' }}><div className="spinner" /></div>
       ) : (
-        <div ref={scroller} className={`rd-scroll ${vertical ? 'v' : 'h'} ${mode === 'rtl' ? 'rtl' : ''} ${zoom !== null ? 'zoomed' : ''}`} onScroll={onScroll} onClick={onTap}>
-          {Array.from({ length: info.count }, (_, i) => (
-            <Page key={i} info={info} index={i} vertical={vertical} zoomed={zoom === i} onZoom={onZoom} />
-          ))}
+        <div ref={scroller} style={isBook ? { ['--book-scale' as string]: s.bookFont / 100 } : undefined} className={`rd-scroll ${isBook ? 'book' : ''} ${vertical ? 'v' : 'h'} ${mode === 'rtl' ? 'rtl' : ''} ${zoom !== null ? 'zoomed' : ''}`} onScroll={onScroll} onClick={onTap}>
+          {Array.from({ length: info.count }, (_, i) =>
+            isBook ? <Chapter key={i} info={info} index={i} /> : <Page key={i} info={info} index={i} vertical={vertical} zoomed={zoom === i} onZoom={onZoom} />,
+          )}
           {vertical && (
             <div className="rd-end">
               <button className="btn btn-accent" onClick={(e) => { e.stopPropagation(); void next(); }}>{tr("Tome suivant")} <Icon name="chevron-right" size={18} /></button>
@@ -176,7 +255,7 @@ export default function ReaderPage({ refId }: { refId: string }) {
         <button className="icon-btn glass" onClick={() => back()} aria-label={tr("Retour")}><Icon name="arrow-left" size={22} /></button>
         <div className="rd-title">
           <div className="t">{item?.title ?? tr("Lecture")}</div>
-          {info && <div className="s">{tr("Page")} {page + 1} / {info.count}</div>}
+          {info && <div className="s">{isBook ? tr("Chapitre") : tr("Page")} {page + 1} / {info.count}</div>}
         </div>
       </div>
 
@@ -197,12 +276,21 @@ export default function ReaderPage({ refId }: { refId: string }) {
             style={{ width: '100%', ['--pct' as string]: `${((page + 1) / info.count) * 100}%` }}
             aria-label={tr("Page")}
           />
+          {isBook ? (
+            <div className="rd-modes">
+              <button onClick={() => setSetting('bookFont', Math.max(70, s.bookFont - 10))} aria-label={tr("Texte plus petit")}>A−</button>
+              <button className="on" style={{ pointerEvents: 'none' }}>{s.bookFont} %</button>
+              <button onClick={() => setSetting('bookFont', Math.min(200, s.bookFont + 10))} aria-label={tr("Texte plus grand")}>A+</button>
+              {page >= info.count - 1 && <button className="on" onClick={() => void next()}>{tr("Tome suivant")}</button>}
+            </div>
+          ) : (
           <div className="rd-modes">
             {([['ltr', tr("Gauche → droite")], ['rtl', tr("Manga")], ['vertical', tr("Défilement")]] as const).map(([m, l]) => (
               <button key={m} className={mode === m ? 'on' : ''} onClick={() => setSetting('readerMode', m)}>{l}</button>
             ))}
             {!vertical && page >= info.count - 1 && <button className="on" onClick={() => void next()}>{tr("Tome suivant")}</button>}
           </div>
+          )}
         </div>
       )}
     </div>

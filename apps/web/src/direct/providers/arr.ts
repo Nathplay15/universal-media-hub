@@ -22,6 +22,8 @@ export interface ArrEntry {
   sub?: string;
   poster?: string;
   hasFile: boolean;
+  /** Vient de Trakt (série suivie) */
+  trakt?: boolean;
 }
 
 export interface ArrLookup {

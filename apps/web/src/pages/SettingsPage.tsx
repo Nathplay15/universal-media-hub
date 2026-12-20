@@ -8,6 +8,7 @@ import { jellyfinQuickConnect } from '../direct/providers/jellyfin';
 import { plexLinkCode } from '../direct/providers/plex';
 import { openExternal } from '../lib/external';
 import { testTmdbKey } from '../lib/tmdb';
+import { traktLogin, traktLogout } from '../lib/trakt';
 import { Dlna } from '../plugins';
 import { httpText } from '../direct/http';
 import { imgDiag, plainImageUrl, redactUrl } from '../lib/imgDiag';
@@ -203,12 +204,77 @@ function Overview() {
       </Group>
 
       <Group title={tr("Données")}>
-        <Row icon="link" color="linear-gradient(135deg,#01b4e4,#90cea1)" title={tr("Services")} sub={tr("TMDB : bandes-annonces, où regarder, recommandations")} value={s.tmdbKey ? tr("Activé") : undefined} onClick={() => navigate(routes.settings('services'))} />
+        <Row icon="link" color="linear-gradient(135deg,#01b4e4,#90cea1)" title={tr("Services")} sub={tr("TMDB et Trakt")} value={[s.tmdbKey && 'TMDB', s.traktToken && 'Trakt'].filter(Boolean).join(' · ') || undefined} onClick={() => navigate(routes.settings('services'))} />
         <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Sauvegarde et restauration")} sub={tr("Exporter réglages, historique, Ma liste et sources")} onClick={() => navigate(routes.settings('data'))} />
         <Row icon="info" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("À propos")} value={`v${APP_VERSION}`} onClick={() => navigate(routes.settings('about'))} />
       </Group>
       <div style={{ height: 40 }} />
     </div>
+  );
+}
+
+function TraktBlock() {
+  const s = useSettings();
+  const [code, setCode] = useState<{ code: string; url: string } | null>(null);
+  const [ctrl, setCtrl] = useState<AbortController | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => () => ctrl?.abort(), [ctrl]);
+  const login = async () => {
+    const c = new AbortController();
+    setCtrl(c);
+    setErr(null);
+    try {
+      const name = await traktLogin((code, url) => setCode({ code, url }), c.signal);
+      haptic(15);
+      toast(name ? tr("Connecté à Trakt en tant que {0}", [name]) : tr("Connecté à Trakt"), 'ok');
+    } catch (e) {
+      if (!c.signal.aborted) setErr((e as Error).message);
+    } finally {
+      setCode(null);
+      setCtrl(null);
+    }
+  };
+  return (
+    <Group title="Trakt">
+      {s.traktToken ? (
+        <>
+          <Row icon="check-circle" color="linear-gradient(135deg,#ed1c24,#9f0f14)" title={tr("Connecté à Trakt")} sub={s.traktUser || undefined} />
+          <Toggle k="traktScrobble" icon="check" title={tr("Envoyer les films et épisodes vus")} sub={tr("Ajoutés à ton historique Trakt à la fin de la lecture")} />
+          <Row icon="x" title={tr("Se déconnecter de Trakt")} onClick={() => { traktLogout(); toast(tr("Déconnecté de Trakt"), 'info'); }} />
+        </>
+      ) : (
+        <div className="setting" style={{ display: 'block' }}>
+          <p className="page-sub" style={{ margin: '0 0 12px' }}>{tr("Historique des films et épisodes vus, liste de suivi (dans Ma liste) et agenda de tes séries. Trakt demande à chacun de créer sa propre application, gratuite : trakt.tv → Settings → Your API Apps → New Application (Redirect uri : urn:ietf:wg:oauth:2.0:oob).")}</p>
+          <div className="form">
+            <div className="field">
+              <label htmlFor="f-tcid">Client ID</label>
+              <input id="f-tcid" value={s.traktClientId} onChange={(e) => setSetting('traktClientId', e.target.value.trim())} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+            </div>
+            <div className="field">
+              <label htmlFor="f-tsec">Client Secret</label>
+              <input id="f-tsec" type="password" value={s.traktSecret} onChange={(e) => setSetting('traktSecret', e.target.value.trim())} autoComplete="off" />
+            </div>
+            {code ? (
+              <div className="qc-box">
+                <div className="qc-label">{tr("Code Trakt")}</div>
+                <div className="qc-code">{code.code}</div>
+                <div className="hint">{tr("Ouvre {0} sur n'importe quel appareil et saisis ce code. L'app attend la validation…", [code.url.replace(/^https?:\/\//, '')])}</div>
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+                  <button type="button" className="btn btn-soft btn-sm" onClick={() => openExternal(code.url)}><Icon name="link" size={16} /> {code.url.replace(/^https?:\/\//, '')}</button>
+                  <button type="button" className="btn btn-soft btn-sm" onClick={() => ctrl?.abort()}>{tr("Annuler")}</button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn btn-accent" type="button" disabled={!s.traktClientId || !s.traktSecret} onClick={() => void login()}><Icon name="sparkles" size={16} /> {tr("Se connecter avec un code")}</button>
+                <button className="btn btn-soft" type="button" onClick={() => openExternal('https://trakt.tv/oauth/applications/new')}><Icon name="link" size={16} /> trakt.tv</button>
+              </div>
+            )}
+            {err && <div className="form-msg err" style={{ marginTop: 8 }}>{err}</div>}
+          </div>
+        </div>
+      )}
+    </Group>
   );
 }
 
@@ -1121,6 +1187,7 @@ function ServicesSection() {
           </form>
         </div>
       </Group>
+      <TraktBlock />
       <div style={{ height: 40 }} />
     </div>
   );

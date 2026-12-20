@@ -82,6 +82,16 @@ export interface Settings {
   /** Lecteur natif : lecture qui continue en arrière-plan (notification), image dans l'image en quittant l'app */
   backgroundPlay: boolean;
   autoPip: boolean;
+  /** Trakt : application personnelle (Client ID/Secret), jetons, envoi automatique des « vu » */
+  traktClientId: string;
+  traktSecret: string;
+  traktToken: string;
+  traktRefresh: string;
+  traktExpires: number;
+  traktUser: string;
+  traktScrobble: boolean;
+  /** Livres (EPUB) : taille du texte en % */
+  bookFont: number;
   /** Clé API TMDB personnelle (fiches enrichies) */
   tmdbKey: string;
   /** Version des réglages (migrations) */
@@ -138,6 +148,14 @@ export const DEFAULT_SETTINGS: Settings = {
   autoPip: true,
   settingsRev: 1,
   tmdbKey: '',
+  bookFont: 100,
+  traktClientId: '',
+  traktSecret: '',
+  traktToken: '',
+  traktRefresh: '',
+  traktExpires: 0,
+  traktUser: '',
+  traktScrobble: true,
   matchFrameRate: true,
   downloadWifiOnly: true,
   resumeMode: 'auto',

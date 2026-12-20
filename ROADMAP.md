@@ -60,11 +60,11 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 
 ## 📚 v1.2: more sources
 
-- [ ] Kavita / Komga: EPUB ebooks
-- [ ] **Trakt**: watched sync, watchlist, release calendar (needs an OAuth app on trakt.tv: client id + secret)
-- [ ] "Where to watch" on every detail page without Jellyseerr (needs a TMDB API key)
-- [ ] Richer detail pages via TMDB: trailers, full cast, recommendations outside the library
-- [ ] **Sonarr / Radarr**: upcoming episodes calendar, add movies and shows
+- [x] Kavita / Komga: EPUB ebooks (vertical reading, adjustable text size, position remembered)
+- [x] **Trakt**: watched sync, watchlist (in My List), release calendar (device-code sign-in, own trakt.tv app)
+- [x] "Where to watch" on every detail page without Jellyseerr (TMDB API key in Settings → Services)
+- [x] Richer detail pages via TMDB: trailer, cast, recommendations outside the library
+- [x] **Sonarr / Radarr**: upcoming releases calendar, add movies and shows in one tap
 - [ ] YouTube (official embedded player, search, subscriptions; Google key required)
 - [ ] Spotify: browse your library and start playback in the Spotify app
 

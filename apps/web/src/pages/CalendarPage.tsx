@@ -11,6 +11,7 @@ import { TopBar } from '../ui/Layout';
 import { Icon } from '../ui/icons';
 import { toast } from '../ui/toast';
 import { tr, locale } from '../i18n';
+import { traktCalendar, traktConnected } from '../lib/trakt';
 
 type Tab = 'upcoming' | 'add';
 
@@ -25,7 +26,8 @@ export default function CalendarPage() {
   const clients = useMemo(() => (all ?? []).filter((s) => (s.type === 'sonarr' || s.type === 'radarr') && s.enabled).map((s) => new ArrClient(s)), [all]);
 
   if (!all) return <div className="page"><TopBar back title={tr("Agenda")} /><div className="center" style={{ padding: 60 }}><div className="spinner" /></div></div>;
-  if (!clients.length)
+  const trakt = traktConnected();
+  if (!clients.length && !trakt)
     return (
       <div className="page">
         <TopBar back title={tr("Agenda")} />
@@ -41,15 +43,15 @@ export default function CalendarPage() {
     <div className="page">
       <TopBar back title={tr("Agenda")} />
       <h1 className="page-title">{tr("Agenda")}</h1>
-      <p className="page-sub">{clients.map((c) => c.source.name).join(' · ')}</p>
-      <div style={{ padding: '14px var(--pad) 4px' }}>
+      <p className="page-sub">{[...clients.map((c) => c.source.name), trakt ? 'Trakt' : ''].filter(Boolean).join(' · ')}</p>
+      {clients.length > 0 && <div style={{ padding: '14px var(--pad) 4px' }}>
         <div className="segmented" style={{ width: '100%' }}>
           {([['upcoming', tr("À venir")], ['add', tr("Ajouter")]] as const).map(([v, l]) => (
             <button key={v} className={tab === v ? 'active' : ''} style={{ flex: 1 }} onClick={() => setTab(v)}>{l}</button>
           ))}
         </div>
-      </div>
-      {tab === 'upcoming' ? <Upcoming clients={clients} /> : <AddTab clients={clients} />}
+      </div>}
+      {tab === 'upcoming' || !clients.length ? <Upcoming clients={clients} trakt={trakt} /> : <AddTab clients={clients} />}
       <div style={{ height: 30 }} />
     </div>
   );
@@ -67,16 +69,30 @@ function dayLabel(d: Date): string {
   return d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-function Upcoming({ clients }: { clients: ArrClient[] }) {
+function Upcoming({ clients, trakt }: { clients: ArrClient[]; trakt: boolean }) {
   const [list, setList] = useState<ArrEntry[] | null>(null);
   const [errs, setErrs] = useState<string[]>([]);
   useEffect(() => {
     let alive = true;
-    void Promise.allSettled(clients.map((c) => c.calendar(30))).then((rs) => {
+    const jobs: Promise<ArrEntry[]>[] = clients.map((c) => c.calendar(30));
+    const names = clients.map((c) => c.source.name);
+    if (trakt) {
+      // Séries suivies sur Trakt (sans doublon avec Sonarr)
+      jobs.push(traktCalendar().then((l) => l.map((e, i) => ({ key: `t${i}`, kind: 'sonarr' as const, date: e.date!, title: e.title, sub: e.sub, hasFile: false, trakt: true }))));
+      names.push('Trakt');
+    }
+    void Promise.allSettled(jobs).then((rs) => {
       if (!alive) return;
       const ok = rs.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
-      setErrs(rs.flatMap((r, i) => (r.status === 'rejected' ? [`${clients[i].source.name} : ${(r.reason as Error).message}`] : [])));
-      setList(ok.sort((a, b) => a.date.localeCompare(b.date)));
+      setErrs(rs.flatMap((r, i) => (r.status === 'rejected' ? [`${names[i]} : ${(r.reason as Error).message}`] : [])));
+      const seen = new Set<string>();
+      const dedup = ok.filter((e) => {
+        const k = `${e.title.toLowerCase()}|${e.sub?.slice(0, 6)}|${e.date.slice(0, 10)}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      setList(dedup.sort((a, b) => a.date.localeCompare(b.date)));
     });
     return () => {
       alive = false;

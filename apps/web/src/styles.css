@@ -947,3 +947,11 @@ body:has(.np) .sheet { z-index: 280; }
 .cal-day-title::first-letter { text-transform: uppercase; }
 .list-item > .btn { flex: none; white-space: nowrap; }
 .list-item > .badge { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; }
+/* Livres (EPUB) */
+.rd-scroll.book { background: var(--bg); }
+.rd-chapter { max-width: 720px; margin: 0 auto; padding: 70px 22px 30px; color: var(--text); }
+.rd-chapter article { font-family: Georgia, 'Noto Serif', serif; font-size: calc(18px * var(--book-scale, 1)); line-height: 1.65; overflow-wrap: break-word; }
+.rd-chapter article h1, .rd-chapter article h2, .rd-chapter article h3 { font-family: inherit; line-height: 1.25; margin: 1.2em 0 .6em; }
+.rd-chapter article p { margin: 0 0 .9em; text-align: justify; hyphens: auto; }
+.rd-chapter article img { max-width: 100%; height: auto; display: block; margin: 14px auto; border-radius: 6px; }
+.rd-chapter + .rd-chapter { border-top: 1px solid var(--border, rgba(255,255,255,.08)); }

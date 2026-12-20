@@ -229,7 +229,7 @@ export class PlexDirect implements DirectProvider {
       isFolder: type === 'collection' || type === 'playlist' || type === 'artist',
       size: media?.Part?.[0]?.size,
       mediaInfo: media ? { resolution: res, videoCodec: media.videoCodec?.toUpperCase(), audioCodec: media.audioCodec?.toUpperCase(), container: media.container?.toUpperCase(), channels: media.audioChannels } : undefined,
-      extra: { ratingKey: m.ratingKey, viewOffset: m.viewOffset, tmdbId: m.Guid?.find((g) => g.id.startsWith('tmdb://'))?.id.slice(7), imdbId: m.Guid?.find((g) => g.id.startsWith('imdb://'))?.id.slice(7) },
+      extra: { ratingKey: m.ratingKey, viewOffset: m.viewOffset, tmdbId: m.Guid?.find((g) => g.id.startsWith('tmdb://'))?.id.slice(7), imdbId: m.Guid?.find((g) => g.id.startsWith('imdb://'))?.id.slice(7), tvdbId: m.Guid?.find((g) => g.id.startsWith('tvdb://'))?.id.slice(7) },
     };
   }
 

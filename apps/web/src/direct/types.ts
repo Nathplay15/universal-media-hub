@@ -62,4 +62,6 @@ export interface ReaderInfo {
   altUrl?: (i: number) => string;
   /** Adresse calculée à la demande (ex. image contenue dans une page EPUB) */
   resolveUrl?: (i: number) => Promise<string>;
+  /** Livre (EPUB texte) : chaque « page » est un chapitre en HTML, adresses relatives à `base` */
+  book?: (i: number) => Promise<{ html: string; base: string }>;
 }

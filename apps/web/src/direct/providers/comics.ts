@@ -231,11 +231,29 @@ export class KavitaDirect extends ComicsBase {
       if (!/apiKey=/i.test(u)) u += (u.includes('?') ? '&' : '?') + `apiKey=${key}`;
       return u;
     };
+    const bookPage = async (i: number) => {
+      const r = await httpText(`${this.base}/api/Book/${chapterId}/book-page?page=${i}&apiKey=${key}`, { headers: await this.headers(), timeoutMs: 20000 });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const html = r.text.startsWith('"') ? (JSON.parse(r.text) as string) : r.text;
+      return { html: html.replace(/(src|href)=(["'])(?!https?:|\/\/|\/|data:|#)([^"']+)\2/gi, (_m, a: string, q: string, u: string) => `${a}=${q}${this.base}/api/Book/${chapterId}/book-resources?file=${encodeURIComponent(u)}&apiKey=${key}${q}`), base: `${this.base}/` };
+    };
+    // EPUB : livre de texte, ou manga dont chaque page n'est qu'une image (on regarde les premières pages)
+    let isText = false;
+    if (data.seriesFormat === 3) {
+      for (const i of [0, 1, 2].filter((x) => x < data.pages)) {
+        const p = await bookPage(i).catch(() => null);
+        if (p && (new DOMParser().parseFromString(p.html, 'text/html').body.textContent ?? '').trim().length > 200) {
+          isText = true;
+          break;
+        }
+      }
+    }
     return {
       count: data.pages,
       start: prog && prog.data.pageNum < data.pages ? prog.data.pageNum : 0,
       pageUrl: (i) => `${this.base}/api/Reader/image?chapterId=${chapterId}&page=${i}&apiKey=${key}&extractPdf=true`,
-      resolveUrl: data.seriesFormat === 3 ? epubImage : undefined,
+      resolveUrl: data.seriesFormat === 3 && !isText ? epubImage : undefined,
+      book: isText ? bookPage : undefined,
     };
   }
 
@@ -259,7 +277,7 @@ interface KgBook {
   seriesId: string;
   name: string;
   number?: number;
-  media?: { pagesCount: number; mediaProfile?: string };
+  media?: { pagesCount: number; mediaProfile?: string; epubDivinaCompatible?: boolean };
   metadata?: { title?: string; number?: string; summary?: string };
   readProgress?: { page: number; completed: boolean } | null;
 }
@@ -353,8 +371,7 @@ export class KomgaDirect extends ComicsBase {
   async getChildren(localId: string): Promise<MediaItem[]> {
     if (!localId.startsWith('s-')) return [];
     const { data } = await this.call<{ content: KgBook[] }>(`/api/v1/series/${localId.slice(2)}/books?unpaged=true&sort=metadata.numberSort,asc`);
-    // Les EPUB ne sont pas des pages d'images
-    return data.content.filter((b) => b.media?.mediaProfile !== 'EPUB').map((b) => this.book(b));
+    return data.content.map((b) => this.book(b));
   }
 
   async search(q: string): Promise<MediaItem[]> {
@@ -369,6 +386,22 @@ export class KomgaDirect extends ComicsBase {
 
   async getPages(localId: string): Promise<ReaderInfo> {
     const { data } = await this.call<KgBook>(`/api/v1/books/${localId.slice(2)}`);
+    // EPUB de texte : lu chapitre par chapitre d'après le manifeste (Komga 1.9+)
+    if (data.media?.mediaProfile === 'EPUB' && !data.media.epubDivinaCompatible) {
+      const { data: man } = await this.call<{ readingOrder?: { href: string }[] }>(`/api/v1/books/${data.id}/manifest/epub`);
+      const order = (man.readingOrder ?? []).map((r) => new URL(r.href, `${this.base}/`).href);
+      if (!order.length) throw new Error(tr("Ce livre ne contient aucun chapitre lisible"));
+      return {
+        count: order.length,
+        start: 0,
+        pageUrl: () => '',
+        book: async (i) => {
+          const r = await httpText(order[i], { headers: this.auth(), timeoutMs: 20000 });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return { html: r.text, base: order[i] };
+        },
+      };
+    }
     const n = data.media?.pagesCount ?? 0;
     const p = data.readProgress;
     return {
