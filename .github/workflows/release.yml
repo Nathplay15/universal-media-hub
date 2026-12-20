@@ -1,18 +1,18 @@
 name: Release
 
-# Deux façons de publier une version :
-#  1. pousser un tag :            git tag v1.2.0 && git push origin v1.2.0
-#  2. depuis GitHub : Actions → Release → « Run workflow » → saisir la version (ex. 1.2.0)
+# Two ways to publish a release:
+#  1. push a tag:                 git tag v1.2.0 && git push origin v1.2.0
+#  2. from GitHub: Actions → Release → "Run workflow" → enter the version (e.g. 1.2.0)
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version à publier (ex. 1.2.0)'
+        description: 'Version to publish (e.g. 1.2.0)'
         required: true
       prerelease:
-        description: 'Pré-version (bêta)'
+        description: 'Pre-release (beta)'
         type: boolean
         default: false
 
@@ -27,13 +27,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Déterminer la version
+      - name: Resolve version
         id: v
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then RAW="${{ inputs.version }}"; else RAW="${GITHUB_REF_NAME}"; fi
           VERSION="${RAW#v}"
           if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
-            echo "::error::Version invalide « $RAW » (attendu : 1.2.3)"; exit 1
+            echo "::error::Invalid version "$RAW" (expected 1.2.3)"; exit 1
           fi
           IFS='.-' read -r MA MI PA _ <<< "$VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -58,16 +58,16 @@ jobs:
           VITE_APP_VERSION: ${{ steps.v.outputs.version }}
         run: npm run android:sync
 
-      - name: Préparer la clé de signature (optionnelle)
+      - name: Prepare signing key (optional)
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
             echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-            echo "Keystore de release utilisé."
+            echo "Using the release keystore."
           else
-            echo "::warning::Aucun secret ANDROID_KEYSTORE_BASE64 : APK signé avec une clé de debug (voir README)."
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: APK signed with a debug key (see README)."
           fi
 
       - name: Assembler l'APK
@@ -84,20 +84,24 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/MediaHub-${{ steps.v.outputs.tag }}.apk"
           (cd "$RUNNER_TEMP/out" && sha256sum *.apk > SHA256SUMS.txt)
 
-      - name: Notes de version
+      - name: Release notes
         run: |
-          PREV=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)
-          {
-            echo "## Installer"
-            echo ""
-            echo "Télécharge **MediaHub-${{ steps.v.outputs.tag }}.apk** ci-dessous depuis ton téléphone Android, ouvre-le et autorise l'installation."
-            echo ""
-            echo "## Changements"
-            echo ""
-            if [ -n "$PREV" ]; then git log --no-merges --pretty='- %s' "$PREV"..HEAD; else git log --no-merges --pretty='- %s' -n 30; fi
-          } > "$RUNNER_TEMP/notes.md"
+          if [ -f .github/release-notes.md ]; then
+            sed "s/MediaHub-vX.apk/MediaHub-${{ steps.v.outputs.tag }}.apk/" .github/release-notes.md > "$RUNNER_TEMP/notes.md"
+          else
+            PREV=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)
+            {
+              echo "## Install"
+              echo ""
+              echo "Download **MediaHub-${{ steps.v.outputs.tag }}.apk** below on your Android phone, open it and allow the install."
+              echo ""
+              echo "## Changes"
+              echo ""
+              if [ -n "$PREV" ]; then git log --no-merges --pretty='- %s' "$PREV"..HEAD; else git log --no-merges --pretty='- %s' -n 30; fi
+            } > "$RUNNER_TEMP/notes.md"
+          fi
 
-      - name: Publier la release
+      - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.v.outputs.tag }}
