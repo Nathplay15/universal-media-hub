@@ -15,6 +15,7 @@ import { Cast } from '../plugins';
 import type { DirectSource } from '../direct/vault';
 import { canDownload, downloadItem } from '../lib/downloadActions';
 import { downloadOf, removeDownload } from '../lib/downloads';
+import { tr } from '../i18n';
 
 const actionStore = createStore<MediaItem | null>('umh_action_tmp', null, false);
 actionStore.set(null);
@@ -27,13 +28,13 @@ export function showActions(it: MediaItem): void {
 export async function castTo(it: MediaItem, target: { kind: 'kodi'; source: DirectSource } | { kind: 'chromecast' }): Promise<void> {
   try {
     const st = await getStream(it.id);
-    if (!st.url || st.url.startsWith('blob:') || /127\.0\.0\.1|localhost/.test(st.url)) throw new Error('Ce média n\'est pas accessible depuis un autre appareil');
+    if (!st.url || st.url.startsWith('blob:') || /127\.0\.0\.1|localhost/.test(st.url)) throw new Error(tr("Ce média n'est pas accessible depuis un autre appareil"));
     if (target.kind === 'kodi') {
       await sendToKodi(target.source.id, st.url);
-      toast(`Lecture lancée sur ${target.source.name}`, 'ok', { label: 'Télécommande', run: () => navigate(routes.remote(target.source.id)) });
+      toast(tr("Lecture lancée sur {0}", [target.source.name]), 'ok', { label: tr("Télécommande"), run: () => navigate(routes.remote(target.source.id)) });
     } else {
       await Cast.cast({ url: st.url, contentType: st.mimeType ?? (st.kind === 'hls' ? 'application/x-mpegURL' : 'video/mp4'), title: it.title });
-      toast('Envoyé au Chromecast', 'ok');
+      toast(tr("Envoyé au Chromecast"), 'ok');
     }
   } catch (e) {
     toast((e as Error).message, 'err');
@@ -67,40 +68,40 @@ export function ItemActionsHost() {
         </div>
       </div>
       {playable && (
-        <SheetItem icon={<Icon name="play" />} label={it.progress ? 'Reprendre' : 'Lire'} onClick={run(() => playItem(it))} />
+        <SheetItem icon={<Icon name="play" />} label={it.progress ? tr("Reprendre") : tr("Lire")} onClick={run(() => playItem(it))} />
       )}
-      {playable && it.progress ? <SheetItem icon={<Icon name="replay" />} label="Lire depuis le début" onClick={run(() => playFromStart(it))} /> : null}
-      {isAudio(it) && <SheetItem icon={<Icon name="queue" />} label="Lire ensuite" onClick={run(() => { enqueue([it], true); toast('Ajouté juste après', 'ok'); })} />}
-      {isAudio(it) && <SheetItem icon={<Icon name="plus" />} label="Ajouter à la file d'attente" onClick={run(() => { enqueue([it]); toast('Ajouté à la file', 'ok'); })} />}
-      {it.type !== 'folder' && <SheetItem icon={<Icon name="info" />} label="Voir la fiche" onClick={run(() => navigate(routes.item(it.id)))} />}
-      {it.seriesId && <SheetItem icon={<Icon name="tv" />} label="Aller à la série" onClick={run(() => navigate(routes.item(it.seriesId!)))} />}
-      {it.albumId && <SheetItem icon={<Icon name="disc" />} label="Aller à l'album" onClick={run(() => navigate(routes.item(it.albumId!)))} />}
+      {playable && it.progress ? <SheetItem icon={<Icon name="replay" />} label={tr("Lire depuis le début")} onClick={run(() => playFromStart(it))} /> : null}
+      {isAudio(it) && <SheetItem icon={<Icon name="queue" />} label={tr("Lire ensuite")} onClick={run(() => { enqueue([it], true); toast(tr("Ajouté juste après"), 'ok'); })} />}
+      {isAudio(it) && <SheetItem icon={<Icon name="plus" />} label={tr("Ajouter à la file d'attente")} onClick={run(() => { enqueue([it]); toast(tr("Ajouté à la file"), 'ok'); })} />}
+      {it.type !== 'folder' && <SheetItem icon={<Icon name="info" />} label={tr("Voir la fiche")} onClick={run(() => navigate(routes.item(it.id)))} />}
+      {it.seriesId && <SheetItem icon={<Icon name="tv" />} label={tr("Aller à la série")} onClick={run(() => navigate(routes.item(it.seriesId!)))} />}
+      {it.albumId && <SheetItem icon={<Icon name="disc" />} label={tr("Aller à l'album")} onClick={run(() => navigate(routes.item(it.albumId!)))} />}
       <SheetItem
         icon={<Icon name={fav ? 'bookmark-fill' : 'bookmark'} />}
-        label={fav ? 'Retirer de Ma liste' : 'Ajouter à Ma liste'}
+        label={fav ? tr("Retirer de Ma liste") : tr("Ajouter à Ma liste")}
         onClick={run(async () => {
           await setFavorite(it, !fav);
-          toast(fav ? 'Retiré de Ma liste' : 'Ajouté à Ma liste', 'ok');
+          toast(fav ? tr("Retiré de Ma liste") : tr("Ajouté à Ma liste"), 'ok');
         })}
       />
       {['movie', 'episode', 'show', 'season', 'video'].includes(it.type) && (
         <SheetItem
           icon={<Icon name={it.watched ? 'eye-off' : 'check-circle'} />}
-          label={it.watched ? 'Marquer comme non vu' : 'Marquer comme vu'}
+          label={it.watched ? tr("Marquer comme non vu") : tr("Marquer comme vu")}
           onClick={run(async () => {
             await setWatched(it, !it.watched);
-            toast(it.watched ? 'Marqué comme non vu' : 'Marqué comme vu', 'ok');
+            toast(it.watched ? tr("Marqué comme non vu") : tr("Marqué comme vu"), 'ok');
           })}
         />
       )}
-      {canCast && kodis.map((k) => <SheetItem key={k.id} icon={<Icon name="tv" />} label={`Lire sur ${k.name}`} onClick={run(() => castTo(it, { kind: 'kodi', source: k }))} />)}
-      {canCast && Capacitor.isNativePlatform() && <SheetItem icon={<Icon name="cast" />} label="Caster (Chromecast)" onClick={run(() => castTo(it, { kind: 'chromecast' }))} />}
+      {canCast && kodis.map((k) => <SheetItem key={k.id} icon={<Icon name="tv" />} label={tr("Lire sur {0}", [k.name])} onClick={run(() => castTo(it, { kind: 'kodi', source: k }))} />)}
+      {canCast && Capacitor.isNativePlatform() && <SheetItem icon={<Icon name="cast" />} label={tr("Caster (Chromecast)")} onClick={run(() => castTo(it, { kind: 'chromecast' }))} />}
       {downloadOf(it.id) ? (
-        <SheetItem icon={<Icon name="trash" />} label={downloadOf(it.id)!.state === 'done' ? 'Supprimer le téléchargement' : 'Annuler le téléchargement'} onClick={run(async () => { await removeDownload(it.id); toast('Téléchargement supprimé', 'ok'); })} />
+        <SheetItem icon={<Icon name="trash" />} label={downloadOf(it.id)!.state === 'done' ? tr("Supprimer le téléchargement") : tr("Annuler le téléchargement")} onClick={run(async () => { await removeDownload(it.id); toast(tr("Téléchargement supprimé"), 'ok'); })} />
       ) : canDownload(it) ? (
-        <SheetItem icon={<Icon name="download" />} label={it.type === 'season' ? 'Télécharger la saison' : 'Télécharger'} onClick={run(() => downloadItem(it))} />
+        <SheetItem icon={<Icon name="download" />} label={it.type === 'season' ? tr("Télécharger la saison") : tr("Télécharger")} onClick={run(() => downloadItem(it))} />
       ) : null}
-      {it.progress ? <SheetItem icon={<Icon name="x" />} label="Retirer de « Reprendre »" onClick={run(() => { removeHistory(it.id); toast('Retiré', 'ok'); })} /> : null}
+      {it.progress ? <SheetItem icon={<Icon name="x" />} label={tr("Retirer de « Reprendre »")} onClick={run(() => { removeHistory(it.id); toast(tr("Retiré"), 'ok'); })} /> : null}
     </Sheet>
   );
 }

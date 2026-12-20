@@ -16,6 +16,7 @@ import type { DirectSource } from '../direct/vault';
 import { NativePlayer } from '../plugins';
 import { NativeVideo, disableNativeFor, nativeCanPlay, nativePlayerEnabled } from './nativeVideo';
 import { TrickThumb } from './TrickThumb';
+import { tr } from '../i18n';
 
 type Stream = StreamInfo & { ref: string };
 type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'cast' | null;
@@ -155,11 +156,11 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         if (cur.paused && cur.readyState >= 2 && Date.now() - armedAt > 3000) return; // en pause volontaire, prêt à lire
         if (stream.fallback && !usedFallback.current && url !== stream.fallback.url) {
           usedFallback.current = true;
-          toast('Le fichier ne démarre pas : passage en transcodage', 'info');
+          toast(tr("Le fichier ne démarre pas : passage en transcodage"), 'info');
           void attach(stream.fallback.url, stream.fallback.kind, at || cur.currentTime);
         } else if (!cur.error && !autoTranscode.current()) {
           setLoading(false);
-          setError('La lecture ne démarre pas. Le serveur est peut-être lent ou le format non pris en charge.');
+          setError(tr("La lecture ne démarre pas. Le serveur est peut-être lent ou le format non pris en charge."));
         }
       };
       watchdog.current = window.setTimeout(check, nativeEl ? 20000 : kind === 'hls' || /\.m3u8/i.test(url) ? 25000 : 9000);
@@ -187,7 +188,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
             if (stream.fallback && !usedFallback.current) {
               usedFallback.current = true;
               void attach(stream.fallback.url, stream.fallback.kind, 0);
-            } else setError('Flux TV illisible (format non pris en charge ou serveur indisponible)');
+            } else setError(tr("Flux TV illisible (format non pris en charge ou serveur indisponible)"));
           });
           mpeg.current = p as unknown as typeof mpeg.current;
           void el.play().catch(() => {});
@@ -223,7 +224,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
             window.setTimeout(() => h.startLoad(), 1000 * netRetries);
           } else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) {
             h.recoverMediaError();
-          } else setError(`Lecture impossible (${d.details})`);
+          } else setError(tr("Lecture impossible ({0})", [d.details]));
         });
         h.loadSource(url);
         h.attachMedia(el);
@@ -253,7 +254,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       const d = initial.duration ?? item.duration ?? 0;
       if (!d || initial.startPosition < d * 0.95) start = initial.startPosition;
     }
-    if (start > 0) toast(`Reprise à ${fmtClock(start)}`, 'info', { label: 'Depuis le début', run: () => { const x = v(); if (x) x.currentTime = 0; } }, 4000);
+    if (start > 0) toast(tr("Reprise à {0}", [fmtClock(start)]), 'info', { label: tr("Depuis le début"), run: () => { const x = v(); if (x) x.currentTime = 0; } }, 4000);
     void attach(initial.url, initial.kind, start, !!initial.extra?.mpegts);
     recordPlayStart(item);
     return () => {
@@ -308,7 +309,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   autoTranscode.current = () => {
     if (nativeEl || triedTranscode.current || streamOpts.transcode || stream.qualities.length === 0) return false;
     triedTranscode.current = true;
-    toast('Le fichier ne démarre pas : passage en transcodage', 'info');
+    toast(tr("Le fichier ne démarre pas : passage en transcodage"), 'info');
     void reload({ transcode: true });
     return true;
   };
@@ -355,25 +356,25 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       if (nativeEl && (!stream.fallback || usedFallback.current)) {
         // ExoPlayer n'y arrive pas, même en transcodage : retour au lecteur classique pour ce titre
         disableNativeFor(item.id);
-        toast('Lecteur natif en échec : passage au lecteur classique', 'info');
+        toast(tr("Lecteur natif en échec : passage au lecteur classique"), 'info');
         navigate(routes.play(item.id, `&start=${Math.floor(el.currentTime || (startAt ?? 0))}`), true);
         return;
       }
       if (stream.fallback && !usedFallback.current) {
         usedFallback.current = true;
         const at = el.currentTime || (startAt ?? stream.startPosition ?? 0);
-        toast('Format non lisible directement : passage en transcodage', 'info');
+        toast(tr("Format non lisible directement : passage en transcodage"), 'info');
         void attach(stream.fallback.url, stream.fallback.kind, at);
         return;
       }
       if (!nativeEl && autoTranscode.current()) return;
       const msg: Record<number, string> = {
-        1: 'Lecture interrompue',
-        2: 'Erreur réseau pendant la lecture',
-        3: 'Ce fichier ne peut pas être décodé par l\'appareil (codec non pris en charge)',
-        4: 'Format ou codec non pris en charge par cet appareil',
+        1: tr("Lecture interrompue"),
+        2: tr("Erreur réseau pendant la lecture"),
+        3: tr("Ce fichier ne peut pas être décodé par l'appareil (codec non pris en charge)"),
+        4: tr("Format ou codec non pris en charge par cet appareil"),
       };
-      setError(nativeEl && 'message' in err ? `${msg[err.code] ?? 'Erreur de lecture'} (${(err as { message: string }).message})` : msg[err.code] ?? `Erreur de lecture (${err.code})`);
+      setError(nativeEl && 'message' in err ? `${msg[err.code] ?? tr("Erreur de lecture")} (${(err as { message: string }).message})` : msg[err.code] ?? tr("Erreur de lecture ({0})", [err.code]));
       setLoading(false);
     };
     const onVol = () => {
@@ -395,9 +396,9 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       const t = nativeEl?.seekTarget ?? 0;
       if (stream.fallback && !usedFallback.current) {
         usedFallback.current = true;
-        toast('Ce fichier ne permet pas de se déplacer en lecture directe : passage en transcodage', 'info');
+        toast(tr("Ce fichier ne permet pas de se déplacer en lecture directe : passage en transcodage"), 'info');
         void attach(stream.fallback.url, stream.fallback.kind, t);
-      } else toast('Impossible de se déplacer dans ce fichier', 'err');
+      } else toast(tr("Impossible de se déplacer dans ce fichier"), 'err');
     };
     el.addEventListener('unseekable', onUnseekable);
     return () => {
@@ -487,12 +488,12 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   const pickSub = (i: number) => {
     const opt = subs[i];
     if (nativeEl) {
-      if (opt?.burn !== undefined && opt.ordinal === undefined) toast('Piste introuvable dans le fichier', 'err');
+      if (opt?.burn !== undefined && opt.ordinal === undefined) toast(tr("Piste introuvable dans le fichier"), 'err');
       setSubIdx(i);
       return;
     }
     if (opt?.burn !== undefined) {
-      void reload({ subtitleBurnIndex: opt.burn }, 'Sous-titres incrustés par le serveur');
+      void reload({ subtitleBurnIndex: opt.burn }, tr("Sous-titres incrustés par le serveur"));
       setSubIdx(i);
       return;
     }
@@ -503,13 +504,13 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   const loadExternalSub = (f: File) => {
     void f.text().then((txt) => {
       const cues = parseSubtitles(txt, f.name.split('.').pop());
-      if (!cues.length) return toast('Fichier de sous-titres illisible', 'err');
+      if (!cues.length) return toast(tr("Fichier de sous-titres illisible"), 'err');
       setSubs((p) => {
         const n = [...p, { id: `file-${f.name}`, label: f.name, cues }];
         setSubIdx(n.length - 1);
         return n;
       });
-      toast(`${cues.length} sous-titres chargés`, 'ok');
+      toast(tr("{0} sous-titres chargés", [cues.length]), 'ok');
     });
   };
 
@@ -582,7 +583,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   useEffect(() => {
     if (activeSeg && s.skipIntro === 'auto' && v()) {
       v()!.currentTime = activeSeg.end;
-      toast(activeSeg.type === 'intro' ? 'Générique d\'ouverture passé' : 'Résumé passé', 'info');
+      toast(activeSeg.type === 'intro' ? tr("Générique d'ouverture passé") : tr("Résumé passé"), 'info');
     }
   }, [activeSeg, s.skipIntro]);
 
@@ -593,7 +594,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       if (Date.now() >= sleepAt) {
         v()?.pause();
         setSleepAt(null);
-        toast('Minuterie : lecture mise en pause', 'info');
+        toast(tr("Minuterie : lecture mise en pause"), 'info');
       }
     }, 1000);
     return () => window.clearInterval(t);
@@ -667,7 +668,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       if (document.pictureInPictureElement) await document.exitPictureInPicture();
       else await el.requestPictureInPicture();
     } catch {
-      toast('Picture-in-Picture indisponible', 'err');
+      toast(tr("Picture-in-Picture indisponible"), 'err');
     }
   }, []);
 
@@ -933,26 +934,26 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       }
     })();
     return [
-      `Résolution : ${el?.videoWidth}×${el?.videoHeight}`,
-      `Méthode : ${nativeEl ? `ExoPlayer natif (${nativeEl.firstFrame ? 'image OK' : 'pas d’image'}${nativeEl.seekable ? '' : ', sans index'}, ${nativeEl.events} évts) · ` : ''}${String(stream.extra?.playMethod ?? (hls.current ? 'HLS' : mpeg.current ? 'MPEG-TS' : 'Direct'))}${usedFallback.current ? ' (repli)' : ''}`,
-      ...(nativeEl ? [`Flux natif : ${nativeEl.tracks.videoCodec ?? '?'} / ${nativeEl.tracks.audioCodec ?? '?'}`] : []),
-      `Conteneur : ${String(stream.extra?.container ?? item.mediaInfo?.container ?? '?')}`,
-      `Codecs : ${item.mediaInfo?.videoCodec ?? '?'} / ${item.mediaInfo?.audioCodec ?? '?'}`,
-      `Tampon : ${Math.max(0, buffered - time).toFixed(1)} s`,
-      `Images perdues : ${q?.droppedVideoFrames ?? 0} / ${q?.totalVideoFrames ?? 0}`,
-      `Niveau HLS : ${level < 0 ? 'auto' : level}${hls.current ? ` (${hls.current.currentLevel})` : ''}`,
-      `Serveur : ${host}`,
+      tr("Résolution : {0}×{1}", [el?.videoWidth, el?.videoHeight]),
+      tr("Méthode : {0}{1}{2}", [nativeEl ? `ExoPlayer natif (${nativeEl.firstFrame ? tr("image OK") : tr("pas d’image")}${nativeEl.seekable ? '' : tr(", sans index")}, ${nativeEl.events} évts) · ` : '', String(stream.extra?.playMethod ?? (hls.current ? 'HLS' : mpeg.current ? 'MPEG-TS' : tr("Direct"))), usedFallback.current ? ' (repli)' : '']),
+      ...(nativeEl ? [tr("Flux natif : {0} / {1}", [nativeEl.tracks.videoCodec ?? '?', nativeEl.tracks.audioCodec ?? '?'])] : []),
+      tr("Conteneur : {0}", [String(stream.extra?.container ?? item.mediaInfo?.container ?? '?')]),
+      tr("Codecs : {0} / {1}", [item.mediaInfo?.videoCodec ?? '?', item.mediaInfo?.audioCodec ?? '?']),
+      tr("Tampon : {0} s", [Math.max(0, buffered - time).toFixed(1)]),
+      tr("Images perdues : {0} / {1}", [q?.droppedVideoFrames ?? 0, q?.totalVideoFrames ?? 0]),
+      tr("Niveau HLS : {0}{1}", [level < 0 ? 'auto' : level, hls.current ? ` (${hls.current.currentLevel})` : '']),
+      tr("Serveur : {0}", [host]),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showStats, time]);
 
-  const audioOptions = nativeEl ? stream.audioTracks : hlsAudio.length > 1 ? hlsAudio.map((a, i) => ({ id: String(i), label: a.name || a.lang || `Piste ${i + 1}` })) : stream.audioTracks;
+  const audioOptions = nativeEl ? stream.audioTracks : hlsAudio.length > 1 ? hlsAudio.map((a, i) => ({ id: String(i), label: a.name || a.lang || tr("Piste {0}", [i + 1]) })) : stream.audioTracks;
   const curAudioId = nativeEl && stream.audioTracks[nativeAudio] ? stream.audioTracks[nativeAudio].id : hlsAudio.length > 1 ? String(hlsAudioIdx) : String(streamOpts.audioIndex ?? stream.audioTracks.find((a) => a.default)?.id ?? stream.audioTracks[0]?.id);
-  const qualityLabel = level >= 0 && levels[level]?.height ? `${levels[level].height}p` : streamOpts.maxBitrate ? stream.qualities.find((q) => q.bitrate === streamOpts.maxBitrate)?.label ?? 'Personnalisée' : 'Auto';
+  const qualityLabel = level >= 0 && levels[level]?.height ? `${levels[level].height}p` : streamOpts.maxBitrate ? stream.qualities.find((q) => q.bitrate === streamOpts.maxBitrate)?.label ?? tr("Personnalisée") : tr("Auto");
   const allStreams = (stream.extra?.allStreams as { index: number; label: string; url: string }[] | undefined) ?? [];
   const shownTime = seekDrag !== null ? seekDrag * dur : time;
   const pct = dur ? (shownTime / dur) * 100 : 0;
-  const sleepLabel = sleepAt === 'end' ? 'Fin de l\'épisode' : typeof sleepAt === 'number' ? `${Math.max(1, Math.round((sleepAt - Date.now()) / 60000))} min` : 'Désactivée';
+  const sleepLabel = sleepAt === 'end' ? tr("Fin de l'épisode") : typeof sleepAt === 'number' ? `${Math.max(1, Math.round((sleepAt - Date.now()) / 60000))} min` : tr("Désactivée");
 
   const subStyle = {
     ['--sub-size' as string]: String(s.subSize),
@@ -996,7 +997,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
           <span>{gesture.text}</span>
         </div>
       )}
-      {tempFast && <div className="p-gesture"><Icon name="forward" size={18} /> Vitesse ×2</div>}
+      {tempFast && <div className="p-gesture"><Icon name="forward" size={18} /> {tr("Vitesse ×2")}</div>}
       {stats && <div className="p-stats">{stats.map((l) => <div key={l}>{l}</div>)}</div>}
 
       {loading && !error && (
@@ -1007,7 +1008,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
 
       {activeSeg && s.skipIntro !== 'off' && !locked && (
         <button className="p-skip p-ui" onClick={() => seekTo(activeSeg.end)}>
-          <Icon name="skip-intro" size={20} /> {activeSeg.type === 'intro' ? 'Passer l\'intro' : 'Passer le résumé'}
+          <Icon name="skip-intro" size={20} /> {activeSeg.type === 'intro' ? tr("Passer l'intro") : tr("Passer le résumé")}
         </button>
       )}
 
@@ -1026,11 +1027,11 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
             )}
           </div>
           <div className="b">
-            <div className="k">À suivre</div>
+            <div className="k">{tr("À suivre")}</div>
             <div className="t">{next.type === 'episode' ? `${epCode(next)} · ${next.title}` : next.title}</div>
             <div className="a">
-              <button className="btn btn-primary btn-sm" onClick={goNext}><Icon name="play" size={16} /> Lire</button>
-              <button className="btn btn-glass btn-sm" onClick={() => { setUpNextDismissed(true); setCountdown(null); }}>Annuler</button>
+              <button className="btn btn-primary btn-sm" onClick={goNext}><Icon name="play" size={16} /> {tr("Lire")}</button>
+              <button className="btn btn-glass btn-sm" onClick={() => { setUpNextDismissed(true); setCountdown(null); }}>{tr("Annuler")}</button>
             </div>
           </div>
         </div>
@@ -1040,17 +1041,17 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         <div className="p-error p-ui">
           <div className="box">
             <Icon name="alert" size={40} />
-            <h3>Lecture impossible</h3>
+            <h3>{tr("Lecture impossible")}</h3>
             <p>{error}</p>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <button className="btn btn-primary btn-sm" onClick={() => void attach(stream.url!, stream.kind, time, !!stream.extra?.mpegts)}><Icon name="refresh" size={16} /> Réessayer</button>
+              <button className="btn btn-primary btn-sm" onClick={() => void attach(stream.url!, stream.kind, time, !!stream.extra?.mpegts)}><Icon name="refresh" size={16} /> {tr("Réessayer")}</button>
               {(stream.fallback || stream.qualities.length > 0) && (
-                <button className="btn btn-glass btn-sm" onClick={() => (stream.fallback ? void attach(stream.fallback.url, stream.fallback.kind, time) : void reload({ transcode: true }, 'Transcodage activé'))}>
-                  <Icon name="zap" size={16} /> Forcer le transcodage
+                <button className="btn btn-glass btn-sm" onClick={() => (stream.fallback ? void attach(stream.fallback.url, stream.fallback.kind, time) : void reload({ transcode: true }, tr("Transcodage activé")))}>
+                  <Icon name="zap" size={16} /> {tr("Forcer le transcodage")}
                 </button>
               )}
-              {kodis.length > 0 && <button className="btn btn-glass btn-sm" onClick={() => setSheet('cast')}><Icon name="tv" size={16} /> Lire sur Kodi</button>}
-              <button className="btn btn-glass btn-sm" onClick={onExit}>Retour</button>
+              {kodis.length > 0 && <button className="btn btn-glass btn-sm" onClick={() => setSheet('cast')}><Icon name="tv" size={16} /> {tr("Lire sur Kodi")}</button>}
+              <button className="btn btn-glass btn-sm" onClick={onExit}>{tr("Retour")}</button>
             </div>
           </div>
         </div>
@@ -1058,7 +1059,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
 
       {showChannels && (
         <div className="p-channels p-ui">
-          <div className="sheet-title" style={{ color: '#fff' }}>Chaînes</div>
+          <div className="sheet-title" style={{ color: '#fff' }}>{tr("Chaînes")}</div>
           {channels.map((c) => (
             <button key={c.id} className={`list-item ${c.id === item.id ? 'playing' : ''}`} style={{ margin: 0, width: '100%' }} onClick={() => navigate(routes.play(c.id), true)}>
               <div className="list-thumb" style={{ width: 52, height: 38, background: 'rgba(255,255,255,.08)' }}><Img src={c.poster} fallback={<Icon name="live" size={18} />} /></div>
@@ -1074,36 +1075,36 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       {locked ? (
         <div className="p-layer">
           <button className="p-pill p-locked p-ui" onClick={() => { setLocked(false); poke(); }}>
-            <Icon name="unlock" size={18} /> Déverrouiller
+            <Icon name="unlock" size={18} /> {tr("Déverrouiller")}
           </button>
         </div>
       ) : (
         <div className="p-layer">
           <div className="p-top p-ui">
-            <button className="pbtn" onClick={onExit} aria-label="Retour"><Icon name="arrow-left" size={24} /></button>
+            <button className="pbtn" onClick={onExit} aria-label={tr("Retour")}><Icon name="arrow-left" size={24} /></button>
             <div className="p-titles">
               <div className="p-title">{title}</div>
               {subtitle && <div className="p-subtitle">{subtitle}</div>}
             </div>
             {sleepAt !== null && <span className="sleep-badge"><Icon name="moon" size={11} /> {sleepLabel}</span>}
-            {(kodis.length > 0 || Capacitor.isNativePlatform()) && !isLive && <button className="pbtn" onClick={() => setSheet('cast')} aria-label="Lire sur un autre appareil"><Icon name="cast" size={22} /></button>}
-            <button className="pbtn" onClick={() => setLocked(true)} aria-label="Verrouiller l'écran"><Icon name="lock" size={21} /></button>
-            <button className="pbtn" onClick={() => setSheet('settings')} aria-label="Réglages de lecture"><Icon name="settings" size={22} /></button>
+            {(kodis.length > 0 || Capacitor.isNativePlatform()) && !isLive && <button className="pbtn" onClick={() => setSheet('cast')} aria-label={tr("Lire sur un autre appareil")}><Icon name="cast" size={22} /></button>}
+            <button className="pbtn" onClick={() => setLocked(true)} aria-label={tr("Verrouiller l'écran")}><Icon name="lock" size={21} /></button>
+            <button className="pbtn" onClick={() => setSheet('settings')} aria-label={tr("Réglages de lecture")}><Icon name="settings" size={22} /></button>
           </div>
 
           <div className="p-center p-ui">
             {isLive ? (
-              <button className="p-big sm" onClick={() => zap(-1)} aria-label="Chaîne précédente"><Icon name="chevron-up" size={30} /></button>
+              <button className="p-big sm" onClick={() => zap(-1)} aria-label={tr("Chaîne précédente")}><Icon name="chevron-up" size={30} /></button>
             ) : (
-              <button className="p-big sm" onClick={() => seekBy(-s.seekStep)} aria-label={`Reculer de ${s.seekStep} s`}><Icon name="replay" size={28} /></button>
+              <button className="p-big sm" onClick={() => seekBy(-s.seekStep)} aria-label={tr("Reculer de {0} s", [s.seekStep])}><Icon name="replay" size={28} /></button>
             )}
-            <button className="p-big" onClick={togglePlay} aria-label={playing ? 'Pause' : 'Lecture'}>
+            <button className="p-big" onClick={togglePlay} aria-label={playing ? tr("Pause") : tr("Lecture")}>
               <Icon name={playing ? 'pause' : 'play'} size={36} />
             </button>
             {isLive ? (
-              <button className="p-big sm" onClick={() => zap(1)} aria-label="Chaîne suivante"><Icon name="chevron-down" size={30} /></button>
+              <button className="p-big sm" onClick={() => zap(1)} aria-label={tr("Chaîne suivante")}><Icon name="chevron-down" size={30} /></button>
             ) : (
-              <button className="p-big sm" onClick={() => seekBy(s.seekStep)} aria-label={`Avancer de ${s.seekStep} s`}><Icon name="forward" size={28} /></button>
+              <button className="p-big sm" onClick={() => seekBy(s.seekStep)} aria-label={tr("Avancer de {0} s", [s.seekStep])}><Icon name="forward" size={28} /></button>
             )}
           </div>
 
@@ -1119,7 +1120,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
                   aria-valuemin={0}
                   aria-valuemax={Math.round(dur)}
                   aria-valuenow={Math.round(time)}
-                  aria-label="Position"
+                  aria-label={tr("Position")}
                   onPointerDown={(e) => {
                     if (!dur) return;
                     e.stopPropagation();
@@ -1161,21 +1162,21 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
                 <span className="t">{dur ? `-${fmtClock(dur - shownTime)}` : '--:--'}</span>
               </div>
             ) : (
-              <div className="p-timeline"><span className="badge live" style={{ height: 24 }}>EN DIRECT</span><span style={{ opacity: 0.8 }}>{(item.extra?.nowTitle as string) ?? ''}</span></div>
+              <div className="p-timeline"><span className="badge live" style={{ height: 24 }}>{tr("EN DIRECT")}</span><span style={{ opacity: 0.8 }}>{(item.extra?.nowTitle as string) ?? ''}</span></div>
             )}
             <div className="p-controls">
-              <button className="pbtn" onClick={togglePlay} aria-label={playing ? 'Pause' : 'Lecture'}><Icon name={playing ? 'pause' : 'play'} size={24} /></button>
-              {next && !isLive && <button className="pbtn" onClick={goNext} aria-label="Suivant"><Icon name="skip-fwd" size={22} /></button>}
-              <button className="pbtn hide-mobile" onClick={() => { if (v()) v()!.muted = !v()!.muted; }} aria-label="Muet"><Icon name={muted || volume === 0 ? 'volume-x' : 'volume'} size={22} /></button>
-              {!isLive && dur > 0 && <span style={{ fontSize: '.78rem', opacity: 0.7, marginLeft: 6, whiteSpace: 'nowrap' }}>Fin à {endsAt((dur - time) / (rate || 1))}</span>}
+              <button className="pbtn" onClick={togglePlay} aria-label={playing ? tr("Pause") : tr("Lecture")}><Icon name={playing ? 'pause' : 'play'} size={24} /></button>
+              {next && !isLive && <button className="pbtn" onClick={goNext} aria-label={tr("Suivant")}><Icon name="skip-fwd" size={22} /></button>}
+              <button className="pbtn hide-mobile" onClick={() => { if (v()) v()!.muted = !v()!.muted; }} aria-label={tr("Muet")}><Icon name={muted || volume === 0 ? 'volume-x' : 'volume'} size={22} /></button>
+              {!isLive && dur > 0 && <span style={{ fontSize: '.78rem', opacity: 0.7, marginLeft: 6, whiteSpace: 'nowrap' }}>{tr("Fin à")} {endsAt((dur - time) / (rate || 1))}</span>}
               <div className="grow" />
-              {isLive && channels.length > 0 && <button className="p-pill" onClick={() => setShowChannels(true)}><Icon name="list" size={16} /> Chaînes</button>}
-              {item.seasonId && <button className="pbtn" onClick={() => { setSheet('episodes'); if (!episodes) getChildren(item.seasonId!).then(setEpisodes).catch(() => setEpisodes([])); }} aria-label="Épisodes"><Icon name="list" size={22} /></button>}
-              {stream.chapters && stream.chapters.length > 1 && <button className="pbtn" onClick={() => setSheet('chapters')} aria-label="Chapitres"><Icon name="list_ol" size={22} /></button>}
-              <button className={`pbtn ${subIdx >= 0 ? 'on' : ''}`} onClick={() => setSheet('subs')} aria-label="Sous-titres"><Icon name="cc" size={23} /></button>
-              {(audioOptions.length > 1) && <button className="pbtn" onClick={() => setSheet('audio')} aria-label="Audio"><Icon name="music" size={21} /></button>}
-              {document.pictureInPictureEnabled && !nativeEl && <button className={`pbtn ${pip ? 'on' : ''}`} onClick={togglePip} aria-label="Picture-in-Picture"><Icon name="pip" size={22} /></button>}
-              <button className="pbtn" onClick={toggleFs} aria-label="Plein écran"><Icon name={fs ? 'minimize' : 'maximize'} size={21} /></button>
+              {isLive && channels.length > 0 && <button className="p-pill" onClick={() => setShowChannels(true)}><Icon name="list" size={16} /> {tr("Chaînes")}</button>}
+              {item.seasonId && <button className="pbtn" onClick={() => { setSheet('episodes'); if (!episodes) getChildren(item.seasonId!).then(setEpisodes).catch(() => setEpisodes([])); }} aria-label={tr("Épisodes")}><Icon name="list" size={22} /></button>}
+              {stream.chapters && stream.chapters.length > 1 && <button className="pbtn" onClick={() => setSheet('chapters')} aria-label={tr("Chapitres")}><Icon name="list_ol" size={22} /></button>}
+              <button className={`pbtn ${subIdx >= 0 ? 'on' : ''}`} onClick={() => setSheet('subs')} aria-label={tr("Sous-titres")}><Icon name="cc" size={23} /></button>
+              {(audioOptions.length > 1) && <button className="pbtn" onClick={() => setSheet('audio')} aria-label={tr("Audio")}><Icon name="music" size={21} /></button>}
+              {document.pictureInPictureEnabled && !nativeEl && <button className={`pbtn ${pip ? 'on' : ''}`} onClick={togglePip} aria-label={tr("Picture-in-Picture")}><Icon name="pip" size={22} /></button>}
+              <button className="pbtn" onClick={toggleFs} aria-label={tr("Plein écran")}><Icon name={fs ? 'minimize' : 'maximize'} size={21} /></button>
             </div>
           </div>
         </div>
@@ -1183,34 +1184,34 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
 
       {/* ---------------------------------------------------------- Feuilles */}
       {sheet === 'settings' && (
-        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Réglages de lecture">
-          <div className="sheet-title">Lecture</div>
-          <SheetItem icon={<Icon name="cc" />} label="Sous-titres" right={subIdx >= 0 ? subs[subIdx]?.label : 'Désactivés'} onClick={() => setSheet('subs')} />
-          {audioOptions.length > 1 && <SheetItem icon={<Icon name="music" />} label="Piste audio" right={audioOptions.find((a) => a.id === curAudioId)?.label} onClick={() => setSheet('audio')} />}
-          {(levels.length > 1 || stream.qualities.length > 0 || allStreams.length > 1) && <SheetItem icon={<Icon name="layers" />} label="Qualité" right={qualityLabel} onClick={() => setSheet('quality')} />}
-          {!isLive && <SheetItem icon={<Icon name="gauge" />} label="Vitesse" right={rate === 1 ? 'Normale' : `${rate}×`} onClick={() => setSheet('speed')} />}
-          <SheetItem icon={<Icon name="aspect" />} label="Format d'image" right={aspect === 'contain' ? 'Adapter' : aspect === 'cover' ? 'Remplir (zoom)' : 'Étirer'} onClick={() => setSheet('aspect')} />
-          <SheetItem icon={<Icon name="moon" />} label="Minuterie de sommeil" right={sleepLabel} onClick={() => setSheet('sleep')} />
-          <SheetItem icon={<Icon name="sliders" />} label="Style des sous-titres" onClick={() => setSheet('subStyle')} />
-          <SheetItem icon={<Icon name="bug" />} label="Statistiques de lecture" right={showStats ? 'Affichées' : 'Masquées'} onClick={() => { setShowStats(!showStats); setSheet(null); }} />
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Réglages de lecture")}>
+          <div className="sheet-title">{tr("Lecture")}</div>
+          <SheetItem icon={<Icon name="cc" />} label={tr("Sous-titres")} right={subIdx >= 0 ? subs[subIdx]?.label : tr("Désactivés")} onClick={() => setSheet('subs')} />
+          {audioOptions.length > 1 && <SheetItem icon={<Icon name="music" />} label={tr("Piste audio")} right={audioOptions.find((a) => a.id === curAudioId)?.label} onClick={() => setSheet('audio')} />}
+          {(levels.length > 1 || stream.qualities.length > 0 || allStreams.length > 1) && <SheetItem icon={<Icon name="layers" />} label={tr("Qualité")} right={qualityLabel} onClick={() => setSheet('quality')} />}
+          {!isLive && <SheetItem icon={<Icon name="gauge" />} label={tr("Vitesse")} right={rate === 1 ? tr("Normale") : `${rate}×`} onClick={() => setSheet('speed')} />}
+          <SheetItem icon={<Icon name="aspect" />} label={tr("Format d'image")} right={aspect === 'contain' ? tr("Adapter") : aspect === 'cover' ? tr("Remplir (zoom)") : tr("Étirer")} onClick={() => setSheet('aspect')} />
+          <SheetItem icon={<Icon name="moon" />} label={tr("Minuterie de sommeil")} right={sleepLabel} onClick={() => setSheet('sleep')} />
+          <SheetItem icon={<Icon name="sliders" />} label={tr("Style des sous-titres")} onClick={() => setSheet('subStyle')} />
+          <SheetItem icon={<Icon name="bug" />} label={tr("Statistiques de lecture")} right={showStats ? tr("Affichées") : tr("Masquées")} onClick={() => { setShowStats(!showStats); setSheet(null); }} />
         </Sheet>
       )}
       {sheet === 'subs' && (
-        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Sous-titres">
-          <div className="sheet-title">Sous-titres</div>
-          <SheetItem icon={<Icon name={subIdx === -1 ? 'check' : 'x'} />} active={subIdx === -1} label="Désactivés" onClick={() => { pickSub(-1); setSheet(null); }} />
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Sous-titres")}>
+          <div className="sheet-title">{tr("Sous-titres")}</div>
+          <SheetItem icon={<Icon name={subIdx === -1 ? 'check' : 'x'} />} active={subIdx === -1} label={tr("Désactivés")} onClick={() => { pickSub(-1); setSheet(null); }} />
           {subs.map((t, i) => (
-            <SheetItem key={t.id} icon={<Icon name={subIdx === i ? 'check' : 'cc'} />} active={subIdx === i} label={t.label} right={t.burn !== undefined ? 'Transcodage' : t.cues ? 'Fichier' : undefined} onClick={() => { pickSub(i); setSheet(null); }} />
+            <SheetItem key={t.id} icon={<Icon name={subIdx === i ? 'check' : 'cc'} />} active={subIdx === i} label={t.label} right={t.burn !== undefined ? tr("Transcodage") : t.cues ? tr("Fichier") : undefined} onClick={() => { pickSub(i); setSheet(null); }} />
           ))}
           <label className="sheet-item" style={{ cursor: 'pointer' }}>
             <Icon name="upload" />
-            <span>Charger un fichier (.srt, .vtt, .ass)…</span>
+            <span>{tr("Charger un fichier (.srt, .vtt, .ass)…")}</span>
             <input type="file" accept=".srt,.vtt,.ass,.ssa,text/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) loadExternalSub(f); setSheet(null); }} />
           </label>
           {subIdx >= 0 && (
             <div style={{ padding: '10px 22px 4px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontWeight: 650 }}>
-                <span>Décalage</span>
+                <span>{tr("Décalage")}</span>
                 <span className="muted">{subDelay > 0 ? '+' : ''}{subDelay.toFixed(1)} s</span>
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
@@ -1225,14 +1226,14 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         </Sheet>
       )}
       {sheet === 'subStyle' && (
-        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Style des sous-titres">
-          <div className="sheet-title">Style des sous-titres</div>
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Style des sous-titres")}>
+          <div className="sheet-title">{tr("Style des sous-titres")}</div>
           <div className="form">
-            <div className="field"><label>Taille · {s.subSize} %</label><input type="range" min={60} max={200} step={10} value={s.subSize} onChange={(e) => setSetting('subSize', +e.target.value)} /></div>
-            <div className="field"><label>Opacité du fond · {Math.round(s.subBg * 100)} %</label><input type="range" min={0} max={1} step={0.05} value={s.subBg} onChange={(e) => setSetting('subBg', +e.target.value)} /></div>
-            <div className="field"><label>Hauteur · {s.subBottom} %</label><input type="range" min={2} max={40} step={1} value={s.subBottom} onChange={(e) => setSetting('subBottom', +e.target.value)} /></div>
+            <div className="field"><label>{tr("Taille ·")} {s.subSize} %</label><input type="range" min={60} max={200} step={10} value={s.subSize} onChange={(e) => setSetting('subSize', +e.target.value)} /></div>
+            <div className="field"><label>{tr("Opacité du fond ·")} {Math.round(s.subBg * 100)} %</label><input type="range" min={0} max={1} step={0.05} value={s.subBg} onChange={(e) => setSetting('subBg', +e.target.value)} /></div>
+            <div className="field"><label>{tr("Hauteur ·")} {s.subBottom} %</label><input type="range" min={2} max={40} step={1} value={s.subBottom} onChange={(e) => setSetting('subBottom', +e.target.value)} /></div>
             <div className="field">
-              <label>Couleur</label>
+              <label>{tr("Couleur")}</label>
               <div style={{ display: 'flex', gap: 10 }}>
                 {['#ffffff', '#ffe14d', '#7df9ff', '#b6ff8a', '#ffb0d0'].map((c) => (
                   <button key={c} className={`swatch ${s.subColor === c ? 'active' : ''}`} style={{ background: c }} onClick={() => setSetting('subColor', c)} aria-label={c} />
@@ -1240,15 +1241,15 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
               </div>
             </div>
             <button className="setting" style={{ padding: '8px 0' }} onClick={() => setSetting('subBold', !s.subBold)}>
-              <div className="b"><div className="t">Texte gras</div></div>
+              <div className="b"><div className="t">{tr("Texte gras")}</div></div>
               <span className={`switch ${s.subBold ? 'on' : ''}`} />
             </button>
           </div>
         </Sheet>
       )}
       {sheet === 'audio' && (
-        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Piste audio">
-          <div className="sheet-title">Piste audio</div>
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Piste audio")}>
+          <div className="sheet-title">{tr("Piste audio")}</div>
           {audioOptions.map((a, i) => (
             <SheetItem
               key={a.id}
@@ -1260,24 +1261,24 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
                 if (nativeEl && streamOpts.native) {
                   nativeEl.selectTrack('audio', i);
                   setNativeAudio(i);
-                  toast(`Piste audio : ${a.label}`, 'ok');
+                  toast(tr("Piste audio : {0}", [a.label]), 'ok');
                 } else if (hlsAudio.length > 1 && hls.current) {
                   hls.current.audioTrack = i;
                   setHlsAudioIdx(i);
-                } else void reload({ audioIndex: parseInt(a.id, 10) }, `Piste audio : ${a.label}`);
+                } else void reload({ audioIndex: parseInt(a.id, 10) }, tr("Piste audio : {0}", [a.label]));
               }}
             />
           ))}
         </Sheet>
       )}
       {sheet === 'quality' && (
-        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Qualité">
-          <div className="sheet-title">Qualité</div>
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Qualité")}>
+          <div className="sheet-title">{tr("Qualité")}</div>
           {levels.length > 1 && (
             <>
-              <SheetItem icon={<Icon name={level === -1 ? 'check' : 'sparkles'} />} active={level === -1} label="Automatique" onClick={() => { setLevel(-1); if (hls.current) hls.current.currentLevel = -1; setSheet(null); }} />
+              <SheetItem icon={<Icon name={level === -1 ? 'check' : 'sparkles'} />} active={level === -1} label={tr("Automatique")} onClick={() => { setLevel(-1); if (hls.current) hls.current.currentLevel = -1; setSheet(null); }} />
               {levels.map((l, i) => (
-                <SheetItem key={i} icon={<Icon name={level === i ? 'check' : 'layers'} />} active={level === i} label={l.height ? `${l.height}p` : `Niveau ${i + 1}`} right={l.bitrate ? `${(l.bitrate / 1e6).toFixed(1)} Mb/s` : undefined} onClick={() => { setLevel(i); if (hls.current) hls.current.currentLevel = i; setSheet(null); }} />
+                <SheetItem key={i} icon={<Icon name={level === i ? 'check' : 'layers'} />} active={level === i} label={l.height ? `${l.height}p` : tr("Niveau {0}", [i + 1])} right={l.bitrate ? `${(l.bitrate / 1e6).toFixed(1)} Mb/s` : undefined} onClick={() => { setLevel(i); if (hls.current) hls.current.currentLevel = i; setSheet(null); }} />
               ))}
             </>
           )}
@@ -1291,14 +1292,14 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
                 label={q.label}
                 onClick={() => {
                   setSheet(null);
-                  void reload(q.bitrate ? { maxBitrate: q.bitrate, transcode: true } : { maxBitrate: undefined, transcode: false }, `Qualité : ${q.label}`);
+                  void reload(q.bitrate ? { maxBitrate: q.bitrate, transcode: true } : { maxBitrate: undefined, transcode: false }, tr("Qualité : {0}", [q.label]));
                 }}
               />
             );
           })}
           {allStreams.length > 1 && (
             <>
-              <div className="sheet-title" style={{ fontSize: '.9rem', paddingTop: 14 }}>Sources du flux</div>
+              <div className="sheet-title" style={{ fontSize: '.9rem', paddingTop: 14 }}>{tr("Sources du flux")}</div>
               {allStreams.map((st) => (
                 <SheetItem key={st.index} icon={<Icon name={st.url === stream.url ? 'check' : 'link'} />} active={st.url === stream.url} label={st.label} onClick={() => { setSheet(null); setStream({ ...stream, url: st.url }); void attach(st.url, /\.m3u8/i.test(st.url) ? 'hls' : 'direct', time); }} />
               ))}
@@ -1307,57 +1308,57 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         </Sheet>
       )}
       {sheet === 'speed' && (
-        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Vitesse">
-          <div className="sheet-title">Vitesse de lecture</div>
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Vitesse")}>
+          <div className="sheet-title">{tr("Vitesse de lecture")}</div>
           {SPEEDS.map((sp) => (
-            <SheetItem key={sp} icon={<Icon name={rate === sp ? 'check' : 'gauge'} />} active={rate === sp} label={sp === 1 ? 'Normale' : `${sp}×`} onClick={() => { setRate(sp); if (v()) v()!.playbackRate = sp; setSheet(null); }} />
+            <SheetItem key={sp} icon={<Icon name={rate === sp ? 'check' : 'gauge'} />} active={rate === sp} label={sp === 1 ? tr("Normale") : `${sp}×`} onClick={() => { setRate(sp); if (v()) v()!.playbackRate = sp; setSheet(null); }} />
           ))}
         </Sheet>
       )}
       {sheet === 'aspect' && (
-        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Format d'image">
-          <div className="sheet-title">Format d'image</div>
-          {([['contain', 'Adapter à l\'écran'], ['cover', 'Remplir (zoom)'], ['fill', 'Étirer']] as const).map(([k, l]) => (
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Format d'image")}>
+          <div className="sheet-title">{tr("Format d'image")}</div>
+          {([['contain', tr("Adapter à l'écran")], ['cover', tr("Remplir (zoom)")], ['fill', tr("Étirer")]] as const).map(([k, l]) => (
             <SheetItem key={k} icon={<Icon name={aspect === k ? 'check' : 'aspect'} />} active={aspect === k} label={l} onClick={() => { setAspect(k); setSetting('playerAspect', k); setSheet(null); }} />
           ))}
         </Sheet>
       )}
       {sheet === 'sleep' && (
-        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Minuterie">
-          <div className="sheet-title">Minuterie de sommeil</div>
-          <SheetItem icon={<Icon name={sleepAt === null ? 'check' : 'x'} />} active={sleepAt === null} label="Désactivée" onClick={() => { setSleepAt(null); setSheet(null); }} />
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Minuterie")}>
+          <div className="sheet-title">{tr("Minuterie de sommeil")}</div>
+          <SheetItem icon={<Icon name={sleepAt === null ? 'check' : 'x'} />} active={sleepAt === null} label={tr("Désactivée")} onClick={() => { setSleepAt(null); setSheet(null); }} />
           {[10, 15, 30, 45, 60, 90].map((m) => (
-            <SheetItem key={m} icon={<Icon name="timer" />} label={`${m} minutes`} onClick={() => { setSleepAt(Date.now() + m * 60000); setSheet(null); toast(`Pause dans ${m} min`, 'ok'); }} />
+            <SheetItem key={m} icon={<Icon name="timer" />} label={`${m} minutes`} onClick={() => { setSleepAt(Date.now() + m * 60000); setSheet(null); toast(tr("Pause dans {0} min", [m]), 'ok'); }} />
           ))}
-          {!isLive && <SheetItem icon={<Icon name={sleepAt === 'end' ? 'check' : 'moon'} />} active={sleepAt === 'end'} label="À la fin de cette vidéo" onClick={() => { setSleepAt('end'); setSheet(null); }} />}
+          {!isLive && <SheetItem icon={<Icon name={sleepAt === 'end' ? 'check' : 'moon'} />} active={sleepAt === 'end'} label={tr("À la fin de cette vidéo")} onClick={() => { setSleepAt('end'); setSheet(null); }} />}
         </Sheet>
       )}
       {sheet === 'chapters' && stream.chapters && (
-        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Chapitres">
-          <div className="sheet-title">Chapitres</div>
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Chapitres")}>
+          <div className="sheet-title">{tr("Chapitres")}</div>
           {stream.chapters.map((c, i) => (
-            <SheetItem key={i} icon={<Icon name="bookmark" />} active={chapterAt(time) === c.title && c.start <= time} label={c.title || `Chapitre ${i + 1}`} right={fmtClock(c.start)} onClick={() => { seekTo(c.start); setSheet(null); }} />
+            <SheetItem key={i} icon={<Icon name="bookmark" />} active={chapterAt(time) === c.title && c.start <= time} label={c.title || tr("Chapitre {0}", [i + 1])} right={fmtClock(c.start)} onClick={() => { seekTo(c.start); setSheet(null); }} />
           ))}
         </Sheet>
       )}
       {sheet === 'episodes' && (
-        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Épisodes" wide>
-          <div className="sheet-title">Épisodes · Saison {item.seasonNumber ?? ''}</div>
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Épisodes")} wide>
+          <div className="sheet-title">{tr("Épisodes · Saison")} {item.seasonNumber ?? ''}</div>
           {!episodes && <div className="center" style={{ padding: 30 }}><div className="spinner sm" /></div>}
           {episodes?.map((e) => (
             <button key={e.id} className={`list-item ${e.id === item.id ? 'playing' : ''}`} style={{ margin: 0, width: '100%', padding: '10px 18px', borderRadius: 0 }} onClick={() => { setSheet(null); if (e.id !== item.id) navigate(routes.play(e.id), true); }}>
               <div className="list-thumb wide"><Img src={e.thumb ?? e.poster} fallback={<Icon name="tv" size={20} />} /></div>
               <div className="list-body">
                 <div className="list-title">{e.episodeNumber !== undefined ? `${e.episodeNumber}. ` : ''}{e.title}</div>
-                <div className="list-sub">{e.id === item.id ? 'En cours de lecture' : e.watched ? 'Vu' : e.duration ? fmtClock(e.duration) : ''}</div>
+                <div className="list-sub">{e.id === item.id ? tr("En cours de lecture") : e.watched ? tr("Vu") : e.duration ? fmtClock(e.duration) : ''}</div>
               </div>
             </button>
           ))}
         </Sheet>
       )}
       {sheet === 'cast' && (
-        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="Lire sur…">
-          <div className="sheet-title">Lire sur un autre appareil</div>
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Lire sur…")}>
+          <div className="sheet-title">{tr("Lire sur un autre appareil")}</div>
           {kodis.map((k) => (
             <SheetItem
               key={k.id}
@@ -1367,10 +1368,10 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
               onClick={async () => {
                 setSheet(null);
                 try {
-                  if (!stream.url || /127\.0\.0\.1|localhost|^blob:/.test(stream.url)) throw new Error('Ce flux n\'est pas accessible depuis Kodi');
+                  if (!stream.url || /127\.0\.0\.1|localhost|^blob:/.test(stream.url)) throw new Error(tr("Ce flux n'est pas accessible depuis Kodi"));
                   await sendToKodi(k.id, stream.url);
                   v()?.pause();
-                  toast(`Lecture lancée sur ${k.name}`, 'ok', { label: 'Télécommande', run: () => navigate(routes.remote(k.id), true) });
+                  toast(tr("Lecture lancée sur {0}", [k.name]), 'ok', { label: tr("Télécommande"), run: () => navigate(routes.remote(k.id), true) });
                 } catch (e) {
                   toast((e as Error).message, 'err');
                 }
@@ -1381,20 +1382,20 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
             <SheetItem
               icon={<Icon name="cast" />}
               label="Chromecast"
-              right="Choisis l'appareil dans Android"
+              right={tr("Choisis l'appareil dans Android")}
               onClick={async () => {
                 setSheet(null);
                 try {
                   await Cast.cast({ url: stream.url!, contentType: stream.kind === 'hls' ? 'application/x-mpegURL' : stream.mimeType ?? 'video/mp4', title: item.title });
                   v()?.pause();
-                  toast('Envoyé au Chromecast', 'ok');
+                  toast(tr("Envoyé au Chromecast"), 'ok');
                 } catch (e) {
                   toast((e as Error).message, 'err');
                 }
               }}
             />
           )}
-          {!kodis.length && !Capacitor.isNativePlatform() && <p className="page-sub" style={{ padding: '6px 22px 14px' }}>Ajoute une source Kodi pour envoyer la lecture vers ta TV.</p>}
+          {!kodis.length && !Capacitor.isNativePlatform() && <p className="page-sub" style={{ padding: '6px 22px 14px' }}>{tr("Ajoute une source Kodi pour envoyer la lecture vers ta TV.")}</p>}
         </Sheet>
       )}
     </div>

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { MediaItem } from '@umh/types';
+import { tr, lang } from '../i18n';
 
 /* ------------------------------------------------------------ Store générique */
 
@@ -92,6 +93,7 @@ export interface Settings {
   parentalMaxAge: number;
   parentalPin: string;
   parentalHideUnrated: boolean;
+  language: 'auto' | 'fr' | 'en';
   startPage: 'home' | 'libraries' | 'mylist' | 'live' | 'downloads' | 'requests';
   homeShowLibraries: boolean;
   onboarded: boolean;
@@ -112,8 +114,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoplayCountdown: 10,
   skipIntro: 'button',
   seekStep: 10,
-  subLang: 'fr',
-  audioLang: 'fr',
+  subLang: lang,
+  audioLang: lang,
   subSize: 100,
   subColor: '#ffffff',
   subBg: 0.35,
@@ -134,6 +136,7 @@ export const DEFAULT_SETTINGS: Settings = {
   parentalMaxAge: 0,
   parentalPin: '',
   parentalHideUnrated: false,
+  language: 'auto',
   startPage: 'home',
   homeShowLibraries: true,
   onboarded: false,
@@ -152,15 +155,15 @@ export function setSetting<K extends keyof Settings>(k: K, v: Settings[K]): void
 }
 
 export const ACCENTS = [
-  { name: 'Violet', value: '#7c5cff' },
-  { name: 'Indigo', value: '#5b7cff' },
-  { name: 'Cyan', value: '#22b8e6' },
+  { name: tr("Violet"), value: '#7c5cff' },
+  { name: tr("Indigo"), value: '#5b7cff' },
+  { name: tr("Cyan"), value: '#22b8e6' },
   { name: 'Jellyfin', value: '#aa5cc3' },
-  { name: 'Émeraude', value: '#1fbf8f' },
-  { name: 'Ambre', value: '#f5a524' },
-  { name: 'Corail', value: '#ff6b5b' },
-  { name: 'Rouge', value: '#e50914' },
-  { name: 'Rose', value: '#ec4899' },
+  { name: tr("Émeraude"), value: '#1fbf8f' },
+  { name: tr("Ambre"), value: '#f5a524' },
+  { name: tr("Corail"), value: '#ff6b5b' },
+  { name: tr("Rouge"), value: '#e50914' },
+  { name: tr("Rose"), value: '#ec4899' },
 ];
 
 /* ---------------------------------------------- Snapshots légers des médias */
@@ -218,7 +221,7 @@ try {
     const m = JSON.parse(old) as Record<string, { position: number; duration: number; updatedAt: string }>;
     const next: Record<string, HistoryEntry> = {};
     for (const [ref, e] of Object.entries(m)) {
-      next[ref] = { ref, item: { id: ref, provider: ref.split(':')[0], type: 'video', title: 'Média' }, position: e.position, duration: e.duration, updatedAt: e.updatedAt, plays: 1, watchedSeconds: e.position };
+      next[ref] = { ref, item: { id: ref, provider: ref.split(':')[0], type: 'video', title: tr("Média") }, position: e.position, duration: e.duration, updatedAt: e.updatedAt, plays: 1, watchedSeconds: e.position };
     }
     historyStore.set(next);
   }

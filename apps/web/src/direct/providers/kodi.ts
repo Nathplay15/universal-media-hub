@@ -4,6 +4,7 @@ import { fetchJson } from '../http';
 import { normalizeBaseUrl } from '../caps';
 import { pageLocal } from '../util';
 import type { DirectProvider, HomeRow } from '../types';
+import { tr } from '../../i18n';
 
 interface KArt {
   poster?: string;
@@ -63,14 +64,14 @@ export class KodiDirect implements DirectProvider {
   }
 
   async rpc<T>(method: string, params?: Record<string, unknown>): Promise<T> {
-    if (!this.base) throw new Error('URL requise (ex : http://192.168.1.10:8080)');
+    if (!this.base) throw new Error(tr("URL requise (ex : {0})", ['http://192.168.1.10:8080']));
     const res = await fetchJson<{ result?: T; error?: { message: string; data?: unknown } }>(`${this.base}/jsonrpc`, {
       method: 'POST',
       auth: this.auth(),
       body: { jsonrpc: '2.0', id: this.seq++, method, params: params ?? {} },
       timeoutMs: 15000,
     });
-    if (res.error) throw new Error(`Kodi : ${res.error.message}`);
+    if (res.error) throw new Error(tr("Kodi : {0}", [res.error.message]));
     return res.result as T;
   }
 
@@ -78,10 +79,10 @@ export class KodiDirect implements DirectProvider {
     try {
       await this.rpc('JSONRPC.Ping');
       const app = await this.rpc<{ name?: string; version?: { major: number; minor: number } }>('Application.GetProperties', { properties: ['name', 'version'] }).catch(() => null);
-      return { ok: true, detail: app?.version ? `${app.name ?? 'Kodi'} ${app.version.major}.${app.version.minor}` : 'Kodi JSON-RPC OK' };
+      return { ok: true, detail: app?.version ? `${app.name ?? 'Kodi'} ${app.version.major}.${app.version.minor}` : tr("Kodi JSON-RPC OK") };
     } catch (e) {
       const msg = (e as Error).message;
-      return { ok: false, error: /401/.test(msg) ? 'Identifiants HTTP refusés (Kodi → Paramètres → Services → Contrôle)' : `${msg}. Active « Autoriser le contrôle à distance via HTTP » dans Kodi.` };
+      return { ok: false, error: /401/.test(msg) ? tr("Identifiants HTTP refusés (Kodi → Paramètres → Services → Contrôle)") : tr("{0}. Active « Autoriser le contrôle à distance via HTTP » dans Kodi.", [msg]) };
     }
   }
 
@@ -182,8 +183,8 @@ export class KodiDirect implements DirectProvider {
 
   async listLibraries(): Promise<Library[]> {
     return [
-      { id: 'movies', provider: this.source.id, name: 'Films', type: 'movie' },
-      { id: 'tvshows', provider: this.source.id, name: 'Séries', type: 'show' },
+      { id: 'movies', provider: this.source.id, name: tr("Films"), type: 'movie' },
+      { id: 'tvshows', provider: this.source.id, name: tr("Séries"), type: 'show' },
     ];
   }
 
@@ -236,7 +237,7 @@ export class KodiDirect implements DirectProvider {
       if (kind === 'season') {
         const show = await this.getItem(`tvshow:${id}`);
         const season = parseInt(b, 10);
-        return { id: `${this.source.id}:${localId}`, provider: this.source.id, type: 'season', title: season === 0 ? 'Épisodes spéciaux' : `Saison ${season}`, seasonNumber: season, seriesTitle: show?.title, seriesId: show?.id, poster: show?.poster, backdrop: show?.backdrop };
+        return { id: `${this.source.id}:${localId}`, provider: this.source.id, type: 'season', title: season === 0 ? tr("Épisodes spéciaux") : tr("Saison {0}", [season]), seasonNumber: season, seriesTitle: show?.title, seriesId: show?.id, poster: show?.poster, backdrop: show?.backdrop };
       }
       if (kind === 'episode') {
         const r = await this.rpc<{ episodedetails: KVideo }>('VideoLibrary.GetEpisodeDetails', { episodeid: id, properties: EP_PROPS });
@@ -260,7 +261,7 @@ export class KodiDirect implements DirectProvider {
         id: `${this.source.id}:season:${id}:${s.season}`,
         provider: this.source.id,
         type: 'season' as const,
-        title: s.label ?? (s.season === 0 ? 'Épisodes spéciaux' : `Saison ${s.season}`),
+        title: s.label ?? (s.season === 0 ? tr("Épisodes spéciaux") : tr("Saison {0}", [s.season])),
         seasonNumber: s.season,
         poster: this.img(s.art?.poster ?? s.art?.['tvshow.poster']),
         childCount: s.episode,
@@ -288,9 +289,9 @@ export class KodiDirect implements DirectProvider {
       this.rpc<{ episodes?: KVideo[] }>('VideoLibrary.GetRecentlyAddedEpisodes', { properties: EP_PROPS, limits: { start: 0, end: 20 } }).catch(() => null),
       this.rpc<{ movies?: KVideo[] }>('VideoLibrary.GetRecentlyAddedMovies', { properties: MOVIE_PROPS, limits: { start: 0, end: 20 } }).catch(() => null),
     ]);
-    if (inProgress?.movies?.length) rows.push({ id: `${this.source.id}:inprogress`, title: `En cours · ${this.source.name}`, items: inProgress.movies.map((m) => this.movieItem(m)), shape: 'landscape', priority: 0 });
-    if (recentMovies?.movies?.length) rows.push({ id: `${this.source.id}:recentmovies`, title: `Films récents · ${this.source.name}`, items: recentMovies.movies.map((m) => this.movieItem(m)), priority: 5 });
-    if (recentEps?.episodes?.length) rows.push({ id: `${this.source.id}:recenteps`, title: `Épisodes récents · ${this.source.name}`, items: recentEps.episodes.map((e) => this.episodeItem(e)), shape: 'landscape', priority: 5 });
+    if (inProgress?.movies?.length) rows.push({ id: `${this.source.id}:inprogress`, title: tr("En cours · {0}", [this.source.name]), items: inProgress.movies.map((m) => this.movieItem(m)), shape: 'landscape', priority: 0 });
+    if (recentMovies?.movies?.length) rows.push({ id: `${this.source.id}:recentmovies`, title: tr("Films récents · {0}", [this.source.name]), items: recentMovies.movies.map((m) => this.movieItem(m)), priority: 5 });
+    if (recentEps?.episodes?.length) rows.push({ id: `${this.source.id}:recenteps`, title: tr("Épisodes récents · {0}", [this.source.name]), items: recentEps.episodes.map((e) => this.episodeItem(e)), shape: 'landscape', priority: 5 });
     return rows;
   }
 
@@ -321,7 +322,7 @@ export class KodiDirect implements DirectProvider {
   async getStreamInfo(localId: string): Promise<StreamInfo> {
     const item = await this.getItem(localId);
     const file = item?.extra?.file as string | undefined;
-    if (!file) throw new Error('Fichier introuvable pour cet élément');
+    if (!file) throw new Error(tr("Fichier introuvable pour cet élément"));
     const base = { subtitles: [], audioTracks: [], qualities: [], startPosition: item?.extra?.resume as number | undefined, duration: item?.duration };
     // Sans authentification HTTP, Kodi sert directement ses fichiers via /vfs : lecture sur le téléphone possible.
     if (!this.auth()) {
@@ -349,7 +350,7 @@ export class KodiDirect implements DirectProvider {
         if (kind === 'movie') return this.rpc('Player.Open', { item: { movieid: parseInt(id, 10) }, options: { resume: true } });
         if (kind === 'episode') return this.rpc('Player.Open', { item: { episodeid: parseInt(id, 10) }, options: { resume: true } });
         const file = item?.extra?.file as string | undefined;
-        if (!file) throw new Error('Rien à lire');
+        if (!file) throw new Error(tr("Rien à lire"));
         return this.rpc('Player.Open', { item: { file } });
       }
       case 'pause': {
@@ -429,7 +430,7 @@ export class KodiDirect implements DirectProvider {
         };
       }
       default:
-        throw new Error(`Action inconnue : ${action}`);
+        throw new Error(tr("Action inconnue : {0}", [action]));
     }
   }
 }

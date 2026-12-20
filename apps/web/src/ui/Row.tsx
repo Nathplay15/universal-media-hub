@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from 'react';
 import type { MediaItem } from '@umh/types';
 import { Card, type CardShape } from './Card';
 import { Icon } from './icons';
+import { tr } from '../i18n';
 
 export function Section({ title, sub, more, children, arrows }: { title: ReactNode; sub?: ReactNode; more?: { label?: string; onClick: () => void }; children: ReactNode; arrows?: (dir: number) => void }) {
   return (
@@ -11,13 +12,13 @@ export function Section({ title, sub, more, children, arrows }: { title: ReactNo
         {sub && <span className="section-sub">{sub}</span>}
         {arrows && (
           <div className="row-arrows">
-            <button onClick={() => arrows(-1)} aria-label="Précédent"><Icon name="chevron-left" size={18} /></button>
-            <button onClick={() => arrows(1)} aria-label="Suivant"><Icon name="chevron-right" size={18} /></button>
+            <button onClick={() => arrows(-1)} aria-label={tr("Précédent")}><Icon name="chevron-left" size={18} /></button>
+            <button onClick={() => arrows(1)} aria-label={tr("Suivant")}><Icon name="chevron-right" size={18} /></button>
           </div>
         )}
         {more && (
           <button className="section-more" onClick={more.onClick}>
-            {more.label ?? 'Tout voir'} <Icon name="chevron-right" size={16} />
+            {more.label ?? tr("Tout voir")} <Icon name="chevron-right" size={16} />
           </button>
         )}
       </div>

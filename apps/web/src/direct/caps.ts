@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 /** Détection des capacités de lecture du WebView / navigateur. */
 
 export interface PlaybackCaps {
@@ -115,11 +116,11 @@ export function deviceId(): string {
 
 export function deviceName(): string {
   const ua = navigator.userAgent;
-  if (/Android/.test(ua)) return /TV|AFT|BRAVIA|SmartTV/i.test(ua) ? 'Android TV' : 'Android';
+  if (/Android/.test(ua)) return /TV|AFT|BRAVIA|SmartTV/i.test(ua) ? tr("Android TV") : 'Android';
   if (/iPhone|iPad/.test(ua)) return 'iOS';
   if (/Mac/.test(ua)) return 'Mac';
   if (/Windows/.test(ua)) return 'Windows';
-  return 'Navigateur';
+  return tr("Navigateur");
 }
 
 export function normalizeBaseUrl(u?: string): string {

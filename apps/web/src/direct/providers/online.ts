@@ -4,6 +4,7 @@ import { fetchJson, fetchText } from '../http';
 import { normalizeBaseUrl } from '../caps';
 import { AUDIO_EXTS, extOf, hashStr, mimeFor, pageLocal, parseM3u, parseRss, parseXmltv, type EpgProgram, type M3uEntry, type RssFeed } from '../util';
 import type { DirectProvider, HomeRow } from '../types';
+import { tr, locale } from '../../i18n';
 
 /* ================================================================= IPTV ==== */
 
@@ -28,7 +29,7 @@ export class IptvDirect implements DirectProvider {
 
   private playlistUrl(): string {
     const base = normalizeBaseUrl(this.source.baseUrl);
-    if (!base) throw new Error('URL de la playlist M3U (ou du serveur Xtream) requise');
+    if (!base) throw new Error(tr("URL de la playlist M3U (ou du serveur Xtream) requise"));
     if (this.isXtream()) {
       const u = encodeURIComponent(this.source.username ?? '');
       const p = encodeURIComponent(this.source.password ?? '');
@@ -42,7 +43,7 @@ export class IptvDirect implements DirectProvider {
     if (!this.loading) {
       this.loading = fetchText(this.playlistUrl(), { timeoutMs: 45000 })
         .then((txt) => {
-          if (!/#EXTM3U|#EXTINF/i.test(txt.slice(0, 2000))) throw new Error('Le fichier téléchargé n\'est pas une playlist M3U');
+          if (!/#EXTM3U|#EXTINF/i.test(txt.slice(0, 2000))) throw new Error(tr("Le fichier téléchargé n'est pas une playlist M3U"));
           const { entries, epgUrl } = parseM3u(txt);
           this.entries = entries;
           this.epgUrl = this.source.epgUrl || epgUrl || (this.isXtream() ? `${normalizeBaseUrl(this.source.baseUrl)}/xmltv.php?username=${encodeURIComponent(this.source.username ?? '')}&password=${encodeURIComponent(this.source.password ?? '')}` : undefined);
@@ -98,7 +99,7 @@ export class IptvDirect implements DirectProvider {
   private toItem(e: M3uEntry, idx: number): MediaItem {
     const kind = this.kindOf(e);
     const nn = this.epg ? this.nowNext(e) : undefined;
-    const fmt = (t: number) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const fmt = (t: number) => new Date(t).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
     return {
       id: `${this.source.id}:${idx}-${hashStr(e.url)}`,
       provider: this.source.id,
@@ -107,7 +108,7 @@ export class IptvDirect implements DirectProvider {
       poster: e.logo,
       genres: e.group ? [e.group] : undefined,
       channelNumber: e.chno,
-      overview: nn?.now ? `${fmt(nn.now.start)} – ${fmt(nn.now.stop)} · ${nn.now.title}${nn.now.desc ? `\n${nn.now.desc}` : ''}${nn.next ? `\n\nEnsuite (${fmt(nn.next.start)}) : ${nn.next.title}` : ''}` : undefined,
+      overview: nn?.now ? `${fmt(nn.now.start)} – ${fmt(nn.now.stop)} · ${nn.now.title}${nn.now.desc ? `\n${nn.now.desc}` : ''}${nn.next ? tr("\n\nEnsuite ({0}) : {1}", [fmt(nn.next.start), nn.next.title]) : ''}` : undefined,
       progress: nn?.now ? (Date.now() - nn.now.start) / (nn.now.stop - nn.now.start) : undefined,
       extra: { url: e.url, group: e.group, tvgId: e.tvgId, nowTitle: nn?.now?.title, nextTitle: nn?.next?.title, live: kind === 'live', userAgent: e.userAgent },
     };
@@ -119,7 +120,7 @@ export class IptvDirect implements DirectProvider {
       this.loading = null;
       const all = await this.load();
       const groups = new Set(all.map((e) => e.group).filter(Boolean));
-      return { ok: true, detail: `${all.length} chaînes · ${groups.size} groupes${this.epgUrl ? ' · guide TV' : ''}` };
+      return { ok: true, detail: tr("{0} chaînes · {1} groupes{2}", [all.length, groups.size, this.epgUrl ? ' · guide TV' : '']) };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
@@ -128,9 +129,9 @@ export class IptvDirect implements DirectProvider {
   async listLibraries(): Promise<Library[]> {
     const all = await this.load();
     const kinds = new Set(all.map((e) => this.kindOf(e)));
-    const libs: Library[] = [{ id: 'live', provider: this.source.id, name: this.source.name || 'TV en direct', type: 'channel', itemCount: all.filter((e) => this.kindOf(e) === 'live').length }];
-    if (kinds.has('movie')) libs.push({ id: 'movie', provider: this.source.id, name: `${this.source.name} · Films`, type: 'movie' });
-    if (kinds.has('series')) libs.push({ id: 'series', provider: this.source.id, name: `${this.source.name} · Séries`, type: 'video' });
+    const libs: Library[] = [{ id: 'live', provider: this.source.id, name: this.source.name || tr("TV en direct"), type: 'channel', itemCount: all.filter((e) => this.kindOf(e) === 'live').length }];
+    if (kinds.has('movie')) libs.push({ id: 'movie', provider: this.source.id, name: tr("{0} · Films", [this.source.name]), type: 'movie' });
+    if (kinds.has('series')) libs.push({ id: 'series', provider: this.source.id, name: tr("{0} · Séries", [this.source.name]), type: 'video' });
     return libs;
   }
 
@@ -190,7 +191,7 @@ export class IptvDirect implements DirectProvider {
     if (!all.length) return [];
     await Promise.race([this.loadEpg(), new Promise((r) => setTimeout(r, 2500))]);
     const live = all.map((e, i) => ({ e, i })).filter(({ e }) => this.kindOf(e) === 'live').slice(0, 30);
-    return [{ id: `${this.source.id}:live`, title: `En direct · ${this.source.name}`, items: live.map(({ e, i }) => this.toItem(e, i)), shape: 'square', priority: 3 }];
+    return [{ id: `${this.source.id}:live`, title: tr("En direct · {0}", [this.source.name]), items: live.map(({ e, i }) => this.toItem(e, i)), shape: 'square', priority: 3 }];
   }
 
   /** Liste ordonnée des chaînes en direct (zapping précédent/suivant). */
@@ -202,7 +203,7 @@ export class IptvDirect implements DirectProvider {
   async getStreamInfo(localId: string): Promise<StreamInfo> {
     await this.load();
     const f = this.find(localId);
-    if (!f) throw new Error('Chaîne introuvable (playlist modifiée ?)');
+    if (!f) throw new Error(tr("Chaîne introuvable (playlist modifiée ?)"));
     const url = f.e.url;
     const isHls = /\.m3u8(\?|$)/i.test(url) || /\/hls\//i.test(url);
     const isTs = /\.ts(\?|$)/i.test(url) || (!isHls && this.kindOf(f.e) === 'live' && !extOf(url));
@@ -214,7 +215,7 @@ export class IptvDirect implements DirectProvider {
       audioTracks: [],
       qualities: [],
       isLive: this.kindOf(f.e) === 'live',
-      fallback: isTs ? { url: url.replace(/\.ts(\?|$)/i, '.m3u8$1'), kind: 'hls', label: 'Variante HLS' } : undefined,
+      fallback: isTs ? { url: url.replace(/\.ts(\?|$)/i, '.m3u8$1'), kind: 'hls', label: tr("Variante HLS") } : undefined,
       extra: { mpegts: isTs },
     };
   }
@@ -276,8 +277,8 @@ export class SubsonicDirect implements DirectProvider {
   private async call<T>(method: string, params = ''): Promise<T> {
     const r = await fetchJson<{ 'subsonic-response': T & { status: string; error?: { message: string; code: number } } }>(this.url(method, params));
     const sr = r['subsonic-response'];
-    if (!sr) throw new Error('Réponse Subsonic invalide');
-    if (sr.status !== 'ok') throw new Error(`Subsonic : ${sr.error?.message ?? 'erreur'}`);
+    if (!sr) throw new Error(tr("Réponse Subsonic invalide"));
+    if (sr.status !== 'ok') throw new Error(tr("Subsonic : {0}", [sr.error?.message ?? 'erreur']));
     return sr;
   }
 
@@ -287,7 +288,7 @@ export class SubsonicDirect implements DirectProvider {
 
   async health() {
     try {
-      if (!this.source.username) throw new Error('Utilisateur requis');
+      if (!this.source.username) throw new Error(tr("Utilisateur requis"));
       const r = await this.call<{ type?: string; serverVersion?: string; version: string }>('ping');
       return { ok: true, detail: `${r.type ?? 'Subsonic'} ${r.serverVersion ?? r.version}` };
     } catch (e) {
@@ -300,7 +301,7 @@ export class SubsonicDirect implements DirectProvider {
       id: `${this.source.id}:al-${a.id}`,
       provider: this.source.id,
       type: 'album',
-      title: a.name ?? a.title ?? 'Album',
+      title: a.name ?? a.title ?? tr("Album"),
       artist: a.artist,
       year: a.year,
       genres: a.genre ? [a.genre] : undefined,
@@ -335,9 +336,9 @@ export class SubsonicDirect implements DirectProvider {
 
   async listLibraries(): Promise<Library[]> {
     return [
-      { id: 'albums', provider: this.source.id, name: `${this.source.name} · Albums`, type: 'album' },
-      { id: 'artists', provider: this.source.id, name: `${this.source.name} · Artistes`, type: 'artist' },
-      { id: 'playlists', provider: this.source.id, name: `${this.source.name} · Playlists`, type: 'playlist' },
+      { id: 'albums', provider: this.source.id, name: tr("{0} · Albums", [this.source.name]), type: 'album' },
+      { id: 'artists', provider: this.source.id, name: tr("{0} · Artistes", [this.source.name]), type: 'artist' },
+      { id: 'playlists', provider: this.source.id, name: tr("{0} · Playlists", [this.source.name]), type: 'playlist' },
     ];
   }
 
@@ -419,8 +420,8 @@ export class SubsonicDirect implements DirectProvider {
       this.call<{ albumList2?: { album?: SsAlbum[] } }>('getAlbumList2', 'type=frequent&size=20').catch(() => null),
     ]);
     const rows: HomeRow[] = [];
-    if (recent?.albumList2?.album?.length) rows.push({ id: `${this.source.id}:recent`, title: `Nouveaux albums · ${this.source.name}`, items: recent.albumList2.album.map((a) => this.albumItem(a)), shape: 'square', priority: 6 });
-    if (frequent?.albumList2?.album?.length) rows.push({ id: `${this.source.id}:frequent`, title: 'Albums les plus écoutés', items: frequent.albumList2.album.map((a) => this.albumItem(a)), shape: 'square', priority: 7 });
+    if (recent?.albumList2?.album?.length) rows.push({ id: `${this.source.id}:recent`, title: tr("Nouveaux albums · {0}", [this.source.name]), items: recent.albumList2.album.map((a) => this.albumItem(a)), shape: 'square', priority: 6 });
+    if (frequent?.albumList2?.album?.length) rows.push({ id: `${this.source.id}:frequent`, title: tr("Albums les plus écoutés"), items: frequent.albumList2.album.map((a) => this.albumItem(a)), shape: 'square', priority: 7 });
     return rows;
   }
 
@@ -478,10 +479,10 @@ export class PodcastDirect implements DirectProvider {
 
   async health() {
     const urls = this.urls();
-    if (!urls.length) return { ok: true, detail: 'Aucun abonnement (cherche des podcasts dans la page de la source)' };
+    if (!urls.length) return { ok: true, detail: tr("Aucun abonnement (cherche des podcasts dans la page de la source)") };
     const res = await Promise.allSettled(urls.map((u) => this.feed(u)));
     const ok = res.filter((r) => r.status === 'fulfilled').length;
-    return ok ? { ok: true, detail: `${ok}/${urls.length} podcast(s)` } : { ok: false, error: (res[0] as PromiseRejectedResult).reason?.message ?? 'Flux illisibles' };
+    return ok ? { ok: true, detail: `${ok}/${urls.length} podcast(s)` } : { ok: false, error: (res[0] as PromiseRejectedResult).reason?.message ?? tr("Flux illisibles") };
   }
 
   private showItem(url: string, f: RssFeed): MediaItem {
@@ -520,7 +521,7 @@ export class PodcastDirect implements DirectProvider {
   }
 
   async listLibraries(): Promise<Library[]> {
-    return [{ id: 'podcasts', provider: this.source.id, name: this.source.name || 'Podcasts', type: 'podcast' }];
+    return [{ id: 'podcasts', provider: this.source.id, name: this.source.name || tr("Podcasts"), type: 'podcast' }];
   }
 
   async listItems(_libraryId: string, opts: ListOpts = {}): Promise<ListResult> {
@@ -569,13 +570,13 @@ export class PodcastDirect implements DirectProvider {
     const eps: MediaItem[] = [];
     for (const r of res) if (r.status === 'fulfilled') r.value.f.episodes.slice(0, 5).forEach((_, i) => eps.push(this.epItem(r.value.u, r.value.f, i)));
     eps.sort((a, b) => (b.dateAdded ?? '').localeCompare(a.dateAdded ?? ''));
-    return eps.length ? [{ id: `${this.source.id}:latest`, title: 'Nouveaux épisodes de podcasts', items: eps.slice(0, 20), shape: 'square', priority: 7 }] : [];
+    return eps.length ? [{ id: `${this.source.id}:latest`, title: tr("Nouveaux épisodes de podcasts"), items: eps.slice(0, 20), shape: 'square', priority: 7 }] : [];
   }
 
   async getStreamInfo(localId: string): Promise<StreamInfo> {
     const it = await this.getItem(localId);
     const url = it?.extra?.url as string | undefined;
-    if (!url) throw new Error('Épisode introuvable');
+    if (!url) throw new Error(tr("Épisode introuvable"));
     const isVideo = !!it?.extra?.isVideo;
     return { kind: 'direct', url, mimeType: it?.extra?.mime as string | undefined, subtitles: [], audioTracks: [], qualities: [], extra: { isAudio: !isVideo } };
   }
@@ -634,16 +635,16 @@ export class StremioDirect implements DirectProvider {
     if (!this.loading) {
       this.loading = (async () => {
         const urls = (this.source.urls ?? []).map((u) => u.trim().replace(/^stremio:\/\//, 'https://')).filter(Boolean);
-        if (!urls.length) throw new Error('Ajoute au moins une URL de manifest.json d\'addon');
+        if (!urls.length) throw new Error(tr("Ajoute au moins une URL de manifest.json d'addon"));
         const res = await Promise.allSettled(
           urls.map(async (u) => {
             const manifest = await fetchJson<AddonManifest>(u.endsWith('manifest.json') ? u : `${u.replace(/\/$/, '')}/manifest.json`);
-            if (!manifest?.id) throw new Error(`Manifest invalide : ${u}`);
+            if (!manifest?.id) throw new Error(tr("Manifest invalide : {0}", [u]));
             return { url: u.replace(/\/manifest\.json$/, '').replace(/\/$/, ''), manifest };
           }),
         );
         const ok = res.filter((r): r is PromiseFulfilledResult<{ url: string; manifest: AddonManifest }> => r.status === 'fulfilled').map((r) => r.value);
-        if (!ok.length) throw new Error((res[0] as PromiseRejectedResult).reason?.message ?? 'Addons injoignables');
+        if (!ok.length) throw new Error((res[0] as PromiseRejectedResult).reason?.message ?? tr("Addons injoignables"));
         this.addons = ok;
         return ok;
       })().catch((e) => {
@@ -695,7 +696,7 @@ export class StremioDirect implements DirectProvider {
       year: isNaN(year) ? undefined : year,
       rating: m.imdbRating ? parseFloat(m.imdbRating) : undefined,
       genres: m.genres ?? m.genre,
-      people: [...(m.director ?? []).map((n) => ({ name: n, role: 'Réalisation' })), ...(m.cast ?? []).map((n) => ({ name: n }))],
+      people: [...(m.director ?? []).map((n) => ({ name: n, role: tr("Réalisation") })), ...(m.cast ?? []).map((n) => ({ name: n }))],
       extra: { contentType: m.type, contentId: m.id },
     };
   }
@@ -704,7 +705,7 @@ export class StremioDirect implements DirectProvider {
     const addons = await this.load();
     const [idx, type, catId] = libraryId.split('|');
     const a = addons[parseInt(idx, 10)];
-    if (!a) throw new Error('Addon introuvable');
+    if (!a) throw new Error(tr("Addon introuvable"));
     const extras: string[] = [];
     if (opts.offset) extras.push(`skip=${opts.offset}`);
     if (opts.genre) extras.push(`genre=${encodeURIComponent(opts.genre)}`);
@@ -754,7 +755,7 @@ export class StremioDirect implements DirectProvider {
       id: `${this.source.id}:${idx}|episode|${v.id}`,
       provider: this.source.id,
       type: 'episode' as const,
-      title: v.title ?? v.name ?? `Épisode ${v.episode ?? ''}`,
+      title: v.title ?? v.name ?? tr("Épisode {0}", [v.episode ?? '']),
       overview: v.overview ?? v.description,
       seasonNumber: v.season,
       episodeNumber: v.episode,
@@ -805,7 +806,7 @@ export class StremioDirect implements DirectProvider {
         }),
     );
     const playable = all.filter((s) => s.url && /^https?:/.test(s.url));
-    if (!playable.length) throw new Error(all.length ? 'Seuls des flux non lisibles directement (torrents) ont été trouvés' : 'Aucun flux proposé par tes addons pour ce titre');
+    if (!playable.length) throw new Error(all.length ? tr("Seuls des flux non lisibles directement (torrents) ont été trouvés") : tr("Aucun flux proposé par tes addons pour ce titre"));
     const score = (s: AddonStream) => (s.behaviorHints?.notWebReady ? 0 : 2) + (/2160p|4k/i.test(`${s.name} ${s.title}`) ? 0 : /1080p/i.test(`${s.name} ${s.title}`) ? 2 : 1);
     playable.sort((a, b) => score(b) - score(a));
     const best = playable[0];
@@ -847,7 +848,7 @@ export class LinksDirect implements DirectProvider {
     return { ok: true, detail: `${this.parsed().length} lien(s)` };
   }
   async listLibraries(): Promise<Library[]> {
-    return this.parsed().length ? [{ id: 'links', provider: this.source.id, name: this.source.name || 'Liens', type: 'video' }] : [];
+    return this.parsed().length ? [{ id: 'links', provider: this.source.id, name: this.source.name || tr("Liens"), type: 'video' }] : [];
   }
   async listItems(_l: string, opts: ListOpts = {}): Promise<ListResult> {
     return pageLocal(this.parsed().map((l) => this.toItem(l)), { ...opts, sort: opts.sort === 'title' ? 'title' : undefined });
@@ -864,7 +865,7 @@ export class LinksDirect implements DirectProvider {
   }
   async getStreamInfo(localId: string): Promise<StreamInfo> {
     const l = this.parsed().find((x) => hashStr(x.url) === localId);
-    if (!l) throw new Error('Lien introuvable');
+    if (!l) throw new Error(tr("Lien introuvable"));
     const isHls = /\.m3u8(\?|$)/i.test(l.url);
     return { kind: isHls ? 'hls' : 'direct', url: l.url, mimeType: mimeFor(l.url), subtitles: [], audioTracks: [], qualities: [], extra: { isAudio: AUDIO_EXTS.has(extOf(l.url)) } };
   }

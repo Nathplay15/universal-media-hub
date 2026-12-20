@@ -37,9 +37,10 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] Offline downloads of movies, episodes, whole seasons and audiobooks (Wi-Fi only option)
 - [x] Image loading fallback for local servers (posters fetched natively when the WebView blocks them)
 
-## 🚧 v1.1: polish and English
+## 🚧 v1.1: polish and languages
 
-- [ ] **English interface** (and an in-app language switch); Spanish next
+- [x] **English interface**, following the phone's language, with a language switch in Settings
+- [ ] More languages (Spanish, German, Italian, Portuguese…)
 - [ ] Turn the native player on by default once validated on real devices
 - [ ] Native player: Picture-in-Picture and background playback with a native media notification
 - [ ] Profiles: several Jellyfin/Plex users on one device, picker at startup

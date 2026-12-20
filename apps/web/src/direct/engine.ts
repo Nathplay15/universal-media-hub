@@ -7,6 +7,7 @@ import { withTimeout } from './http';
 import { favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
 import { localStream } from '../lib/downloads';
 import { allowedByParental } from '../lib/parental';
+import { tr } from '../i18n';
 
 /* --------------------------------------------------------------- Fournisseurs */
 
@@ -33,12 +34,12 @@ export async function providerFor(id: string): Promise<DirectProvider> {
   const cached = cache.get(id);
   if (cached) return cached;
   if (id === 'device') {
-    const p = makeProvider({ id: 'device', type: 'device', name: 'Fichiers du téléphone', enabled: true });
+    const p = makeProvider({ id: 'device', type: 'device', name: tr("Fichiers du téléphone"), enabled: true });
     cache.set(id, p);
     return p;
   }
   const src = (await loadSourcesCached()).find((s) => s.id === id);
-  if (!src) throw new Error(`Source introuvable (supprimée ?) : ${id}`);
+  if (!src) throw new Error(tr("Source introuvable (supprimée ?) : {0}", [id]));
   const p = makeProvider(src);
   cache.set(id, p);
   return p;
@@ -64,14 +65,14 @@ export async function checkSource(src: DirectSource): Promise<ProviderStatus> {
   let detail: string | undefined;
   if (src.enabled) {
     try {
-      const h = await withTimeout(makeProvider(src).health(), 30000, 'Test de connexion');
+      const h = await withTimeout(makeProvider(src).health(), 30000, tr("Test de connexion"));
       healthy = h.ok;
       error = h.error;
       detail = h.detail;
     } catch (e) {
       error = (e as Error).message;
     }
-  } else error = 'Désactivée';
+  } else error = tr("Désactivée");
   return { id: src.id, type: src.type as ProviderStatus['type'], name: src.name, enabled: src.enabled, healthy, error, detail };
 }
 
@@ -112,7 +113,7 @@ export async function deleteSource(id: string): Promise<void> {
 export async function testSource(id: string): Promise<ProviderStatus> {
   cache.delete(id);
   const src = (await loadSourcesCached()).find((s) => s.id === id);
-  if (!src) throw new Error(`Source inconnue : ${id}`);
+  if (!src) throw new Error(tr("Source inconnue : {0}", [id]));
   return checkSource(src);
 }
 
@@ -268,7 +269,7 @@ export async function homeRows(onPartial?: (rows: HomeRow[]) => void): Promise<H
 export async function getPages(ref: string): Promise<ReaderInfo> {
   const { instanceId, localId } = splitRef(ref);
   const p = await providerFor(instanceId);
-  if (!p.getPages) throw new Error('Cette source ne propose pas de lecteur');
+  if (!p.getPages) throw new Error(tr("Cette source ne propose pas de lecteur"));
   return p.getPages(localId);
 }
 
@@ -312,14 +313,14 @@ export async function getStream(ref: string, opts: StreamOpts = {}): Promise<Str
 export async function remoteControl(ref: string, action: string, value?: number | string): Promise<unknown> {
   const { instanceId, localId } = splitRef(ref);
   const p = await providerFor(instanceId);
-  if (!p.control) throw new Error('Cette source ne supporte pas la télécommande');
+  if (!p.control) throw new Error(tr("Cette source ne supporte pas la télécommande"));
   return p.control(localId, action, value);
 }
 
 /** Envoie un flux vers un appareil Kodi (« Lire sur Kodi »). */
 export async function sendToKodi(kodiSourceId: string, url: string): Promise<void> {
   const p = await providerFor(kodiSourceId);
-  if (!p.control) throw new Error('Source Kodi invalide');
+  if (!p.control) throw new Error(tr("Source Kodi invalide"));
   await p.control('', 'open', url);
 }
 

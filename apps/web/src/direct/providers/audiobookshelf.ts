@@ -3,6 +3,7 @@ import type { DirectSource } from '../vault';
 import { fetchJson, httpText } from '../http';
 import { deviceId, normalizeBaseUrl } from '../caps';
 import type { DirectProvider, HomeRow, PlaybackState } from '../types';
+import { tr } from '../../i18n';
 
 /**
  * Audiobookshelf : livres audio et podcasts.
@@ -100,13 +101,13 @@ export class AudiobookshelfDirect implements DirectProvider {
           this.token = this.source.token;
           return;
         }
-        if (!this.source.username) throw new Error('Identifiant ou clé API requis');
+        if (!this.source.username) throw new Error(tr("Identifiant ou clé API requis"));
         const r = await httpText(`${this.base}/login`, { method: 'POST', body: { username: this.source.username, password: this.source.password ?? '' }, timeoutMs: 15000 });
-        if (r.status === 401) throw new Error('Identifiant ou mot de passe incorrect');
-        if (!r.ok) throw new Error(`Audiobookshelf : erreur HTTP ${r.status}`);
+        if (r.status === 401) throw new Error(tr("Identifiant ou mot de passe incorrect"));
+        if (!r.ok) throw new Error(tr("Audiobookshelf : erreur HTTP {0}", [r.status]));
         const u = (JSON.parse(r.text) as { user?: { token?: string; accessToken?: string } }).user;
         this.token = u?.accessToken ?? u?.token ?? null;
-        if (!this.token) throw new Error('Audiobookshelf : jeton absent de la réponse');
+        if (!this.token) throw new Error(tr("Audiobookshelf : jeton absent de la réponse"));
       })().finally(() => (this.initP = null));
     }
     return this.initP;
@@ -129,7 +130,7 @@ export class AudiobookshelfDirect implements DirectProvider {
   private async send<T>(method: string, path: string, body: unknown = {}): Promise<T> {
     await this.init();
     const r = await httpText(`${this.base}${path}`, { method, headers: { Authorization: `Bearer ${this.token}`, Accept: 'application/json' }, body, timeoutMs: 20000 });
-    if (!r.ok) throw new Error(`Audiobookshelf : erreur HTTP ${r.status}`);
+    if (!r.ok) throw new Error(tr("Audiobookshelf : erreur HTTP {0}", [r.status]));
     return (r.text ? JSON.parse(r.text) : {}) as T;
   }
 
@@ -169,7 +170,7 @@ export class AudiobookshelfDirect implements DirectProvider {
       id: `${this.source.id}:li-${li.id}`,
       provider: this.source.id,
       type: podcast ? 'podcast' : 'book',
-      title: m.title ?? 'Sans titre',
+      title: m.title ?? tr("Sans titre"),
       artist: this.author(m),
       seriesTitle: this.series(m),
       overview: m.description?.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
@@ -184,8 +185,8 @@ export class AudiobookshelfDirect implements DirectProvider {
       watched: p?.isFinished,
       dateAdded: li.addedAt ? new Date(li.addedAt).toISOString() : undefined,
       people: [
-        ...(this.author(m) ?? '').split(', ').filter(Boolean).map((name) => ({ name, role: 'Auteur' })),
-        ...(narrators ?? '').split(', ').filter(Boolean).map((name) => ({ name, role: 'Narration' })),
+        ...(this.author(m) ?? '').split(', ').filter(Boolean).map((name) => ({ name, role: tr("Auteur") })),
+        ...(narrators ?? '').split(', ').filter(Boolean).map((name) => ({ name, role: tr("Narration") })),
       ],
       extra: { narrator: narrators },
     };
@@ -197,7 +198,7 @@ export class AudiobookshelfDirect implements DirectProvider {
       id: `${this.source.id}:ep-${li.id}~${e.id}`,
       provider: this.source.id,
       type: 'track',
-      title: e.title ?? 'Épisode',
+      title: e.title ?? tr("Épisode"),
       overview: e.description?.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
       artist: li.media.metadata?.title,
       seriesTitle: li.media.metadata?.title,
@@ -214,7 +215,7 @@ export class AudiobookshelfDirect implements DirectProvider {
   async health() {
     try {
       const r = await this.get<{ user?: { username?: string } }>('/api/me');
-      return { ok: true, detail: `Connecté : ${r.user?.username ?? this.source.username ?? 'clé API'}` };
+      return { ok: true, detail: tr("Connecté : {0}", [r.user?.username ?? this.source.username ?? tr("clé API")]) };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
@@ -290,11 +291,11 @@ export class AudiobookshelfDirect implements DirectProvider {
     ]);
     const rows: HomeRow[] = [];
     const cont = (inProgress.libraryItems ?? []).map((li) => (li.recentEpisode ? this.episode(li, li.recentEpisode, prog) : this.item(li, prog)));
-    if (cont.length) rows.push({ id: `${this.source.id}:continue`, title: 'Reprendre l\'écoute', items: cont, shape: 'square', priority: 2 });
+    if (cont.length) rows.push({ id: `${this.source.id}:continue`, title: tr("Reprendre l'écoute"), items: cont, shape: 'square', priority: 2 });
     const recents = await Promise.all(
       libs.map((l) => this.listItems(l.id, { sort: 'dateAdded', order: 'desc', limit: 20 }).then((r) => ({ l, items: r.items })).catch(() => null)),
     );
-    for (const r of recents) if (r?.items.length) rows.push({ id: `${this.source.id}:recent-${r.l.id}`, title: `Ajouts récents · ${r.l.name}`, items: r.items, shape: 'square', priority: 6 });
+    for (const r of recents) if (r?.items.length) rows.push({ id: `${this.source.id}:recent-${r.l.id}`, title: tr("Ajouts récents · {0}", [r.l.name]), items: r.items, shape: 'square', priority: 6 });
     return rows;
   }
 
@@ -317,7 +318,7 @@ export class AudiobookshelfDirect implements DirectProvider {
       s = await this.send<AbsSession>('POST', path, body(true));
     }
     const track = s.audioTracks?.[0];
-    if (!track) throw new Error('Aucun fichier audio pour cet élément');
+    if (!track) throw new Error(tr("Aucun fichier audio pour cet élément"));
     this.sessions.set(localId, { id: s.id, last: Date.now(), pos: s.currentTime ?? 0 });
     const hls = /\.m3u8/i.test(track.contentUrl);
     return {

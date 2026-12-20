@@ -1,4 +1,5 @@
 import type { MediaItem } from '@umh/types';
+import { tr, locale } from '../i18n';
 
 export function fmtClock(sec: number): string {
   if (!isFinite(sec) || sec < 0) sec = 0;
@@ -18,19 +19,19 @@ export function fmtDuration(sec?: number): string {
 
 export function fmtRemaining(pos: number, dur: number): string {
   const r = Math.max(0, dur - pos);
-  return r < 60 ? 'Bientôt fini' : `${fmtDuration(r)} restantes`;
+  return r < 60 ? tr("Bientôt fini") : `${fmtDuration(r)} restantes`;
 }
 
 export function endsAt(sec: number): string {
   const d = new Date(Date.now() + sec * 1000);
-  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
 }
 
 export function typeLabel(t: string): string {
   return (
     {
-      movie: 'Film', show: 'Série', season: 'Saison', episode: 'Épisode', track: 'Titre', channel: 'Chaîne', video: 'Vidéo', folder: 'Dossier',
-      album: 'Album', artist: 'Artiste', podcast: 'Podcast', playlist: 'Playlist', collection: 'Collection', book: 'Livre audio', comic: 'Tome',
+      movie: tr("Film"), show: tr("Série"), season: tr("Saison"), episode: tr("Épisode"), track: tr("Titre"), channel: tr("Chaîne"), video: tr("Vidéo"), folder: tr("Dossier"),
+      album: tr("Album"), artist: tr("Artiste"), podcast: tr("Podcast"), playlist: tr("Playlist"), collection: 'Collection', book: tr("Livre audio"), comic: tr("Tome"),
     } as Record<string, string>
   )[t] ?? t;
 }
@@ -52,17 +53,17 @@ export function subLine(it: MediaItem): string {
     case 'track':
       return [it.artist, it.album].filter(Boolean).join(' · ');
     case 'channel':
-      return (it.extra?.nowTitle as string) ?? (it.channelNumber ? `Chaîne ${it.channelNumber}` : 'En direct');
+      return (it.extra?.nowTitle as string) ?? (it.channelNumber ? tr("Chaîne {0}", [it.channelNumber]) : tr("En direct"));
     case 'season':
-      return it.childCount ? `${it.childCount} épisodes` : '';
+      return it.childCount ? tr("{0} épisodes", [it.childCount]) : '';
     case 'show':
-      return [it.year, it.childCount ? `${it.childCount} ép.` : ''].filter(Boolean).join(' · ');
+      return [it.year, it.childCount ? tr("{0} ép.", [it.childCount]) : ''].filter(Boolean).join(' · ');
     case 'folder':
-      return it.childCount ? `${it.childCount} éléments` : 'Dossier';
+      return it.childCount ? tr("{0} éléments", [it.childCount]) : tr("Dossier");
     case 'book':
       return [it.artist, it.duration ? fmtDuration(it.duration) : ''].filter(Boolean).join(' · ');
     case 'podcast':
-      return [it.artist, it.childCount ? `${it.childCount} épisodes` : ''].filter(Boolean).join(' · ');
+      return [it.artist, it.childCount ? tr("{0} épisodes", [it.childCount]) : ''].filter(Boolean).join(' · ');
     default:
       return [it.year, it.duration ? fmtDuration(it.duration) : ''].filter(Boolean).join(' · ');
   }
@@ -73,11 +74,11 @@ export function relDate(iso?: string): string {
   const d = new Date(iso);
   if (isNaN(+d)) return '';
   const diff = (Date.now() - d.getTime()) / 1000;
-  if (diff < 60) return 'à l\'instant';
-  if (diff < 3600) return `il y a ${Math.round(diff / 60)} min`;
-  if (diff < 86400) return `il y a ${Math.round(diff / 3600)} h`;
-  if (diff < 86400 * 7) return `il y a ${Math.round(diff / 86400)} j`;
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: diff > 86400 * 300 ? 'numeric' : undefined });
+  if (diff < 60) return tr("à l'instant");
+  if (diff < 3600) return tr("il y a {0} min", [Math.round(diff / 60)]);
+  if (diff < 86400) return tr("il y a {0} h", [Math.round(diff / 3600)]);
+  if (diff < 86400 * 7) return tr("il y a {0} j", [Math.round(diff / 86400)]);
+  return d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: diff > 86400 * 300 ? 'numeric' : undefined });
 }
 
 export function initials(name: string): string {

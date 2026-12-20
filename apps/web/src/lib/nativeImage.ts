@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { tr } from '../i18n';
 
 /**
  * Images d'un serveur local en http (Jellyfin, Plex, Emby sur le Wi-Fi).
@@ -73,7 +74,7 @@ export function proxyImage(url: string): Promise<string> {
     const r = await CapacitorHttp.request({ url, method: 'GET', headers, responseType: 'blob', connectTimeout: 15000, readTimeout: 20000 });
     if (r.status < 200 || r.status >= 300) throw new Error(`HTTP ${r.status}`);
     const type = String(r.headers?.['Content-Type'] ?? r.headers?.['content-type'] ?? 'image/jpeg');
-    if (typeof r.data !== 'string') throw new Error('réponse vide');
+    if (typeof r.data !== 'string') throw new Error(tr("réponse vide"));
     const bin = atob(r.data.replace(/^data:[^,]*,/, ''));
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);

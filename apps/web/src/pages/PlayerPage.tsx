@@ -7,6 +7,7 @@ import { Icon } from '../ui/icons';
 import VideoPlayer from '../player/VideoPlayer';
 import { audioCmd, audioStore } from '../player/audioStore';
 import { useImageSrc } from '../lib/nativeImage';
+import { tr } from '../i18n';
 
 type Loaded = { item: MediaItem; stream: Awaited<ReturnType<typeof getStream>> };
 
@@ -25,12 +26,12 @@ export default function PlayerPage({ refId, start }: { refId: string; start: str
         const [item, stream] = await Promise.all([getItem(refId), getStream(refId, nativePlayerEnabled(refId) ? { native: true } : {})]);
         if (!alive) return;
         const it = item ?? cached;
-        if (!it) throw new Error('Élément introuvable');
+        if (!it) throw new Error(tr("Élément introuvable"));
         if (stream.kind === 'remote') {
           navigate(routes.remote(splitRef(refId).instanceId, refId), true);
           return;
         }
-        if (!stream.url) throw new Error('Aucun flux disponible pour cet élément');
+        if (!stream.url) throw new Error(tr("Aucun flux disponible pour cet élément"));
         setData({ item: it, stream });
       } catch (e) {
         if (alive) setError((e as Error).message);
@@ -50,9 +51,9 @@ export default function PlayerPage({ refId, start }: { refId: string; start: str
         <div className="p-error">
           <div className="box">
             <Icon name="alert" size={40} />
-            <h3>Lecture impossible</h3>
+            <h3>{tr("Lecture impossible")}</h3>
             <p>{error}</p>
-            <button className="btn btn-glass btn-sm" onClick={exit}>Retour</button>
+            <button className="btn btn-glass btn-sm" onClick={exit}>{tr("Retour")}</button>
           </div>
         </div>
       </div>
@@ -66,7 +67,7 @@ export default function PlayerPage({ refId, start }: { refId: string; start: str
           <div className="spinner" style={{ width: 56, height: 56, margin: '0 auto 16px' }} />
           {cached && <div style={{ fontWeight: 700 }}>{cached.seriesTitle ?? cached.title}</div>}
         </div>
-        <button className="pbtn" style={{ position: 'absolute', top: 'calc(var(--safe-top) + 12px)', left: 12 }} onClick={exit} aria-label="Retour">
+        <button className="pbtn" style={{ position: 'absolute', top: 'calc(var(--safe-top) + 12px)', left: 12 }} onClick={exit} aria-label={tr("Retour")}>
           <Icon name="arrow-left" size={24} />
         </button>
       </div>

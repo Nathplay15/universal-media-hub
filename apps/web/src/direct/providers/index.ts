@@ -9,6 +9,7 @@ import { AudiobookshelfDirect } from './audiobookshelf';
 import { KavitaDirect, KomgaDirect } from './comics';
 import { RadioDirect } from './radio';
 import { IptvDirect, LinksDirect, PodcastDirect, StremioDirect, SubsonicDirect } from './online';
+import { tr } from '../../i18n';
 
 export function makeProvider(source: DirectSource): DirectProvider {
   switch (source.type) {
@@ -50,7 +51,7 @@ export function makeProvider(source: DirectSource): DirectProvider {
     case 'radio':
       return new RadioDirect(source);
     default:
-      throw new Error(`Type de source inconnu : ${(source as DirectSource).type}`);
+      throw new Error(tr("Type de source inconnu : {0}", [(source as DirectSource).type]));
   }
 }
 

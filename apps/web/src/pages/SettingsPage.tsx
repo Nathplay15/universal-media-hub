@@ -19,6 +19,7 @@ import { TopBar } from '../ui/Layout';
 import { toast } from '../ui/toast';
 import { canUseDownloads } from '../lib/downloads';
 import { isLocked, relock, unlock } from '../lib/parental';
+import { tr, LANGUAGES } from '../i18n';
 
 export const APP_VERSION: string = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? 'dev';
 
@@ -138,15 +139,15 @@ function Overview() {
 
   return (
     <div className="page">
-      <TopBar title="Réglages" />
+      <TopBar title={tr("Réglages")} />
       <div className="page-head">
-        <h1 className="page-title">Réglages</h1>
+        <h1 className="page-title">{tr("Réglages")}</h1>
       </div>
 
       <div className="settings-group">
         <h3 style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span>Mes sources</span>
-          {sources.length > 1 && <button className="chip" style={{ height: 28 }} onClick={() => setReorder(!reorder)}>{reorder ? 'Terminé' : 'Réordonner'}</button>}
+          <span>{tr("Mes sources")}</span>
+          {sources.length > 1 && <button className="chip" style={{ height: 28 }} onClick={() => setReorder(!reorder)}>{reorder ? tr("Terminé") : tr("Réordonner")}</button>}
         </h3>
         <div className="settings-card">
           {sources.map((src, i) => {
@@ -160,14 +161,14 @@ function Overview() {
                     <div className="t" style={{ fontWeight: 700 }}>{src.name}</div>
                     <div className="s" style={{ fontSize: '.8rem', color: 'var(--text-3)', marginTop: 3, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                       <span>{meta.label}</span>
-                      {!src.enabled ? <span className="status wait">Désactivée</span> : !st ? <span className="status wait">Test…</span> : st.healthy ? <span className="status ok">{st.detail ?? 'Connectée'}</span> : <span className="status err">{st.error ?? 'Erreur'}</span>}
+                      {!src.enabled ? <span className="status wait">{tr("Désactivée")}</span> : !st ? <span className="status wait">{tr("Test…")}</span> : st.healthy ? <span className="status ok">{st.detail ?? tr("Connectée")}</span> : <span className="status err">{st.error ?? tr("Erreur")}</span>}
                     </div>
                   </div>
                 </button>
                 {reorder ? (
                   <div style={{ display: 'flex', gap: 2 }}>
-                    <button className="icon-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Monter"><Icon name="chevron-up" size={20} /></button>
-                    <button className="icon-btn" disabled={i === sources.length - 1} onClick={() => move(i, 1)} aria-label="Descendre"><Icon name="chevron-down" size={20} /></button>
+                    <button className="icon-btn" disabled={i === 0} onClick={() => move(i, -1)} aria-label={tr("Monter")}><Icon name="chevron-up" size={20} /></button>
+                    <button className="icon-btn" disabled={i === sources.length - 1} onClick={() => move(i, 1)} aria-label={tr("Descendre")}><Icon name="chevron-down" size={20} /></button>
                   </div>
                 ) : (
                   <Icon name="chevron-right" size={18} />
@@ -177,22 +178,22 @@ function Overview() {
           })}
           <button className="setting" onClick={() => navigate(routes.settings('add'))}>
             <div className="ico" style={{ background: 'var(--accent-grad)' }}><Icon name="plus" size={20} /></div>
-            <div className="b"><div className="t">Ajouter une source</div><div className="s">Jellyfin, Plex, Kodi, IPTV, NAS, podcasts…</div></div>
+            <div className="b"><div className="t">{tr("Ajouter une source")}</div><div className="s">{tr("Jellyfin, Plex, Kodi, IPTV, NAS, podcasts…")}</div></div>
             <Icon name="chevron-right" size={18} />
           </button>
         </div>
       </div>
 
-      <Group title="Personnalisation">
-        <Row icon="palette" color="linear-gradient(135deg,#ff6b5b,#ec4899)" title="Apparence" sub="Thème, couleur, taille des affiches" value={s.theme === 'oled' ? 'OLED' : s.theme === 'light' ? 'Clair' : s.theme === 'auto' ? 'Auto' : 'Sombre'} onClick={() => navigate(routes.settings('appearance'))} />
-        <Row icon="play" color="linear-gradient(135deg,#7c5cff,#5b7cff)" title="Lecture" sub="Qualité, sous-titres, épisode suivant, intro" onClick={() => navigate(routes.settings('playback'))} />
-        <Row icon="shield" color="linear-gradient(135deg,#1fbf8f,#0b8f6a)" title="Contrôle parental" sub="Code, âge maximal des contenus" value={s.parentalMaxAge ? `${s.parentalMaxAge} ans` : 'Désactivé'} onClick={() => navigate(routes.settings('parental'))} />
-        <Row icon="podcast" color="linear-gradient(135deg,#8e2de2,#c86dd7)" title="Découvrir des podcasts" sub="Recherche et abonnement en un geste" onClick={() => navigate(routes.settings('podcasts'))} />
+      <Group title={tr("Personnalisation")}>
+        <Row icon="palette" color="linear-gradient(135deg,#ff6b5b,#ec4899)" title={tr("Apparence")} sub={tr("Thème, couleur, taille des affiches")} value={s.theme === 'oled' ? 'OLED' : s.theme === 'light' ? tr("Clair") : s.theme === 'auto' ? tr("Auto") : tr("Sombre")} onClick={() => navigate(routes.settings('appearance'))} />
+        <Row icon="play" color="linear-gradient(135deg,#7c5cff,#5b7cff)" title={tr("Lecture")} sub={tr("Qualité, sous-titres, épisode suivant, intro")} onClick={() => navigate(routes.settings('playback'))} />
+        <Row icon="shield" color="linear-gradient(135deg,#1fbf8f,#0b8f6a)" title={tr("Contrôle parental")} sub={tr("Code, âge maximal des contenus")} value={s.parentalMaxAge ? tr("{0} ans", [s.parentalMaxAge]) : tr("Désactivé")} onClick={() => navigate(routes.settings('parental'))} />
+        <Row icon="podcast" color="linear-gradient(135deg,#8e2de2,#c86dd7)" title={tr("Découvrir des podcasts")} sub={tr("Recherche et abonnement en un geste")} onClick={() => navigate(routes.settings('podcasts'))} />
       </Group>
 
-      <Group title="Données">
-        <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title="Sauvegarde et restauration" sub="Exporter réglages, historique, Ma liste et sources" onClick={() => navigate(routes.settings('data'))} />
-        <Row icon="info" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title="À propos" value={`v${APP_VERSION}`} onClick={() => navigate(routes.settings('about'))} />
+      <Group title={tr("Données")}>
+        <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Sauvegarde et restauration")} sub={tr("Exporter réglages, historique, Ma liste et sources")} onClick={() => navigate(routes.settings('data'))} />
+        <Row icon="info" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("À propos")} value={`v${APP_VERSION}`} onClick={() => navigate(routes.settings('about'))} />
       </Group>
       <div style={{ height: 40 }} />
     </div>
@@ -204,16 +205,16 @@ function Overview() {
 function AddSource() {
   const native = Capacitor.isNativePlatform();
   const cats: [SourceTypeMeta['category'], string][] = [
-    ['server', 'Serveurs multimédia'],
-    ['online', 'En ligne'],
-    ['network', 'Réseau local et NAS'],
+    ['server', tr("Serveurs multimédia")],
+    ['online', tr("En ligne")],
+    ['network', tr("Réseau local et NAS")],
   ];
   return (
     <div className="page">
-      <TopBar back title="Ajouter une source" />
+      <TopBar back title={tr("Ajouter une source")} />
       <div className="page-head">
-        <h1 className="page-title">Ajouter une source</h1>
-        <p className="page-sub">Tout passe directement de ton téléphone à tes serveurs : aucun intermédiaire, tes identifiants restent chiffrés sur l'appareil.</p>
+        <h1 className="page-title">{tr("Ajouter une source")}</h1>
+        <p className="page-sub">{tr("Tout passe directement de ton téléphone à tes serveurs : aucun intermédiaire, tes identifiants restent chiffrés sur l'appareil.")}</p>
       </div>
       {cats.map(([c, label]) => (
         <div key={c} className="section" style={{ marginTop: 18 }}>
@@ -224,7 +225,7 @@ function AddSource() {
                 <SourceIcon meta={t} size={40} />
                 <div className="n">{t.label}</div>
                 <div className="d">{t.desc}</div>
-                {t.nativeOnly && !native && <span className="badge tile-badge">App Android</span>}
+                {t.nativeOnly && !native && <span className="badge tile-badge">{tr("App Android")}</span>}
               </button>
             ))}
           </div>
@@ -236,18 +237,18 @@ function AddSource() {
 }
 
 const FIELD_LABELS: Record<Field, string> = {
-  baseUrl: 'Adresse du serveur',
-  host: 'Hôte / IP',
-  port: 'Port',
-  domain: 'Domaine (optionnel)',
-  share: 'Partage',
+  baseUrl: tr("Adresse du serveur"),
+  host: tr("Hôte / IP"),
+  port: tr("Port"),
+  domain: tr("Domaine (optionnel)"),
+  share: tr("Partage"),
   path: 'Dossier (optionnel)',
-  username: 'Identifiant',
-  password: 'Mot de passe',
-  token: 'Jeton',
-  urls: 'Adresses (une par ligne)',
-  epgUrl: 'Guide des programmes XMLTV (optionnel)',
-  userName: 'Utilisateur',
+  username: tr("Identifiant"),
+  password: tr("Mot de passe"),
+  token: tr("Jeton"),
+  urls: tr("Adresses (une par ligne)"),
+  epgUrl: tr("Guide des programmes XMLTV (optionnel)"),
+  userName: tr("Utilisateur"),
 };
 
 const DEFAULT_PORTS: Partial<Record<DirectSourceType, number>> = { smb: 445, ftp: 21, sftp: 22 };
@@ -269,7 +270,7 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
     }
   }, [id, type]);
 
-  if (!src) return <div className="page"><TopBar back title="Source" /><div className="center" style={{ padding: 60 }}><div className="spinner" /></div></div>;
+  if (!src) return <div className="page"><TopBar back title={tr("Source")} /><div className="center" style={{ padding: 60 }}><div className="spinner" /></div></div>;
   const meta = sourceMeta(src.type);
   const set = (patch: Partial<DirectSource>) => setSrc({ ...src, ...patch });
   const native = Capacitor.isNativePlatform();
@@ -296,10 +297,10 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
       invalidateLibraries();
       refresh(true);
       if (st.healthy) {
-        toast(`${clean.name} connectée${st.detail ? ` · ${st.detail}` : ''}`, 'ok');
+        toast(tr("{0} connectée{1}", [clean.name, st.detail ? ` · ${st.detail}` : '']), 'ok');
         if (isNew) navigate(routes.home(), true);
         else back();
-      } else setMsg({ ok: false, text: `Enregistrée, mais la connexion a échoué : ${st.error ?? 'erreur inconnue'}` });
+      } else setMsg({ ok: false, text: tr("Enregistrée, mais la connexion a échoué : {0}", [st.error ?? 'erreur inconnue']) });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
     } finally {
@@ -308,16 +309,16 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
   };
 
   const remove = async () => {
-    if (!confirm(`Supprimer « ${src.name} » ?`)) return;
+    if (!confirm(tr("Supprimer « {0} » ?", [src.name]))) return;
     await deleteSource(src.id);
     refresh(true);
-    toast('Source supprimée', 'ok');
+    toast(tr("Source supprimée"), 'ok');
     back();
   };
 
   return (
     <div className="page">
-      <TopBar back title={isNew ? `Ajouter · ${meta.label}` : src.name} />
+      <TopBar back title={isNew ? tr("Ajouter · {0}", [meta.label]) : src.name} />
       <div className="page-head" style={{ display: 'flex', gap: 16, alignItems: 'center', paddingLeft: 'var(--pad)', paddingRight: 'var(--pad)' }}>
         <SourceIcon meta={meta} size={56} />
         <div>
@@ -333,11 +334,11 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
           ))}
         </div>
       )}
-      {meta.nativeOnly && !native && <div className="form-msg err" style={{ margin: '0 var(--pad) 14px' }}>Ce type de source nécessite l'application Android (le navigateur ne peut pas ouvrir ces connexions).</div>}
+      {meta.nativeOnly && !native && <div className="form-msg err" style={{ margin: '0 var(--pad) 14px' }}>{tr("Ce type de source nécessite l'application Android (le navigateur ne peut pas ouvrir ces connexions).")}</div>}
 
       <form className="form" style={{ padding: '0 var(--pad)' }} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <div className="field">
-          <label htmlFor="f-name">Nom</label>
+          <label htmlFor="f-name">{tr("Nom")}</label>
           <input id="f-name" value={src.name} onChange={(e) => set({ name: e.target.value })} placeholder={meta.label} />
         </div>
         {meta.fields.map((f) => {
@@ -353,7 +354,7 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
               ) : secret ? (
                 <div className="pw-wrap">
                   <input id={`f-${f}`} type={showPw ? 'text' : 'password'} value={valueOf(f)} placeholder={ph} onChange={(e) => setField(f, e.target.value)} autoComplete="off" />
-                  <button type="button" onClick={() => setShowPw(!showPw)} aria-label={showPw ? 'Masquer' : 'Afficher'}><Icon name={showPw ? 'eye-off' : 'eye'} size={20} /></button>
+                  <button type="button" onClick={() => setShowPw(!showPw)} aria-label={showPw ? tr("Masquer") : tr("Afficher")}><Icon name={showPw ? 'eye-off' : 'eye'} size={20} /></button>
                 </div>
               ) : (
                 <input
@@ -376,11 +377,11 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
         })}
         {src.type === 'podcast' && (
           <button type="button" className="btn btn-soft btn-sm" style={{ marginBottom: 14 }} onClick={() => navigate(routes.settings('podcasts'))}>
-            <Icon name="search" size={16} /> Chercher un podcast
+            <Icon name="search" size={16} /> {tr("Chercher un podcast")}
           </button>
         )}
         <button type="button" className="setting" style={{ padding: '6px 0', minHeight: 48 }} onClick={() => set({ enabled: !src.enabled })}>
-          <div className="b"><div className="t">Source activée</div></div>
+          <div className="b"><div className="t">{tr("Source activée")}</div></div>
           <span className={`switch ${src.enabled ? 'on' : ''}`} />
         </button>
       </form>
@@ -388,9 +389,9 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
       {msg && <div className={`form-msg ${msg.ok ? 'ok' : 'err'}`} style={{ margin: '4px var(--pad) 10px' }}>{msg.text}</div>}
 
       <div className="form-actions" style={{ padding: '8px var(--pad) 4px' }}>
-        {!isNew && <button className="btn btn-soft" style={{ color: 'var(--err)', flex: '0 0 auto' }} onClick={remove} aria-label="Supprimer"><Icon name="trash" size={18} /></button>}
+        {!isNew && <button className="btn btn-soft" style={{ color: 'var(--err)', flex: '0 0 auto' }} onClick={remove} aria-label={tr("Supprimer")}><Icon name="trash" size={18} /></button>}
         <button className="btn btn-accent" disabled={busy} onClick={() => void submit()}>
-          {busy ? <><div className="spinner sm" /> Connexion…</> : <><Icon name="check" size={18} /> {isNew ? 'Connecter' : 'Enregistrer'}</>}
+          {busy ? <><div className="spinner sm" /> {tr("Connexion…")}</> : <><Icon name="check" size={18} /> {isNew ? tr("Connecter") : tr("Enregistrer")}</>}
         </button>
       </div>
       <div style={{ height: 40 }} />
@@ -422,7 +423,7 @@ function ServerFinder({ emby, hasUrl, onPick }: { emby: boolean; hasUrl: boolean
   if (hasUrl && !list && !busy) return null;
   return (
     <div className="server-finder">
-      {busy && <div className="hint" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><div className="spinner sm" /> Recherche de serveurs sur le Wi-Fi…</div>}
+      {busy && <div className="hint" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><div className="spinner sm" /> {tr("Recherche de serveurs sur le Wi-Fi…")}</div>}
       {!busy && list && list.length > 0 && (
         <div className="chip-row" style={{ padding: 0, flexWrap: 'wrap' }}>
           {list.map((x) => (
@@ -433,7 +434,7 @@ function ServerFinder({ emby, hasUrl, onPick }: { emby: boolean; hasUrl: boolean
         </div>
       )}
       {!busy && list && list.length === 0 && (
-        <button type="button" className="hint" style={{ textDecoration: 'underline' }} onClick={() => void scan()}>Aucun serveur trouvé sur le Wi-Fi · relancer</button>
+        <button type="button" className="hint" style={{ textDecoration: 'underline' }} onClick={() => void scan()}>{tr("Aucun serveur trouvé sur le Wi-Fi · relancer")}</button>
       )}
     </div>
   );
@@ -455,7 +456,7 @@ function QuickConnect({ src, onDone }: { src: DirectSource; onDone: (patch: Part
       const r = await jellyfinQuickConnect(src.baseUrl ?? '', setCode, c.signal);
       haptic(15);
       onDone({ token: r.token, username: undefined, password: undefined, options: { ...src.options, userId: r.userId, userName: r.userName } });
-      toast(`Connecté en tant que ${r.userName} — appuie sur Connecter`, 'ok');
+      toast(tr("Connecté en tant que {0} — appuie sur Connecter", [r.userName]), 'ok');
     } catch (e) {
       if (!c.signal.aborted) setErr((e as Error).message);
     } finally {
@@ -467,17 +468,17 @@ function QuickConnect({ src, onDone }: { src: DirectSource; onDone: (patch: Part
   if (code) {
     return (
       <div className="qc-box" ref={(el) => el?.scrollIntoView({ block: 'center', behavior: 'smooth' })}>
-        <div className="qc-label">Code Quick Connect</div>
+        <div className="qc-label">{tr("Code Quick Connect")}</div>
         <div className="qc-code">{code}</div>
-        <div className="hint">Dans Jellyfin (web ou autre appareil connecté) : Profil → Quick Connect → saisis ce code. L'app attend la validation…</div>
-        <button type="button" className="btn btn-soft btn-sm" onClick={() => ctrl?.abort()}>Annuler</button>
+        <div className="hint">{tr("Dans Jellyfin (web ou autre appareil connecté) : Profil → Quick Connect → saisis ce code. L'app attend la validation…")}</div>
+        <button type="button" className="btn btn-soft btn-sm" onClick={() => ctrl?.abort()}>{tr("Annuler")}</button>
       </div>
     );
   }
   return (
     <div style={{ marginTop: 10 }}>
       <button type="button" className="btn btn-soft btn-sm" onClick={() => void start()} disabled={!src.baseUrl}>
-        <Icon name="sparkles" size={16} /> {linked ? `Connecté via code${src.options?.userName ? ` (${String(src.options.userName)})` : ''} · refaire` : 'Se connecter avec un code (Quick Connect)'}
+        <Icon name="sparkles" size={16} /> {linked ? tr("Connecté via code{0} · refaire", [src.options?.userName ? ` (${String(src.options.userName)})` : '']) : tr("Se connecter avec un code (Quick Connect)")}
       </button>
       {err && <div className="form-msg err" style={{ marginTop: 8 }}>{err}</div>}
     </div>
@@ -490,55 +491,63 @@ function Appearance() {
   const s = useSettings();
   return (
     <div className="page">
-      <TopBar back title="Apparence" />
-      <div className="page-head"><h1 className="page-title">Apparence</h1></div>
+      <TopBar back title={tr("Apparence")} />
+      <div className="page-head"><h1 className="page-title">{tr("Apparence")}</h1></div>
       <div className="settings-group">
-        <h3>Thème</h3>
+        <h3>{tr("Thème")}</h3>
         <div className="segmented" style={{ width: '100%' }}>
-          {([['dark', 'Sombre'], ['oled', 'OLED'], ['light', 'Clair'], ['auto', 'Auto']] as const).map(([v, l]) => (
+          {([['dark', tr("Sombre")], ['oled', 'OLED'], ['light', tr("Clair")], ['auto', tr("Auto")]] as const).map(([v, l]) => (
             <button key={v} className={s.theme === v ? 'active' : ''} style={{ flex: 1 }} onClick={() => setSetting('theme', v)}>{l}</button>
           ))}
         </div>
       </div>
       <div className="settings-group">
-        <h3>Couleur d'accent</h3>
+        <h3>{tr("Couleur d'accent")}</h3>
         <div className="settings-card" style={{ paddingTop: 16 }}>
           <div className="accent-swatches">
             {ACCENTS.map((a) => (
               <button key={a.value} className={`swatch ${s.accent === a.value ? 'active' : ''}`} style={{ background: a.value }} onClick={() => { haptic(8); setSetting('accent', a.value); }} aria-label={a.name} title={a.name} />
             ))}
-            <label className="swatch" style={{ background: 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)', cursor: 'pointer', position: 'relative' }} title="Personnalisée">
+            <label className="swatch" style={{ background: 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)', cursor: 'pointer', position: 'relative' }} title={tr("Personnalisée")}>
               <input type="color" value={s.accent} onChange={(e) => setSetting('accent', e.target.value)} style={{ opacity: 0, position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
             </label>
           </div>
         </div>
       </div>
       <div className="settings-group">
-        <h3>Taille des affiches</h3>
+        <h3>{tr("Taille des affiches")}</h3>
         <div className="segmented" style={{ width: '100%' }}>
-          {([['sm', 'Petite'], ['md', 'Moyenne'], ['lg', 'Grande']] as const).map(([v, l]) => (
+          {([['sm', tr("Petite")], ['md', tr("Moyenne")], ['lg', tr("Grande")]] as const).map(([v, l]) => (
             <button key={v} className={s.cardSize === v ? 'active' : ''} style={{ flex: 1 }} onClick={() => setSetting('cardSize', v)}>{l}</button>
           ))}
         </div>
       </div>
       <div className="settings-group">
-        <h3>Page au démarrage</h3>
+        <h3>{tr("Langue")}</h3>
+        <select className="input" value={s.language ?? 'auto'} onChange={(e) => { setSetting('language', e.target.value as Settings['language']); setTimeout(() => location.reload(), 150); }}>
+          {LANGUAGES.map(([v, l]) => (
+            <option key={v} value={v}>{v === 'auto' ? tr("Langue du téléphone") : l}</option>
+          ))}
+        </select>
+      </div>
+      <div className="settings-group">
+        <h3>{tr("Page au démarrage")}</h3>
         <select className="input" value={s.startPage} onChange={(e) => setSetting('startPage', e.target.value as Settings['startPage'])}>
-          {([['home', 'Accueil'], ['libraries', 'Explorer'], ['mylist', 'Ma liste'], ['live', 'TV en direct'], ['downloads', 'Téléchargements'], ['requests', 'Demandes (Jellyseerr)']] as const).map(([v, l]) => (
+          {([['home', tr("Accueil")], ['libraries', tr("Explorer")], ['mylist', tr("Ma liste")], ['live', tr("TV en direct")], ['downloads', tr("Téléchargements")], ['requests', tr("Demandes (Jellyseerr)")]] as const).map(([v, l]) => (
             <option key={v} value={v}>{l}</option>
           ))}
         </select>
       </div>
-      <Group title="Accueil">
-        <Row icon="sliders" color="linear-gradient(135deg,#7c5cff,#c86dd7)" title="Personnaliser l'accueil" sub="Masquer, afficher et réordonner les rangées" onClick={() => navigate('/?edit=1')} />
-        <Toggle k="heroAutoplay" icon="sparkles" color="var(--accent-grad)" title="Défilement automatique de la bannière" />
-        <Toggle k="homeShowLibraries" icon="library" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title="Afficher mes bibliothèques" />
-        <Toggle k="showRatings" icon="star" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title="Afficher les notes" />
-        <Toggle k="blurSpoilers" icon="eye-off" color="linear-gradient(135deg,#434343,#1f1f1f)" title="Flouter les épisodes non vus" sub="Évite les spoilers dans les vignettes" />
+      <Group title={tr("Accueil")}>
+        <Row icon="sliders" color="linear-gradient(135deg,#7c5cff,#c86dd7)" title={tr("Personnaliser l'accueil")} sub={tr("Masquer, afficher et réordonner les rangées")} onClick={() => navigate('/?edit=1')} />
+        <Toggle k="heroAutoplay" icon="sparkles" color="var(--accent-grad)" title={tr("Défilement automatique de la bannière")} />
+        <Toggle k="homeShowLibraries" icon="library" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("Afficher mes bibliothèques")} />
+        <Toggle k="showRatings" icon="star" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Afficher les notes")} />
+        <Toggle k="blurSpoilers" icon="eye-off" color="linear-gradient(135deg,#434343,#1f1f1f)" title={tr("Flouter les épisodes non vus")} sub={tr("Évite les spoilers dans les vignettes")} />
       </Group>
-      <Group title="Confort">
-        <Toggle k="reduceMotion" icon="zap" title="Réduire les animations" />
-        <Toggle k="haptics" icon="phone" title="Retour haptique" sub="Légères vibrations au toucher" />
+      <Group title={tr("Confort")}>
+        <Toggle k="reduceMotion" icon="zap" title={tr("Réduire les animations")} />
+        <Toggle k="haptics" icon="phone" title={tr("Retour haptique")} sub={tr("Légères vibrations au toucher")} />
       </Group>
       <div style={{ height: 40 }} />
     </div>
@@ -547,44 +556,44 @@ function Appearance() {
 
 /* ------------------------------------------------------------------ Lecture */
 
-const LANGS: [string, string][] = [['fr', 'Français'], ['en', 'Anglais'], ['es', 'Espagnol'], ['de', 'Allemand'], ['it', 'Italien'], ['pt', 'Portugais'], ['ja', 'Japonais'], ['ko', 'Coréen']];
+const LANGS: [string, string][] = [['fr', tr("Français")], ['en', tr("Anglais")], ['es', tr("Espagnol")], ['de', tr("Allemand")], ['it', tr("Italien")], ['pt', tr("Portugais")], ['ja', tr("Japonais")], ['ko', tr("Coréen")]];
 
 function Playback() {
   const s = useSettings();
   return (
     <div className="page">
-      <TopBar back title="Lecture" />
-      <div className="page-head"><h1 className="page-title">Lecture</h1></div>
-      <Group title="Qualité">
+      <TopBar back title={tr("Lecture")} />
+      <div className="page-head"><h1 className="page-title">{tr("Lecture")}</h1></div>
+      <Group title={tr("Qualité")}>
         <Select
           k="maxBitrate"
           icon="layers"
           color="linear-gradient(135deg,#7c5cff,#5b7cff)"
-          title="Débit maximal"
-          sub="Au-delà, Jellyfin/Plex transcodent. Utile en 4G."
+          title={tr("Débit maximal")}
+          sub={tr("Au-delà, Jellyfin/Plex transcodent. Utile en 4G.")}
           options={[[0, 'Original'], [40_000_000, '40 Mb/s · 4K'], [20_000_000, '20 Mb/s · 1080p'], [8_000_000, '8 Mb/s · 1080p'], [4_000_000, '4 Mb/s · 720p'], [2_000_000, '2 Mb/s · 480p'], [1_000_000, '1 Mb/s']]}
         />
  {Capacitor.isNativePlatform() && (
           <>
-            <Toggle k="nativePlayer" icon="sparkles" color="linear-gradient(135deg,#00c6ff,#0072ff)" title="Lecteur natif ExoPlayer (bêta)" sub="Lit MKV, EAC3, DTS, TrueHD, PGS, HDR et Dolby Vision sans transcodage. Repasse sur le lecteur classique en cas d'échec." />
-            {canUseDownloads() && <Toggle k="downloadWifiOnly" icon="download" title="Télécharger uniquement en Wi-Fi" sub="Les téléchargements attendent le Wi-Fi pour ne pas consommer tes données mobiles" />}
-            {s.nativePlayer && <Toggle k="matchFrameRate" icon="tv" title="Fréquence de l'écran adaptée (Android TV)" sub="Bascule la TV en 24p, 25p… selon le film" />}
+            <Toggle k="nativePlayer" icon="sparkles" color="linear-gradient(135deg,#00c6ff,#0072ff)" title={tr("Lecteur natif ExoPlayer (bêta)")} sub={tr("Lit MKV, EAC3, DTS, TrueHD, PGS, HDR et Dolby Vision sans transcodage. Repasse sur le lecteur classique en cas d'échec.")} />
+            {canUseDownloads() && <Toggle k="downloadWifiOnly" icon="download" title={tr("Télécharger uniquement en Wi-Fi")} sub={tr("Les téléchargements attendent le Wi-Fi pour ne pas consommer tes données mobiles")} />}
+            {s.nativePlayer && <Toggle k="matchFrameRate" icon="tv" title={tr("Fréquence de l'écran adaptée (Android TV)")} sub={tr("Bascule la TV en 24p, 25p… selon le film")} />}
           </>
         )}
-        <Toggle k="preferTranscode" icon="zap" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title="Toujours transcoder" sub="À activer si certains fichiers ne se lisent pas" />
-        <Select k="resumeMode" icon="history" title="Reprise de lecture" options={[['auto', 'Reprendre automatiquement'], ['never', 'Toujours depuis le début']]} />
-        <Toggle k="keepScreenOn" icon="sun" title="Garder l'écran allumé" />
+        <Toggle k="preferTranscode" icon="zap" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Toujours transcoder")} sub={tr("À activer si certains fichiers ne se lisent pas")} />
+        <Select k="resumeMode" icon="history" title={tr("Reprise de lecture")} options={[['auto', tr("Reprendre automatiquement")], ['never', tr("Toujours depuis le début")]]} />
+        <Toggle k="keepScreenOn" icon="sun" title={tr("Garder l'écran allumé")} />
       </Group>
-      <Group title="Enchaînement">
-        <Toggle k="autoplayNext" icon="skip-fwd" color="linear-gradient(135deg,#1fbf8f,#11998e)" title="Épisode suivant automatique" />
-        <Select k="autoplayCountdown" icon="timer" title="Compte à rebours" options={[[5, '5 s'], [10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s']]} />
-        <Select k="skipIntro" icon="skip-intro" title="Génériques d'ouverture" sub="Selon les marqueurs du serveur (Jellyfin 10.10+)" options={[['button', 'Bouton « Passer »'], ['auto', 'Passer automatiquement'], ['off', 'Ne rien faire']]} />
-        <Select k="seekStep" icon="forward" title="Saut avant / arrière" options={[[5, '5 s'], [10, '10 s'], [15, '15 s'], [30, '30 s']]} />
-        <Select k="defaultSpeed" icon="gauge" title="Vitesse par défaut" options={[[0.75, '0,75×'], [1, 'Normale'], [1.25, '1,25×'], [1.5, '1,5×'], [2, '2×']]} />
+      <Group title={tr("Enchaînement")}>
+        <Toggle k="autoplayNext" icon="skip-fwd" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Épisode suivant automatique")} />
+        <Select k="autoplayCountdown" icon="timer" title={tr("Compte à rebours")} options={[[5, '5 s'], [10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s']]} />
+        <Select k="skipIntro" icon="skip-intro" title={tr("Génériques d'ouverture")} sub={tr("Selon les marqueurs du serveur (Jellyfin 10.10+)")} options={[['button', tr("Bouton « Passer »")], ['auto', tr("Passer automatiquement")], ['off', tr("Ne rien faire")]]} />
+        <Select k="seekStep" icon="forward" title={tr("Saut avant / arrière")} options={[[5, '5 s'], [10, '10 s'], [15, '15 s'], [30, '30 s']]} />
+        <Select k="defaultSpeed" icon="gauge" title={tr("Vitesse par défaut")} options={[[0.75, '0,75×'], [1, tr("Normale")], [1.25, '1,25×'], [1.5, '1,5×'], [2, '2×']]} />
       </Group>
-      <Group title="Langues">
-        <Select k="audioLang" icon="music" title="Langue audio préférée" options={LANGS} />
-        <Select k="subLang" icon="cc" title="Langue des sous-titres" options={LANGS} />
+      <Group title={tr("Langues")}>
+        <Select k="audioLang" icon="music" title={tr("Langue audio préférée")} options={LANGS} />
+        <Select k="subLang" icon="cc" title={tr("Langue des sous-titres")} options={LANGS} />
       </Group>
       <SubPreview />
       <div style={{ height: 40 }} />
@@ -596,19 +605,19 @@ function SubPreview() {
   const s = useSettings();
   return (
     <div className="settings-group">
-      <h3>Sous-titres</h3>
+      <h3>{tr("Sous-titres")}</h3>
       <div className="settings-card">
         <div style={{ height: 150, background: 'linear-gradient(135deg,#1d2b4a,#4a2a3d)', position: 'relative', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: `${s.subBottom}%` }}>
           <span style={{ background: `rgba(0,0,0,${s.subBg})`, color: s.subColor, fontWeight: s.subBold ? 800 : 600, fontSize: `${(s.subSize / 100) * 1.1}rem`, padding: '2px 8px', borderRadius: 4, textShadow: '0 1px 3px rgba(0,0,0,.9)' }}>
-            Voici un aperçu des sous-titres.
+            {tr("Voici un aperçu des sous-titres.")}
           </span>
         </div>
         <div className="form" style={{ paddingTop: 14 }}>
-          <div className="field"><label>Taille · {s.subSize} %</label><input type="range" min={60} max={200} step={10} value={s.subSize} onChange={(e) => setSetting('subSize', +e.target.value)} /></div>
-          <div className="field"><label>Fond · {Math.round(s.subBg * 100)} %</label><input type="range" min={0} max={1} step={0.05} value={s.subBg} onChange={(e) => setSetting('subBg', +e.target.value)} /></div>
-          <div className="field"><label>Hauteur · {s.subBottom} %</label><input type="range" min={2} max={40} step={1} value={s.subBottom} onChange={(e) => setSetting('subBottom', +e.target.value)} /></div>
+          <div className="field"><label>{tr("Taille ·")} {s.subSize} %</label><input type="range" min={60} max={200} step={10} value={s.subSize} onChange={(e) => setSetting('subSize', +e.target.value)} /></div>
+          <div className="field"><label>{tr("Fond ·")} {Math.round(s.subBg * 100)} %</label><input type="range" min={0} max={1} step={0.05} value={s.subBg} onChange={(e) => setSetting('subBg', +e.target.value)} /></div>
+          <div className="field"><label>{tr("Hauteur ·")} {s.subBottom} %</label><input type="range" min={2} max={40} step={1} value={s.subBottom} onChange={(e) => setSetting('subBottom', +e.target.value)} /></div>
           <div className="field">
-            <label>Couleur</label>
+            <label>{tr("Couleur")}</label>
             <div style={{ display: 'flex', gap: 10 }}>
               {['#ffffff', '#ffe14d', '#7df9ff', '#b6ff8a', '#ffb0d0'].map((c) => (
                 <button key={c} className={`swatch ${s.subColor === c ? 'active' : ''}`} style={{ background: c }} onClick={() => setSetting('subColor', c)} aria-label={c} />
@@ -616,7 +625,7 @@ function SubPreview() {
             </div>
           </div>
         </div>
-        <Toggle k="subBold" title="Texte gras" />
+        <Toggle k="subBold" title={tr("Texte gras")} />
       </div>
     </div>
   );
@@ -650,29 +659,29 @@ function PodcastSearch() {
   const subscribe = async (p: PodcastSearchResult) => {
     const list = await getSources();
     let src = list.find((x) => x.type === 'podcast');
-    if (!src) src = { id: `podcast-${Date.now().toString(36)}`, type: 'podcast', name: 'Podcasts', enabled: true, urls: [] };
+    if (!src) src = { id: `podcast-${Date.now().toString(36)}`, type: 'podcast', name: tr("Podcasts"), enabled: true, urls: [] };
     if ((src.urls ?? []).includes(p.feedUrl)) return;
     await saveSource({ ...src, urls: [...(src.urls ?? []), p.feedUrl] });
     setSubs((s) => [...s, p.feedUrl]);
     refresh(true);
     haptic(15);
-    toast(`Abonné à ${p.title}`, 'ok');
+    toast(tr("Abonné à {0}", [p.title]), 'ok');
   };
 
   return (
     <div className="page">
-      <TopBar back title="Podcasts" />
+      <TopBar back title={tr("Podcasts")} />
       <div className="page-head">
-        <h1 className="page-title">Découvrir des podcasts</h1>
+        <h1 className="page-title">{tr("Découvrir des podcasts")}</h1>
       </div>
       <div style={{ padding: '0 var(--pad) 12px' }}>
         <div className="search-box">
           <Icon name="search" size={20} />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, sujet, animateur…" enterKeyHint="search" />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Nom, sujet, animateur…")} enterKeyHint="search" />
           {busy && <div className="spinner sm" />}
         </div>
       </div>
-      {res?.length === 0 && <p className="page-sub" style={{ padding: '0 var(--pad)' }}>Aucun résultat.</p>}
+      {res?.length === 0 && <p className="page-sub" style={{ padding: '0 var(--pad)' }}>{tr("Aucun résultat.")}</p>}
       <div className="list">
         {res?.map((p) => {
           const on = subs.includes(p.feedUrl);
@@ -684,7 +693,7 @@ function PodcastSearch() {
                 <div className="list-sub">{p.author}{p.genre ? ` · ${p.genre}` : ''}</div>
               </div>
               <button className={`btn btn-sm ${on ? 'btn-soft' : 'btn-accent'}`} disabled={on} onClick={() => void subscribe(p)}>
-                {on ? <><Icon name="check" size={16} /> Abonné</> : <><Icon name="plus" size={16} /> S'abonner</>}
+                {on ? <><Icon name="check" size={16} /> {tr("Abonné")}</> : <><Icon name="plus" size={16} /> {tr("S'abonner")}</>}
               </button>
             </div>
           );
@@ -721,13 +730,13 @@ function DataSection() {
     a.download = name;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    toast('Sauvegarde exportée', 'ok');
+    toast(tr("Sauvegarde exportée"), 'ok');
   };
 
   const doImport = async (f: File) => {
     try {
       const data = JSON.parse(await f.text()) as Record<string, unknown>;
-      if (data.app !== 'universal-media-hub') throw new Error('Ce fichier n\'est pas une sauvegarde Media Hub');
+      if (data.app !== 'universal-media-hub') throw new Error(tr("Ce fichier n'est pas une sauvegarde Media Hub"));
       for (const k of BACKUP_KEYS) if (data[k] !== undefined) localStorage.setItem(k, JSON.stringify(data[k]));
       if (Array.isArray(data.sources)) {
         const cur = await loadSources();
@@ -735,7 +744,7 @@ function DataSection() {
         const merged = [...cur.filter((c) => !incoming.some((i) => i.id === c.id)), ...incoming];
         await saveSources(merged);
       }
-      toast('Sauvegarde restaurée, redémarrage…', 'ok');
+      toast(tr("Sauvegarde restaurée, redémarrage…"), 'ok');
       window.setTimeout(() => location.reload(), 900);
     } catch (e) {
       toast((e as Error).message, 'err');
@@ -743,19 +752,19 @@ function DataSection() {
   };
 
   const purge = () => {
-    if (!confirm('Effacer l\'historique de lecture local ?')) return;
+    if (!confirm(tr("Effacer l'historique de lecture local ?"))) return;
     clearHistory();
-    toast('Historique effacé', 'ok');
+    toast(tr("Historique effacé"), 'ok');
   };
 
   const clearCache = () => {
     invalidateLibraries();
     refresh(true);
-    toast('Cache vidé', 'ok');
+    toast(tr("Cache vidé"), 'ok');
   };
 
   const reset = async () => {
-    if (!confirm('Tout réinitialiser ? Les sources, réglages et l\'historique de cet appareil seront supprimés.')) return;
+    if (!confirm(tr("Tout réinitialiser ? Les sources, réglages et l'historique de cet appareil seront supprimés."))) return;
     await saveSources([]);
     for (const k of BACKUP_KEYS) localStorage.removeItem(k);
     location.reload();
@@ -763,21 +772,21 @@ function DataSection() {
 
   return (
     <div className="page">
-      <TopBar back title="Données" />
-      <div className="page-head"><h1 className="page-title">Sauvegarde et données</h1></div>
-      <Group title="Sauvegarde">
-        <Toggle_ on={withSources} set={setWithSources} title="Inclure les sources" sub="Attention : le fichier contiendra tes mots de passe en clair." />
-        <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title="Exporter une sauvegarde" sub="Réglages, historique, Ma liste" onClick={() => void doExport()} />
+      <TopBar back title={tr("Données")} />
+      <div className="page-head"><h1 className="page-title">{tr("Sauvegarde et données")}</h1></div>
+      <Group title={tr("Sauvegarde")}>
+        <Toggle_ on={withSources} set={setWithSources} title={tr("Inclure les sources")} sub={tr("Attention : le fichier contiendra tes mots de passe en clair.")} />
+        <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Exporter une sauvegarde")} sub={tr("Réglages, historique, Ma liste")} onClick={() => void doExport()} />
         <label className="setting" style={{ cursor: 'pointer' }}>
           <div className="ico" style={{ background: 'linear-gradient(135deg,#3a7bd5,#00d2ff)' }}><Icon name="upload" size={19} /></div>
-          <div className="b"><div className="t">Restaurer une sauvegarde</div><div className="s">Fichier .json exporté depuis Media Hub</div></div>
+          <div className="b"><div className="t">{tr("Restaurer une sauvegarde")}</div><div className="s">{tr("Fichier .json exporté depuis Media Hub")}</div></div>
           <input type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void doImport(f); }} />
         </label>
       </Group>
-      <Group title="Nettoyage">
-        <Row icon="refresh" title="Vider le cache des bibliothèques" onClick={clearCache} />
-        <Row icon="history" title="Effacer l'historique local" onClick={purge} />
-        <Row icon="trash" color="var(--err)" title="Tout réinitialiser" sub="Supprime sources, réglages et historique de cet appareil" onClick={() => void reset()} />
+      <Group title={tr("Nettoyage")}>
+        <Row icon="refresh" title={tr("Vider le cache des bibliothèques")} onClick={clearCache} />
+        <Row icon="history" title={tr("Effacer l'historique local")} onClick={purge} />
+        <Row icon="trash" color="var(--err)" title={tr("Tout réinitialiser")} sub={tr("Supprime sources, réglages et historique de cet appareil")} onClick={() => void reset()} />
       </Group>
       <div style={{ height: 40 }} />
     </div>
@@ -810,28 +819,28 @@ function ImageDiag() {
         const im = new Image();
         const t0 = performance.now();
         const done = (r: string) => res(`${r} en ${Math.round(performance.now() - t0)} ms`);
-        im.onload = () => done(`affichée (${im.naturalWidth}×${im.naturalHeight})`);
-        im.onerror = () => done('refusée par la WebView');
-        setTimeout(() => done('délai dépassé'), 15000);
+        im.onload = () => done(tr("affichée ({0}×{1})", [im.naturalWidth, im.naturalHeight]));
+        im.onerror = () => done(tr("refusée par la WebView"));
+        setTimeout(() => done(tr("délai dépassé")), 15000);
         im.src = u;
       });
-    out.push(`Image : ${await tryImg(url)}`);
+    out.push(tr("Image : {0}", [await tryImg(url)]));
     const plain = plainImageUrl(url);
-    if (plain) out.push(`Sans redimensionnement : ${await tryImg(plain)}`);
+    if (plain) out.push(tr("Sans redimensionnement : {0}", [await tryImg(plain)]));
     try {
       const r = await httpText(url, { timeoutMs: 15000 });
-      out.push(`Requête directe : HTTP ${r.status} · ${r.headers['Content-Type'] ?? r.headers['content-type'] ?? 'type inconnu'}${r.ok ? '' : ` · ${r.text.slice(0, 160)}`}`);
+      out.push(tr("Requête directe : HTTP {0} · {1}{2}", [r.status, r.headers['Content-Type'] ?? r.headers['content-type'] ?? 'type inconnu', r.ok ? '' : ` · ${r.text.slice(0, 160)}`]));
     } catch (e) {
-      out.push(`Requête directe : échec (${(e as Error).message})`);
+      out.push(tr("Requête directe : échec ({0})", [(e as Error).message]));
     }
     setLines(out);
     setBusy(false);
   };
   return (
-    <Group title="Images">
-      <Row title="Chargées" value={String(imgDiag.ok)} />
-      <Row title="En échec" value={String(failed.length)} sub={failed[0] ? redactUrl(failed[0]) : 'Aucune'} />
-      {failed.length > 0 && <Row icon="refresh" color="linear-gradient(135deg,#5b8cff,#3a5bd9)" title={busy ? 'Test en cours…' : 'Tester la dernière image en échec'} onClick={busy ? undefined : () => void run()} />}
+    <Group title={tr("Images")}>
+      <Row title={tr("Chargées")} value={String(imgDiag.ok)} />
+      <Row title={tr("En échec")} value={String(failed.length)} sub={failed[0] ? redactUrl(failed[0]) : tr("Aucune")} />
+      {failed.length > 0 && <Row icon="refresh" color="linear-gradient(135deg,#5b8cff,#3a5bd9)" title={busy ? tr("Test en cours…") : tr("Tester la dernière image en échec")} onClick={busy ? undefined : () => void run()} />}
       {lines.map((l) => <Row key={l} title={l} />)}
     </Group>
   );
@@ -861,7 +870,7 @@ function PinPad({ title, sub, onDone }: { title: string; sub?: string; onDone: (
       <div className={`pin-dots ${bad ? 'bad' : ''}`}>{[0, 1, 2, 3].map((i) => <span key={i} className={i < pin.length ? 'on' : ''} />)}</div>
       <div className="pin-keys">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) =>
-          k ? <button key={i} onClick={() => (k === '⌫' ? setPin((p) => p.slice(0, -1)) : press(k))} aria-label={k === '⌫' ? 'Effacer' : k}>{k}</button> : <span key={i} />,
+          k ? <button key={i} onClick={() => (k === '⌫' ? setPin((p) => p.slice(0, -1)) : press(k))} aria-label={k === '⌫' ? tr("Effacer") : k}>{k}</button> : <span key={i} />,
         )}
       </div>
     </div>
@@ -871,8 +880,8 @@ function PinPad({ title, sub, onDone }: { title: string; sub?: string; onDone: (
 function PinGate({ onOk }: { onOk: () => void }) {
   return (
     <div className="page">
-      <TopBar back title="Réglages verrouillés" />
-      <PinPad title="Réglages verrouillés" sub="Saisis le code parental" onDone={(p) => (unlock(p) ? onOk() : false)} />
+      <TopBar back title={tr("Réglages verrouillés")} />
+      <PinPad title={tr("Réglages verrouillés")} sub={tr("Saisis le code parental")} onDone={(p) => (unlock(p) ? onOk() : false)} />
     </div>
   );
 }
@@ -884,11 +893,11 @@ function Parental() {
   if (setting)
     return (
       <div className="page">
-        <TopBar back title="Code parental" />
+        <TopBar back title={tr("Code parental")} />
         <PinPad
           key={setting}
-          title={setting === 'new' ? 'Choisis un code' : 'Confirme le code'}
-          sub="4 chiffres, demandés pour ouvrir les réglages"
+          title={setting === 'new' ? tr("Choisis un code") : tr("Confirme le code")}
+          sub={tr("4 chiffres, demandés pour ouvrir les réglages")}
           onDone={(p) => {
             if (setting === 'new') {
               setFirst(p);
@@ -896,39 +905,39 @@ function Parental() {
               return;
             }
             if (p !== first) {
-              toast('Les deux codes sont différents', 'err');
+              toast(tr("Les deux codes sont différents"), 'err');
               setSettingPin('new');
               return false;
             }
             setSetting('parentalPin', p);
             unlock(p);
             setSettingPin(null);
-            toast('Code parental activé', 'ok');
+            toast(tr("Code parental activé"), 'ok');
           }}
         />
       </div>
     );
   return (
     <div className="page">
-      <TopBar back title="Contrôle parental" />
-      <h1 className="page-title">Contrôle parental</h1>
-      <p className="page-sub">Masque partout dans l'app (accueil, bibliothèques, recherche) les films et séries dont la classification dépasse l'âge choisi.</p>
+      <TopBar back title={tr("Contrôle parental")} />
+      <h1 className="page-title">{tr("Contrôle parental")}</h1>
+      <p className="page-sub">{tr("Masque partout dans l'app (accueil, bibliothèques, recherche) les films et séries dont la classification dépasse l'âge choisi.")}</p>
       <div className="settings-group">
-        <h3>Âge maximal</h3>
+        <h3>{tr("Âge maximal")}</h3>
         <div className="segmented" style={{ width: '100%' }}>
-          {([[0, 'Aucun'], [7, '7'], [10, '10'], [12, '12'], [14, '14'], [16, '16']] as const).map(([v, l]) => (
+          {([[0, tr("Aucun")], [7, '7'], [10, '10'], [12, '12'], [14, '14'], [16, '16']] as const).map(([v, l]) => (
             <button key={v} className={s.parentalMaxAge === v ? 'active' : ''} style={{ flex: 1 }} onClick={() => { setSetting('parentalMaxAge', v); invalidateLibraries(); }}>{l}</button>
           ))}
         </div>
       </div>
       <Group>
-        <Toggle k="parentalHideUnrated" icon="eye-off" title="Masquer les titres sans classification" sub="Plus strict : certains titres n'ont pas d'âge renseigné sur le serveur" />
+        <Toggle k="parentalHideUnrated" icon="eye-off" title={tr("Masquer les titres sans classification")} sub={tr("Plus strict : certains titres n'ont pas d'âge renseigné sur le serveur")} />
       </Group>
-      <Group title="Code">
-        <Row icon="lock" color="linear-gradient(135deg,#434343,#1f1f1f)" title={s.parentalPin ? 'Changer le code' : 'Définir un code'} sub="Demandé pour ouvrir les réglages et modifier ces restrictions" onClick={() => setSettingPin('new')} />
-        {s.parentalPin && <Row icon="x" color="linear-gradient(135deg,#ff5a5f,#c0392b)" title="Supprimer le code" onClick={() => { setSetting('parentalPin', ''); relock(); toast('Code supprimé', 'ok'); }} />}
+      <Group title={tr("Code")}>
+        <Row icon="lock" color="linear-gradient(135deg,#434343,#1f1f1f)" title={s.parentalPin ? tr("Changer le code") : tr("Définir un code")} sub={tr("Demandé pour ouvrir les réglages et modifier ces restrictions")} onClick={() => setSettingPin('new')} />
+        {s.parentalPin && <Row icon="x" color="linear-gradient(135deg,#ff5a5f,#c0392b)" title={tr("Supprimer le code")} onClick={() => { setSetting('parentalPin', ''); relock(); toast(tr("Code supprimé"), 'ok'); }} />}
       </Group>
-      <p className="page-sub" style={{ padding: '0 var(--pad)' }}>Astuce : sur Jellyfin, tu peux aussi créer un utilisateur enfant avec ses propres restrictions côté serveur.</p>
+      <p className="page-sub" style={{ padding: '0 var(--pad)' }}>{tr("Astuce : sur Jellyfin, tu peux aussi créer un utilisateur enfant avec ses propres restrictions côté serveur.")}</p>
     </div>
   );
 }
@@ -941,28 +950,28 @@ function About() {
       ['HEVC / H.265', t('video/mp4; codecs="hvc1.1.6.L120.90"')],
       ['AV1', t('video/mp4; codecs="av01.0.08M.08"')],
       ['VP9', t('video/webm; codecs="vp9"')],
-      ['HLS natif', t('application/vnd.apple.mpegurl')],
-      ['Plateforme', Capacitor.isNativePlatform() ? `App ${Capacitor.getPlatform()}` : 'Navigateur'],
+      [tr("HLS natif"), t('application/vnd.apple.mpegurl')],
+      [tr("Plateforme"), Capacitor.isNativePlatform() ? tr("App {0}", [Capacitor.getPlatform()]) : tr("Navigateur")],
     ];
   }, []);
   return (
     <div className="page">
-      <TopBar back title="À propos" />
+      <TopBar back title={tr("À propos")} />
       <div className="center" style={{ padding: '30px var(--pad) 10px', flexDirection: 'column', textAlign: 'center' }}>
         <div className="brand-mark" style={{ width: 76, height: 76, borderRadius: 22, display: 'grid', placeItems: 'center', background: 'var(--accent-grad)', color: '#fff', margin: '0 auto 14px', boxShadow: '0 16px 40px rgb(var(--accent-rgb) / .4)' }}>
           <Icon name="play" size={36} />
         </div>
-        <h1 className="page-title" style={{ fontSize: '1.6rem' }}>Media Hub</h1>
+        <h1 className="page-title" style={{ fontSize: '1.6rem' }}>{tr("Media Hub")}</h1>
         <p className="page-sub">Version {APP_VERSION}</p>
-        <p className="page-sub" style={{ maxWidth: 420, margin: '10px auto 0' }}>Un seul lecteur pour Jellyfin, Plex, Kodi, la TV, tes NAS et tes podcasts. Sans serveur intermédiaire, sans compte, sans pub.</p>
+        <p className="page-sub" style={{ maxWidth: 420, margin: '10px auto 0' }}>{tr("Un seul lecteur pour Jellyfin, Plex, Kodi, la TV, tes NAS et tes podcasts. Sans serveur intermédiaire, sans compte, sans pub.")}</p>
       </div>
       <ImageDiag />
-      <Group title="Décodage sur cet appareil">
+      <Group title={tr("Décodage sur cet appareil")}>
         {caps.map(([k, v]) => <Row key={k} title={k} value={v} />)}
       </Group>
       <Group>
-        <Row icon="github" color="#24292f" title="Code source" sub="github.com/nathplay15/universal-media-hub" onClick={() => window.open('https://github.com/nathplay15/universal-media-hub', '_blank')} />
-        <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title="Dernière version (APK)" onClick={() => window.open('https://github.com/nathplay15/universal-media-hub/releases/latest', '_blank')} />
+        <Row icon="github" color="#24292f" title={tr("Code source")} sub="github.com/nathplay15/universal-media-hub" onClick={() => window.open('https://github.com/nathplay15/universal-media-hub', '_blank')} />
+        <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Dernière version (APK)")} onClick={() => window.open('https://github.com/nathplay15/universal-media-hub/releases/latest', '_blank')} />
       </Group>
       <div style={{ height: 40 }} />
     </div>

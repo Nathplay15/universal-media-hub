@@ -10,19 +10,20 @@ import { Empty } from '../ui/Empty';
 import { SkeletonRow } from '../ui/Skeleton';
 import { useApp } from '../App';
 import { LibTile } from './Libraries';
+import { tr } from '../i18n';
 
 const GROUPS: { key: string; label: string; types: string[]; shape?: 'poster' | 'landscape' | 'square' | 'circle' }[] = [
-  { key: 'movie', label: 'Films', types: ['movie'] },
-  { key: 'show', label: 'Séries', types: ['show', 'season'] },
-  { key: 'episode', label: 'Épisodes', types: ['episode'], shape: 'landscape' },
-  { key: 'collection', label: 'Collections', types: ['collection'] },
-  { key: 'artist', label: 'Artistes', types: ['artist'], shape: 'circle' },
-  { key: 'album', label: 'Albums', types: ['album', 'playlist'], shape: 'square' },
-  { key: 'track', label: 'Titres', types: ['track'], shape: 'square' },
-  { key: 'book', label: 'Livres audio', types: ['book'], shape: 'square' },
-  { key: 'podcast', label: 'Podcasts', types: ['podcast'], shape: 'square' },
-  { key: 'channel', label: 'Chaînes', types: ['channel'], shape: 'square' },
-  { key: 'file', label: 'Fichiers & dossiers', types: ['video', 'folder'] },
+  { key: 'movie', label: tr("Films"), types: ['movie'] },
+  { key: 'show', label: tr("Séries"), types: ['show', 'season'] },
+  { key: 'episode', label: tr("Épisodes"), types: ['episode'], shape: 'landscape' },
+  { key: 'collection', label: tr("Collections"), types: ['collection'] },
+  { key: 'artist', label: tr("Artistes"), types: ['artist'], shape: 'circle' },
+  { key: 'album', label: tr("Albums"), types: ['album', 'playlist'], shape: 'square' },
+  { key: 'track', label: tr("Titres"), types: ['track'], shape: 'square' },
+  { key: 'book', label: tr("Livres audio"), types: ['book'], shape: 'square' },
+  { key: 'podcast', label: tr("Podcasts"), types: ['podcast'], shape: 'square' },
+  { key: 'channel', label: tr("Chaînes"), types: ['channel'], shape: 'square' },
+  { key: 'file', label: tr("Fichiers & dossiers"), types: ['video', 'folder'] },
 ];
 
 export default function SearchPage({ initial }: { initial: string; genre?: string }) {
@@ -77,14 +78,14 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
 
   return (
     <div>
-      <TopBar title="Rechercher" />
+      <TopBar title={tr("Rechercher")} />
       <div className="searchbar" style={{ marginTop: 4 }}>
         <Icon name="search" size={20} />
         <input
           ref={input}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Films, séries, acteurs, musique, chaînes…"
+          placeholder={tr("Films, séries, acteurs, musique, chaînes…")}
           enterKeyHint="search"
           autoCapitalize="off"
           autoCorrect="off"
@@ -93,12 +94,12 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
           }}
         />
         {pending > 0 && <div className="spinner sm" />}
-        {q && <button className="icon-btn" style={{ width: 34, height: 34 }} onClick={() => { setQ(''); input.current?.focus(); }} aria-label="Effacer"><Icon name="x" size={18} /></button>}
+        {q && <button className="icon-btn" style={{ width: 34, height: 34 }} onClick={() => { setQ(''); input.current?.focus(); }} aria-label={tr("Effacer")}><Icon name="x" size={18} /></button>}
       </div>
 
       {grouped.length > 1 && (
         <div className="chip-row" style={{ marginTop: 14 }}>
-          <button className={`chip ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>Tout · {results?.length}</button>
+          <button className={`chip ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>{tr("Tout ·")} {results?.length}</button>
           {grouped.map((g) => (
             <button key={g.key} className={`chip ${filter === g.key ? 'active' : ''}`} onClick={() => setFilter(g.key)}>{g.label} · {g.items.length}</button>
           ))}
@@ -110,8 +111,8 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
           {recent.length > 0 && (
             <section className="section">
               <div className="section-head">
-                <h2 className="section-title">Recherches récentes</h2>
-                <button className="section-more" onClick={() => recentSearchStore.set([])}>Effacer</button>
+                <h2 className="section-title">{tr("Recherches récentes")}</h2>
+                <button className="section-more" onClick={() => recentSearchStore.set([])}>{tr("Effacer")}</button>
               </div>
               {recent.map((r) => (
                 <button key={r} className="recent" onClick={() => setQ(r)}>
@@ -122,7 +123,7 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
           )}
           {libraries.length > 0 && (
             <section className="section">
-              <div className="section-head"><h2 className="section-title">Parcourir</h2></div>
+              <div className="section-head"><h2 className="section-title">{tr("Parcourir")}</h2></div>
               <div className="lib-tiles">
                 {libraries.slice(0, 12).map((l) => <LibTile key={`${l.provider}:${l.id}`} lib={l} />)}
               </div>
@@ -133,10 +134,10 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
 
       {q.trim().length >= 2 && !results && <><SkeletonRow /><SkeletonRow shape="landscape" count={4} /></>}
       {results && results.length === 0 && pending === 0 && (
-        <Empty icon="search" title="Aucun résultat" text={`Rien trouvé pour « ${q.trim()} » dans tes sources. Vérifie l'orthographe ou essaie un autre mot.`}>
+        <Empty icon="search" title={tr("Aucun résultat")} text={tr("Rien trouvé pour « {0} » dans tes sources. Vérifie l'orthographe ou essaie un autre mot.", [q.trim()])}>
           {hasSeerr && (
             <button className="btn btn-accent" onClick={() => navigate(`/requests?tab=search&q=${encodeURIComponent(q.trim())}`)}>
-              <Icon name="sparkles" size={18} /> Demander via Jellyseerr
+              <Icon name="sparkles" size={18} /> {tr("Demander via Jellyseerr")}
             </button>
           )}
         </Empty>
@@ -144,7 +145,7 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
       {shown.map((g) => (
         <Row key={g.key} title={g.label} sub={`${g.items.length}`} items={g.items} shape={g.shape} />
       ))}
-      {results && results.length > 0 && <p className="page-sub" style={{ marginTop: 24, textAlign: 'center' }}>Astuce : appuie longuement sur un résultat pour plus d'actions.</p>}
+      {results && results.length > 0 && <p className="page-sub" style={{ marginTop: 24, textAlign: 'center' }}>{tr("Astuce : appuie longuement sur un résultat pour plus d'actions.")}</p>}
       <div style={{ height: 20 }} />
     </div>
   );

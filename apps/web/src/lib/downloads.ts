@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import type { MediaItem, StreamInfo } from '@umh/types';
 import { Downloads } from '../plugins';
 import { createStore } from './store';
+import { tr } from '../i18n';
 
 /** Téléchargements hors ligne (fichiers dans le dossier de l'app, gérés par Android). */
 export interface DownloadEntry {
@@ -69,12 +70,12 @@ export async function localStream(ref: string, native?: boolean): Promise<Stream
     subtitles: [],
     audioTracks: [],
     qualities: [],
-    extra: { playMethod: 'Hors ligne', offline: true, isAudio: d.item.type === 'track' || d.item.type === 'book' },
+    extra: { playMethod: tr("Hors ligne"), offline: true, isAudio: d.item.type === 'track' || d.item.type === 'book' },
   };
 }
 
 export function fmtBytes(n: number): string {
-  if (n >= 1e9) return `${(n / 1e9).toFixed(1).replace('.', ',')} Go`;
-  if (n >= 1e6) return `${Math.round(n / 1e6)} Mo`;
-  return `${Math.max(0, Math.round(n / 1e3))} Ko`;
+  if (n >= 1e9) return tr("{0} Go", [(n / 1e9).toFixed(1).replace('.', ',')]);
+  if (n >= 1e6) return tr("{0} Mo", [Math.round(n / 1e6)]);
+  return tr("{0} Ko", [Math.max(0, Math.round(n / 1e3))]);
 }

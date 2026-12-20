@@ -75,7 +75,7 @@ describe('petits utilitaires', () => {
   });
   it('formatBytes', () => {
     expect(formatBytes(0)).toBe('');
-    expect(formatBytes(1536)).toMatch(/1[,.]5 Ko/);
+    expect(formatBytes(1536)).toMatch(/1[,.]5 (Ko|KB)/);
   });
   it('parseItunesDuration', () => {
     expect(parseItunesDuration('3600')).toBe(3600);

@@ -22,15 +22,16 @@ import { Section } from '../ui/Row';
 import { Sheet } from '../ui/Sheet';
 import { Icon } from '../ui/icons';
 import { toast } from '../ui/toast';
+import { tr } from '../i18n';
 
 type Tab = 'discover' | 'search' | 'requests';
 
 const ROWS: { kind: Parameters<SeerrClient['discover']>[0]; title: string }[] = [
-  { kind: 'trending', title: 'Tendances' },
-  { kind: 'movies', title: 'Films populaires' },
-  { kind: 'tv', title: 'Séries populaires' },
-  { kind: 'upcoming-movies', title: 'Films à venir' },
-  { kind: 'upcoming-tv', title: 'Séries à venir' },
+  { kind: 'trending', title: tr("Tendances") },
+  { kind: 'movies', title: tr("Films populaires") },
+  { kind: 'tv', title: tr("Séries populaires") },
+  { kind: 'upcoming-movies', title: tr("Films à venir") },
+  { kind: 'upcoming-tv', title: tr("Séries à venir") },
 ];
 
 export default function RequestsPage({ tab: initialTab, q: initialQ }: { tab?: string; q?: string }) {
@@ -46,13 +47,13 @@ export default function RequestsPage({ tab: initialTab, q: initialQ }: { tab?: s
   const src = all?.find((s) => s.type === 'jellyseerr' && s.enabled);
   const client = useMemo(() => (src ? new SeerrClient(src) : null), [src?.id, src?.baseUrl, src?.token]);
 
-  if (!all) return <div className="page"><TopBar back title="Demandes" /><div className="center" style={{ padding: 60 }}><div className="spinner" /></div></div>;
+  if (!all) return <div className="page"><TopBar back title={tr("Demandes")} /><div className="center" style={{ padding: 60 }}><div className="spinner" /></div></div>;
   if (!client) {
     return (
       <div className="page">
-        <TopBar back title="Demandes" />
-        <Empty icon="sparkles" title="Connecte Jellyseerr" text="Ajoute ton serveur Jellyseerr ou Overseerr pour découvrir les nouveautés et demander des films ou séries.">
-          <button className="btn btn-accent" onClick={() => navigate(routes.settings('add') + '?type=jellyseerr')}><Icon name="plus" size={18} /> Ajouter Jellyseerr</button>
+        <TopBar back title={tr("Demandes")} />
+        <Empty icon="sparkles" title={tr("Connecte Jellyseerr")} text={tr("Ajoute ton serveur Jellyseerr ou Overseerr pour découvrir les nouveautés et demander des films ou séries.")}>
+          <button className="btn btn-accent" onClick={() => navigate(routes.settings('add') + '?type=jellyseerr')}><Icon name="plus" size={18} /> {tr("Ajouter Jellyseerr")}</button>
         </Empty>
       </div>
     );
@@ -66,12 +67,12 @@ export default function RequestsPage({ tab: initialTab, q: initialQ }: { tab?: s
 
   return (
     <div className="page">
-      <TopBar back title="Demandes" />
-      <h1 className="page-title">Demandes</h1>
-      <p className="page-sub">Découvre et demande ce qui manque à ta bibliothèque · {src?.name}</p>
+      <TopBar back title={tr("Demandes")} />
+      <h1 className="page-title">{tr("Demandes")}</h1>
+      <p className="page-sub">{tr("Découvre et demande ce qui manque à ta bibliothèque ·")} {src?.name}</p>
       <div style={{ padding: '14px var(--pad) 4px' }}>
         <div className="segmented" style={{ width: '100%' }}>
-          {([['discover', 'Découvrir'], ['search', 'Rechercher'], ['requests', 'Suivi']] as const).map(([v, l]) => (
+          {([['discover', tr("Découvrir")], ['search', tr("Rechercher")], ['requests', tr("Suivi")]] as const).map(([v, l]) => (
             <button key={v} className={tab === v ? 'active' : ''} style={{ flex: 1 }} onClick={() => setTab(v)}>{l}</button>
           ))}
         </div>
@@ -91,7 +92,7 @@ function SeerrCard({ r, onOpen, grid }: { r: SeerrResult; onOpen: (r: SeerrResul
     <button className="card" style={grid ? { width: 'auto' } : undefined} onClick={() => onOpen(r)} aria-label={r.title}>
       <div className="card-media">
         <Img src={r.poster} alt="" fallback={<div className="card-fallback"><Icon name={r.mediaType === 'tv' ? 'tv' : 'film'} size={30} /><span>{r.title}</span></div>} />
-        <div className="card-badge-tl"><span className="badge">{r.mediaType === 'tv' ? 'SÉRIE' : 'FILM'}</span></div>
+        <div className="card-badge-tl"><span className="badge">{r.mediaType === 'tv' ? tr("SÉRIE") : 'FILM'}</span></div>
         {st.tone !== 'none' && (
           <div className="card-badge-tr">
             <span className={`badge ${st.tone === 'ok' ? 'ok' : st.tone === 'accent' ? 'accent' : 'warn'}`} title={st.text}>
@@ -199,17 +200,17 @@ function SearchTab({ client, onOpen, initial }: { client: SeerrClient; onOpen: (
     <div>
       <div className="searchbar" style={{ margin: '12px var(--pad) 14px' }}>
         <Icon name="search" size={20} />
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Film ou série à demander…" enterKeyHint="search" />
-        {busy ? <div className="spinner sm" /> : q && <button onClick={() => setQ('')} aria-label="Effacer"><Icon name="x" size={18} /></button>}
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Film ou série à demander…")} enterKeyHint="search" />
+        {busy ? <div className="spinner sm" /> : q && <button onClick={() => setQ('')} aria-label={tr("Effacer")}><Icon name="x" size={18} /></button>}
       </div>
       {err && <Notice>{err}</Notice>}
-      {res && !res.length && !busy && <Empty icon="search" title="Aucun résultat" text="Essaie un autre titre (ou le titre original)." />}
+      {res && !res.length && !busy && <Empty icon="search" title={tr("Aucun résultat")} text={tr("Essaie un autre titre (ou le titre original).")} />}
       {res && res.length > 0 && (
         <div className="grid" style={{ padding: '0 var(--pad)' }}>
           {res.map((r) => <SeerrCard key={`${r.mediaType}${r.id}`} r={r} onOpen={onOpen} grid />)}
         </div>
       )}
-      {!res && !err && <Empty icon="sparkles" title="Cherche dans tout TMDB" text="Même ce qui n'est pas encore sur ton serveur : tu pourras le demander en un geste." />}
+      {!res && !err && <Empty icon="sparkles" title={tr("Cherche dans tout TMDB")} text={tr("Même ce qui n'est pas encore sur ton serveur : tu pourras le demander en un geste.")} />}
     </div>
   );
 }
@@ -231,10 +232,10 @@ function RequestsTab({ client, onOpen }: { client: SeerrClient; onOpen: (type: S
   }, [client, mine, n]);
 
   const cancel = async (r: SeerrRequest) => {
-    if (!confirm(`Annuler la demande « ${r.title ?? 'ce titre'} » ?`)) return;
+    if (!confirm(tr("Annuler la demande « {0} » ?", [r.title ?? 'ce titre']))) return;
     try {
       await client.cancel(r.id);
-      toast('Demande annulée', 'ok');
+      toast(tr("Demande annulée"), 'ok');
       setN(n + 1);
     } catch (e) {
       toast((e as Error).message, 'err');
@@ -244,13 +245,13 @@ function RequestsTab({ client, onOpen }: { client: SeerrClient; onOpen: (type: S
   return (
     <div>
       <div className="chip-row" style={{ margin: '12px 0 8px' }}>
-        <button className={`chip ${mine ? 'active' : ''}`} onClick={() => setMine(true)}>Les miennes</button>
-        <button className={`chip ${!mine ? 'active' : ''}`} onClick={() => setMine(false)}>Toutes</button>
-        <button className="chip" onClick={() => setN(n + 1)} aria-label="Actualiser"><Icon name="refresh" size={15} /></button>
+        <button className={`chip ${mine ? 'active' : ''}`} onClick={() => setMine(true)}>{tr("Les miennes")}</button>
+        <button className={`chip ${!mine ? 'active' : ''}`} onClick={() => setMine(false)}>{tr("Toutes")}</button>
+        <button className="chip" onClick={() => setN(n + 1)} aria-label={tr("Actualiser")}><Icon name="refresh" size={15} /></button>
       </div>
       {err && <Notice>{err}</Notice>}
       {!list && !err && <div className="center" style={{ padding: 40 }}><div className="spinner" /></div>}
-      {list && !list.length && <Empty icon="sparkles" title="Aucune demande" text="Les films et séries que tu demandes apparaîtront ici, avec leur avancement." />}
+      {list && !list.length && <Empty icon="sparkles" title={tr("Aucune demande")} text={tr("Les films et séries que tu demandes apparaîtront ici, avec leur avancement.")} />}
       {list && list.length > 0 && (
         <div className="req-list">
           {list.map((r) => {
@@ -262,13 +263,13 @@ function RequestsTab({ client, onOpen }: { client: SeerrClient; onOpen: (type: S
                   <div className="req-body">
                     <div className="req-title">{r.title ?? `TMDB ${r.tmdbId}`}</div>
                     <div className="req-sub">
-                      {[r.mediaType === 'tv' ? 'Série' : 'Film', r.year, r.seasons.length ? `Saison${r.seasons.length > 1 ? 's' : ''} ${r.seasons.join(', ')}` : null, !mine && r.requestedBy ? `par ${r.requestedBy}` : null].filter(Boolean).join(' · ')}
+                      {[r.mediaType === 'tv' ? tr("Série") : tr("Film"), r.year, r.seasons.length ? tr("Saison{0} {1}", [r.seasons.length > 1 ? 's' : '', r.seasons.join(', ')]) : null, !mine && r.requestedBy ? tr("par {0}", [r.requestedBy]) : null].filter(Boolean).join(' · ')}
                     </div>
                     <span className={`pill ${st.tone}`}>{st.text}</span>
                   </div>
                 </button>
                 {r.status === 1 && (
-                  <button className="icon-btn" onClick={() => void cancel(r)} aria-label="Annuler la demande"><Icon name="trash" size={18} /></button>
+                  <button className="icon-btn" onClick={() => void cancel(r)} aria-label={tr("Annuler la demande")}><Icon name="trash" size={18} /></button>
                 )}
               </div>
             );
@@ -313,7 +314,7 @@ function DetailSheet({ client, target, onClose }: { client: SeerrClient; target:
     try {
       await client.request(d.mediaType, d.id, d.mediaType === 'tv' ? [...picked].sort((a, b) => a - b) : undefined);
       haptic(20);
-      toast(`« ${d.title} » demandé`, 'ok');
+      toast(tr("« {0} » demandé", [d.title]), 'ok');
       setN(n + 1);
     } catch (e) {
       toast((e as Error).message, 'err');
@@ -330,7 +331,7 @@ function DetailSheet({ client, target, onClose }: { client: SeerrClient; target:
   };
 
   return (
-    <Sheet onClose={onClose} label={base?.title ?? 'Détails'} wide>
+    <Sheet onClose={onClose} label={base?.title ?? tr("Détails")} wide>
       <div className="seerr-detail">
         {base?.backdrop && <div className="seerr-bd"><Img src={base.backdrop} alt="" /></div>}
         <div className="seerr-head">
@@ -338,7 +339,7 @@ function DetailSheet({ client, target, onClose }: { client: SeerrClient; target:
           <div style={{ minWidth: 0 }}>
             <h2 className="seerr-title">{base?.title ?? '…'}</h2>
             <div className="seerr-meta">
-              {[target.type === 'tv' ? 'Série' : 'Film', base?.year, d?.runtime ? `${d.runtime} min` : null, base?.rating ? `★ ${base.rating.toFixed(1)}` : null].filter(Boolean).join(' · ')}
+              {[target.type === 'tv' ? tr("Série") : tr("Film"), base?.year, d?.runtime ? `${d.runtime} min` : null, base?.rating ? `★ ${base.rating.toFixed(1)}` : null].filter(Boolean).join(' · ')}
             </div>
             {st.text && <span className={`pill ${st.tone}`} style={{ marginTop: 8 }}>{st.text}</span>}
           </div>
@@ -350,16 +351,16 @@ function DetailSheet({ client, target, onClose }: { client: SeerrClient; target:
 
         {d && (d.streaming.length > 0 || d.rentBuy.length > 0) && (
           <div className="seerr-block">
-            <h3>Où regarder</h3>
-            {d.streaming.length > 0 && <ProviderList label="Abonnement" list={d.streaming} title={d.title} />}
-            {d.rentBuy.length > 0 && <ProviderList label="Location / achat" list={d.rentBuy} title={d.title} />}
-            <div className="seerr-note">Touche un service pour y chercher le titre · données JustWatch via TMDB.</div>
+            <h3>{tr("Où regarder")}</h3>
+            {d.streaming.length > 0 && <ProviderList label={tr("Abonnement")} list={d.streaming} title={d.title} />}
+            {d.rentBuy.length > 0 && <ProviderList label={tr("Location / achat")} list={d.rentBuy} title={d.title} />}
+            <div className="seerr-note">{tr("Touche un service pour y chercher le titre · données JustWatch via TMDB.")}</div>
           </div>
         )}
 
         {d && d.mediaType === 'tv' && d.seasons.length > 0 && !available && (
           <div className="seerr-block">
-            <h3>Saisons</h3>
+            <h3>{tr("Saisons")}</h3>
             <div className="seerr-seasons">
               {d.seasons.map((s) => {
                 const done = s.status !== undefined && s.status !== MEDIA_STATUS.UNKNOWN && s.status !== MEDIA_STATUS.DELETED;
@@ -367,7 +368,7 @@ function DetailSheet({ client, target, onClose }: { client: SeerrClient; target:
                 return (
                   <button key={s.seasonNumber} className={`chip ${picked.has(s.seasonNumber) ? 'active' : ''}`} disabled={done} onClick={() => toggle(s.seasonNumber)} title={lbl.text || undefined}>
                     {done && <Icon name={lbl.tone === 'ok' ? 'check' : 'clock'} size={13} />} S{s.seasonNumber}
-                    <span style={{ opacity: 0.6, marginLeft: 4 }}>{s.episodeCount} ép.</span>
+                    <span style={{ opacity: 0.6, marginLeft: 4 }}>{s.episodeCount} {tr("ép.")}</span>
                   </button>
                 );
               })}
@@ -378,13 +379,13 @@ function DetailSheet({ client, target, onClose }: { client: SeerrClient; target:
         <div className="seerr-actions">
           {available || d?.status === MEDIA_STATUS.PARTIAL ? (
             <button className="btn btn-accent" onClick={() => { onClose(); navigate(routes.search(base?.title ?? '')); }}>
-              <Icon name="play" size={18} /> Trouver dans ma bibliothèque
+              <Icon name="play" size={18} /> {tr("Trouver dans ma bibliothèque")}
             </button>
           ) : null}
           {canRequest && (
             <button className="btn btn-accent" disabled={busy} onClick={() => void doRequest()}>
               {busy ? <div className="spinner sm" /> : <Icon name="plus" size={18} />}
-              {d?.mediaType === 'tv' ? `Demander ${picked.size === d.seasons.length ? 'toute la série' : `${picked.size} saison${picked.size > 1 ? 's' : ''}`}` : 'Demander'}
+              {d?.mediaType === 'tv' ? tr("Demander {0}", [picked.size === d.seasons.length ? tr("toute la série") : tr("{0} saison{1}", [picked.size, picked.size > 1 ? 's' : ''])]) : tr("Demander")}
             </button>
           )}
           {!d && !err && <div className="center" style={{ padding: 12 }}><div className="spinner" /></div>}
@@ -404,11 +405,11 @@ function ProviderList({ label, list, title }: { label: string; list: { name: str
             key={p.name}
             className="prov"
             title={p.name}
-            aria-label={`Ouvrir dans ${p.name}`}
+            aria-label={tr("Ouvrir dans {0}", [p.name])}
             onClick={() => {
               const url = serviceSearchUrl(p.name, title);
               if (url) openExternal(url);
-              else toast(`Disponible sur ${p.name}`, 'info');
+              else toast(tr("Disponible sur {0}", [p.name]), 'info');
             }}
           >
             {p.logo ? <img src={p.logo} alt={p.name} loading="lazy" /> : <span>{p.name}</span>}

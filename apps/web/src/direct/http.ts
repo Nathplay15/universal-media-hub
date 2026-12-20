@@ -1,4 +1,5 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { tr } from '../i18n';
 
 export interface HttpOpts {
   method?: string;
@@ -79,8 +80,8 @@ export async function httpText(url: string, opts: HttpOpts = {}): Promise<HttpRe
     return { status: res.status, ok: res.ok, text, headers: h };
   } catch (e) {
     const err = e as Error;
-    if (err.name === 'AbortError') throw new Error(`Délai dépassé (${Math.round(timeout / 1000)} s) — ${shortUrl(url)}`);
-    throw new Error(`Serveur injoignable — ${shortUrl(url)}`);
+    if (err.name === 'AbortError') throw new Error(tr("Délai dépassé ({0} s) — {1}", [Math.round(timeout / 1000), shortUrl(url)]));
+    throw new Error(tr("Serveur injoignable — {0}", [shortUrl(url)]));
   } finally {
     clearTimeout(t);
   }
@@ -88,7 +89,7 @@ export async function httpText(url: string, opts: HttpOpts = {}): Promise<HttpRe
 
 export async function fetchText(url: string, opts: HttpOpts = {}): Promise<string> {
   const r = await httpText(url, opts);
-  if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? `Accès refusé (HTTP ${r.status}) — ${shortUrl(url)}` : `Erreur HTTP ${r.status} — ${shortUrl(url)}`);
+  if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? tr("Accès refusé (HTTP {0}) — {1}", [r.status, shortUrl(url)]) : tr("Erreur HTTP {0} — {1}", [r.status, shortUrl(url)]));
   return r.text;
 }
 
@@ -99,7 +100,7 @@ export async function fetchJson<T>(url: string, opts: HttpOpts = {}): Promise<T>
   try {
     return JSON.parse(text) as T;
   } catch {
-    throw new Error(`Réponse inattendue du serveur — ${shortUrl(url)}`);
+    throw new Error(tr("Réponse inattendue du serveur — {0}", [shortUrl(url)]));
   }
 }
 
@@ -116,7 +117,7 @@ export function timeoutSignal(ms: number): AbortSignal {
 /** Exécute une promesse avec un délai maximum. */
 export function withTimeout<T>(p: Promise<T>, ms: number, label = 'Opération'): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error(`${label} : délai dépassé`)), ms);
+    const t = setTimeout(() => reject(new Error(tr("{0} : délai dépassé", [label]))), ms);
     p.then(
       (v) => {
         clearTimeout(t);

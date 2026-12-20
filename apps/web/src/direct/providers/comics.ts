@@ -4,6 +4,7 @@ import { httpText } from '../http';
 import { normalizeBaseUrl } from '../caps';
 import { registerImageAuth } from '../../lib/nativeImage';
 import type { DirectProvider, HomeRow, ReaderInfo } from '../types';
+import { tr } from '../../i18n';
 
 /**
  * BD, mangas et comics : Kavita et Komga. Les séries sont des collections ; les tomes / chapitres
@@ -21,8 +22,8 @@ abstract class ComicsBase implements DirectProvider {
 
   protected async call<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<{ data: T; headers: Record<string, string> }> {
     const r = await httpText(`${this.base}${path}`, { method: opts.method, body: opts.body, headers: { Accept: 'application/json', ...(await this.headers()) }, timeoutMs: 20000 });
-    if (r.status === 401 || r.status === 403) throw new Error(`${this.source.name} : accès refusé (identifiants ou clé API)`);
-    if (!r.ok) throw new Error(`${this.source.name} : erreur HTTP ${r.status}`);
+    if (r.status === 401 || r.status === 403) throw new Error(tr("{0} : accès refusé (identifiants ou clé API)", [this.source.name]));
+    if (!r.ok) throw new Error(tr("{0} : erreur HTTP {1}", [this.source.name, r.status]));
     return { data: (r.text ? JSON.parse(r.text) : undefined) as T, headers: r.headers };
   }
 
@@ -40,7 +41,7 @@ abstract class ComicsBase implements DirectProvider {
   abstract reportPage(localId: string, page: number, count: number): Promise<void>;
 
   async getStreamInfo(): Promise<StreamInfo> {
-    throw new Error('Ouvre ce titre dans le lecteur de BD');
+    throw new Error(tr("Ouvre ce titre dans le lecteur de BD"));
   }
 }
 
@@ -87,8 +88,8 @@ export class KavitaDirect extends ComicsBase {
       } else {
         r = await httpText(`${this.base}/api/Account/login`, { method: 'POST', body: { username: this.source.username ?? '', password: this.source.password ?? '' }, timeoutMs: 15000 });
       }
-      if (r.status === 401) throw new Error('Identifiants ou clé API incorrects');
-      if (!r.ok) throw new Error(`Kavita : erreur HTTP ${r.status}`);
+      if (r.status === 401) throw new Error(tr("Identifiants ou clé API incorrects"));
+      if (!r.ok) throw new Error(tr("Kavita : erreur HTTP {0}", [r.status]));
       const u = JSON.parse(r.text) as { token: string; apiKey?: string };
       this.token = u.token;
       this.apiKey = u.apiKey ?? this.source.token ?? null;
@@ -123,7 +124,7 @@ export class KavitaDirect extends ComicsBase {
   async health() {
     try {
       await this.init();
-      return { ok: true, detail: 'Kavita connecté' };
+      return { ok: true, detail: tr("Kavita connecté") };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
@@ -161,13 +162,13 @@ export class KavitaDirect extends ComicsBase {
     const push = (c: KvChapter, vol?: KvVolume) => {
       if (seen.has(c.id)) return;
       seen.add(c.id);
-      const volName = vol && (vol.minNumber ?? vol.number ?? 0) > 0 && vol.minNumber !== -100000 ? `Tome ${vol.minNumber ?? vol.number}` : '';
-      const chName = c.titleName || c.title || (c.range && c.range !== '-100000' && c.range !== '0' ? `Chapitre ${c.range}` : '');
+      const volName = vol && (vol.minNumber ?? vol.number ?? 0) > 0 && vol.minNumber !== -100000 ? tr("Tome {0}", [vol.minNumber ?? vol.number]) : '';
+      const chName = c.titleName || c.title || (c.range && c.range !== '-100000' && c.range !== '0' ? tr("Chapitre {0}", [c.range]) : '');
       out.push({
         id: this.ref(`c-${lib}-${id}-${c.volumeId}-${c.id}`),
         provider: this.source.id,
         type: 'comic',
-        title: [volName, chName].filter(Boolean).join(' · ') || (c.isSpecial ? 'Hors-série' : 'Lecture'),
+        title: [volName, chName].filter(Boolean).join(' · ') || (c.isSpecial ? tr("Hors-série") : tr("Lecture")),
         poster: this.img(`chapter-cover?chapterId=${c.id}`),
         albumId: this.ref(localId),
         childCount: c.pages,
@@ -205,7 +206,7 @@ export class KavitaDirect extends ComicsBase {
 
   async homeRows(): Promise<HomeRow[]> {
     const { data } = await this.call<KvSeries[]>('/api/Series/on-deck?PageNumber=1&PageSize=20', { method: 'POST', body: {} }).catch(() => ({ data: [] as KvSeries[] }));
-    return data.length ? [{ id: `${this.source.id}:resume-comics`, title: 'Continuer la lecture', items: data.map((s) => this.series(s)), priority: 3 }] : [];
+    return data.length ? [{ id: `${this.source.id}:resume-comics`, title: tr("Continuer la lecture"), items: data.map((s) => this.series(s)), priority: 3 }] : [];
   }
 
   async getPages(localId: string): Promise<ReaderInfo> {
@@ -299,7 +300,7 @@ export class KomgaDirect extends ComicsBase {
   async health() {
     try {
       await this.call('/api/v1/libraries');
-      return { ok: true, detail: 'Komga connecté' };
+      return { ok: true, detail: tr("Komga connecté") };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
@@ -345,7 +346,7 @@ export class KomgaDirect extends ComicsBase {
 
   async homeRows(): Promise<HomeRow[]> {
     const { data } = await this.call<{ content: KgBook[] }>('/api/v1/books?read_status=IN_PROGRESS&sort=readProgress.readDate,desc&size=20').catch(() => ({ data: { content: [] as KgBook[] } }));
-    return data.content.length ? [{ id: `${this.source.id}:resume-comics`, title: 'Continuer la lecture', items: data.content.map((b) => this.book(b)), priority: 3 }] : [];
+    return data.content.length ? [{ id: `${this.source.id}:resume-comics`, title: tr("Continuer la lecture"), items: data.content.map((b) => this.book(b)), priority: 3 }] : [];
   }
 
   async getPages(localId: string): Promise<ReaderInfo> {

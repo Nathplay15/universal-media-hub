@@ -4,6 +4,7 @@ import { fetchJson, httpText, shortUrl } from '../http';
 import { hashStr } from '../util';
 import { deviceId, deviceName, jellyfinDeviceProfile, normalizeBaseUrl } from '../caps';
 import type { DirectProvider, HomeRow, PlaybackState } from '../types';
+import { tr } from '../../i18n';
 
 interface JfStream {
   Index: number;
@@ -90,7 +91,7 @@ interface JfItem {
 }
 
 const FIELDS = [
-  'Overview', 'Genres', 'CommunityRating', 'OfficialRating', 'ProductionYear', 'PremiereDate', 'RunTimeTicks', 'DateCreated',
+  'Overview', tr("Genres"), 'CommunityRating', 'OfficialRating', 'ProductionYear', 'PremiereDate', 'RunTimeTicks', 'DateCreated',
   'SeriesName', 'ParentIndexNumber', 'IndexNumber', 'ImageTags', 'BackdropImageTags', 'ParentBackdropImageTags', 'ChildCount',
   'RecursiveItemCount', 'PrimaryImageAspectRatio', 'MediaSourceCount', 'UserData', 'Path',
 ].join(',');
@@ -135,28 +136,28 @@ export async function jellyfinQuickConnect(
   signal: AbortSignal,
 ): Promise<{ token: string; userId: string; userName: string }> {
   const base = normalizeBaseUrl(baseUrl);
-  if (!base) throw new Error('Indique d\'abord l\'adresse du serveur');
+  if (!base) throw new Error(tr("Indique d'abord l'adresse du serveur"));
   const auth = `MediaBrowser Client="MediaHub", Device="${deviceName()}", DeviceId="${deviceId()}", Version="2.0.0"`;
   const headers = { 'X-Emby-Authorization': auth, Authorization: auth };
   const init = await httpText(`${base}/QuickConnect/Initiate`, { method: 'POST', headers, timeoutMs: 10000 });
-  if (init.status === 401 || init.status === 403) throw new Error('Quick Connect est désactivé sur ce serveur (Tableau de bord → Général → Activer Quick Connect)');
-  if (!init.ok) throw new Error(`Quick Connect indisponible (HTTP ${init.status})`);
+  if (init.status === 401 || init.status === 403) throw new Error(tr("Quick Connect est désactivé sur ce serveur (Tableau de bord → Général → Activer Quick Connect)"));
+  if (!init.ok) throw new Error(tr("Quick Connect indisponible (HTTP {0})", [init.status]));
   const { Secret, Code } = JSON.parse(init.text) as { Secret: string; Code: string };
   onCode(Code);
   const deadline = Date.now() + 5 * 60_000;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 2000));
-    if (signal.aborted) throw new Error('Annulé');
+    if (signal.aborted) throw new Error(tr("Annulé"));
     const st = await httpText(`${base}/QuickConnect/Connect?Secret=${encodeURIComponent(Secret)}`, { headers, timeoutMs: 8000 }).catch(() => null);
     if (!st?.ok) continue;
     if ((JSON.parse(st.text) as { Authenticated?: boolean }).Authenticated) {
       const res = await httpText(`${base}/Users/AuthenticateWithQuickConnect`, { method: 'POST', headers, body: { Secret }, timeoutMs: 10000 });
-      if (!res.ok) throw new Error(`Connexion refusée (HTTP ${res.status})`);
+      if (!res.ok) throw new Error(tr("Connexion refusée (HTTP {0})", [res.status]));
       const a = JSON.parse(res.text) as { AccessToken: string; User: { Id: string; Name: string } };
       return { token: a.AccessToken, userId: a.User.Id, userName: a.User.Name };
     }
   }
-  throw new Error('Code expiré : recommence');
+  throw new Error(tr("Code expiré : recommence"));
 }
 
 export class JellyfinDirect implements DirectProvider {
@@ -206,8 +207,8 @@ export class JellyfinDirect implements DirectProvider {
       r = await send();
     }
     if (!r.ok) {
-      if (r.status === 401) throw new Error(`${this.label} : accès refusé. Vérifie tes identifiants dans Réglages → Sources.`);
-      throw new Error(`${this.label} : erreur HTTP ${r.status} (${shortUrl(`${this.base}${path}`)})`);
+      if (r.status === 401) throw new Error(tr("{0} : accès refusé. Vérifie tes identifiants dans Réglages → Sources.", [this.label]));
+      throw new Error(tr("{0} : erreur HTTP {1} ({2})", [this.label, r.status, shortUrl(`${this.base}${path}`)]));
     }
     return r.text;
   }
@@ -218,7 +219,7 @@ export class JellyfinDirect implements DirectProvider {
     try {
       return JSON.parse(t) as unknown;
     } catch {
-      throw new Error(`${this.label} : réponse inattendue du serveur (${shortUrl(`${this.base}${path}`)})`);
+      throw new Error(tr("{0} : réponse inattendue du serveur ({1})", [this.label, shortUrl(`${this.base}${path}`)]));
     }
   }
 
@@ -246,8 +247,8 @@ export class JellyfinDirect implements DirectProvider {
         if (!res.ok) {
           throw new Error(
             res.status === 401
-              ? 'Identifiants refusés : vérifie le nom d\'utilisateur et le mot de passe.'
-              : `Authentification échouée (HTTP ${res.status})`,
+              ? tr("Identifiants refusés : vérifie le nom d'utilisateur et le mot de passe.")
+              : tr("Authentification échouée (HTTP {0})", [res.status]),
           );
         }
         const auth = JSON.parse(res.text) as { AccessToken: string; User: { Id: string } };
@@ -276,12 +277,12 @@ export class JellyfinDirect implements DirectProvider {
 
   private async doInit(): Promise<void> {
     this.base = normalizeBaseUrl(this.source.baseUrl);
-    if (!this.base) throw new Error('URL du serveur requise (ex : http://192.168.1.10:8096)');
+    if (!this.base) throw new Error(tr("URL du serveur requise (ex : {0})", ['http://192.168.1.10:8096']));
 
     const pub = await httpText(`${this.base}/System/Info/Public`, { timeoutMs: 10000 }).catch((e: Error) => {
-      throw new Error(`Serveur injoignable (${this.base}) : ${e.message}. Vérifie http/https, l'IP, le port (8096 en HTTP, 8920 en HTTPS) et que le téléphone est sur le même réseau.`);
+      throw new Error(tr("Serveur injoignable ({0}) : {1}. Vérifie http/https, l'IP, le port (8096 en HTTP, 8920 en HTTPS) et que le téléphone est sur le même réseau.", [this.base, e.message]));
     });
-    if (pub.status >= 500 || pub.status === 404) throw new Error(`${this.base} ne ressemble pas à un serveur ${this.label} (HTTP ${pub.status})`);
+    if (pub.status >= 500 || pub.status === 404) throw new Error(tr("{0} ne ressemble pas à un serveur {1} (HTTP {2})", [this.base, this.label, pub.status]));
 
     if (this.source.username) {
       const cached = sessions.get(this.sessionKey());
@@ -306,10 +307,10 @@ export class JellyfinDirect implements DirectProvider {
       return;
     }
 
-    if (!this.source.token) throw new Error('Renseigne un utilisateur + mot de passe, ou une clé API');
+    if (!this.source.token) throw new Error(tr("Renseigne un utilisateur + mot de passe, ou une clé API"));
     this.token = this.source.token;
     const r = await httpText(`${this.base}/System/Info`, { headers: this.headers(), timeoutMs: 10000 });
-    if (!r.ok) throw new Error(`Clé API refusée (HTTP ${r.status}). Crée-en une dans Tableau de bord → Clés API.`);
+    if (!r.ok) throw new Error(tr("Clé API refusée (HTTP {0}). Crée-en une dans Tableau de bord → Clés API.", [r.status]));
     // Avec une clé API, il faut choisir un utilisateur : celui demandé, sinon le premier administrateur.
     try {
       const users = (await this.get('/Users')) as { Id: string; Name: string; Policy?: { IsAdministrator?: boolean; IsHidden?: boolean } }[];
@@ -334,7 +335,7 @@ export class JellyfinDirect implements DirectProvider {
       this.ready = null;
       await this.init();
       const info = (await this.get('/System/Info')) as { ServerName?: string; Version?: string };
-      return { ok: true, detail: `${info.ServerName ?? this.label} · v${info.Version ?? '?'}` };
+      return { ok: true, detail: tr("{0} · v{1}", [info.ServerName ?? this.label, info.Version ?? '?']) };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
@@ -383,7 +384,7 @@ export class JellyfinDirect implements DirectProvider {
     const a = streams.find((s) => s.Type === 'Audio' && s.IsDefault) ?? streams.find((s) => s.Type === 'Audio');
     const people: Person[] | undefined = it.People?.slice(0, 30).map((p) => ({
       name: p.Name,
-      role: p.Role || (p.Type === 'Director' ? 'Réalisation' : p.Type === 'Writer' ? 'Scénario' : undefined),
+      role: p.Role || (p.Type === 'Director' ? tr("Réalisation") : p.Type === 'Writer' ? tr("Scénario") : undefined),
       image: p.PrimaryImageTag ? this.imgUrl(p.Id, 'Primary', p.PrimaryImageTag, 240) : undefined,
     }));
     const res = v?.Height ? (v.Height >= 2000 ? '4K' : v.Height >= 1000 ? '1080p' : v.Height >= 700 ? '720p' : `${v.Height}p`) : undefined;
@@ -466,7 +467,7 @@ export class JellyfinDirect implements DirectProvider {
       case 'boxsets':
         return 'BoxSet';
       case 'playlists':
-        return 'Playlist';
+        return tr("Playlist");
       case 'musicvideos':
         return 'MusicVideo';
       case 'livetv':
@@ -580,8 +581,8 @@ export class JellyfinDirect implements DirectProvider {
       this.get(`/Shows/NextUp?${this.uq()}&Limit=24&Fields=${FIELDS}&EnableImageTypes=Primary,Backdrop,Thumb`).catch(() => null) as Promise<{ Items?: JfItem[] } | null>,
       this.listLibraries().catch(() => [] as Library[]),
     ]);
-    if (resume?.Items?.length) rows.push({ id: `${this.source.id}:resume`, title: `Reprendre · ${name}`, items: resume.Items.map((i) => this.toItem(i)), shape: 'landscape', priority: 0 });
-    if (nextUp?.Items?.length) rows.push({ id: `${this.source.id}:nextup`, title: 'À suivre', items: nextUp.Items.map((i) => this.toItem(i)), shape: 'landscape', priority: 1 });
+    if (resume?.Items?.length) rows.push({ id: `${this.source.id}:resume`, title: tr("Reprendre · {0}", [name]), items: resume.Items.map((i) => this.toItem(i)), shape: 'landscape', priority: 0 });
+    if (nextUp?.Items?.length) rows.push({ id: `${this.source.id}:nextup`, title: tr("À suivre"), items: nextUp.Items.map((i) => this.toItem(i)), shape: 'landscape', priority: 1 });
     const latest = await Promise.all(
       libs
         .filter((l) => ['movie', 'show', 'album', 'video'].includes(l.type))
@@ -589,7 +590,7 @@ export class JellyfinDirect implements DirectProvider {
         .map(async (l) => {
           try {
             const items = (await this.get(`/Users/${this.userId}/Items/Latest?ParentId=${l.id}&Limit=20&Fields=${FIELDS}&EnableImageTypes=Primary,Backdrop,Thumb,Logo`)) as JfItem[];
-            return { id: `${this.source.id}:latest:${l.id}`, title: `Ajouts récents · ${l.name}`, items: items.map((i) => this.toItem(i)), shape: l.type === 'album' ? 'square' : 'poster', priority: 5 } as HomeRow;
+            return { id: `${this.source.id}:latest:${l.id}`, title: tr("Ajouts récents · {0}", [l.name]), items: items.map((i) => this.toItem(i)), shape: l.type === 'album' ? 'square' : 'poster', priority: 5 } as HomeRow;
           } catch {
             return null;
           }
@@ -598,7 +599,7 @@ export class JellyfinDirect implements DirectProvider {
     for (const r of latest) if (r && r.items.length) rows.push(r);
     try {
       const favs = (await this.get(`${this.items()}?Filters=IsFavorite&Recursive=true&IncludeItemTypes=Movie,Series&Limit=24&SortBy=DatePlayed,SortName&SortOrder=Descending&Fields=${FIELDS}`)) as { Items?: JfItem[] };
-      if (favs.Items?.length) rows.push({ id: `${this.source.id}:favs`, title: `Favoris · ${name}`, items: favs.Items.map((i) => this.toItem(i)), priority: 8 });
+      if (favs.Items?.length) rows.push({ id: `${this.source.id}:favs`, title: tr("Favoris · {0}", [name]), items: favs.Items.map((i) => this.toItem(i)), priority: 8 });
     } catch {
       /* optionnel */
     }
@@ -674,9 +675,9 @@ export class JellyfinDirect implements DirectProvider {
     } catch {
       pb = { MediaSources: item.MediaSources };
     }
-    if (pb.ErrorCode) throw new Error(`${this.label} refuse la lecture : ${pb.ErrorCode}`);
+    if (pb.ErrorCode) throw new Error(tr("{0} refuse la lecture : {1}", [this.label, pb.ErrorCode]));
     const ms = pb.MediaSources?.[0] ?? item.MediaSources?.[0];
-    if (!ms) throw new Error('Aucune source média pour cet élément');
+    if (!ms) throw new Error(tr("Aucune source média pour cet élément"));
 
     const key = `api_key=${this.token}`;
     const staticUrl = isAudio
@@ -712,7 +713,7 @@ export class JellyfinDirect implements DirectProvider {
         return {
           ordinal,
           id: String(s.Index),
-          label: `${s.DisplayTitle ?? s.Title ?? s.Language ?? `Piste ${s.Index}`}${s.IsForced ? ' (forcés)' : ''}${text ? '' : ' · incrustés'}`,
+          label: `${s.DisplayTitle ?? s.Title ?? s.Language ?? tr("Piste {0}", [s.Index])}${s.IsForced ? tr(" (forcés)") : ''}${text ? '' : tr(" · incrustés")}`,
           language: s.Language,
           url: text
             ? `${this.base}/Videos/${localId}/${ms.Id}/Subtitles/${s.Index}/0/Stream.vtt?${key}`
@@ -725,7 +726,7 @@ export class JellyfinDirect implements DirectProvider {
       .filter((s) => s.Type === 'Audio')
       .map((s) => ({
         id: String(s.Index),
-        label: s.DisplayTitle ?? s.Title ?? s.Language ?? `Audio ${s.Index}`,
+        label: s.DisplayTitle ?? s.Title ?? s.Language ?? tr("Audio {0}", [s.Index]),
         language: s.Language,
         default: opts.audioIndex !== undefined ? s.Index === opts.audioIndex : s.Index === ms.DefaultAudioStreamIndex,
       }));
@@ -746,14 +747,14 @@ export class JellyfinDirect implements DirectProvider {
       qualities: isAudio || isLive
         ? []
         : [
-            { id: 'original', label: method === 'DirectPlay' ? 'Original (lecture directe)' : 'Original' },
+            { id: 'original', label: method === 'DirectPlay' ? tr("Original (lecture directe)") : 'Original' },
             { id: '20000000', label: '1080p · 20 Mb/s', bitrate: 20_000_000, height: 1080 },
             { id: '10000000', label: '1080p · 10 Mb/s', bitrate: 10_000_000, height: 1080 },
             { id: '4000000', label: '720p · 4 Mb/s', bitrate: 4_000_000, height: 720 },
             { id: '1500000', label: '480p · 1,5 Mb/s', bitrate: 1_500_000, height: 480 },
             { id: '720000', label: '360p · 720 kb/s', bitrate: 720_000, height: 360 },
           ],
-      fallback: kind === 'direct' && !isAudio ? { url: hlsUrl, kind: 'hls', label: 'Transcodage HLS' } : undefined,
+      fallback: kind === 'direct' && !isAudio ? { url: hlsUrl, kind: 'hls', label: tr("Transcodage HLS") } : undefined,
       chapters: item.Chapters?.map((c) => ({ start: c.StartPositionTicks / TICKS, title: c.Name ?? '' })).filter((c, i) => i > 0 || c.start > 0 || (item.Chapters?.length ?? 0) > 1),
       segments,
       startPosition: item.UserData?.PlaybackPositionTicks ? item.UserData.PlaybackPositionTicks / TICKS : undefined,
@@ -774,7 +775,7 @@ export class JellyfinDirect implements DirectProvider {
       IsPaused: state === 'pause' || !!ctx?.paused,
       PlayMethod: s?.method ?? 'DirectPlay',
       CanSeek: true,
-      EventName: state === 'pause' ? 'Pause' : 'TimeUpdate',
+      EventName: state === 'pause' ? tr("Pause") : 'TimeUpdate',
     };
     const path = state === 'start' ? '/Sessions/Playing' : state === 'stop' ? '/Sessions/Playing/Stopped' : '/Sessions/Playing/Progress';
     await this.post(path, body);

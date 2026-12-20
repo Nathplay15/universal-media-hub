@@ -9,8 +9,9 @@ import { Img } from '../ui/Img';
 import { Icon } from '../ui/icons';
 import { Empty } from '../ui/Empty';
 import { toast } from '../ui/toast';
+import { tr } from '../i18n';
 
-const STATE: Record<DownloadEntry['state'], string> = { queued: 'En attente', running: 'Téléchargement', paused: 'En pause (réseau)', done: 'Disponible hors ligne', failed: 'Échec' };
+const STATE: Record<DownloadEntry['state'], string> = { queued: tr("En attente"), running: tr("Téléchargement"), paused: tr("En pause (réseau)"), done: tr("Disponible hors ligne"), failed: tr("Échec") };
 
 export default function DownloadsPage() {
   const all = useStore(downloadsStore);
@@ -30,18 +31,18 @@ export default function DownloadsPage() {
 
   const del = async (d: DownloadEntry) => {
     await removeDownload(d.ref);
-    toast(d.state === 'done' ? 'Téléchargement supprimé' : 'Téléchargement annulé', 'ok');
+    toast(d.state === 'done' ? tr("Téléchargement supprimé") : tr("Téléchargement annulé"), 'ok');
   };
 
   return (
     <div className="page">
-      <TopBar back title="Téléchargements" />
-      <h1 className="page-title">Téléchargements</h1>
+      <TopBar back title={tr("Téléchargements")} />
+      <h1 className="page-title">{tr("Téléchargements")}</h1>
       <p className="page-sub">
-        {space ? `${fmtBytes(space.used)} utilisés · ${fmtBytes(space.free)} libres` : 'Films, épisodes et livres audio disponibles sans connexion.'}
+        {space ? tr("{0} utilisés · {1} libres", [fmtBytes(space.used), fmtBytes(space.free)]) : tr("Films, épisodes et livres audio disponibles sans connexion.")}
       </p>
       {!list.length ? (
-        <Empty icon="download" title="Aucun téléchargement" text="Dans le menu « … » d'un film, d'un épisode, d'une saison ou d'un livre audio, choisis « Télécharger »." />
+        <Empty icon="download" title={tr("Aucun téléchargement")} text={tr("Dans le menu « … » d'un film, d'un épisode, d'une saison ou d'un livre audio, choisis « Télécharger ».")} />
       ) : (
         <div style={{ marginTop: 14 }}>
           {list.map((d) => {
@@ -57,14 +58,14 @@ export default function DownloadsPage() {
                     <div className="list-sub">{subLine(d.item)}</div>
                     <div className="list-sub" style={{ color: d.state === 'failed' ? 'var(--danger, #ff5a5f)' : d.state === 'done' ? 'var(--accent-2)' : undefined }}>
                       {STATE[d.state]}
-                      {d.state === 'done' ? ` · ${fmtBytes(d.bytes || d.total)}` : d.total > 0 && d.state !== 'failed' ? ` · ${Math.round(pct)} % de ${fmtBytes(d.total)}` : ''}
+                      {d.state === 'done' ? ` · ${fmtBytes(d.bytes || d.total)}` : d.total > 0 && d.state !== 'failed' ? tr(" · {0} % de {1}", [Math.round(pct), fmtBytes(d.total)]) : ''}
                     </div>
                     {(d.state === 'running' || d.state === 'paused' || d.state === 'queued') && (
                       <div className="card-progress" style={{ position: 'static', marginTop: 6 }}><div style={{ width: `${pct}%` }} /></div>
                     )}
                   </div>
                 </button>
-                <button className="icon-btn" onClick={() => void del(d)} aria-label={d.state === 'done' ? 'Supprimer' : 'Annuler'}><Icon name={d.state === 'done' ? 'trash' : 'x'} size={19} /></button>
+                <button className="icon-btn" onClick={() => void del(d)} aria-label={d.state === 'done' ? tr("Supprimer") : tr("Annuler")}><Icon name={d.state === 'done' ? 'trash' : 'x'} size={19} /></button>
               </div>
             );
           })}

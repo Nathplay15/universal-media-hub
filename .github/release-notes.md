@@ -22,5 +22,6 @@ Download **MediaHub-vX.apk** below on your Android phone, open it and allow the 
 - Parental controls with a PIN
 - Offline downloads of movies, episodes, seasons and audiobooks
 
-The interface is in French for now; English and an in-app language switch are coming next.
+**Languages**
+- English and French interface, following the phone's language; change it in Settings → Appearance → Language
 See the [README](https://github.com/nathplay15/universal-media-hub#readme) and the [roadmap](https://github.com/nathplay15/universal-media-hub/blob/main/ROADMAP.md).

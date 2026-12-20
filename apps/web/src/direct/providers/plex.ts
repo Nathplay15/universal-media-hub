@@ -3,6 +3,7 @@ import type { DirectSource } from '../vault';
 import { fetchJson, httpText } from '../http';
 import { deviceId, deviceName, normalizeBaseUrl } from '../caps';
 import type { DirectProvider, HomeRow, PlaybackState } from '../types';
+import { tr } from '../../i18n';
 
 interface PlexStream {
   id: number | string;
@@ -103,7 +104,7 @@ export class PlexDirect implements DirectProvider {
   }
 
   private async doInit(): Promise<void> {
-    if (!this.source.token) throw new Error('Token X-Plex-Token requis (Plex Web → un média → ⋯ → Infos → Afficher le XML : le token est dans l\'URL)');
+    if (!this.source.token) throw new Error(tr("Token X-Plex-Token requis (Plex Web → un média → ⋯ → Infos → Afficher le XML : le token est dans l'URL)"));
     this.token = this.source.token;
     if (this.source.baseUrl) {
       this.base = normalizeBaseUrl(this.source.baseUrl);
@@ -114,7 +115,7 @@ export class PlexDirect implements DirectProvider {
       { headers: this.headers() },
     );
     const servers = resources.filter((r) => r.provides?.includes('server'));
-    if (!servers.length) throw new Error('Aucun serveur Plex trouvé pour ce compte');
+    if (!servers.length) throw new Error(tr("Aucun serveur Plex trouvé pour ce compte"));
     // Essaie les connexions dans l'ordre : locales, distantes, relais.
     for (const srv of servers) {
       const conns = [...(srv.connections ?? [])].sort((a, b) => Number(!!b.local) - Number(!!a.local) || Number(!!a.relay) - Number(!!b.relay));
@@ -131,7 +132,7 @@ export class PlexDirect implements DirectProvider {
         }
       }
     }
-    throw new Error('Serveur Plex trouvé mais injoignable depuis cet appareil (renseigne l\'URL manuellement)');
+    throw new Error(tr("Serveur Plex trouvé mais injoignable depuis cet appareil (renseigne l'URL manuellement)"));
   }
 
   async health() {
@@ -139,7 +140,7 @@ export class PlexDirect implements DirectProvider {
       this.ready = null;
       await this.init();
       const id = await this.get<{ MediaContainer?: { friendlyName?: string; version?: string } }>('/');
-      return { ok: true, detail: `${id.MediaContainer?.friendlyName ?? 'Plex'} · v${id.MediaContainer?.version ?? '?'}` };
+      return { ok: true, detail: tr("{0} · v{1}", [id.MediaContainer?.friendlyName ?? 'Plex', id.MediaContainer?.version ?? '?']) };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
@@ -181,7 +182,7 @@ export class PlexDirect implements DirectProvider {
       genres: m.Genre?.map((g) => g.tag),
       rating: m.audienceRating ?? m.rating,
       people: [
-        ...(m.Director ?? []).map((d) => ({ name: d.tag, role: 'Réalisation' })),
+        ...(m.Director ?? []).map((d) => ({ name: d.tag, role: tr("Réalisation") })),
         ...(m.Role ?? []).slice(0, 25).map((r) => ({ name: r.tag, role: r.role, image: r.thumb })),
       ],
       progress: m.duration && m.viewOffset ? m.viewOffset / m.duration : undefined,
@@ -240,7 +241,7 @@ export class PlexDirect implements DirectProvider {
   private async meta(rk: string): Promise<PlexMeta> {
     const res = await this.get(`/library/metadata/${rk}?includeChapters=1&includeMarkers=1`);
     const m = res.MediaContainer?.Metadata?.[0];
-    if (!m) throw new Error('Métadonnée introuvable');
+    if (!m) throw new Error(tr("Métadonnée introuvable"));
     return m;
   }
 
@@ -281,9 +282,9 @@ export class PlexDirect implements DirectProvider {
       this.get('/library/recentlyAdded?X-Plex-Container-Size=30').catch(() => null),
     ]);
     const d = deck?.MediaContainer?.Metadata ?? [];
-    if (d.length) rows.push({ id: `${this.source.id}:ondeck`, title: `En cours · ${this.source.name}`, items: d.map((m) => this.toItem(m)), shape: 'landscape', priority: 0 });
+    if (d.length) rows.push({ id: `${this.source.id}:ondeck`, title: tr("En cours · {0}", [this.source.name]), items: d.map((m) => this.toItem(m)), shape: 'landscape', priority: 0 });
     const r = recent?.MediaContainer?.Metadata ?? [];
-    if (r.length) rows.push({ id: `${this.source.id}:recent`, title: `Ajouts récents · ${this.source.name}`, items: r.map((m) => this.toItem(m)), priority: 5 });
+    if (r.length) rows.push({ id: `${this.source.id}:recent`, title: tr("Ajouts récents · {0}", [this.source.name]), items: r.map((m) => this.toItem(m)), priority: 5 });
     return rows;
   }
 
@@ -313,7 +314,7 @@ export class PlexDirect implements DirectProvider {
     const m = await this.meta(localId);
     const media = m.Media?.[0];
     const part = media?.Part?.[0];
-    if (!part?.key) throw new Error('Aucun fichier pour cet élément');
+    if (!part?.key) throw new Error(tr("Aucun fichier pour cet élément"));
     const isAudio = m.type === 'track';
     const direct = `${this.base}${part.key}${part.key.includes('?') ? '&' : '?'}X-Plex-Token=${this.token}`;
     const tq = new URLSearchParams({
@@ -343,7 +344,7 @@ export class PlexDirect implements DirectProvider {
       .filter((s) => s.streamType === 3 && s.key)
       .map((s) => ({
         id: String(s.id),
-        label: s.extendedDisplayTitle ?? s.displayTitle ?? s.language ?? `Sous-titres ${s.id}`,
+        label: s.extendedDisplayTitle ?? s.displayTitle ?? s.language ?? tr("Sous-titres {0}", [s.id]),
         language: s.languageCode ?? s.language,
         url: `${this.base}${s.key}${s.key!.includes('?') ? '&' : '?'}X-Plex-Token=${this.token}`,
         format: (s.codec === 'srt' ? 'srt' : s.codec === 'ass' || s.codec === 'ssa' ? 'ass' : 'vtt') as 'vtt' | 'srt' | 'ass',
@@ -351,7 +352,7 @@ export class PlexDirect implements DirectProvider {
       }));
     const audioTracks = streams
       .filter((s) => s.streamType === 2)
-      .map((s) => ({ id: String(s.id), label: s.extendedDisplayTitle ?? s.displayTitle ?? s.language ?? `Audio ${s.id}`, language: s.languageCode, default: s.selected }));
+      .map((s) => ({ id: String(s.id), label: s.extendedDisplayTitle ?? s.displayTitle ?? s.language ?? tr("Audio {0}", [s.id]), language: s.languageCode, default: s.selected }));
     const useHls = !!opts.transcode || !!opts.maxBitrate;
     return {
       kind: useHls ? 'hls' : 'direct',
@@ -362,13 +363,13 @@ export class PlexDirect implements DirectProvider {
       qualities: isAudio
         ? []
         : [
-            { id: 'original', label: 'Original (lecture directe)' },
+            { id: 'original', label: tr("Original (lecture directe)") },
             { id: '20000000', label: '1080p · 20 Mb/s', bitrate: 20_000_000 },
             { id: '8000000', label: '1080p · 8 Mb/s', bitrate: 8_000_000 },
             { id: '4000000', label: '720p · 4 Mb/s', bitrate: 4_000_000 },
             { id: '2000000', label: '480p · 2 Mb/s', bitrate: 2_000_000 },
           ],
-      fallback: !useHls && !isAudio ? { url: hls, kind: 'hls', label: 'Transcodage Plex' } : undefined,
+      fallback: !useHls && !isAudio ? { url: hls, kind: 'hls', label: tr("Transcodage Plex") } : undefined,
       chapters: m.Chapter?.map((c) => ({ start: c.startTimeOffset / 1000, title: c.tag ?? '' })),
       segments: m.Marker?.filter((x) => x.type === 'intro' || x.type === 'credits').map((x) => ({ type: x.type === 'intro' ? 'intro' : 'outro', start: x.startTimeOffset / 1000, end: x.endTimeOffset / 1000 })),
       startPosition: m.viewOffset ? m.viewOffset / 1000 : undefined,

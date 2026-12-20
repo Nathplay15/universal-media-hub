@@ -17,6 +17,7 @@ import { SkeletonList } from '../ui/Skeleton';
 import { playQueue, audioStore } from '../player/audioStore';
 import { downloadsStore, refreshDownloads } from '../lib/downloads';
 import { canDownload, downloadItem } from '../lib/downloadActions';
+import { tr, locale } from '../i18n';
 
 function Episode({ ep, onPlay }: { ep: MediaItem; onPlay: () => void }) {
   const press = usePress(ep, onPlay);
@@ -30,7 +31,7 @@ function Episode({ ep, onPlay }: { ep: MediaItem; onPlay: () => void }) {
       </div>
       <div className="episode-body">
         <div className="episode-num">
-          {ep.episodeNumber !== undefined ? `ÉPISODE ${ep.episodeNumber}` : typeLabel(ep.type).toUpperCase()}
+          {ep.episodeNumber !== undefined ? tr("ÉPISODE {0}", [ep.episodeNumber]) : typeLabel(ep.type).toUpperCase()}
           {ep.duration ? <span style={{ fontWeight: 600 }}>· {fmtDuration(ep.duration)}</span> : null}
           {ep.watched && <Icon name="check-circle" size={15} className="check" />}
         </div>
@@ -48,12 +49,12 @@ function Tracks({ items, parent }: { items: MediaItem[]; parent: MediaItem }) {
     <div className="tracks">
       {items.map((t, i) => (
         <div key={t.id}>
-          {discs.size > 1 && (i === 0 || items[i - 1].seasonNumber !== t.seasonNumber) && <div className="section-sub" style={{ padding: '14px 0 4px' }}>Disque {t.seasonNumber ?? 1}</div>}
+          {discs.size > 1 && (i === 0 || items[i - 1].seasonNumber !== t.seasonNumber) && <div className="section-sub" style={{ padding: '14px 0 4px' }}>{tr("Disque")} {t.seasonNumber ?? 1}</div>}
           <button className={`track ${current === t.id ? 'playing' : ''}`} onClick={() => playQueue(items, i)} onContextMenu={(e) => { e.preventDefault(); showActions(t); }}>
             <span className="n">{current === t.id ? <Icon name="volume" size={16} /> : t.episodeNumber ?? i + 1}</span>
             <span className="b">
               <div className="t">{t.title}</div>
-              {(t.artist && t.artist !== parent.artist) || parent.type !== 'album' ? <div className="a">{[t.artist, parent.type === 'podcast' && t.dateAdded ? new Date(t.dateAdded).toLocaleDateString('fr-FR') : ''].filter(Boolean).join(' · ')}</div> : null}
+              {(t.artist && t.artist !== parent.artist) || parent.type !== 'album' ? <div className="a">{[t.artist, parent.type === 'podcast' && t.dateAdded ? new Date(t.dateAdded).toLocaleDateString(locale) : ''].filter(Boolean).join(' · ')}</div> : null}
             </span>
             <span className="d">{t.duration ? fmtDuration(t.duration) : ''}</span>
             <span className="icon-btn" style={{ width: 34, height: 34 }} onClick={(e) => { e.stopPropagation(); showActions(t); }}><Icon name="more-v" size={18} /></span>
@@ -86,7 +87,7 @@ export default function ItemPage({ refId }: { refId: string }) {
     getItem(refId)
       .then((it) => {
         if (it) setItem(it);
-        else if (!cachedItem(refId)) setError('Élément introuvable');
+        else if (!cachedItem(refId)) setError(tr("Élément introuvable"));
       })
       .catch((e: Error) => setError(e.message));
     related(refId).then(setSimilar).catch(() => {});
@@ -121,7 +122,7 @@ export default function ItemPage({ refId }: { refId: string }) {
   if (error && !item) {
     return (
       <div>
-        <TopBar back title="Fiche" />
+        <TopBar back title={tr("Fiche")} />
         <Notice>{error}</Notice>
       </div>
     );
@@ -143,8 +144,8 @@ export default function ItemPage({ refId }: { refId: string }) {
   const nextEp = (eps ?? []).find((e) => !e.watched) ?? eps?.[0];
   const resume = it.progress && it.progress > 0.01 && it.progress < 0.97;
   const squareArt = ['album', 'track', 'book', 'podcast', 'playlist', 'artist', 'channel'].includes(it.type);
-  const director = it.people?.filter((p) => p.role === 'Réalisation').map((p) => p.name);
-  const cast = it.people?.filter((p) => p.role !== 'Réalisation' && p.role !== 'Scénario') ?? [];
+  const director = it.people?.filter((p) => p.role === tr("Réalisation")).map((p) => p.name);
+  const cast = it.people?.filter((p) => p.role !== tr("Réalisation") && p.role !== tr("Scénario")) ?? [];
 
   const comics = !!children?.length && children.every((c) => c.type === 'comic');
   const nextComic = comics ? children!.find((c) => !c.watched) ?? children![0] : undefined;
@@ -158,13 +159,13 @@ export default function ItemPage({ refId }: { refId: string }) {
     void playItem(it);
   };
   const primaryLabel = it.type === 'show' || it.type === 'season'
-    ? nextEp ? `${nextEp.progress ? 'Reprendre' : 'Lire'} ${epCode(nextEp) || nextEp.title}` : 'Lire'
-    : nextComic ? `${nextComic.progress ? 'Continuer' : 'Lire'} · ${nextComic.title}` : it.type === 'comic' ? (resume ? 'Continuer la lecture' : 'Lire') : trackLike ? 'Tout lire' : resume ? 'Reprendre' : 'Lecture';
+    ? nextEp ? `${nextEp.progress ? tr("Reprendre") : tr("Lire")} ${epCode(nextEp) || nextEp.title}` : tr("Lire")
+    : nextComic ? `${nextComic.progress ? tr("Continuer") : tr("Lire")} · ${nextComic.title}` : it.type === 'comic' ? (resume ? tr("Continuer la lecture") : tr("Lire")) : trackLike ? tr("Tout lire") : resume ? tr("Reprendre") : tr("Lecture");
 
   const toggleFav = async () => {
     try {
       await setFavorite(it, !it.favorite);
-      toast(it.favorite ? 'Retiré de Ma liste' : 'Ajouté à Ma liste', 'ok');
+      toast(it.favorite ? tr("Retiré de Ma liste") : tr("Ajouté à Ma liste"), 'ok');
     } catch (e) {
       toast((e as Error).message, 'err');
     }
@@ -173,9 +174,9 @@ export default function ItemPage({ refId }: { refId: string }) {
     try {
       await setWatched(it, !it.watched);
       setItem({ ...it, watched: !it.watched, progress: undefined });
-      toast(it.watched ? 'Marqué non vu' : 'Marqué comme vu', 'ok');
+      toast(it.watched ? tr("Marqué non vu") : tr("Marqué comme vu"), 'ok');
     } catch (e) {
-      toast(`Enregistré localement (${(e as Error).message})`, 'info');
+      toast(tr("Enregistré localement ({0})", [(e as Error).message]), 'info');
     }
   };
 
@@ -183,7 +184,7 @@ export default function ItemPage({ refId }: { refId: string }) {
 
   return (
     <div className="detail">
-      <TopBar back overlay title={it.title} right={<button className="icon-btn glass" onClick={() => showActions(it)} aria-label="Plus d'actions"><Icon name="more-v" size={20} /></button>} />
+      <TopBar back overlay title={it.title} right={<button className="icon-btn glass" onClick={() => showActions(it)} aria-label={tr("Plus d'actions")}><Icon name="more-v" size={20} /></button>} />
       <div className="detail-backdrop">
         <Img src={it.backdrop ?? it.thumb ?? it.poster} eager />
       </div>
@@ -208,8 +209,8 @@ export default function ItemPage({ refId }: { refId: string }) {
             {it.mediaInfo?.resolution ? <span className="tag solid">{it.mediaInfo.resolution}</span> : null}
             {it.mediaInfo?.hdr ? <span className="tag">HDR</span> : null}
             {it.mediaInfo?.channels && it.mediaInfo.channels > 2 ? <span className="tag">{it.mediaInfo.channels === 6 ? '5.1' : it.mediaInfo.channels === 8 ? '7.1' : `${it.mediaInfo.channels}ch`}</span> : null}
-            {it.childCount && isContainer ? <span>{it.childCount} {it.type === 'show' ? 'épisodes' : it.type === 'album' || it.type === 'playlist' ? 'titres' : 'éléments'}</span> : null}
-            {it.duration && !isContainer && it.type !== 'track' ? <span className="muted">Fin à {endsAt(it.duration - (it.progress ?? 0) * it.duration)}</span> : null}
+            {it.childCount && isContainer ? <span>{it.childCount} {it.type === 'show' ? tr("épisodes") : it.type === 'album' || it.type === 'playlist' ? 'titres' : tr("éléments")}</span> : null}
+            {it.duration && !isContainer && it.type !== 'track' ? <span className="muted">{tr("Fin à")} {endsAt(it.duration - (it.progress ?? 0) * it.duration)}</span> : null}
           </div>
         </div>
       </div>
@@ -226,37 +227,37 @@ export default function ItemPage({ refId }: { refId: string }) {
         )}
         {resume && !isContainer && (
           <div className="action-col">
-            <button className="icon-btn" onClick={() => playFromStart(it)} aria-label="Depuis le début"><Icon name="replay" size={20} /></button>
-            Début
+            <button className="icon-btn" onClick={() => playFromStart(it)} aria-label={tr("Depuis le début")}><Icon name="replay" size={20} /></button>
+            {tr("Début")}
           </div>
         )}
         <div className={`action-col ${it.favorite ? 'on' : ''}`}>
-          <button className="icon-btn" onClick={toggleFav} aria-label="Ma liste"><Icon name={it.favorite ? 'bookmark-fill' : 'bookmark'} size={20} /></button>
-          Ma liste
+          <button className="icon-btn" onClick={toggleFav} aria-label={tr("Ma liste")}><Icon name={it.favorite ? 'bookmark-fill' : 'bookmark'} size={20} /></button>
+          {tr("Ma liste")}
         </div>
         {['movie', 'episode', 'show', 'season', 'video'].includes(it.type) && (
           <div className={`action-col ${it.watched ? 'on' : ''}`}>
-            <button className="icon-btn" onClick={toggleWatched} aria-label="Vu"><Icon name={it.watched ? 'check-circle-fill' : 'check-circle'} size={20} /></button>
-            {it.watched ? 'Vu' : 'Non vu'}
+            <button className="icon-btn" onClick={toggleWatched} aria-label={tr("Vu")}><Icon name={it.watched ? 'check-circle-fill' : 'check-circle'} size={20} /></button>
+            {it.watched ? tr("Vu") : tr("Non vu")}
           </div>
         )}
         {trackLike && children && (
           <div className="action-col">
-            <button className="icon-btn" onClick={() => playQueue([...children].sort(() => Math.random() - 0.5), 0)} aria-label="Aléatoire"><Icon name="shuffle" size={20} /></button>
-            Aléatoire
+            <button className="icon-btn" onClick={() => playQueue([...children].sort(() => Math.random() - 0.5), 0)} aria-label={tr("Aléatoire")}><Icon name="shuffle" size={20} /></button>
+            {tr("Aléatoire")}
           </div>
         )}
         {(dl || canDownload(it)) && it.type !== 'season' && (
           <div className={`action-col ${dl?.state === 'done' ? 'on' : ''}`}>
-            <button className="icon-btn" onClick={() => (dl ? navigate('/downloads') : void downloadItem(it))} aria-label="Télécharger">
+            <button className="icon-btn" onClick={() => (dl ? navigate('/downloads') : void downloadItem(it))} aria-label={tr("Télécharger")}>
               <Icon name={dl?.state === 'done' ? 'check-circle-fill' : 'download'} size={20} />
             </button>
-            {dl ? (dl.state === 'done' ? 'Téléchargé' : dl.state === 'failed' ? 'Échec' : `${dl.total ? Math.round((dl.bytes / dl.total) * 100) : 0} %`) : 'Télécharger'}
+            {dl ? (dl.state === 'done' ? tr("Téléchargé") : dl.state === 'failed' ? tr("Échec") : `${dl.total ? Math.round((dl.bytes / dl.total) * 100) : 0} %`) : tr("Télécharger")}
           </div>
         )}
         <div className="action-col">
-          <button className="icon-btn" onClick={() => showActions(it)} aria-label="Plus"><Icon name="more" size={20} /></button>
-          Plus
+          <button className="icon-btn" onClick={() => showActions(it)} aria-label={tr("Plus")}><Icon name="more" size={20} /></button>
+          {tr("Plus")}
         </div>
       </div>
 
@@ -264,16 +265,16 @@ export default function ItemPage({ refId }: { refId: string }) {
       {it.overview && (
         <>
           <p className={`detail-overview ${expanded ? '' : 'clamp'}`} onClick={() => setExpanded(!expanded)}>{it.overview}</p>
-          {it.overview.length > 260 && <button className="read-more" onClick={() => setExpanded(!expanded)}>{expanded ? 'Réduire' : 'Lire la suite'}</button>}
+          {it.overview.length > 260 && <button className="read-more" onClick={() => setExpanded(!expanded)}>{expanded ? tr("Réduire") : tr("Lire la suite")}</button>}
         </>
       )}
 
       <div className="facts">
-        {it.genres?.length ? <div className="fact"><div className="k">Genres</div><div className="v">{it.genres.join(', ')}</div></div> : null}
-        {director?.length ? <div className="fact"><div className="k">Réalisation</div><div className="v">{director.join(', ')}</div></div> : null}
+        {it.genres?.length ? <div className="fact"><div className="k">{tr("Genres")}</div><div className="v">{it.genres.join(', ')}</div></div> : null}
+        {director?.length ? <div className="fact"><div className="k">{tr("Réalisation")}</div><div className="v">{director.join(', ')}</div></div> : null}
         {it.studio ? <div className="fact"><div className="k">Studio</div><div className="v">{it.studio}</div></div> : null}
         {it.mediaInfo?.videoCodec || it.mediaInfo?.audioCodec ? (
-          <div className="fact"><div className="k">Technique</div><div className="v">{[it.mediaInfo.container, it.mediaInfo.videoCodec, it.mediaInfo.audioCodec].filter(Boolean).join(' · ')}</div></div>
+          <div className="fact"><div className="k">{tr("Technique")}</div><div className="v">{[it.mediaInfo.container, it.mediaInfo.videoCodec, it.mediaInfo.audioCodec].filter(Boolean).join(' · ')}</div></div>
         ) : null}
       </div>
 
@@ -305,13 +306,13 @@ export default function ItemPage({ refId }: { refId: string }) {
       )}
 
       {trackLike && children && (
-        <Section title={it.type === 'podcast' ? 'Épisodes' : 'Titres'} sub={`${children.length}`}>
+        <Section title={it.type === 'podcast' ? tr("Épisodes") : tr("Titres")} sub={`${children.length}`}>
           <Tracks items={children} parent={it} />
         </Section>
       )}
 
       {!trackLike && children && children.length > 0 && ['artist', 'collection', 'playlist', 'folder', 'podcast', 'album'].includes(it.type) && (
-        <Section title={it.type === 'artist' ? 'Albums' : 'Contenu'}>
+        <Section title={it.type === 'artist' ? tr("Albums") : tr("Contenu")}>
           <div className={`grid ${shapeFor(children[0]) === 'square' ? 'square' : shapeFor(children[0]) === 'landscape' ? 'wide' : ''}`}>
             {children.map((c) => <Card key={c.id} it={c} />)}
           </div>
@@ -319,7 +320,7 @@ export default function ItemPage({ refId }: { refId: string }) {
       )}
 
       {cast.length > 0 && (
-        <Section title={it.type === 'book' ? 'Auteur et narration' : 'Distribution'}>
+        <Section title={it.type === 'book' ? tr("Auteur et narration") : tr("Distribution")}>
           <div className="row-scroll">
             {cast.map((p, i) => (
               <button key={`${p.name}${i}`} className="person" onClick={() => navigate(routes.search(p.name))}>
@@ -332,7 +333,7 @@ export default function ItemPage({ refId }: { refId: string }) {
         </Section>
       )}
 
-      {similar.length > 0 && <Row title="Titres similaires" items={similar} />}
+      {similar.length > 0 && <Row title={tr("Titres similaires")} items={similar} />}
       <div style={{ height: 30 }} />
     </div>
   );

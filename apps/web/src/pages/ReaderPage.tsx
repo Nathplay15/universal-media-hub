@@ -7,6 +7,7 @@ import { back, navigate, routes } from '../lib/router';
 import { useImageSrc } from '../lib/nativeImage';
 import { Icon } from '../ui/icons';
 import { toast } from '../ui/toast';
+import { tr } from '../i18n';
 
 /** Page chargée seulement quand elle approche de l'écran */
 function Page({ url, index, vertical, zoomed, onZoom }: { url: string; index: number; vertical: boolean; zoomed: boolean; onZoom: (i: number, x: number, y: number) => void }) {
@@ -23,7 +24,7 @@ function Page({ url, index, vertical, zoomed, onZoom }: { url: string; index: nu
   const src = useImageSrc(near ? url : undefined);
   return (
     <div ref={ref} className={`rd-page ${zoomed ? 'zoom' : ''}`} data-i={index} onDoubleClick={(e) => onZoom(index, e.clientX, e.clientY)}>
-      {src && !failed ? <img src={src} alt={`Page ${index + 1}`} draggable={false} onError={() => setFailed(true)} /> : <div className="rd-ph">{failed ? 'Page illisible' : <div className="spinner" />}</div>}
+      {src && !failed ? <img src={src} alt={tr("Page {0}", [index + 1])} draggable={false} onError={() => setFailed(true)} /> : <div className="rd-ph">{failed ? tr("Page illisible") : <div className="spinner" />}</div>}
     </div>
   );
 }
@@ -46,7 +47,7 @@ export default function ReaderPage({ refId }: { refId: string }) {
     if (!item) void getItem(refId).then((i) => i && setItem(i));
     getPages(refId)
       .then((i) => {
-        if (!i.count) throw new Error('Aucune page dans ce tome');
+        if (!i.count) throw new Error(tr("Aucune page dans ce tome"));
         setInfo(i);
         setPage(i.start);
       })
@@ -92,7 +93,7 @@ export default function ReaderPage({ refId }: { refId: string }) {
     const n = list[i + 1];
     if (n) navigate(routes.read(n.id), true);
     else {
-      toast('Dernier tome de la série', 'info');
+      toast(tr("Dernier tome de la série"), 'info');
       back();
     }
   };
@@ -130,7 +131,7 @@ export default function ReaderPage({ refId }: { refId: string }) {
       <div className="reader center" style={{ flexDirection: 'column', gap: 14, padding: 30, textAlign: 'center' }}>
         <Icon name="book-open" size={40} />
         <div>{error}</div>
-        <button className="btn btn-soft" onClick={() => back()}>Retour</button>
+        <button className="btn btn-soft" onClick={() => back()}>{tr("Retour")}</button>
       </div>
     );
 
@@ -145,17 +146,17 @@ export default function ReaderPage({ refId }: { refId: string }) {
           ))}
           {vertical && (
             <div className="rd-end">
-              <button className="btn btn-accent" onClick={(e) => { e.stopPropagation(); void next(); }}>Tome suivant <Icon name="chevron-right" size={18} /></button>
+              <button className="btn btn-accent" onClick={(e) => { e.stopPropagation(); void next(); }}>{tr("Tome suivant")} <Icon name="chevron-right" size={18} /></button>
             </div>
           )}
         </div>
       )}
 
       <div className="rd-top">
-        <button className="icon-btn glass" onClick={() => back()} aria-label="Retour"><Icon name="arrow-left" size={22} /></button>
+        <button className="icon-btn glass" onClick={() => back()} aria-label={tr("Retour")}><Icon name="arrow-left" size={22} /></button>
         <div className="rd-title">
-          <div className="t">{item?.title ?? 'Lecture'}</div>
-          {info && <div className="s">Page {page + 1} / {info.count}</div>}
+          <div className="t">{item?.title ?? tr("Lecture")}</div>
+          {info && <div className="s">{tr("Page")} {page + 1} / {info.count}</div>}
         </div>
       </div>
 
@@ -174,13 +175,13 @@ export default function ReaderPage({ refId }: { refId: string }) {
               goTo(i, false);
             }}
             style={{ width: '100%', ['--pct' as string]: `${((page + 1) / info.count) * 100}%` }}
-            aria-label="Page"
+            aria-label={tr("Page")}
           />
           <div className="rd-modes">
-            {([['ltr', 'Gauche → droite'], ['rtl', 'Manga'], ['vertical', 'Défilement']] as const).map(([m, l]) => (
+            {([['ltr', tr("Gauche → droite")], ['rtl', tr("Manga")], ['vertical', tr("Défilement")]] as const).map(([m, l]) => (
               <button key={m} className={mode === m ? 'on' : ''} onClick={() => setSetting('readerMode', m)}>{l}</button>
             ))}
-            {!vertical && page >= info.count - 1 && <button className="on" onClick={() => void next()}>Tome suivant</button>}
+            {!vertical && page >= info.count - 1 && <button className="on" onClick={() => void next()}>{tr("Tome suivant")}</button>}
           </div>
         </div>
       )}

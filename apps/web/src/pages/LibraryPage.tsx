@@ -11,14 +11,15 @@ import { SkeletonGrid } from '../ui/Skeleton';
 import { Empty, Notice } from '../ui/Empty';
 import { FolderView } from './BrowsePage';
 import { ListRow } from '../ui/ListRow';
+import { tr, locale } from '../i18n';
 
 const SORTS: { value: NonNullable<ListOpts['sort']>; label: string; defOrder: 'asc' | 'desc' }[] = [
-  { value: 'title', label: 'Titre', defOrder: 'asc' },
-  { value: 'dateAdded', label: 'Date d\'ajout', defOrder: 'desc' },
-  { value: 'year', label: 'Année de sortie', defOrder: 'desc' },
-  { value: 'rating', label: 'Note', defOrder: 'desc' },
-  { value: 'duration', label: 'Durée', defOrder: 'asc' },
-  { value: 'random', label: 'Aléatoire', defOrder: 'asc' },
+  { value: 'title', label: tr("Titre"), defOrder: 'asc' },
+  { value: 'dateAdded', label: tr("Date d'ajout"), defOrder: 'desc' },
+  { value: 'year', label: tr("Année de sortie"), defOrder: 'desc' },
+  { value: 'rating', label: tr("Note"), defOrder: 'desc' },
+  { value: 'duration', label: tr("Durée"), defOrder: 'asc' },
+  { value: 'random', label: tr("Aléatoire"), defOrder: 'asc' },
 ];
 
 interface LibPrefs {
@@ -103,17 +104,17 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
 
   const shape = items[0] ? shapeFor(items[0]) : lib?.type === 'album' ? 'square' : 'poster';
   const gridCls = shape === 'landscape' ? 'wide' : shape === 'square' || shape === 'circle' ? 'square' : '';
-  const sortLabel = SORTS.find((s) => s.value === prefs.sort)?.label ?? 'Titre';
+  const sortLabel = SORTS.find((s) => s.value === prefs.sort)?.label ?? tr("Titre");
 
   return (
     <div>
-      <TopBar back title={lib?.name ?? 'Bibliothèque'} right={
-        <button className="icon-btn" onClick={() => setPrefs({ view: prefs.view === 'grid' ? 'list' : 'grid' })} aria-label="Changer l'affichage">
+      <TopBar back title={lib?.name ?? tr("Bibliothèque")} right={
+        <button className="icon-btn" onClick={() => setPrefs({ view: prefs.view === 'grid' ? 'list' : 'grid' })} aria-label={tr("Changer l'affichage")}>
           <Icon name={prefs.view === 'grid' ? 'list' : 'grid'} size={20} />
         </button>
       } />
-      <h1 className="page-title">{lib?.name ?? 'Bibliothèque'}</h1>
-      <p className="page-sub">{total ? `${total.toLocaleString('fr-FR')} élément${total > 1 ? 's' : ''}` : loading ? 'Chargement…' : ''}{lib?.sourceName ? ` · ${lib.sourceName}` : ''}</p>
+      <h1 className="page-title">{lib?.name ?? tr("Bibliothèque")}</h1>
+      <p className="page-sub">{total ? tr("{0} élément{1}", [total.toLocaleString(locale), total > 1 ? 's' : '']) : loading ? tr("Chargement…") : ''}{lib?.sourceName ? ` · ${lib.sourceName}` : ''}</p>
 
       <div className="chip-row" style={{ marginTop: 14, marginBottom: 14 }}>
         <button className="chip" onClick={() => setSheet('sort')}>
@@ -121,22 +122,22 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
         </button>
         {(['all', 'unwatched', 'favorites'] as const).map((f) => (
           <button key={f} className={`chip ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
-            {f === 'all' ? 'Tout' : f === 'unwatched' ? 'Non vus' : 'Favoris'}
+            {f === 'all' ? tr("Tout") : f === 'unwatched' ? tr("Non vus") : tr("Favoris")}
           </button>
         ))}
         {genreList.length > 0 && (
           <button className={`chip ${genre ? 'active' : ''}`} onClick={() => setSheet('genre')}>
-            <Icon name="filter" size={15} /> {genre ?? 'Genres'}
+            <Icon name="filter" size={15} /> {genre ?? tr("Genres")}
           </button>
         )}
         {genre && <button className="chip" onClick={() => setGenre(undefined)}><Icon name="x" size={14} /></button>}
       </div>
 
-      {error && <Notice actions={<button className="btn btn-sm btn-soft" onClick={() => load(true)}>Réessayer</button>}>{error}</Notice>}
+      {error && <Notice actions={<button className="btn btn-sm btn-soft" onClick={() => load(true)}>{tr("Réessayer")}</button>}>{error}</Notice>}
 
       {items.length === 0 && loading && <SkeletonGrid shape={shape === 'circle' ? 'square' : shape} />}
       {items.length === 0 && !loading && !error && (
-        <Empty icon="filter" title="Rien ici" text={filter !== 'all' || genre ? 'Aucun élément ne correspond à ces filtres.' : 'Cette bibliothèque est vide.'} />
+        <Empty icon="filter" title={tr("Rien ici")} text={filter !== 'all' || genre ? tr("Aucun élément ne correspond à ces filtres.") : tr("Cette bibliothèque est vide.")} />
       )}
 
       {items.length > 0 && prefs.view === 'grid' && (
@@ -157,15 +158,15 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
       {loading && items.length > 0 && <div className="center" style={{ padding: 30 }}><div className="spinner sm" /></div>}
 
       {sheet === 'sort' && (
-        <Sheet onClose={() => setSheet(null)} label="Trier">
-          <div className="sheet-title">Trier par</div>
+        <Sheet onClose={() => setSheet(null)} label={tr("Trier")}>
+          <div className="sheet-title">{tr("Trier par")}</div>
           {SORTS.map((s) => (
             <SheetItem
               key={s.value}
               label={s.label}
               active={prefs.sort === s.value}
               icon={<Icon name={prefs.sort === s.value ? (prefs.order === 'asc' ? 'chevron-up' : 'chevron-down') : 'sort'} />}
-              right={prefs.sort === s.value && s.value !== 'random' ? (prefs.order === 'asc' ? 'Croissant' : 'Décroissant') : undefined}
+              right={prefs.sort === s.value && s.value !== 'random' ? (prefs.order === 'asc' ? tr("Croissant") : tr("Décroissant")) : undefined}
               onClick={() => {
                 if (prefs.sort === s.value) setPrefs({ order: prefs.order === 'asc' ? 'desc' : 'asc' });
                 else setPrefs({ sort: s.value, order: s.defOrder });
@@ -176,9 +177,9 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
         </Sheet>
       )}
       {sheet === 'genre' && (
-        <Sheet onClose={() => setSheet(null)} label="Genres">
-          <div className="sheet-title">Genres</div>
-          <SheetItem label="Tous les genres" active={!genre} icon={<Icon name="grid" />} onClick={() => { setGenre(undefined); setSheet(null); }} />
+        <Sheet onClose={() => setSheet(null)} label={tr("Genres")}>
+          <div className="sheet-title">{tr("Genres")}</div>
+          <SheetItem label={tr("Tous les genres")} active={!genre} icon={<Icon name="grid" />} onClick={() => { setGenre(undefined); setSheet(null); }} />
           {genreList.map((g) => (
             <SheetItem key={g} label={g} active={genre === g} icon={<Icon name={genre === g ? 'check' : 'filter'} />} onClick={() => { setGenre(g); setSheet(null); }} />
           ))}

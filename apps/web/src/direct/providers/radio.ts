@@ -3,6 +3,7 @@ import type { DirectSource } from '../vault';
 import { fetchJson } from '../http';
 import { pageLocal } from '../util';
 import type { DirectProvider, HomeRow } from '../types';
+import { tr } from '../../i18n';
 
 /** Radios du monde entier via l'annuaire libre Radio Browser (sans compte ni clé). */
 interface RbStation {
@@ -36,7 +37,7 @@ export class RadioDirect implements DirectProvider {
       provider: this.source.id,
       type: 'track',
       title: s.name.trim(),
-      artist: [s.tags?.split(',').slice(0, 2).join(', '), s.countrycode].filter(Boolean).join(' · ') || 'Radio',
+      artist: [s.tags?.split(',').slice(0, 2).join(', '), s.countrycode].filter(Boolean).join(' · ') || tr("Radio"),
       poster: s.favicon || undefined,
       mediaInfo: { audioCodec: s.codec ? `${s.codec}${s.bitrate ? ` ${s.bitrate} kb/s` : ''}` : undefined },
       extra: { radio: true, url: s.url_resolved || s.url, hls: !!s.hls },
@@ -56,7 +57,7 @@ export class RadioDirect implements DirectProvider {
   async health() {
     try {
       await this.list('top', '/stations/topclick?limit=100&hidebroken=true');
-      return { ok: true, detail: 'Annuaire Radio Browser' };
+      return { ok: true, detail: tr("Annuaire Radio Browser") };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
@@ -64,8 +65,8 @@ export class RadioDirect implements DirectProvider {
 
   async listLibraries(): Promise<Library[]> {
     return [
-      { id: 'local', provider: this.source.id, name: `Radios · ${this.country}`, type: 'channel' },
-      { id: 'top', provider: this.source.id, name: 'Radios · Monde', type: 'channel' },
+      { id: 'local', provider: this.source.id, name: tr("Radios · {0}", [this.country]), type: 'channel' },
+      { id: 'top', provider: this.source.id, name: tr("Radios · Monde"), type: 'channel' },
     ];
   }
 
@@ -93,13 +94,13 @@ export class RadioDirect implements DirectProvider {
 
   async homeRows(): Promise<HomeRow[]> {
     const items = (await this.list(`local-${this.country}`, `/stations/bycountrycodeexact/${this.country}?order=clickcount&reverse=true&hidebroken=true&limit=300`)).slice(0, 20);
-    return items.length ? [{ id: `${this.source.id}:radios`, title: 'Radios populaires', items, shape: 'square', priority: 8 }] : [];
+    return items.length ? [{ id: `${this.source.id}:radios`, title: tr("Radios populaires"), items, shape: 'square', priority: 8 }] : [];
   }
 
   async getStreamInfo(localId: string): Promise<StreamInfo> {
     const it = (await this.getItem(localId)) ?? undefined;
     const url = (it?.extra?.url as string) ?? '';
-    if (!url) throw new Error('Station introuvable');
+    if (!url) throw new Error(tr("Station introuvable"));
     // Compteur de popularité de l'annuaire (recommandé par Radio Browser)
     void fetchJson(`${API}/url/${localId}`).catch(() => {});
     return { kind: it?.extra?.hls || /\.m3u8/i.test(url) ? 'hls' : 'direct', url, isLive: true, subtitles: [], audioTracks: [], qualities: [], extra: { isAudio: true } };

@@ -10,6 +10,7 @@ import { Sheet, SheetItem } from '../ui/Sheet';
 import { toast } from '../ui/toast';
 import { audioStore, closeAudio, jumpTo, onAudioCmd, removeFromQueue, skip } from './audioStore';
 import { useImageSrc } from '../lib/nativeImage';
+import { tr } from '../i18n';
 
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const SLEEP = [15, 30, 45, 60, 90];
@@ -50,7 +51,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     audioStore.set((s) => ({ ...s, buffering: true, error: undefined }));
     getStream(cur.id)
       .then((stream) => {
-        if (!alive || !stream.url) throw new Error('Aucun flux audio');
+        if (!alive || !stream.url) throw new Error(tr("Aucun flux audio"));
         hls.current?.destroy();
         hls.current = null;
         setChapters(stream.chapters ?? []);
@@ -137,7 +138,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         if (due) {
           setSleepAt(null);
           audioStore.set((x) => ({ ...x, playing: false }));
-          toast('Minuterie : lecture en pause', 'info');
+          toast(tr("Minuterie : lecture en pause"), 'info');
         }
       }
       if (item && Date.now() - lastSave > 10000 && a.duration && isFinite(a.duration)) {
@@ -167,8 +168,8 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     };
     const onError = () => {
       if (!a.getAttribute('src') && !hls.current) return;
-      audioStore.set((s) => ({ ...s, buffering: false, playing: false, error: 'Format audio non pris en charge' }));
-      toast('Impossible de lire ce morceau', 'err', { label: 'Suivant', run: () => skip(1) });
+      audioStore.set((s) => ({ ...s, buffering: false, playing: false, error: tr("Format audio non pris en charge") }));
+      toast(tr("Impossible de lire ce morceau"), 'err', { label: tr("Suivant"), run: () => skip(1) });
     };
     a.addEventListener('timeupdate', onTime);
     a.addEventListener('ended', onEnded);
@@ -223,7 +224,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     <>
       <audio ref={el} preload="auto" />
       {cur && !hidden && !st.expanded && (
-        <div className="mini" role="region" aria-label="Lecteur audio">
+        <div className="mini" role="region" aria-label={tr("Lecteur audio")}>
           <button style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }} onClick={() => setExpanded(true)}>
             {cur.poster ? <img src={art} alt="" /> : <div className="ph"><Icon name="music" size={20} /></div>}
             <div className="b">
@@ -231,21 +232,21 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
               <div className="s">{st.error ?? sub}</div>
             </div>
           </button>
-          <button className="icon-btn" onClick={toggle} aria-label={st.playing ? 'Pause' : 'Lecture'}>
+          <button className="icon-btn" onClick={toggle} aria-label={st.playing ? tr("Pause") : tr("Lecture")}>
             {st.buffering && st.playing ? <div className="spinner sm" /> : <Icon name={st.playing ? 'pause' : 'play'} size={24} />}
           </button>
-          <button className="icon-btn" onClick={() => skip(1)} aria-label="Suivant"><Icon name="skip-fwd" size={22} /></button>
+          <button className="icon-btn" onClick={() => skip(1)} aria-label={tr("Suivant")}><Icon name="skip-fwd" size={22} /></button>
           <div className="prog"><div style={{ width: `${pct}%` }} /></div>
         </div>
       )}
 
       {cur && !hidden && st.expanded && (
-        <div className="np" role="dialog" aria-label="En cours de lecture">
+        <div className="np" role="dialog" aria-label={tr("En cours de lecture")}>
           <div className="np-bg" style={{ backgroundImage: art ? `url("${art}")` : undefined }} />
           <div className="np-top">
-            <button className="pbtn" onClick={() => setExpanded(false)} aria-label="Réduire"><Icon name="chevron-down" size={28} /></button>
-            <div className="k">{cur.type === 'book' ? 'Livre audio' : isPodcast ? 'Podcast' : 'En cours de lecture'}<div style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 650, opacity: 0.85, marginTop: 2 }}>{st.index + 1} / {st.queue.length}</div></div>
-            <button className="pbtn" onClick={closeAudio} aria-label="Fermer"><Icon name="x" size={24} /></button>
+            <button className="pbtn" onClick={() => setExpanded(false)} aria-label={tr("Réduire")}><Icon name="chevron-down" size={28} /></button>
+            <div className="k">{cur.type === 'book' ? tr("Livre audio") : isPodcast ? tr("Podcast") : tr("En cours de lecture")}<div style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 650, opacity: 0.85, marginTop: 2 }}>{st.index + 1} / {st.queue.length}</div></div>
+            <button className="pbtn" onClick={closeAudio} aria-label={tr("Fermer")}><Icon name="x" size={24} /></button>
           </div>
           <div className="np-body">
             <div className={`np-art ${st.playing ? '' : 'paused'}`}>
@@ -256,7 +257,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
               <div className="a">{chIndex >= 0 ? `${chapters[chIndex].title} · ${sub}` : sub}</div>
             </div>
             {!isFinite(st.duration) || (!st.duration && !!cur?.extra?.radio) ? (
-              <div className="np-time" style={{ justifyContent: 'center' }}><span className="badge">● En direct</span></div>
+              <div className="np-time" style={{ justifyContent: 'center' }}><span className="badge">{tr("● En direct")}</span></div>
             ) : <div>
               <input
                 type="range"
@@ -275,7 +276,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
                   setDrag(null);
                 }}
                 style={{ width: '100%', ['--pct' as string]: `${pct}%` }}
-                aria-label="Position"
+                aria-label={tr("Position")}
               />
               <div className="np-time">
                 <span>{fmtClock(pos)}</span>
@@ -284,59 +285,59 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
             </div>}
             <div className="np-ctrl">
               {isPodcast ? (
-                <button className="pbtn" onClick={() => el.current && (el.current.currentTime -= 15)} aria-label="-15 s"><Icon name="rotate-ccw" size={26} /></button>
+                <button className="pbtn" onClick={() => el.current && (el.current.currentTime -= 15)} aria-label={tr("-15 s")}><Icon name="rotate-ccw" size={26} /></button>
               ) : (
-                <button className={`pbtn ${st.shuffle ? 'on' : ''}`} onClick={() => audioStore.set((s) => ({ ...s, shuffle: !s.shuffle }))} aria-label="Aléatoire"><Icon name="shuffle" size={22} /></button>
+                <button className={`pbtn ${st.shuffle ? 'on' : ''}`} onClick={() => audioStore.set((s) => ({ ...s, shuffle: !s.shuffle }))} aria-label={tr("Aléatoire")}><Icon name="shuffle" size={22} /></button>
               )}
-              <button className="pbtn" onClick={() => skip(-1)} aria-label="Précédent"><Icon name="skip-back" size={30} /></button>
-              <button className="play" onClick={toggle} aria-label={st.playing ? 'Pause' : 'Lecture'}>
+              <button className="pbtn" onClick={() => skip(-1)} aria-label={tr("Précédent")}><Icon name="skip-back" size={30} /></button>
+              <button className="play" onClick={toggle} aria-label={st.playing ? tr("Pause") : tr("Lecture")}>
                 {st.buffering && st.playing ? <div className="spinner" style={{ borderTopColor: '#000' }} /> : <Icon name={st.playing ? 'pause' : 'play'} size={34} />}
               </button>
-              <button className="pbtn" onClick={() => skip(1)} aria-label="Suivant"><Icon name="skip-fwd" size={30} /></button>
+              <button className="pbtn" onClick={() => skip(1)} aria-label={tr("Suivant")}><Icon name="skip-fwd" size={30} /></button>
               {isPodcast ? (
-                <button className="pbtn" onClick={() => el.current && (el.current.currentTime += 30)} aria-label="+30 s"><Icon name="rotate-cw" size={26} /></button>
+                <button className="pbtn" onClick={() => el.current && (el.current.currentTime += 30)} aria-label={tr("+30 s")}><Icon name="rotate-cw" size={26} /></button>
               ) : (
-                <button className={`pbtn ${st.repeat !== 'off' ? 'on' : ''}`} onClick={() => audioStore.set((s) => ({ ...s, repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' }))} aria-label="Répéter">
+                <button className={`pbtn ${st.repeat !== 'off' ? 'on' : ''}`} onClick={() => audioStore.set((s) => ({ ...s, repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' }))} aria-label={tr("Répéter")}>
                   <Icon name={st.repeat === 'one' ? 'repeat-one' : 'repeat'} size={22} />
                 </button>
               )}
             </div>
           </div>
           <div className="np-extra">
-            <button className="pbtn" onClick={() => { const i = RATES.indexOf(st.rate); audioStore.set((s) => ({ ...s, rate: RATES[(i + 1) % RATES.length] })); }} aria-label="Vitesse" style={{ fontWeight: 800, fontSize: '.9rem', width: 'auto', padding: '0 12px' }}>
+            <button className="pbtn" onClick={() => { const i = RATES.indexOf(st.rate); audioStore.set((s) => ({ ...s, rate: RATES[(i + 1) % RATES.length] })); }} aria-label={tr("Vitesse")} style={{ fontWeight: 800, fontSize: '.9rem', width: 'auto', padding: '0 12px' }}>
               {st.rate}×
             </button>
-            {chapters.length > 1 && <button className="pbtn" onClick={() => setPanel('chapters')} aria-label="Chapitres"><Icon name="list" size={24} /></button>}
-            <button className={`pbtn ${sleepAt !== null ? 'on' : ''}`} onClick={() => setPanel('sleep')} aria-label="Minuterie de sommeil"><Icon name="moon" size={22} /></button>
-            <button className="pbtn" onClick={() => setQueueOpen(true)} aria-label="File d'attente"><Icon name="queue" size={24} /></button>
+            {chapters.length > 1 && <button className="pbtn" onClick={() => setPanel('chapters')} aria-label={tr("Chapitres")}><Icon name="list" size={24} /></button>}
+            <button className={`pbtn ${sleepAt !== null ? 'on' : ''}`} onClick={() => setPanel('sleep')} aria-label={tr("Minuterie de sommeil")}><Icon name="moon" size={22} /></button>
+            <button className="pbtn" onClick={() => setQueueOpen(true)} aria-label={tr("File d'attente")}><Icon name="queue" size={24} /></button>
           </div>
         </div>
       )}
 
       {panel === 'chapters' && (
-        <Sheet onClose={() => setPanel(null)} label="Chapitres" wide>
-          <div className="sheet-title">Chapitres · {chapters.length}</div>
+        <Sheet onClose={() => setPanel(null)} label={tr("Chapitres")} wide>
+          <div className="sheet-title">{tr("Chapitres ·")} {chapters.length}</div>
           {chapters.map((c, i) => (
-            <SheetItem key={`${c.start}-${i}`} icon={<Icon name="bookmark" />} active={i === chIndex} label={c.title || `Chapitre ${i + 1}`} right={fmtClock(c.start)} onClick={() => { seek(c.start); setPanel(null); }} />
+            <SheetItem key={`${c.start}-${i}`} icon={<Icon name="bookmark" />} active={i === chIndex} label={c.title || tr("Chapitre {0}", [i + 1])} right={fmtClock(c.start)} onClick={() => { seek(c.start); setPanel(null); }} />
           ))}
         </Sheet>
       )}
 
       {panel === 'sleep' && (
-        <Sheet onClose={() => setPanel(null)} label="Minuterie de sommeil">
-          <div className="sheet-title">Minuterie de sommeil</div>
-          <SheetItem icon={<Icon name={sleepAt === null ? 'check' : 'x'} />} active={sleepAt === null} label="Désactivée" onClick={() => { setSleepAt(null); setPanel(null); }} />
+        <Sheet onClose={() => setPanel(null)} label={tr("Minuterie de sommeil")}>
+          <div className="sheet-title">{tr("Minuterie de sommeil")}</div>
+          <SheetItem icon={<Icon name={sleepAt === null ? 'check' : 'x'} />} active={sleepAt === null} label={tr("Désactivée")} onClick={() => { setSleepAt(null); setPanel(null); }} />
           {SLEEP.map((m) => (
-            <SheetItem key={m} icon={<Icon name="timer" />} label={`${m} minutes`} onClick={() => { setSleepAt(Date.now() + m * 60000); setPanel(null); toast(`Pause dans ${m} min`, 'ok'); }} />
+            <SheetItem key={m} icon={<Icon name="timer" />} label={`${m} minutes`} onClick={() => { setSleepAt(Date.now() + m * 60000); setPanel(null); toast(tr("Pause dans {0} min", [m]), 'ok'); }} />
           ))}
-          {chapters.length > 1 && <SheetItem icon={<Icon name={sleepAt === 'chapter' ? 'check' : 'moon'} />} active={sleepAt === 'chapter'} label="À la fin du chapitre" onClick={() => { setSleepAt('chapter'); setPanel(null); toast('Pause à la fin du chapitre', 'ok'); }} />}
-          {typeof sleepAt === 'number' && <div className="section-sub" style={{ padding: '10px 18px' }}>Pause dans {Math.max(1, Math.round((sleepAt - Date.now()) / 60000))} min</div>}
+          {chapters.length > 1 && <SheetItem icon={<Icon name={sleepAt === 'chapter' ? 'check' : 'moon'} />} active={sleepAt === 'chapter'} label={tr("À la fin du chapitre")} onClick={() => { setSleepAt('chapter'); setPanel(null); toast(tr("Pause à la fin du chapitre"), 'ok'); }} />}
+          {typeof sleepAt === 'number' && <div className="section-sub" style={{ padding: '10px 18px' }}>{tr("Pause dans")} {Math.max(1, Math.round((sleepAt - Date.now()) / 60000))} min</div>}
         </Sheet>
       )}
 
       {queueOpen && (
-        <Sheet onClose={() => setQueueOpen(false)} label="File d'attente" wide>
-          <div className="sheet-title">File d'attente · {st.queue.length}</div>
+        <Sheet onClose={() => setQueueOpen(false)} label={tr("File d'attente")} wide>
+          <div className="sheet-title">{tr("File d'attente ·")} {st.queue.length}</div>
           {st.queue.map((q, i) => (
             <div key={`${q.id}-${i}`} className={`list-item ${i === st.index ? 'playing' : ''}`} style={{ margin: 0, borderRadius: 0, padding: '8px 18px' }}>
               <button style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, textAlign: 'left' }} onClick={() => jumpTo(i)}>
@@ -346,7 +347,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
                   <div className="list-sub">{q.artist ?? q.seriesTitle ?? ''}{q.duration ? ` · ${fmtClock(q.duration)}` : ''}</div>
                 </div>
               </button>
-              {i !== st.index && <button className="icon-btn" onClick={() => removeFromQueue(i)} aria-label="Retirer"><Icon name="x" size={18} /></button>}
+              {i !== st.index && <button className="icon-btn" onClick={() => removeFromQueue(i)} aria-label={tr("Retirer")}><Icon name="x" size={18} /></button>}
             </div>
           ))}
         </Sheet>

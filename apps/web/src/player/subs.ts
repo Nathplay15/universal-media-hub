@@ -1,4 +1,5 @@
 import { httpText } from '../direct/http';
+import { tr } from '../i18n';
 
 export interface Cue {
   start: number;
@@ -88,7 +89,7 @@ export async function loadCues(url: string, format?: string): Promise<Cue[]> {
   if (url.startsWith('blob:') || url.startsWith('data:')) text = await (await fetch(url)).text();
   else {
     const r = await httpText(url, { timeoutMs: 20000 });
-    if (!r.ok) throw new Error(`Sous-titres indisponibles (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(tr("Sous-titres indisponibles (HTTP {0})", [r.status]));
     text = r.text;
   }
   const cues = parseSubtitles(text, format);

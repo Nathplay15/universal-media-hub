@@ -12,6 +12,7 @@ import { Notice } from '../ui/Empty';
 import { Icon } from '../ui/icons';
 import { Welcome } from './Welcome';
 import { LibTile } from './Libraries';
+import { tr } from '../i18n';
 
 interface LibRow {
   lib: Library;
@@ -99,15 +100,15 @@ export default function Home() {
 
   // Blocs de l'accueil dans l'ordre par défaut, chacun avec une clé stable (personnalisation)
   const blocks: HomeBlock[] = [
-    { key: 'continue', title: 'Reprendre la lecture', el: <Row title="Reprendre la lecture" items={continueAll} shape="landscape" />, empty: !continueAll.length },
+    { key: 'continue', title: tr("Reprendre la lecture"), el: <Row title={tr("Reprendre la lecture")} items={continueAll} shape="landscape" />, empty: !continueAll.length },
     ...otherRows.filter((r) => r.id.endsWith(':nextup')).map((r) => ({ key: 'nextup', title: r.title, el: <Row title={r.title} items={r.items} shape={r.shape} /> })),
-    { key: 'mylist', title: 'Ma liste', el: <Row title="Ma liste" items={myList} more={{ onClick: () => navigate('/mylist') }} />, empty: !myList.length },
+    { key: 'mylist', title: tr("Ma liste"), el: <Row title={tr("Ma liste")} items={myList} more={{ onClick: () => navigate('/mylist') }} />, empty: !myList.length },
     {
       key: 'libraries',
-      title: 'Vos bibliothèques',
+      title: tr("Vos bibliothèques"),
       empty: !s.homeShowLibraries || !browsable.length,
       el: !s.homeShowLibraries || !browsable.length ? null : (
-        <Section title="Vos bibliothèques" more={{ label: 'Explorer', onClick: () => navigate('/libraries') }}>
+        <Section title={tr("Vos bibliothèques")} more={{ label: tr("Explorer"), onClick: () => navigate('/libraries') }}>
           <div className="row-scroll">
             {browsable.slice(0, 14).map((l) => (
               <div key={`${l.provider}:${l.id}`} style={{ width: 168, flex: 'none' }}>
@@ -121,8 +122,8 @@ export default function Home() {
     ...otherRows.filter((r) => !r.id.endsWith(':nextup')).map((r) => ({ key: r.id, title: r.title, el: <Row title={r.title} items={r.items} shape={r.shape} /> })),
     ...libRows.map(({ lib, items }) => ({
       key: `lib:${lib.provider}:${lib.id}`,
-      title: `Ajouts récents · ${lib.name}`,
-      el: <Row title={`Ajouts récents · ${lib.name}`} items={items} more={{ onClick: () => navigate(routes.library(lib.provider, lib.id)) }} />,
+      title: tr("Ajouts récents · {0}", [lib.name]),
+      el: <Row title={tr("Ajouts récents · {0}", [lib.name])} items={items} more={{ onClick: () => navigate(routes.library(lib.provider, lib.id)) }} />,
     })),
   ].filter((b, i, all) => all.findIndex((x) => x.key === b.key) === i);
   const ordered = orderBlocks(blocks, s.homeOrder);
@@ -134,10 +135,10 @@ export default function Home() {
         overlay={heroItems.length > 0 && s.homeHero && !edit}
         right={
           <>
-            <button className="icon-btn glass" onClick={() => navigate(routes.search())} aria-label="Rechercher"><Icon name="search" size={20} /></button>
+            <button className="icon-btn glass" onClick={() => navigate(routes.search())} aria-label={tr("Rechercher")}><Icon name="search" size={20} /></button>
             <button
               className="icon-btn glass"
-              aria-label="Actualiser"
+              aria-label={tr("Actualiser")}
               onClick={() => {
                 memo = null;
                 refresh(true);
@@ -155,12 +156,12 @@ export default function Home() {
         <Notice
           actions={
             <>
-              <button className="btn btn-sm btn-soft" onClick={() => refresh(true)}><Icon name="refresh" size={16} /> Réessayer</button>
-              <button className="btn btn-sm btn-soft" onClick={() => navigate(routes.settings('sources'))}>Gérer les sources</button>
+              <button className="btn btn-sm btn-soft" onClick={() => refresh(true)}><Icon name="refresh" size={16} /> {tr("Réessayer")}</button>
+              <button className="btn btn-sm btn-soft" onClick={() => navigate(routes.settings('sources'))}>{tr("Gérer les sources")}</button>
             </>
           }
         >
-          <b>{errors.length === 1 ? 'Une source ne répond pas' : `${errors.length} sources ne répondent pas`}</b>
+          <b>{errors.length === 1 ? tr("Une source ne répond pas") : tr("{0} sources ne répondent pas", [errors.length])}</b>
           {errors.slice(0, 3).map((e) => <div key={e} style={{ fontSize: '.82rem', opacity: 0.85, marginTop: 4 }}>{e}</div>)}
         </Notice>
       )}
@@ -180,19 +181,19 @@ export default function Home() {
       )}
 
       {nothing && errors.length === 0 && homeErrors.size > 0 && (
-        <Notice kind="err" actions={<button className="btn btn-sm btn-soft" onClick={() => refresh(true)}>Réessayer</button>}>
-          <b>L'accueil n'a pas pu être chargé</b>
+        <Notice kind="err" actions={<button className="btn btn-sm btn-soft" onClick={() => refresh(true)}>{tr("Réessayer")}</button>}>
+          <b>{tr("L'accueil n'a pas pu être chargé")}</b>
           {[...homeErrors].slice(0, 3).map(([n, m]) => <div key={n} style={{ fontSize: '.82rem', opacity: 0.85, marginTop: 4 }}>{n} : {m}</div>)}
         </Notice>
       )}
       {nothing && errors.length === 0 && homeErrors.size === 0 && (
-        <Notice kind="info" actions={<button className="btn btn-sm btn-accent" onClick={() => navigate('/libraries')}>Parcourir mes sources</button>}>
-          Rien à reprendre pour l'instant. Lance un film ou un épisode et il apparaîtra ici ; en attendant, parcours tes bibliothèques dans l'onglet Explorer.
+        <Notice kind="info" actions={<button className="btn btn-sm btn-accent" onClick={() => navigate('/libraries')}>{tr("Parcourir mes sources")}</button>}>
+          {tr("Rien à reprendre pour l'instant. Lance un film ou un épisode et il apparaîtra ici ; en attendant, parcours tes bibliothèques dans l'onglet Explorer.")}
         </Notice>
       )}
       {!edit && !loading && (
         <div className="center" style={{ padding: '18px 0 4px' }}>
-          <button className="btn btn-sm btn-soft" onClick={() => navigate('/?edit=1')}><Icon name="sliders" size={16} /> Personnaliser l'accueil</button>
+          <button className="btn btn-sm btn-soft" onClick={() => navigate('/?edit=1')}><Icon name="sliders" size={16} /> {tr("Personnaliser l'accueil")}</button>
         </div>
       )}
       <div style={{ height: 20 }} />
@@ -227,23 +228,23 @@ function HomeEditor({ blocks }: { blocks: HomeBlock[] }) {
   const toggle = (k: string) => setSetting('hiddenRows', hidden.has(k) ? s.hiddenRows.filter((x) => x !== k) : [...s.hiddenRows, k]);
   return (
     <div className="home-editor">
-      <h1 className="page-title">Personnaliser l'accueil</h1>
-      <p className="page-sub">Masque les rangées inutiles et range les autres dans l'ordre que tu préfères.</p>
+      <h1 className="page-title">{tr("Personnaliser l'accueil")}</h1>
+      <p className="page-sub">{tr("Masque les rangées inutiles et range les autres dans l'ordre que tu préfères.")}</p>
       <button className={`home-edit-row ${s.homeHero ? '' : 'off'}`} onClick={() => setSetting('homeHero', !s.homeHero)}>
         <Icon name={s.homeHero ? 'eye' : 'eye-off'} size={20} />
-        <span className="t">Grande bannière en haut</span>
+        <span className="t">{tr("Grande bannière en haut")}</span>
       </button>
       {list.map((b, i) => (
         <div key={b.key} className={`home-edit-row ${hidden.has(b.key) ? 'off' : ''}`}>
-          <button className="icon-btn" onClick={() => toggle(b.key)} aria-label={hidden.has(b.key) ? 'Afficher' : 'Masquer'}><Icon name={hidden.has(b.key) ? 'eye-off' : 'eye'} size={20} /></button>
-          <span className="t">{b.title}{b.empty ? <small> · vide pour l'instant</small> : null}</span>
-          <button className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Monter"><Icon name="chevron-up" size={20} /></button>
-          <button className="icon-btn" onClick={() => move(i, 1)} disabled={i === list.length - 1} aria-label="Descendre"><Icon name="chevron-down" size={20} /></button>
+          <button className="icon-btn" onClick={() => toggle(b.key)} aria-label={hidden.has(b.key) ? tr("Afficher") : tr("Masquer")}><Icon name={hidden.has(b.key) ? 'eye-off' : 'eye'} size={20} /></button>
+          <span className="t">{b.title}{b.empty ? <small> {tr("· vide pour l'instant")}</small> : null}</span>
+          <button className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label={tr("Monter")}><Icon name="chevron-up" size={20} /></button>
+          <button className="icon-btn" onClick={() => move(i, 1)} disabled={i === list.length - 1} aria-label={tr("Descendre")}><Icon name="chevron-down" size={20} /></button>
         </div>
       ))}
       <div className="center" style={{ gap: 10, padding: '18px 0' }}>
-        <button className="btn btn-sm btn-soft" onClick={() => { setSetting('homeOrder', []); setSetting('hiddenRows', []); setSetting('homeHero', true); }}>Réinitialiser</button>
-        <button className="btn btn-sm btn-accent" onClick={() => navigate('/', true)}><Icon name="check" size={16} /> Terminé</button>
+        <button className="btn btn-sm btn-soft" onClick={() => { setSetting('homeOrder', []); setSetting('hiddenRows', []); setSetting('homeHero', true); }}>{tr("Réinitialiser")}</button>
+        <button className="btn btn-sm btn-accent" onClick={() => navigate('/', true)}><Icon name="check" size={16} /> {tr("Terminé")}</button>
       </div>
     </div>
   );

@@ -12,6 +12,7 @@ import { SkeletonList } from '../ui/Skeleton';
 import { Empty, Notice } from '../ui/Empty';
 import { useApp } from '../App';
 import { playQueue } from '../player/audioStore';
+import { tr } from '../i18n';
 
 /** Vue « dossier » générique : fil d'Ariane, recherche locale, tri, grille ou liste. */
 export function FolderView({ title, load, rootRef, currentPath }: { title: string; load: () => Promise<MediaItem[]>; rootRef?: string; currentPath?: string }) {
@@ -43,7 +44,7 @@ export function FolderView({ title, load, rootRef, currentPath }: { title: strin
     const { instanceId } = splitRef(rootRef);
     const src = sources.find((s) => s.id === instanceId);
     const parts = currentPath.split('/').filter(Boolean);
-    const out = [{ label: src?.name ?? 'Racine', ref: `${instanceId}:${encodeURIComponent('/')}` }];
+    const out = [{ label: src?.name ?? tr("Racine"), ref: `${instanceId}:${encodeURIComponent('/')}` }];
     let acc = '';
     for (const p of parts) {
       acc += `/${p}`;
@@ -54,7 +55,7 @@ export function FolderView({ title, load, rootRef, currentPath }: { title: strin
 
   return (
     <div>
-      <TopBar back title={title} right={<button className="icon-btn" onClick={() => setView(view === 'list' ? 'grid' : 'list')} aria-label="Affichage"><Icon name={view === 'list' ? 'grid' : 'list'} size={20} /></button>} />
+      <TopBar back title={title} right={<button className="icon-btn" onClick={() => setView(view === 'list' ? 'grid' : 'list')} aria-label={tr("Affichage")}><Icon name={view === 'list' ? 'grid' : 'list'} size={20} /></button>} />
       <h1 className="page-title" style={{ wordBreak: 'break-word' }}>{title}</h1>
       {crumbs.length > 1 && (
         <div className="crumbs">
@@ -69,24 +70,24 @@ export function FolderView({ title, load, rootRef, currentPath }: { title: strin
       {items && items.length > 8 && (
         <div className="searchbar" style={{ margin: '8px var(--pad) 4px', height: 44 }}>
           <Icon name="search" size={18} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrer ce dossier…" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Filtrer ce dossier…")} />
         </div>
       )}
       {playable.length > 1 && (
         <div className="toolbar">
           <button className="btn btn-sm btn-accent" onClick={() => (audioOnly ? playQueue(playable, 0) : playItem(playable[0], playable))}>
-            <Icon name="play" size={16} /> Tout lire ({playable.length})
+            <Icon name="play" size={16} /> {tr("Tout lire (")}{playable.length})
           </button>
           {audioOnly && (
             <button className="btn btn-sm btn-soft" onClick={() => playQueue([...playable].sort(() => Math.random() - 0.5), 0)}>
-              <Icon name="shuffle" size={16} /> Aléatoire
+              <Icon name="shuffle" size={16} /> {tr("Aléatoire")}
             </button>
           )}
         </div>
       )}
       {error && <Notice>{error}</Notice>}
       {!items && !error && <SkeletonList />}
-      {items && filtered.length === 0 && <Empty icon="folder" title={q ? 'Aucun résultat' : 'Dossier vide'} text={q ? undefined : 'Aucun fichier vidéo ou audio ici.'} />}
+      {items && filtered.length === 0 && <Empty icon="folder" title={q ? tr("Aucun résultat") : tr("Dossier vide")} text={q ? undefined : tr("Aucun fichier vidéo ou audio ici.")} />}
       {items && view === 'list' && (
         <div className="list">
           {filtered.map((it) => (
@@ -118,6 +119,6 @@ export default function BrowsePage({ refId }: { refId: string }) {
       return undefined;
     }
   })();
-  const title = item?.title ?? path?.replace(/\/+$/, '').split('/').pop() ?? 'Dossier';
-  return <FolderView title={title || 'Racine'} load={() => getChildren(refId)} rootRef={refId} currentPath={path} />;
+  const title = item?.title ?? path?.replace(/\/+$/, '').split('/').pop() ?? tr("Dossier");
+  return <FolderView title={title || tr("Racine")} load={() => getChildren(refId)} rootRef={refId} currentPath={path} />;
 }

@@ -6,6 +6,7 @@ import { normalizeBaseUrl } from '../caps';
 import { LanFiles, Dlna } from '../../plugins';
 import { AUDIO_EXTS, SUB_EXTS, VIDEO_EXTS, extOf, fileToItem, isMediaFile, mimeFor, sortFileItems, type FileEntry } from '../util';
 import type { DirectProvider } from '../types';
+import { tr } from '../../i18n';
 
 /** Base commune aux sources « système de fichiers » : navigation par dossiers, recherche récursive, sous-titres voisins. */
 abstract class FsProvider implements DirectProvider {
@@ -110,7 +111,7 @@ abstract class FsProvider implements DirectProvider {
         const { url } = await this.openUrl(s.path);
         const lang = s.name.slice(stem.length).replace(/\.[^.]+$/, '').replace(/^[._-]/, '');
         const fmt = extOf(s.name);
-        out.push({ id: s.path, label: lang ? lang.toUpperCase() : 'Externe', language: lang || undefined, url, format: fmt === 'vtt' ? 'vtt' : fmt === 'srt' ? 'srt' : 'ass' });
+        out.push({ id: s.path, label: lang ? lang.toUpperCase() : tr("Externe"), language: lang || undefined, url, format: fmt === 'vtt' ? 'vtt' : fmt === 'srt' ? 'srt' : 'ass' });
       } catch {
         continue;
       }
@@ -179,7 +180,7 @@ export class WebDavDirect extends FsProvider {
   }
 
   protected rootLabel(): string {
-    return `WebDAV · ${this.base.replace(/^https?:\/\//, '')}`;
+    return tr("WebDAV · {0}", [this.base.replace(/^https?:\/\//, '')]);
   }
 
   protected root(): string {
@@ -193,7 +194,7 @@ export class WebDavDirect extends FsProvider {
   async health() {
     try {
       const r = await httpText(this.base + '/', { method: 'PROPFIND', headers: { Depth: '0' }, auth: this.auth(), timeoutMs: 10000 });
-      if (r.status === 401) return { ok: false, error: 'Identifiants refusés (401)' };
+      if (r.status === 401) return { ok: false, error: tr("Identifiants refusés (401)") };
       if (r.status >= 400) return { ok: false, error: `HTTP ${r.status}` };
       return { ok: true, detail: this.base };
     } catch (e) {
@@ -209,7 +210,7 @@ export class WebDavDirect extends FsProvider {
       auth: this.auth(),
       rawBody: '<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:prop><D:resourcetype/><D:getcontentlength/><D:getlastmodified/></D:prop></D:propfind>',
     });
-    if (!r.ok && r.status !== 207) throw new Error(`PROPFIND HTTP ${r.status}`);
+    if (!r.ok && r.status !== 207) throw new Error(tr("PROPFIND HTTP {0}", [r.status]));
     return parsePropfind(r.text, p);
   }
 
@@ -247,20 +248,20 @@ export class LanDirect extends FsProvider {
     if (!Capacitor.isNativePlatform()) return { ok: false, error: 'SMB/FTP/SFTP : disponible uniquement dans l\'application Android' };
     try {
       const r = await LanFiles.ping(this.conn(this.root()));
-      return r.ok ? { ok: true, detail: this.rootLabel() } : { ok: false, error: r.error ?? 'Connexion refusée' };
+      return r.ok ? { ok: true, detail: this.rootLabel() } : { ok: false, error: r.error ?? tr("Connexion refusée") };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
   }
 
   protected async listDir(path: string): Promise<FileEntry[]> {
-    if (!Capacitor.isNativePlatform()) throw new Error('Disponible uniquement dans l\'application Android');
+    if (!Capacitor.isNativePlatform()) throw new Error(tr("Disponible uniquement dans l'application Android"));
     const r = await LanFiles.browse(this.conn(path));
     return r.items;
   }
 
   protected async openUrl(path: string): Promise<{ url: string; id?: string }> {
-    if (!Capacitor.isNativePlatform()) throw new Error('Streaming réseau natif : application Android requise');
+    if (!Capacitor.isNativePlatform()) throw new Error(tr("Streaming réseau natif : application Android requise"));
     const r = await LanFiles.openStream(this.conn(path));
     return { url: r.url, id: r.id };
   }
@@ -274,11 +275,11 @@ export class DlnaDirect implements DirectProvider {
   constructor(public source: DirectSource) {}
 
   async health() {
-    if (!Capacitor.isNativePlatform()) return { ok: false, error: 'DLNA : application Android requise' };
+    if (!Capacitor.isNativePlatform()) return { ok: false, error: tr("DLNA : application Android requise") };
     try {
       const r = await Dlna.discover();
-      if (!r.devices.length) return { ok: false, error: 'Aucun serveur DLNA trouvé sur le réseau Wi-Fi' };
-      return { ok: true, detail: `${r.devices.length} serveur(s) : ${r.devices.map((d) => d.name).join(', ')}` };
+      if (!r.devices.length) return { ok: false, error: tr("Aucun serveur DLNA trouvé sur le réseau Wi-Fi") };
+      return { ok: true, detail: tr("{0} serveur(s) : {1}", [r.devices.length, r.devices.map((d) => d.name).join(', ')]) };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
@@ -334,7 +335,7 @@ export class DlnaDirect implements DirectProvider {
   async getStreamInfo(localId: string): Promise<StreamInfo> {
     const item = await this.getItem(localId);
     const url = item?.extra?.url as string | undefined;
-    if (!url) throw new Error('Élément sans URL de lecture : rouvre le dossier puis relance');
+    if (!url) throw new Error(tr("Élément sans URL de lecture : rouvre le dossier puis relance"));
     return { kind: 'direct', url, mimeType: item?.extra?.mime as string | undefined, subtitles: [], audioTracks: [], qualities: [] };
   }
 }
@@ -363,7 +364,7 @@ export function listDeviceFiles(): MediaItem[] {
 export class DeviceDirect implements DirectProvider {
   constructor(public source: DirectSource) {}
   async health() {
-    return { ok: true, detail: 'Fichiers ouverts depuis le téléphone' };
+    return { ok: true, detail: tr("Fichiers ouverts depuis le téléphone") };
   }
   async listLibraries(): Promise<Library[]> {
     return [];
@@ -386,7 +387,7 @@ export class DeviceDirect implements DirectProvider {
   async getStreamInfo(localId: string): Promise<StreamInfo> {
     const key = decodeURIComponent(localId);
     const f = deviceFiles.get(key);
-    if (!f) throw new Error('Fichier plus disponible : rouvre-le depuis « Fichiers du téléphone »');
+    if (!f) throw new Error(tr("Fichier plus disponible : rouvre-le depuis « Fichiers du téléphone »"));
     let url = deviceUrls.get(key);
     if (!url) {
       url = URL.createObjectURL(f);

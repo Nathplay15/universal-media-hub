@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { NativePlayer, type NativePlayerEvent, type NativeTrack } from '../plugins';
 import { settingsStore } from '../lib/store';
+import { tr } from '../i18n';
 
 const OFF_KEY = 'umh_native_off';
 
@@ -146,7 +147,7 @@ export class NativeVideo extends EventTarget {
         break;
       case 'error':
         // Codes 4xxx (décodage) et 3xxx (format) : le fichier n'est pas lisible ; 2xxx : réseau
-        this.error = { code: e.code && e.code >= 2000 && e.code < 3000 ? 2 : 4, message: `${e.name ?? 'Erreur'} : ${e.message ?? ''}` };
+        this.error = { code: e.code && e.code >= 2000 && e.code < 3000 ? 2 : 4, message: `${e.name ?? tr("Erreur")} : ${e.message ?? ''}` };
         this._playing = false;
         this.fire('error');
         break;

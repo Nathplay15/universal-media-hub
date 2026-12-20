@@ -63,14 +63,19 @@ jobs:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            printf %s "$KEYSTORE_B64" | tr -d ' \r\n\t"' | base64 -d > "$RUNNER_TEMP/release.keystore"
+            CLEAN=$(printf %s "$KEYSTORE_B64" | tr '_-' '/+' | tr -cd 'A-Za-z0-9+/=')
+            echo "Keystore secret: ${#KEYSTORE_B64} chars, ${#CLEAN} base64 chars after cleanup"
+            printf %s "$CLEAN" | base64 -d -i > "$RUNNER_TEMP/release.keystore" || true
+            SIZE=$(stat -c %s "$RUNNER_TEMP/release.keystore")
+            echo "Decoded keystore: $SIZE bytes"
+            if [ "$SIZE" -lt 500 ]; then echo "::error::ANDROID_KEYSTORE_BASE64 doesn't decode to a keystore. Paste the output of: base64 -w0 mediahub.keystore"; exit 1; fi
             echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
             echo "Using the release keystore."
           else
             echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: APK signed with a debug key (see README)."
           fi
 
-      - name: Assembler l'APK
+      - name: Build APK
         working-directory: apps/web/android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

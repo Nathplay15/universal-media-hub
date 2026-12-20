@@ -3,6 +3,7 @@ import type { DirectSource } from '../vault';
 import type { DirectProvider, HealthResult } from '../types';
 import { httpText, shortUrl } from '../http';
 import { normalizeBaseUrl } from '../caps';
+import { tr, lang } from '../../i18n';
 
 /**
  * Jellyseerr / Overseerr : découverte (TMDB), demandes d'ajout et suivi.
@@ -118,7 +119,7 @@ export class SeerrClient {
   }
 
   private async req<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-    if (!this.base) throw new Error('Adresse Jellyseerr manquante');
+    if (!this.base) throw new Error(tr("Adresse Jellyseerr manquante"));
     const url = `${this.base}/api/v1${path}`;
     const r = await httpText(url, {
       method,
@@ -129,12 +130,12 @@ export class SeerrClient {
     if (r.status === 401 || r.status === 403) {
       let msg = '';
       try { msg = (JSON.parse(r.text) as { message?: string }).message ?? ''; } catch { /* rien */ }
-      throw new Error(msg && r.status === 403 ? `Jellyseerr : ${msg}` : 'Jellyseerr : clé API refusée (Paramètres → Général → Clé API)');
+      throw new Error(msg && r.status === 403 ? tr("Jellyseerr : {0}", [msg]) : tr("Jellyseerr : clé API refusée (Paramètres → Général → Clé API)"));
     }
     if (!r.ok) {
       let msg = '';
       try { msg = (JSON.parse(r.text) as { message?: string }).message ?? ''; } catch { /* rien */ }
-      throw new Error(`Jellyseerr : ${msg || `erreur HTTP ${r.status}`} (${shortUrl(url)})`);
+      throw new Error(tr("Jellyseerr : {0} ({1})", [msg || `erreur HTTP ${r.status}`, shortUrl(url)]));
     }
     return (r.text ? JSON.parse(r.text) : undefined) as T;
   }
@@ -146,14 +147,14 @@ export class SeerrClient {
   async discover(kind: 'trending' | 'movies' | 'tv' | 'upcoming-movies' | 'upcoming-tv', page = 1): Promise<SeerrResult[]> {
     const path = { trending: '/discover/trending', movies: '/discover/movies', tv: '/discover/tv', 'upcoming-movies': '/discover/movies/upcoming', 'upcoming-tv': '/discover/tv/upcoming' }[kind];
     const type: SeerrMediaType | undefined = kind === 'movies' || kind === 'upcoming-movies' ? 'movie' : kind === 'tv' || kind === 'upcoming-tv' ? 'tv' : undefined;
-    const r = await this.req<{ results: RawResult[] }>(`${path}?page=${page}&language=${encodeURIComponent(navigator.language?.slice(0, 2) || 'fr')}`);
+    const r = await this.req<{ results: RawResult[] }>(`${path}?page=${page}&language=${encodeURIComponent(lang)}`);
     return r.results.map((x) => mapResult(x, type)).filter((x) => x.mediaType !== 'person');
   }
 
   async search(q: string, page = 1): Promise<SeerrResult[]> {
     // Jellyseerr refuse certains caractères non encodés (apostrophes, etc.)
     const query = encodeURIComponent(q).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-    const r = await this.req<{ results: RawResult[] }>(`/search?query=${query}&page=${page}&language=${encodeURIComponent(navigator.language?.slice(0, 2) || 'fr')}`);
+    const r = await this.req<{ results: RawResult[] }>(`/search?query=${query}&page=${page}&language=${encodeURIComponent(lang)}`);
     return r.results.map((x) => mapResult(x)).filter((x) => x.mediaType !== 'person');
   }
 
@@ -165,7 +166,7 @@ export class SeerrClient {
       episodeRunTime?: number[];
       seasons?: { seasonNumber: number; name: string; episodeCount: number }[];
       watchProviders?: { iso_3166_1: string; link?: string; flatrate?: { name: string; logoPath?: string }[]; rent?: { name: string; logoPath?: string }[]; buy?: { name: string; logoPath?: string }[] }[];
-    }>(`/${type}/${id}?language=${encodeURIComponent(navigator.language?.slice(0, 2) || 'fr')}`);
+    }>(`/${type}/${id}?language=${encodeURIComponent(lang)}`);
     const base = mapResult(r, type);
     const reg = region();
     const wp = r.watchProviders?.find((w) => w.iso_3166_1 === reg) ?? r.watchProviders?.find((w) => w.iso_3166_1 === 'FR');
@@ -223,7 +224,7 @@ export class SeerrClient {
       list.map(async (q) => {
         if (!q.tmdbId) return;
         try {
-          const d = await this.req<RawResult>(`/${q.mediaType}/${q.tmdbId}?language=${encodeURIComponent(navigator.language?.slice(0, 2) || 'fr')}`);
+          const d = await this.req<RawResult>(`/${q.mediaType}/${q.tmdbId}?language=${encodeURIComponent(lang)}`);
           const m = mapResult(d, q.mediaType);
           q.title = m.title;
           q.poster = m.poster;
@@ -245,25 +246,25 @@ export class SeerrClient {
 export function statusLabel(status?: number, requested?: boolean): { text: string; tone: 'ok' | 'accent' | 'warn' | 'none' } {
   switch (status) {
     case MEDIA_STATUS.AVAILABLE:
-      return { text: 'Disponible', tone: 'ok' };
+      return { text: tr("Disponible"), tone: 'ok' };
     case MEDIA_STATUS.PARTIAL:
-      return { text: 'En partie disponible', tone: 'ok' };
+      return { text: tr("En partie disponible"), tone: 'ok' };
     case MEDIA_STATUS.PROCESSING:
-      return { text: 'En cours', tone: 'accent' };
+      return { text: tr("En cours"), tone: 'accent' };
     case MEDIA_STATUS.PENDING:
-      return { text: 'Demandé', tone: 'warn' };
+      return { text: tr("Demandé"), tone: 'warn' };
     default:
-      return requested ? { text: 'Demandé', tone: 'warn' } : { text: '', tone: 'none' };
+      return requested ? { text: tr("Demandé"), tone: 'warn' } : { text: '', tone: 'none' };
   }
 }
 
 export function requestLabel(r: SeerrRequest): { text: string; tone: 'ok' | 'accent' | 'warn' | 'err' } {
-  if (r.status === REQUEST_STATUS.DECLINED) return { text: 'Refusée', tone: 'err' };
-  if (r.status === REQUEST_STATUS.FAILED) return { text: 'Échec', tone: 'err' };
-  if (r.mediaStatus === MEDIA_STATUS.AVAILABLE || r.status === REQUEST_STATUS.COMPLETED) return { text: 'Disponible', tone: 'ok' };
-  if (r.mediaStatus === MEDIA_STATUS.PARTIAL) return { text: 'En partie disponible', tone: 'ok' };
-  if (r.status === REQUEST_STATUS.APPROVED) return { text: 'Approuvée · en cours', tone: 'accent' };
-  return { text: 'En attente de validation', tone: 'warn' };
+  if (r.status === REQUEST_STATUS.DECLINED) return { text: tr("Refusée"), tone: 'err' };
+  if (r.status === REQUEST_STATUS.FAILED) return { text: tr("Échec"), tone: 'err' };
+  if (r.mediaStatus === MEDIA_STATUS.AVAILABLE || r.status === REQUEST_STATUS.COMPLETED) return { text: tr("Disponible"), tone: 'ok' };
+  if (r.mediaStatus === MEDIA_STATUS.PARTIAL) return { text: tr("En partie disponible"), tone: 'ok' };
+  if (r.status === REQUEST_STATUS.APPROVED) return { text: tr("Approuvée · en cours"), tone: 'accent' };
+  return { text: tr("En attente de validation"), tone: 'warn' };
 }
 
 /** Fournisseur « vide » pour que Jellyseerr soit une source comme les autres dans les réglages. */
@@ -275,10 +276,10 @@ export class SeerrDirect implements DirectProvider {
   }
 
   async health(): Promise<HealthResult> {
-    if (!this.source.token) return { ok: false, error: 'Clé API requise (Jellyseerr → Paramètres → Général)' };
+    if (!this.source.token) return { ok: false, error: tr("Clé API requise (Jellyseerr → Paramètres → Général)") };
     try {
       const me = await this.client.me();
-      return { ok: true, detail: me.displayName || me.username || me.email || 'connecté' };
+      return { ok: true, detail: me.displayName || me.username || me.email || tr("connecté") };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
@@ -305,6 +306,6 @@ export class SeerrDirect implements DirectProvider {
   }
 
   async getStreamInfo(): Promise<StreamInfo> {
-    throw new Error('Jellyseerr ne sert pas de fichiers : utilise la page Demandes');
+    throw new Error(tr("Jellyseerr ne sert pas de fichiers : utilise la page Demandes"));
   }
 }

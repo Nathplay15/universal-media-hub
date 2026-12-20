@@ -9,6 +9,7 @@ import { ListRow } from '../ui/ListRow';
 import { Empty } from '../ui/Empty';
 import { Icon } from '../ui/icons';
 import { toast } from '../ui/toast';
+import { tr } from '../i18n';
 
 function Stats() {
   const history = useStore(historyStore);
@@ -33,12 +34,12 @@ function Stats() {
   }, [history]);
   return (
     <div className="stats" style={{ marginTop: 18 }}>
-      <div className="stat"><div className="v">{s.secs >= 3600 ? `${Math.round(s.secs / 3600)} h` : fmtDuration(s.secs) || '0 min'}</div><div className="k">Temps de visionnage</div></div>
-      <div className="stat"><div className="v">{s.movies}</div><div className="k">Films terminés</div></div>
-      <div className="stat"><div className="v">{s.eps}</div><div className="k">Épisodes vus · {s.shows} séries</div></div>
-      <div className="stat"><div className="v">{s.tracks}</div><div className="k">Écoutes musicales</div></div>
-      <div className="stat"><div className="v">{s.streak} j</div><div className="k">Série en cours</div></div>
-      {s.topGenre && <div className="stat"><div className="v" style={{ fontSize: '1.15rem', paddingTop: 6 }}>{s.topGenre}</div><div className="k">Genre favori</div></div>}
+      <div className="stat"><div className="v">{s.secs >= 3600 ? `${Math.round(s.secs / 3600)} h` : fmtDuration(s.secs) || '0 min'}</div><div className="k">{tr("Temps de visionnage")}</div></div>
+      <div className="stat"><div className="v">{s.movies}</div><div className="k">{tr("Films terminés")}</div></div>
+      <div className="stat"><div className="v">{s.eps}</div><div className="k">{tr("Épisodes vus ·")} {s.shows} {tr("séries")}</div></div>
+      <div className="stat"><div className="v">{s.tracks}</div><div className="k">{tr("Écoutes musicales")}</div></div>
+      <div className="stat"><div className="v">{s.streak} j</div><div className="k">{tr("Série en cours")}</div></div>
+      {s.topGenre && <div className="stat"><div className="v" style={{ fontSize: '1.15rem', paddingTop: 6 }}>{s.topGenre}</div><div className="k">{tr("Genre favori")}</div></div>}
     </div>
   );
 }
@@ -52,13 +53,13 @@ export default function MyListPage({ tab }: { tab: string }) {
 
   return (
     <div>
-      <TopBar title="Ma liste" />
-      <h1 className="page-title">Ma liste</h1>
+      <TopBar title={tr("Ma liste")} />
+      <h1 className="page-title">{tr("Ma liste")}</h1>
       <div className="page-pad" style={{ marginTop: 12 }}>
         <div className="segmented">
-          <button className={tab === 'list' ? 'active' : ''} onClick={() => set('list')}>À regarder · {list.length}</button>
-          <button className={tab === 'history' ? 'active' : ''} onClick={() => set('history')}>Historique</button>
-          <button className={tab === 'stats' ? 'active' : ''} onClick={() => set('stats')}>Stats</button>
+          <button className={tab === 'list' ? 'active' : ''} onClick={() => set('list')}>{tr("À regarder ·")} {list.length}</button>
+          <button className={tab === 'history' ? 'active' : ''} onClick={() => set('history')}>{tr("Historique")}</button>
+          <button className={tab === 'stats' ? 'active' : ''} onClick={() => set('stats')}>{tr("Stats")}</button>
         </div>
       </div>
 
@@ -68,7 +69,7 @@ export default function MyListPage({ tab }: { tab: string }) {
             {list.map((it) => <Card key={it.id} it={it} shape={shapeFor(it) === 'landscape' ? 'poster' : shapeFor(it)} />)}
           </div>
         ) : (
-          <Empty icon="bookmark" title="Ta liste est vide" text="Ajoute des films, séries, albums ou chaînes avec l'icône signet ou un appui long sur une affiche. Ils sont synchronisés avec les favoris Jellyfin et Navidrome." />
+          <Empty icon="bookmark" title={tr("Ta liste est vide")} text={tr("Ajoute des films, séries, albums ou chaînes avec l'icône signet ou un appui long sur une affiche. Ils sont synchronisés avec les favoris Jellyfin et Navidrome.")} />
         )
       )}
 
@@ -76,10 +77,10 @@ export default function MyListPage({ tab }: { tab: string }) {
         hist.length ? (
           <>
             <div className="toolbar">
-              <span className="page-sub" style={{ padding: 0 }}>{hist.length} élément(s)</span>
+              <span className="page-sub" style={{ padding: 0 }}>{hist.length} {tr("élément(s)")}</span>
               <span className="grow" />
-              <button className="btn btn-sm btn-soft" onClick={() => { if (confirm('Effacer tout l\'historique de lecture local ?')) { clearHistory(); toast('Historique effacé', 'ok'); } }}>
-                <Icon name="trash" size={16} /> Effacer
+              <button className="btn btn-sm btn-soft" onClick={() => { if (confirm(tr("Effacer tout l'historique de lecture local ?"))) { clearHistory(); toast(tr("Historique effacé"), 'ok'); } }}>
+                <Icon name="trash" size={16} /> {tr("Effacer")}
               </button>
             </div>
             <div className="list">
@@ -89,7 +90,7 @@ export default function MyListPage({ tab }: { tab: string }) {
             </div>
           </>
         ) : (
-          <Empty icon="history" title="Aucun historique" text="Ce que tu regardes et écoutes apparaîtra ici." />
+          <Empty icon="history" title={tr("Aucun historique")} text={tr("Ce que tu regardes et écoutes apparaîtra ici.")} />
         )
       )}
 

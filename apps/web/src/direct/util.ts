@@ -1,4 +1,5 @@
 import type { MediaItem } from '@umh/types';
+import { tr } from '../i18n';
 
 export const VIDEO_EXTS = new Set(['mkv', 'mp4', 'avi', 'mov', 'wmv', 'flv', 'webm', 'm4v', 'mpg', 'mpeg', 'ts', 'm2ts', 'mts', 'ogv', '3gp', 'vob', 'divx', 'iso']);
 export const AUDIO_EXTS = new Set(['mp3', 'flac', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'wma', 'alac', 'aiff', 'ape', 'mka']);
@@ -72,7 +73,7 @@ export function parseName(fileName: string): ParsedName {
 
 export function formatBytes(n?: number): string {
   if (!n || n <= 0) return '';
-  const u = ['o', 'Ko', 'Mo', 'Go', 'To'];
+  const u = ['o', tr("Ko"), tr("Mo"), tr("Go"), 'To'];
   let i = 0;
   let v = n;
   while (v >= 1024 && i < u.length - 1) {
@@ -309,7 +310,7 @@ export function stripHtml(s?: string | null): string | undefined {
 export function parseRss(xml: string): RssFeed {
   const doc = new DOMParser().parseFromString(xml, 'text/xml');
   const channel = doc.getElementsByTagName('channel')[0];
-  if (!channel) throw new Error('Flux RSS invalide');
+  if (!channel) throw new Error(tr("Flux RSS invalide"));
   const childText = (el: Element, tag: string): string | undefined => {
     for (const c of Array.from(el.children)) if (c.tagName === tag || c.localName === tag) return c.textContent ?? undefined;
     return undefined;
@@ -326,7 +327,7 @@ export function parseRss(xml: string): RssFeed {
     if (!url) continue;
     episodes.push({
       guid: childText(it, 'guid') ?? url,
-      title: childText(it, 'title') ?? 'Épisode',
+      title: childText(it, 'title') ?? tr("Épisode"),
       url,
       mime: enc.getAttribute('type') ?? undefined,
       pubDate: childText(it, 'pubDate'),
@@ -336,7 +337,7 @@ export function parseRss(xml: string): RssFeed {
     });
   }
   return {
-    title: childText(channel, 'title') ?? 'Podcast',
+    title: childText(channel, 'title') ?? tr("Podcast"),
     description: stripHtml(childText(channel, 'description')),
     image: chImage,
     author: childText(channel, 'itunes:author'),

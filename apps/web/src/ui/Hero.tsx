@@ -6,6 +6,7 @@ import { navigate, routes } from '../lib/router';
 import { playItem } from '../lib/actions';
 import { fmtDuration, typeLabel } from '../lib/format';
 import { useSettings } from '../lib/store';
+import { tr } from '../i18n';
 
 const MS = 8000;
 
@@ -60,12 +61,12 @@ export function Hero({ items }: { items: MediaItem[] }) {
         <div className="fade-in">
           <div className="hero-kicker">
             <Icon name={resume ? 'history' : 'sparkles'} size={14} />
-            {resume ? 'Reprendre' : it.type === 'episode' ? 'Nouvel épisode' : 'À la une'}
+            {resume ? tr("Reprendre") : it.type === 'episode' ? tr("Nouvel épisode") : tr("À la une")}
           </div>
           {it.logo ? <Img className="hero-logo" src={it.logo} alt={it.title} fallback={<h1 className="hero-title">{it.seriesTitle ?? it.title}</h1>} /> : <h1 className="hero-title">{it.type === 'episode' && it.seriesTitle ? it.seriesTitle : it.title}</h1>}
           <div className="hero-meta">
             {it.rating ? <span style={{ color: 'var(--star)', display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="star" size={14} />{it.rating.toFixed(1)}</span> : null}
-            {it.type === 'episode' ? <span>{`S${it.seasonNumber ?? '?'} · É${it.episodeNumber ?? '?'} — ${it.title}`}</span> : <span>{typeLabel(it.type)}</span>}
+            {it.type === 'episode' ? <span>{tr("S{0} · É{1} — {2}", [it.seasonNumber ?? '?', it.episodeNumber ?? '?', it.title])}</span> : <span>{typeLabel(it.type)}</span>}
             {it.year ? <><i className="dot" /><span>{it.year}</span></> : null}
             {it.duration ? <><i className="dot" /><span>{fmtDuration(it.duration)}</span></> : null}
             {it.officialRating ? <span className="tag">{it.officialRating}</span> : null}
@@ -74,10 +75,10 @@ export function Hero({ items }: { items: MediaItem[] }) {
           {it.overview && <p className="hero-overview">{it.overview}</p>}
           <div className="hero-actions">
             <button className="btn btn-primary" onClick={() => (it.type === 'show' ? navigate(routes.item(it.id)) : playItem(it))}>
-              <Icon name="play" size={20} /> {resume ? 'Reprendre' : 'Lecture'}
+              <Icon name="play" size={20} /> {resume ? tr("Reprendre") : tr("Lecture")}
             </button>
             <button className="btn btn-glass" onClick={() => navigate(routes.item(it.id))}>
-              <Icon name="info" size={20} /> Infos
+              <Icon name="info" size={20} /> {tr("Infos")}
             </button>
           </div>
         </div>
@@ -85,7 +86,7 @@ export function Hero({ items }: { items: MediaItem[] }) {
       {n > 1 && (
         <div className="hero-dots">
           {items.map((x, k) => (
-            <button key={x.id} className={`hero-dot ${k === i ? 'active' : ''}`} onClick={() => setI(k)} aria-label={`Diapositive ${k + 1}`} style={paused && k === i ? { ['--hero-ms' as string]: '999s' } : undefined} />
+            <button key={x.id} className={`hero-dot ${k === i ? 'active' : ''}`} onClick={() => setI(k)} aria-label={tr("Diapositive {0}", [k + 1])} style={paused && k === i ? { ['--hero-ms' as string]: '999s' } : undefined} />
           ))}
         </div>
       )}

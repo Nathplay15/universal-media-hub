@@ -10,6 +10,7 @@ import { Empty, Notice } from '../ui/Empty';
 import { SkeletonList } from '../ui/Skeleton';
 import { usePress } from '../ui/Card';
 import { favoritesStore, useStore } from '../lib/store';
+import { tr } from '../i18n';
 
 function Channel({ it }: { it: MediaItem }) {
   const press = usePress(it, () => navigate(routes.play(it.id)));
@@ -21,7 +22,7 @@ function Channel({ it }: { it: MediaItem }) {
       <span className="tv-logo"><Img src={it.poster} fallback={<span>{it.title.slice(0, 3).toUpperCase()}</span>} /></span>
       <span className="tv-now">
         <div className="c">{it.title}</div>
-        {now ? <div className="p">{now}{next ? <span className="muted"> · puis {next}</span> : null}</div> : <div className="p muted">{it.genres?.[0] ?? 'En direct'}</div>}
+        {now ? <div className="p">{now}{next ? <span className="muted"> {tr("· puis")} {next}</span> : null}</div> : <div className="p muted">{it.genres?.[0] ?? tr("En direct")}</div>}
         {it.progress !== undefined && <div className="bar"><div style={{ width: `${Math.min(100, it.progress * 100)}%` }} /></div>}
       </span>
       {it.favorite && <Icon name="bookmark-fill" size={16} style={{ color: 'var(--accent-2)' }} />}
@@ -68,9 +69,9 @@ export default function LiveTvPage({ sourceId }: { sourceId?: string }) {
   if (!iptv.length) {
     return (
       <div>
-        <TopBar back title="TV en direct" />
-        <Empty icon="live" title="Aucune source TV" text="Ajoute une playlist M3U ou un compte Xtream pour regarder la télévision en direct, avec guide des programmes.">
-          <button className="btn btn-accent" onClick={() => navigate(routes.settings('add') + '?type=iptv')}><Icon name="plus" size={18} /> Ajouter une source TV</button>
+        <TopBar back title={tr("TV en direct")} />
+        <Empty icon="live" title={tr("Aucune source TV")} text={tr("Ajoute une playlist M3U ou un compte Xtream pour regarder la télévision en direct, avec guide des programmes.")}>
+          <button className="btn btn-accent" onClick={() => navigate(routes.settings('add') + '?type=iptv')}><Icon name="plus" size={18} /> {tr("Ajouter une source TV")}</button>
         </Empty>
       </div>
     );
@@ -78,8 +79,8 @@ export default function LiveTvPage({ sourceId }: { sourceId?: string }) {
 
   return (
     <div>
-      <TopBar back title="TV en direct" />
-      <h1 className="page-title">TV en direct</h1>
+      <TopBar back title={tr("TV en direct")} />
+      <h1 className="page-title">{tr("TV en direct")}</h1>
       {iptv.length > 1 && (
         <div className="chip-row" style={{ marginTop: 10 }}>
           {iptv.map((s) => <button key={s.id} className={`chip ${src === s.id ? 'active' : ''}`} onClick={() => setSrc(s.id)}>{s.name}</button>)}
@@ -87,16 +88,16 @@ export default function LiveTvPage({ sourceId }: { sourceId?: string }) {
       )}
       <div className="searchbar" style={{ marginTop: 12, height: 46 }}>
         <Icon name="search" size={18} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chaîne ou programme…" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Chaîne ou programme…")} />
       </div>
       <div className="chip-row" style={{ marginTop: 12, marginBottom: 8 }}>
-        <button className={`chip ${!group ? 'active' : ''}`} onClick={() => setGroup(undefined)}>Toutes · {items?.length ?? '…'}</button>
+        <button className={`chip ${!group ? 'active' : ''}`} onClick={() => setGroup(undefined)}>{tr("Toutes ·")} {items?.length ?? '…'}</button>
         <button className={`chip ${group === '__fav' ? 'active' : ''}`} onClick={() => setGroup('__fav')}><Icon name="bookmark" size={14} /> Favorites</button>
         {groups.slice(0, 80).map((g) => <button key={g} className={`chip ${group === g ? 'active' : ''}`} onClick={() => setGroup(g)}>{g}</button>)}
       </div>
       {error && <Notice>{error}</Notice>}
       {!items && !error && <SkeletonList count={12} />}
-      {items && filtered.length === 0 && <Empty icon="live" title="Aucune chaîne" text={group === '__fav' ? 'Appuie longuement sur une chaîne pour l\'ajouter à tes favorites.' : 'Aucune chaîne ne correspond.'} />}
+      {items && filtered.length === 0 && <Empty icon="live" title={tr("Aucune chaîne")} text={group === '__fav' ? tr("Appuie longuement sur une chaîne pour l'ajouter à tes favorites.") : tr("Aucune chaîne ne correspond.")} />}
       <div>{filtered.map((it) => <Channel key={it.id} it={it} />)}</div>
     </div>
   );

@@ -12,13 +12,14 @@ import { playItem } from '../lib/actions';
 import { haptic } from '../lib/theme';
 import { useStore } from '../lib/store';
 import { canUseDownloads, downloadsStore } from '../lib/downloads';
+import { tr } from '../i18n';
 
 const LIB_ICON: Record<string, string> = {
   movie: 'film', show: 'tv', album: 'disc', artist: 'user', channel: 'live', playlist: 'queue', collection: 'layers', podcast: 'podcast', book: 'headphones', folder: 'folder', video: 'film', track: 'music',
 };
 
 const LIB_LABEL: Record<string, string> = {
-  movie: 'Films', show: 'Séries', album: 'Musique', artist: 'Artistes', channel: 'TV en direct', playlist: 'Playlists', collection: 'Collections', podcast: 'Podcasts', folder: 'Dossiers', video: 'Vidéos',
+  movie: tr("Films"), show: tr("Séries"), album: tr("Musique"), artist: tr("Artistes"), channel: tr("TV en direct"), playlist: tr("Playlists"), collection: tr("Collections"), podcast: tr("Podcasts"), folder: tr("Dossiers"), video: tr("Vidéos"),
 };
 
 export function LibTile({ lib }: { lib: Library }) {
@@ -37,7 +38,7 @@ export function LibTile({ lib }: { lib: Library }) {
       </span>
       <div style={{ minWidth: 0, position: 'relative' }}>
         <div className="n">{lib.name}</div>
-        <div className="c">{lib.itemCount ? `${lib.itemCount} · ` : ''}{LIB_LABEL[lib.type] ?? 'Bibliothèque'}</div>
+        <div className="c">{lib.itemCount ? `${lib.itemCount} · ` : ''}{LIB_LABEL[lib.type] ?? tr("Bibliothèque")}</div>
       </div>
     </button>
   );
@@ -58,41 +59,41 @@ export default function Libraries() {
 
   return (
     <div>
-      <TopBar title="Explorer" right={<button className="icon-btn" onClick={() => refresh(true)} aria-label="Actualiser"><Icon name="refresh" size={20} className={libsLoading ? 'spin' : ''} /></button>} />
-      <h1 className="page-title">Explorer</h1>
-      <p className="page-sub">Toutes tes bibliothèques, toutes sources confondues.</p>
+      <TopBar title={tr("Explorer")} right={<button className="icon-btn" onClick={() => refresh(true)} aria-label={tr("Actualiser")}><Icon name="refresh" size={20} className={libsLoading ? 'spin' : ''} /></button>} />
+      <h1 className="page-title">{tr("Explorer")}</h1>
+      <p className="page-sub">{tr("Toutes tes bibliothèques, toutes sources confondues.")}</p>
 
       <div className="lib-tiles" style={{ marginTop: 18 }}>
         {hasIptv && (
           <button className="lib-tile" onClick={() => navigate('/live')}>
             <div className="glow" style={{ background: 'linear-gradient(135deg,#ff3b4e,#ff8a00)' }} />
             <span className="ico" style={{ background: 'linear-gradient(135deg,#ff3b4e,#ff8a00)' }}><Icon name="live" size={20} /></span>
-            <div><div className="n">TV en direct</div><div className="c">Guide des programmes</div></div>
+            <div><div className="n">{tr("TV en direct")}</div><div className="c">{tr("Guide des programmes")}</div></div>
           </button>
         )}
         {(canUseDownloads() || hasDownloads) && (
           <button className="lib-tile" onClick={() => navigate('/downloads')}>
             <div className="glow" style={{ background: 'linear-gradient(135deg,#1fbf8f,#11998e)' }} />
             <span className="ico" style={{ background: 'linear-gradient(135deg,#1fbf8f,#11998e)' }}><Icon name="download" size={20} /></span>
-            <div><div className="n">Téléchargements</div><div className="c">{hasDownloads ? `${hasDownloads} titre(s) hors ligne` : 'Regarder sans connexion'}</div></div>
+            <div><div className="n">{tr("Téléchargements")}</div><div className="c">{hasDownloads ? tr("{0} titre(s) hors ligne", [hasDownloads]) : tr("Regarder sans connexion")}</div></div>
           </button>
         )}
         {hasSeerr && (
           <button className="lib-tile" onClick={() => navigate('/requests')}>
             <div className="glow" style={{ background: 'linear-gradient(135deg,#6366f1,#a855f7)' }} />
             <span className="ico" style={{ background: 'linear-gradient(135deg,#6366f1,#a855f7)' }}><Icon name="sparkles" size={20} /></span>
-            <div><div className="n">Demandes</div><div className="c">Découvrir et demander</div></div>
+            <div><div className="n">{tr("Demandes")}</div><div className="c">{tr("Découvrir et demander")}</div></div>
           </button>
         )}
         <button className="lib-tile" onClick={() => fileRef.current?.click()}>
           <div className="glow" style={{ background: 'linear-gradient(135deg,#3a7bd5,#00d2ff)' }} />
           <span className="ico" style={{ background: 'linear-gradient(135deg,#3a7bd5,#00d2ff)' }}><Icon name="phone" size={20} /></span>
-          <div><div className="n">Fichiers du téléphone</div><div className="c">Ouvrir une vidéo ou un son</div></div>
+          <div><div className="n">{tr("Fichiers du téléphone")}</div><div className="c">{tr("Ouvrir une vidéo ou un son")}</div></div>
         </button>
         <button className="lib-tile" onClick={() => navigate('/mylist?tab=history')}>
           <div className="glow" style={{ background: 'linear-gradient(135deg,#8e2de2,#4a00e0)' }} />
           <span className="ico" style={{ background: 'linear-gradient(135deg,#8e2de2,#4a00e0)' }}><Icon name="history" size={20} /></span>
-          <div><div className="n">Historique</div><div className="c">Tout ce que tu as lu</div></div>
+          <div><div className="n">{tr("Historique")}</div><div className="c">{tr("Tout ce que tu as lu")}</div></div>
         </button>
       </div>
       <input
@@ -111,7 +112,7 @@ export default function Libraries() {
       />
 
       {errors.length > 0 && (
-        <Notice actions={<button className="btn btn-sm btn-soft" onClick={() => navigate(routes.settings('sources'))}>Gérer les sources</button>}>
+        <Notice actions={<button className="btn btn-sm btn-soft" onClick={() => navigate(routes.settings('sources'))}>{tr("Gérer les sources")}</button>}>
           {errors.map((e) => <div key={e}>{e}</div>)}
         </Notice>
       )}
@@ -128,7 +129,7 @@ export default function Libraries() {
                 <h2 className="section-title"><span>{s.name}</span></h2>
                 {s.type === 'kodi' && (
                   <button className="section-more" onClick={() => navigate(routes.remote(s.id))}>
-                    <Icon name="remote" size={16} /> Télécommande
+                    <Icon name="remote" size={16} /> {tr("Télécommande")}
                   </button>
                 )}
               </div>
@@ -139,15 +140,15 @@ export default function Libraries() {
                   ))}
                 </div>
               ) : (
-                <p className="page-sub">{libsLoading ? 'Chargement…' : 'Aucune bibliothèque disponible.'}</p>
+                <p className="page-sub">{libsLoading ? tr("Chargement…") : tr("Aucune bibliothèque disponible.")}</p>
               )}
             </section>
           );
         })}
 
       {!sources.length && !libsLoading && (
-        <Empty icon="library" title="Aucune source" text="Ajoute un serveur, un partage réseau ou une playlist pour commencer.">
-          <button className="btn btn-accent" onClick={() => navigate(routes.settings('add'))}><Icon name="plus" size={18} /> Ajouter une source</button>
+        <Empty icon="library" title={tr("Aucune source")} text={tr("Ajoute un serveur, un partage réseau ou une playlist pour commencer.")}>
+          <button className="btn btn-accent" onClick={() => navigate(routes.settings('add'))}><Icon name="plus" size={18} /> {tr("Ajouter une source")}</button>
         </Empty>
       )}
     </div>

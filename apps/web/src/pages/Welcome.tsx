@@ -1,6 +1,7 @@
 import { navigate, routes } from '../lib/router';
 import { SOURCE_TYPES } from '../lib/sourceTypes';
 import { Icon } from '../ui/icons';
+import { tr } from '../i18n';
 
 export function Welcome() {
   return (
@@ -16,13 +17,12 @@ export function Welcome() {
           <Icon name="play" size={26} />
         </span>
         <h1>
-          Tous tes médias.
+          {tr("Tous tes médias.")}
           <br />
-          <em>Une seule app.</em>
+          <em>{tr("Une seule app.")}</em>
         </h1>
         <p>
-          MediaHub se connecte directement à tes serveurs et partages — Jellyfin, Plex, Kodi, NAS, IPTV, podcasts… — sans aucun serveur intermédiaire.
-          Tout reste sur ton téléphone.
+          {tr("MediaHub se connecte directement à tes serveurs et partages — Jellyfin, Plex, Kodi, NAS, IPTV, podcasts… — sans aucun serveur intermédiaire. Tout reste sur ton téléphone.")}
         </p>
         <div className="logos">
           {SOURCE_TYPES.slice(0, 9).map((t) => (
@@ -34,7 +34,7 @@ export function Welcome() {
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button className="btn btn-accent" style={{ height: 54, padding: '0 26px', fontSize: '1.02rem' }} onClick={() => navigate(routes.settings('add'))}>
-            <Icon name="plus" size={20} /> Ajouter ma première source
+            <Icon name="plus" size={20} /> {tr("Ajouter ma première source")}
           </button>
         </div>
       </div>
