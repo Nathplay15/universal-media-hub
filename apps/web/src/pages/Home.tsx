@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Library, MediaItem } from '@umh/types';
 import { useApp } from '../App';
 import { homeRows, homeErrors, listItems, decorate, type HomeRow } from '../direct/engine';
-import { continueEntries, favoritesStore, historyStore, useSettings, useStore } from '../lib/store';
-import { navigate, routes } from '../lib/router';
+import { continueEntries, favoritesStore, historyStore, setSetting, useSettings, useStore } from '../lib/store';
+import { navigate, routes, useRoute } from '../lib/router';
 import { TopBar } from '../ui/Layout';
 import { Hero } from '../ui/Hero';
 import { Row, Section } from '../ui/Row';
@@ -30,6 +30,7 @@ export default function Home() {
   const [libRows, setLibRows] = useState<LibRow[]>(memo?.libRows ?? []);
   const [loading, setLoading] = useState(!memo);
   const [tick, setTick] = useState(0);
+  const edit = useRoute().params.get('edit') === '1';
 
   useEffect(() => {
     if (libsLoading) return;
@@ -96,11 +97,41 @@ export default function Home() {
   const nothing = !loading && !libsLoading && !rows.length && !libRows.length && !continueAll.length;
   const browsable = libraries.filter((l) => l.type !== 'channel');
 
+  // Blocs de l'accueil dans l'ordre par défaut, chacun avec une clé stable (personnalisation)
+  const blocks: HomeBlock[] = [
+    { key: 'continue', title: 'Reprendre la lecture', el: <Row title="Reprendre la lecture" items={continueAll} shape="landscape" />, empty: !continueAll.length },
+    ...otherRows.filter((r) => r.id.endsWith(':nextup')).map((r) => ({ key: 'nextup', title: r.title, el: <Row title={r.title} items={r.items} shape={r.shape} /> })),
+    { key: 'mylist', title: 'Ma liste', el: <Row title="Ma liste" items={myList} more={{ onClick: () => navigate('/mylist') }} />, empty: !myList.length },
+    {
+      key: 'libraries',
+      title: 'Vos bibliothèques',
+      empty: !s.homeShowLibraries || !browsable.length,
+      el: !s.homeShowLibraries || !browsable.length ? null : (
+        <Section title="Vos bibliothèques" more={{ label: 'Explorer', onClick: () => navigate('/libraries') }}>
+          <div className="row-scroll">
+            {browsable.slice(0, 14).map((l) => (
+              <div key={`${l.provider}:${l.id}`} style={{ width: 168, flex: 'none' }}>
+                <LibTile lib={l} />
+              </div>
+            ))}
+          </div>
+        </Section>
+      ),
+    },
+    ...otherRows.filter((r) => !r.id.endsWith(':nextup')).map((r) => ({ key: r.id, title: r.title, el: <Row title={r.title} items={r.items} shape={r.shape} /> })),
+    ...libRows.map(({ lib, items }) => ({
+      key: `lib:${lib.provider}:${lib.id}`,
+      title: `Ajouts récents · ${lib.name}`,
+      el: <Row title={`Ajouts récents · ${lib.name}`} items={items} more={{ onClick: () => navigate(routes.library(lib.provider, lib.id)) }} />,
+    })),
+  ].filter((b, i, all) => all.findIndex((x) => x.key === b.key) === i);
+  const ordered = orderBlocks(blocks, s.homeOrder);
+
   return (
     <div>
       <TopBar
         brand
-        overlay={heroItems.length > 0}
+        overlay={heroItems.length > 0 && s.homeHero && !edit}
         right={
           <>
             <button className="icon-btn glass" onClick={() => navigate(routes.search())} aria-label="Rechercher"><Icon name="search" size={20} /></button>
@@ -118,7 +149,7 @@ export default function Home() {
           </>
         }
       />
-      {heroItems.length > 0 ? <Hero items={heroItems} /> : loading ? <div className="hero skeleton" style={{ borderRadius: 0 }} /> : null}
+      {edit ? null : !s.homeHero ? <div style={{ height: 'calc(var(--safe-top) + 64px)' }} /> : heroItems.length > 0 ? <Hero items={heroItems} /> : loading ? <div className="hero skeleton" style={{ borderRadius: 0 }} /> : null}
 
       {errors.length > 0 && (
         <Notice
@@ -134,30 +165,11 @@ export default function Home() {
         </Notice>
       )}
 
-      {!hidden.has('continue') && <Row title="Reprendre la lecture" items={continueAll} shape="landscape" />}
-      {otherRows.filter((r) => r.id.endsWith(':nextup')).map((r) => !hidden.has('nextup') && <Row key={r.id} title={r.title} items={r.items} shape={r.shape} />)}
-      {!hidden.has('mylist') && myList.length > 0 && <Row title="Ma liste" items={myList} more={{ onClick: () => navigate('/mylist') }} />}
-
-      {s.homeShowLibraries && browsable.length > 0 && (
-        <Section title="Vos bibliothèques" more={{ label: 'Explorer', onClick: () => navigate('/libraries') }}>
-          <div className="row-scroll">
-            {browsable.slice(0, 14).map((l) => (
-              <div key={`${l.provider}:${l.id}`} style={{ width: 168, flex: 'none' }}>
-                <LibTile lib={l} />
-              </div>
-            ))}
-          </div>
-        </Section>
+      {edit ? (
+        <HomeEditor blocks={blocks} />
+      ) : (
+        ordered.filter((b) => !hidden.has(b.key)).map((b) => <div key={b.key}>{b.el}</div>)
       )}
-
-      {otherRows
-        .filter((r) => !r.id.endsWith(':nextup') && !hidden.has(r.id))
-        .map((r) => (
-          <Row key={r.id} title={r.title} items={r.items} shape={r.shape} />
-        ))}
-      {libRows.map(({ lib, items }) => (
-        <Row key={`${lib.provider}:${lib.id}`} title={`Ajouts récents · ${lib.name}`} items={items} more={{ onClick: () => navigate(routes.library(lib.provider, lib.id)) }} />
-      ))}
 
       {(loading || libsLoading) && rows.length === 0 && (
         <>
@@ -178,7 +190,61 @@ export default function Home() {
           Rien à reprendre pour l'instant. Lance un film ou un épisode et il apparaîtra ici ; en attendant, parcours tes bibliothèques dans l'onglet Explorer.
         </Notice>
       )}
+      {!edit && !loading && (
+        <div className="center" style={{ padding: '18px 0 4px' }}>
+          <button className="btn btn-sm btn-soft" onClick={() => navigate('/?edit=1')}><Icon name="sliders" size={16} /> Personnaliser l'accueil</button>
+        </div>
+      )}
       <div style={{ height: 20 }} />
+    </div>
+  );
+}
+
+interface HomeBlock {
+  key: string;
+  title: string;
+  el: ReactNode;
+  empty?: boolean;
+}
+
+function orderBlocks(blocks: HomeBlock[], order: string[]): HomeBlock[] {
+  const known = order.map((k) => blocks.find((b) => b.key === k)).filter((b): b is HomeBlock => !!b);
+  return [...known, ...blocks.filter((b) => !order.includes(b.key))];
+}
+
+/** Mode « Personnaliser l'accueil » : afficher, masquer et déplacer chaque rangée. */
+function HomeEditor({ blocks }: { blocks: HomeBlock[] }) {
+  const s = useSettings();
+  const list = orderBlocks(blocks, s.homeOrder);
+  const hidden = new Set(s.hiddenRows);
+  const move = (i: number, d: number) => {
+    const keys = list.map((b) => b.key);
+    const j = i + d;
+    if (j < 0 || j >= keys.length) return;
+    [keys[i], keys[j]] = [keys[j], keys[i]];
+    setSetting('homeOrder', keys);
+  };
+  const toggle = (k: string) => setSetting('hiddenRows', hidden.has(k) ? s.hiddenRows.filter((x) => x !== k) : [...s.hiddenRows, k]);
+  return (
+    <div className="home-editor">
+      <h1 className="page-title">Personnaliser l'accueil</h1>
+      <p className="page-sub">Masque les rangées inutiles et range les autres dans l'ordre que tu préfères.</p>
+      <button className={`home-edit-row ${s.homeHero ? '' : 'off'}`} onClick={() => setSetting('homeHero', !s.homeHero)}>
+        <Icon name={s.homeHero ? 'eye' : 'eye-off'} size={20} />
+        <span className="t">Grande bannière en haut</span>
+      </button>
+      {list.map((b, i) => (
+        <div key={b.key} className={`home-edit-row ${hidden.has(b.key) ? 'off' : ''}`}>
+          <button className="icon-btn" onClick={() => toggle(b.key)} aria-label={hidden.has(b.key) ? 'Afficher' : 'Masquer'}><Icon name={hidden.has(b.key) ? 'eye-off' : 'eye'} size={20} /></button>
+          <span className="t">{b.title}{b.empty ? <small> · vide pour l'instant</small> : null}</span>
+          <button className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Monter"><Icon name="chevron-up" size={20} /></button>
+          <button className="icon-btn" onClick={() => move(i, 1)} disabled={i === list.length - 1} aria-label="Descendre"><Icon name="chevron-down" size={20} /></button>
+        </div>
+      ))}
+      <div className="center" style={{ gap: 10, padding: '18px 0' }}>
+        <button className="btn btn-sm btn-soft" onClick={() => { setSetting('homeOrder', []); setSetting('hiddenRows', []); setSetting('homeHero', true); }}>Réinitialiser</button>
+        <button className="btn btn-sm btn-accent" onClick={() => navigate('/', true)}><Icon name="check" size={16} /> Terminé</button>
+      </div>
     </div>
   );
 }

@@ -870,3 +870,11 @@ body:has(.np) .scrim { z-index: 270; }
 body:has(.np) .sheet { z-index: 280; }
 .seek-tip.has-thumb { padding: 4px 4px 6px; }
 .seek-thumb { border-radius: 6px; background-color: #111; background-repeat: no-repeat; margin-bottom: 5px; }
+
+/* Personnaliser l'accueil */
+.home-editor { padding: 4px var(--pad) 10px; }
+.home-edit-row { display: flex; align-items: center; gap: 6px; width: 100%; padding: 8px 10px; margin-top: 8px; border-radius: var(--r-md, 14px); background: var(--surface-2); border: 1px solid var(--line); text-align: left; color: var(--text); }
+.home-edit-row .t { flex: 1; min-width: 0; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 4px; }
+.home-edit-row .t small { font-weight: 500; color: var(--text-3); }
+.home-edit-row.off .t { color: var(--text-3); text-decoration: line-through; }
+.home-edit-row > svg { margin: 0 8px; }

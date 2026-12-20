@@ -83,6 +83,10 @@ export interface Settings {
   resumeMode: 'auto' | 'ask' | 'never';
   keepScreenOn: boolean;
   hiddenRows: string[];
+  /** Ordre des rangées de l'accueil (clés) ; les rangées absentes suivent dans l'ordre par défaut */
+  homeOrder: string[];
+  homeHero: boolean;
+  startPage: 'home' | 'libraries' | 'mylist' | 'live' | 'downloads' | 'requests';
   homeShowLibraries: boolean;
   onboarded: boolean;
   lastVolume: number;
@@ -118,6 +122,9 @@ export const DEFAULT_SETTINGS: Settings = {
   resumeMode: 'auto',
   keepScreenOn: true,
   hiddenRows: [],
+  homeOrder: [],
+  homeHero: true,
+  startPage: 'home',
   homeShowLibraries: true,
   onboarded: false,
   lastVolume: 1,

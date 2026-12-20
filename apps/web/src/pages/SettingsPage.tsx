@@ -509,7 +509,16 @@ function Appearance() {
           ))}
         </div>
       </div>
+      <div className="settings-group">
+        <h3>Page au démarrage</h3>
+        <select className="input" value={s.startPage} onChange={(e) => setSetting('startPage', e.target.value as Settings['startPage'])}>
+          {([['home', 'Accueil'], ['libraries', 'Explorer'], ['mylist', 'Ma liste'], ['live', 'TV en direct'], ['downloads', 'Téléchargements'], ['requests', 'Demandes (Jellyseerr)']] as const).map(([v, l]) => (
+            <option key={v} value={v}>{l}</option>
+          ))}
+        </select>
+      </div>
       <Group title="Accueil">
+        <Row icon="sliders" color="linear-gradient(135deg,#7c5cff,#c86dd7)" title="Personnaliser l'accueil" sub="Masquer, afficher et réordonner les rangées" onClick={() => navigate('/?edit=1')} />
         <Toggle k="heroAutoplay" icon="sparkles" color="var(--accent-grad)" title="Défilement automatique de la bannière" />
         <Toggle k="homeShowLibraries" icon="library" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title="Afficher mes bibliothèques" />
         <Toggle k="showRatings" icon="star" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title="Afficher les notes" />

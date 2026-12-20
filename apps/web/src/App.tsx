@@ -2,8 +2,8 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useM
 import type { Library } from '@umh/types';
 import { listLibraries, getSources, onSourcesChanged, providerErrors } from './direct/engine';
 import type { DirectSource } from './direct/vault';
-import { useRoute } from './lib/router';
-import { useStore } from './lib/store';
+import { navigate, useRoute } from './lib/router';
+import { settingsStore, useStore } from './lib/store';
 import { audioStore } from './player/audioStore';
 import { Layout } from './ui/Layout';
 import { Toasts } from './ui/toast';
@@ -49,6 +49,12 @@ function PageFallback() {
 
 export default function App() {
   const route = useRoute();
+  // Page de démarrage choisie dans les réglages (au lancement de l'app seulement)
+  useState(() => {
+    const start = settingsStore.get().startPage;
+    const to = { libraries: '/libraries', mylist: '/mylist', live: '/live', downloads: '/downloads', requests: '/requests' }[start as string];
+    if (to && route.path === '/' && !route.params.toString()) navigate(to, true);
+  });
   const [libraries, setLibraries] = useState<Library[]>([]);
   const [libsLoading, setLibsLoading] = useState(true);
   const [sources, setSources] = useState<DirectSource[]>([]);
