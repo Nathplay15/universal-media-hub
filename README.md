@@ -78,6 +78,10 @@ L'app parle **directement** à tes serveurs. Les identifiants sont chiffrés (AE
 - **Ou bien Quick Connect** : renseigne l'adresse, touche « Se connecter avec un code », puis saisis le code affiché dans Jellyfin (Profil → Quick Connect) depuis un appareil déjà connecté. Pas de mot de passe à taper sur le téléphone. Quick Connect doit être activé sur le serveur (Tableau de bord → Général).
 - **Ou bien une clé API** (Tableau de bord → Clés API), avec éventuellement le nom de l'utilisateur à utiliser.
 
+### Hors ligne
+
+Sur un film, un épisode ou un livre audio, touche **Télécharger** (ou « Télécharger la saison » dans le menu « … » d'une saison). Le téléchargement continue en arrière-plan avec une notification Android. Les titres téléchargés se retrouvent dans **Explorer → Téléchargements** et se lancent même sans réseau. Par défaut, les téléchargements attendent le Wi-Fi (réglable dans Réglages → Lecture).
+
 ### Se connecter à Audiobookshelf
 
 Ajoute une source **Audiobookshelf** avec l'adresse (port 13378 par défaut) et ton identifiant + mot de passe, ou une clé API. Les livres en cours apparaissent dans « Reprendre l'écoute » sur l'accueil ; la progression est envoyée au serveur pendant l'écoute.

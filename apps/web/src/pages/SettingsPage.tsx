@@ -17,6 +17,7 @@ import { Icon } from '../ui/icons';
 import { Img } from '../ui/Img';
 import { TopBar } from '../ui/Layout';
 import { toast } from '../ui/toast';
+import { canUseDownloads } from '../lib/downloads';
 
 export const APP_VERSION: string = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? 'dev';
 
@@ -545,6 +546,7 @@ function Playback() {
  {Capacitor.isNativePlatform() && (
           <>
             <Toggle k="nativePlayer" icon="sparkles" color="linear-gradient(135deg,#00c6ff,#0072ff)" title="Lecteur natif ExoPlayer (bêta)" sub="Lit MKV, EAC3, DTS, TrueHD, PGS, HDR et Dolby Vision sans transcodage. Repasse sur le lecteur classique en cas d'échec." />
+            {canUseDownloads() && <Toggle k="downloadWifiOnly" icon="download" title="Télécharger uniquement en Wi-Fi" sub="Les téléchargements attendent le Wi-Fi pour ne pas consommer tes données mobiles" />}
             {s.nativePlayer && <Toggle k="matchFrameRate" icon="tv" title="Fréquence de l'écran adaptée (Android TV)" sub="Bascule la TV en 24p, 25p… selon le film" />}
           </>
         )}

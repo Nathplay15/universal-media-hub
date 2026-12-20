@@ -100,7 +100,23 @@ export interface NativePlayerPlugin {
   addListener(event: 'event', fn: (e: NativePlayerEvent) => void): Promise<{ remove: () => Promise<void> }>;
 }
 
+export interface DownloadStatus {
+  id: number;
+  state: 'queued' | 'running' | 'paused' | 'done' | 'failed';
+  bytes: number;
+  total: number;
+  reason?: number;
+}
+
+export interface DownloadsPlugin {
+  start(req: { url: string; fileName: string; title?: string; headers?: Record<string, string>; wifiOnly?: boolean }): Promise<{ id: number; path: string }>;
+  status(req: { ids: number[] }): Promise<{ items: DownloadStatus[] }>;
+  remove(req: { id?: number; path?: string }): Promise<void>;
+  space(): Promise<{ free: number; used: number }>;
+}
+
 export const NativePlayer = registerPlugin<NativePlayerPlugin>('NativePlayer');
+export const Downloads = registerPlugin<DownloadsPlugin>('Downloads');
 export const LanFiles = registerPlugin<LanFilesPlugin>('LanFiles');
 export const Dlna = registerPlugin<DlnaPlugin>('Dlna');
 export const Cast = registerPlugin<CastPlugin>('Cast');

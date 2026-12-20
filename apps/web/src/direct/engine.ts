@@ -5,6 +5,7 @@ import { makeProvider } from './providers';
 import type { DirectProvider, HomeRow, PlaybackState } from './types';
 import { withTimeout } from './http';
 import { favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
+import { localStream } from '../lib/downloads';
 
 /* --------------------------------------------------------------- Fournisseurs */
 
@@ -274,6 +275,12 @@ export interface StreamOpts {
 
 export async function getStream(ref: string, opts: StreamOpts = {}): Promise<StreamInfo & { ref: string }> {
   const { instanceId, localId } = splitRef(ref);
+  // Titre téléchargé : lecture du fichier local, même sans réseau
+  const offline = !opts.transcode && !opts.maxBitrate ? await localStream(ref, opts.native).catch(() => null) : null;
+  if (offline) {
+    const lp = getLocalProgress(ref);
+    return { ref, ...offline, startPosition: lp && lp.duration && lp.position < lp.duration * 0.92 ? lp.position : undefined };
+  }
   const s = settingsStore.get();
   const merged: StreamOpts = { ...opts };
   if (merged.maxBitrate === undefined && s.maxBitrate > 0) merged.maxBitrate = s.maxBitrate;

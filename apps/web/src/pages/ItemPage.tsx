@@ -15,6 +15,8 @@ import { toast } from '../ui/toast';
 import { Notice } from '../ui/Empty';
 import { SkeletonList } from '../ui/Skeleton';
 import { playQueue, audioStore } from '../player/audioStore';
+import { downloadsStore, refreshDownloads } from '../lib/downloads';
+import { canDownload, downloadItem } from '../lib/downloadActions';
 
 function Episode({ ep, onPlay }: { ep: MediaItem; onPlay: () => void }) {
   const press = usePress(ep, onPlay);
@@ -69,6 +71,13 @@ export default function ItemPage({ refId }: { refId: string }) {
   const [season, setSeason] = useState<string | null>(null);
   const [episodes, setEpisodes] = useState<MediaItem[] | null>(null);
   const [similar, setSimilar] = useState<MediaItem[]>([]);
+  const dl = useStore(downloadsStore, (d) => d[refId]);
+  const dlActive = !!dl && dl.state !== 'done' && dl.state !== 'failed';
+  useEffect(() => {
+    if (!dlActive) return;
+    const id = window.setInterval(() => void refreshDownloads(), 2000);
+    return () => window.clearInterval(id);
+  }, [dlActive]);
   const [expanded, setExpanded] = useState(false);
   const favs = useStore(favoritesStore);
   const watchedMap = useStore(watchedStore);
@@ -232,6 +241,14 @@ export default function ItemPage({ refId }: { refId: string }) {
           <div className="action-col">
             <button className="icon-btn" onClick={() => playQueue([...children].sort(() => Math.random() - 0.5), 0)} aria-label="Aléatoire"><Icon name="shuffle" size={20} /></button>
             Aléatoire
+          </div>
+        )}
+        {(dl || canDownload(it)) && it.type !== 'season' && (
+          <div className={`action-col ${dl?.state === 'done' ? 'on' : ''}`}>
+            <button className="icon-btn" onClick={() => (dl ? navigate('/downloads') : void downloadItem(it))} aria-label="Télécharger">
+              <Icon name={dl?.state === 'done' ? 'check-circle-fill' : 'download'} size={20} />
+            </button>
+            {dl ? (dl.state === 'done' ? 'Téléchargé' : dl.state === 'failed' ? 'Échec' : `${dl.total ? Math.round((dl.bytes / dl.total) * 100) : 0} %`) : 'Télécharger'}
           </div>
         )}
         <div className="action-col">

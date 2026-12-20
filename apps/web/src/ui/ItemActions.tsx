@@ -13,6 +13,8 @@ import { subLine, typeLabel } from '../lib/format';
 import { toast } from './toast';
 import { Cast } from '../plugins';
 import type { DirectSource } from '../direct/vault';
+import { canDownload, downloadItem } from '../lib/downloadActions';
+import { downloadOf, removeDownload } from '../lib/downloads';
 
 const actionStore = createStore<MediaItem | null>('umh_action_tmp', null, false);
 actionStore.set(null);
@@ -93,6 +95,11 @@ export function ItemActionsHost() {
       )}
       {canCast && kodis.map((k) => <SheetItem key={k.id} icon={<Icon name="tv" />} label={`Lire sur ${k.name}`} onClick={run(() => castTo(it, { kind: 'kodi', source: k }))} />)}
       {canCast && Capacitor.isNativePlatform() && <SheetItem icon={<Icon name="cast" />} label="Caster (Chromecast)" onClick={run(() => castTo(it, { kind: 'chromecast' }))} />}
+      {downloadOf(it.id) ? (
+        <SheetItem icon={<Icon name="trash" />} label={downloadOf(it.id)!.state === 'done' ? 'Supprimer le téléchargement' : 'Annuler le téléchargement'} onClick={run(async () => { await removeDownload(it.id); toast('Téléchargement supprimé', 'ok'); })} />
+      ) : canDownload(it) ? (
+        <SheetItem icon={<Icon name="download" />} label={it.type === 'season' ? 'Télécharger la saison' : 'Télécharger'} onClick={run(() => downloadItem(it))} />
+      ) : null}
       {it.progress ? <SheetItem icon={<Icon name="x" />} label="Retirer de « Reprendre »" onClick={run(() => { removeHistory(it.id); toast('Retiré', 'ok'); })} /> : null}
     </Sheet>
   );

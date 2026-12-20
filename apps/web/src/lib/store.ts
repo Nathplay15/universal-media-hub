@@ -78,6 +78,8 @@ export interface Settings {
   nativePlayer: boolean;
   /** Android TV : caler la fréquence de l'écran sur celle du film */
   matchFrameRate: boolean;
+  /** Téléchargements uniquement en Wi-Fi */
+  downloadWifiOnly: boolean;
   resumeMode: 'auto' | 'ask' | 'never';
   keepScreenOn: boolean;
   hiddenRows: string[];
@@ -112,6 +114,7 @@ export const DEFAULT_SETTINGS: Settings = {
   preferTranscode: false,
   nativePlayer: false,
   matchFrameRate: true,
+  downloadWifiOnly: true,
   resumeMode: 'auto',
   keepScreenOn: true,
   hiddenRows: [],

@@ -70,7 +70,8 @@ Cette feuille de route liste ce qui est fait et ce qui reste à faire, par ordre
 
 ## 📥 v1.5 : hors ligne
 
-- [ ] Téléchargement de films, d'épisodes et d'albums pour les regarder sans connexion (avec transcodage serveur optionnel pour gagner de la place)
+- [x] Téléchargement de films, d'épisodes, de saisons entières et de livres audio pour les regarder sans connexion (Wi-Fi uniquement en option)
+- [ ] Téléchargement en qualité réduite (transcodage serveur) pour gagner de la place ; sous-titres externes hors ligne
 - [ ] Synchronisation différée de la progression une fois la connexion revenue
 - [ ] Téléchargement automatique des nouveaux épisodes de podcasts
 

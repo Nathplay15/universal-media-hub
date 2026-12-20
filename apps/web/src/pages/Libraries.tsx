@@ -10,6 +10,8 @@ import { Empty, Notice } from '../ui/Empty';
 import { addDeviceFiles } from '../direct/providers/files';
 import { playItem } from '../lib/actions';
 import { haptic } from '../lib/theme';
+import { useStore } from '../lib/store';
+import { canUseDownloads, downloadsStore } from '../lib/downloads';
 
 const LIB_ICON: Record<string, string> = {
   movie: 'film', show: 'tv', album: 'disc', artist: 'user', channel: 'live', playlist: 'queue', collection: 'layers', podcast: 'podcast', book: 'headphones', folder: 'folder', video: 'film', track: 'music',
@@ -52,6 +54,7 @@ export default function Libraries() {
   }
   const hasIptv = sources.some((s) => s.type === 'iptv' && s.enabled);
   const hasSeerr = sources.some((s) => s.type === 'jellyseerr' && s.enabled);
+  const hasDownloads = useStore(downloadsStore, (d) => Object.values(d).filter((x) => x.state === 'done').length);
 
   return (
     <div>
@@ -65,6 +68,13 @@ export default function Libraries() {
             <div className="glow" style={{ background: 'linear-gradient(135deg,#ff3b4e,#ff8a00)' }} />
             <span className="ico" style={{ background: 'linear-gradient(135deg,#ff3b4e,#ff8a00)' }}><Icon name="live" size={20} /></span>
             <div><div className="n">TV en direct</div><div className="c">Guide des programmes</div></div>
+          </button>
+        )}
+        {(canUseDownloads() || hasDownloads) && (
+          <button className="lib-tile" onClick={() => navigate('/downloads')}>
+            <div className="glow" style={{ background: 'linear-gradient(135deg,#1fbf8f,#11998e)' }} />
+            <span className="ico" style={{ background: 'linear-gradient(135deg,#1fbf8f,#11998e)' }}><Icon name="download" size={20} /></span>
+            <div><div className="n">Téléchargements</div><div className="c">{hasDownloads ? `${hasDownloads} titre(s) hors ligne` : 'Regarder sans connexion'}</div></div>
           </button>
         )}
         {hasSeerr && (
