@@ -16,7 +16,8 @@ import { Notice } from '../ui/Empty';
 import { SkeletonList } from '../ui/Skeleton';
 import { playQueue, audioStore } from '../player/audioStore';
 import { downloadsStore, refreshDownloads } from '../lib/downloads';
-import { canDownload, downloadItem } from '../lib/downloadActions';
+import { autoPodcastsStore, canDownload, downloadItem, toggleAutoPodcast } from '../lib/downloadActions';
+import { canUseDownloads } from '../lib/downloads';
 import { tr, locale } from '../i18n';
 
 function Episode({ ep, onPlay }: { ep: MediaItem; onPlay: () => void }) {
@@ -73,6 +74,7 @@ export default function ItemPage({ refId }: { refId: string }) {
   const [episodes, setEpisodes] = useState<MediaItem[] | null>(null);
   const [similar, setSimilar] = useState<MediaItem[]>([]);
   const dl = useStore(downloadsStore, (d) => d[refId]);
+  const autoDl = useStore(autoPodcastsStore, (d) => !!d[refId]);
   const dlActive = !!dl && dl.state !== 'done' && dl.state !== 'failed';
   useEffect(() => {
     if (!dlActive) return;
@@ -253,6 +255,12 @@ export default function ItemPage({ refId }: { refId: string }) {
               <Icon name={dl?.state === 'done' ? 'check-circle-fill' : 'download'} size={20} />
             </button>
             {dl ? (dl.state === 'done' ? tr("Téléchargé") : dl.state === 'failed' ? tr("Échec") : `${dl.total ? Math.round((dl.bytes / dl.total) * 100) : 0} %`) : tr("Télécharger")}
+          </div>
+        )}
+        {it.type === 'podcast' && canUseDownloads() && (
+          <div className={`action-col ${autoDl ? 'on' : ''}`}>
+            <button className="icon-btn" onClick={() => void toggleAutoPodcast(it)} aria-label={tr("Auto")}><Icon name={autoDl ? 'check-circle-fill' : 'download'} size={20} /></button>
+            {tr("Auto")}
           </div>
         )}
         <div className="action-col">

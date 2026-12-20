@@ -41,7 +41,16 @@ export interface DirectProvider {
   /** Lecteur de BD : pages d'un tome ou chapitre */
   getPages?(localId: string): Promise<ReaderInfo>;
   reportPage?(localId: string, page: number, count: number): Promise<void>;
+  /** Paroles d'une piste (start en secondes si synchronisées) */
+  lyrics?(localId: string): Promise<LyricLine[]>;
+  /** Signets d'un livre audio */
+  bookmarks?(localId: string): Promise<Bookmark[]>;
+  saveBookmark?(localId: string, b: Bookmark, isNew: boolean): Promise<void>;
+  deleteBookmark?(localId: string, time: number): Promise<void>;
 }
+
+export interface LyricLine { start?: number; text: string }
+export interface Bookmark { time: number; title: string }
 
 export interface ReaderInfo {
   count: number;

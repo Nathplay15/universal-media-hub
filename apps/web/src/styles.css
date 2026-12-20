@@ -780,6 +780,14 @@ button.setting:hover { background: var(--surface-3); }
 .np-art { width: 100%; max-width: 420px; aspect-ratio: 1; margin: 0 auto; border-radius: 20px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.6); background: rgba(255,255,255,.08); display: grid; place-items: center; transition: transform .5s var(--ease); }
 .np-art.paused { transform: scale(0.9); }
 .np-art img { width: 100%; height: 100%; object-fit: cover; }
+.np-lyrics { width: 100%; max-width: 520px; margin: 0 auto; height: min(52vh, 460px); overflow-y: auto; padding: 30% 6px; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+.np-lyrics::-webkit-scrollbar { display: none; }
+.np-lyrics p { margin: 0 0 14px; font-size: 1.35rem; font-weight: 750; line-height: 1.3; color: rgba(255,255,255,.92); transition: color .3s, transform .3s var(--ease); transform-origin: left center; }
+.np-lyrics:not(.synced) { padding: 8px 6px; }
+.np-lyrics:not(.synced) p { font-size: 1.1rem; font-weight: 600; }
+.np-lyrics.synced p { color: rgba(255,255,255,.38); cursor: pointer; }
+.np-lyrics.synced p.past { color: rgba(255,255,255,.55); }
+.np-lyrics.synced p.on { color: #fff; transform: scale(1.04); }
 .np-info .t { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
 .np-info .a { opacity: .7; margin-top: 4px; font-weight: 600; }
 .np-time { display: flex; justify-content: space-between; font-size: .76rem; opacity: .7; margin-top: 4px; font-variant-numeric: tabular-nums; }

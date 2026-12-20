@@ -2,9 +2,9 @@ import { splitRef } from '@umh/types';
 import type { Library, ListOpts, ListResult, MediaItem, ProviderStatus, StreamInfo } from '@umh/types';
 import { loadSourcesCached, saveSources, loadSources, type DirectSource } from './vault';
 import { makeProvider } from './providers';
-import type { DirectProvider, HomeRow, PlaybackState, ReaderInfo } from './types';
+import type { Bookmark, DirectProvider, HomeRow, LyricLine, PlaybackState, ReaderInfo } from './types';
 import { withTimeout } from './http';
-import { favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
+import { createStore, favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
 import { localStream } from '../lib/downloads';
 import { allowedByParental } from '../lib/parental';
 import { tr } from '../i18n';
@@ -264,6 +264,19 @@ export async function homeRows(onPartial?: (rows: HomeRow[]) => void): Promise<H
   return rows.sort((a, b) => (a.priority ?? 5) - (b.priority ?? 5));
 }
 
+/* ------------------------------------------------------------ Paroles et signets */
+
+async function call<T>(ref: string, fn: (p: DirectProvider, id: string) => Promise<T> | undefined, dflt: T): Promise<T> {
+  const { instanceId, localId } = splitRef(ref);
+  const p = await providerFor(instanceId);
+  return (await fn(p, localId)) ?? dflt;
+}
+export const lyrics = (ref: string) => call<LyricLine[]>(ref, (p, id) => p.lyrics?.(id), []);
+export const canBookmark = async (ref: string) => { try { return !!(await providerFor(splitRef(ref).instanceId)).bookmarks; } catch { return false; } };
+export const bookmarks = (ref: string) => call<Bookmark[]>(ref, (p, id) => p.bookmarks?.(id), []);
+export const saveBookmark = (ref: string, b: Bookmark, isNew: boolean) => call<void>(ref, (p, id) => p.saveBookmark?.(id, b, isNew), undefined);
+export const deleteBookmark = (ref: string, time: number) => call<void>(ref, (p, id) => p.deleteBookmark?.(id, time), undefined);
+
 /* ------------------------------------------------------------ Lecteur de BD */
 
 export async function getPages(ref: string): Promise<ReaderInfo> {
@@ -324,10 +337,52 @@ export async function sendToKodi(kodiSourceId: string, url: string): Promise<voi
   await p.control('', 'open', url);
 }
 
+/** Positions qui n'ont pas pu être envoyées (lecture hors ligne) : renvoyées dès que le réseau revient */
+const pendingProgress = createStore<Record<string, { position: number; duration: number; at: number }>>('umh_pending_progress', {}, false);
+
 export async function reportPlayback(ref: string, state: PlaybackState, position: number, duration: number, ctx?: Record<string, unknown>): Promise<void> {
   const { instanceId, localId } = splitRef(ref);
-  const p = await providerFor(instanceId);
-  if (p.reportPlayback) await p.reportPlayback(localId, state, position, duration, ctx).catch(() => undefined);
+  try {
+    const p = await providerFor(instanceId);
+    if (!p.reportPlayback) return;
+    await p.reportPlayback(localId, state, position, duration, ctx);
+    if (pendingProgress.get()[ref]) pendingProgress.set(({ [ref]: _, ...rest }) => rest);
+  } catch {
+    if (state !== 'start' && position > 0) pendingProgress.set((s) => ({ ...s, [ref]: { position, duration, at: Date.now() } }));
+  }
+}
+
+let flushing = false;
+/** Renvoie les positions en attente (fin de lecture à la position enregistrée). */
+export async function flushPendingProgress(): Promise<void> {
+  if (flushing || typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  flushing = true;
+  try {
+    for (const [ref, v] of Object.entries(pendingProgress.get())) {
+      // Au-delà de 30 jours, la position n'a plus d'intérêt
+      if (Date.now() - v.at > 30 * 86400_000) {
+        pendingProgress.set(({ [ref]: _, ...rest }) => rest);
+        continue;
+      }
+      const { instanceId, localId } = splitRef(ref);
+      try {
+        const p = await providerFor(instanceId);
+        await p.reportPlayback?.(localId, 'stop', v.position, v.duration);
+        pendingProgress.set(({ [ref]: _, ...rest }) => rest);
+      } catch {
+        /* toujours hors ligne : on réessaiera */
+      }
+    }
+  } finally {
+    flushing = false;
+  }
+}
+
+/** Synchronisation différée : au retour du réseau, au retour dans l'app et au démarrage */
+export function initProgressSync(): void {
+  window.addEventListener('online', () => void flushPendingProgress());
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void flushPendingProgress());
+  setTimeout(() => void flushPendingProgress(), 5000);
 }
 
 export async function setWatched(item: MediaItem, v: boolean): Promise<void> {

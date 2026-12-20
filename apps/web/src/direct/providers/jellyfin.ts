@@ -3,7 +3,7 @@ import type { DirectSource } from '../vault';
 import { fetchJson, httpText, shortUrl } from '../http';
 import { hashStr } from '../util';
 import { deviceId, deviceName, jellyfinDeviceProfile, normalizeBaseUrl } from '../caps';
-import type { DirectProvider, HomeRow, PlaybackState } from '../types';
+import type { DirectProvider, HomeRow, LyricLine, PlaybackState } from '../types';
 import { tr } from '../../i18n';
 
 interface JfStream {
@@ -91,7 +91,7 @@ interface JfItem {
 }
 
 const FIELDS = [
-  'Overview', tr("Genres"), 'CommunityRating', 'OfficialRating', 'ProductionYear', 'PremiereDate', 'RunTimeTicks', 'DateCreated',
+  'Overview', 'Genres', 'CommunityRating', 'OfficialRating', 'ProductionYear', 'PremiereDate', 'RunTimeTicks', 'DateCreated',
   'SeriesName', 'ParentIndexNumber', 'IndexNumber', 'ImageTags', 'BackdropImageTags', 'ParentBackdropImageTags', 'ChildCount',
   'RecursiveItemCount', 'PrimaryImageAspectRatio', 'MediaSourceCount', 'UserData', 'Path',
 ].join(',');
@@ -467,7 +467,7 @@ export class JellyfinDirect implements DirectProvider {
       case 'boxsets':
         return 'BoxSet';
       case 'playlists':
-        return tr("Playlist");
+        return 'Playlist';
       case 'musicvideos':
         return 'MusicVideo';
       case 'livetv':
@@ -614,6 +614,11 @@ export class JellyfinDirect implements DirectProvider {
   async setFavorite(localId: string, favorite: boolean): Promise<void> {
     await this.init();
     await this.post(`/Users/${this.userId}/FavoriteItems/${localId}`, undefined, favorite ? 'POST' : 'DELETE');
+  }
+
+  async lyrics(localId: string): Promise<LyricLine[]> {
+    const r = (await this.get(`/Audio/${localId}/Lyrics`)) as { Lyrics?: { Text?: string; Start?: number }[] };
+    return (r.Lyrics ?? []).map((l) => ({ text: l.Text ?? '', start: typeof l.Start === 'number' ? l.Start / 1e7 : undefined }));
   }
 
   async related(localId: string): Promise<MediaItem[]> {
@@ -775,7 +780,7 @@ export class JellyfinDirect implements DirectProvider {
       IsPaused: state === 'pause' || !!ctx?.paused,
       PlayMethod: s?.method ?? 'DirectPlay',
       CanSeek: true,
-      EventName: state === 'pause' ? tr("Pause") : 'TimeUpdate',
+      EventName: state === 'pause' ? 'Pause' : 'TimeUpdate',
     };
     const path = state === 'start' ? '/Sessions/Playing' : state === 'stop' ? '/Sessions/Playing/Stopped' : '/Sessions/Playing/Progress';
     await this.post(path, body);

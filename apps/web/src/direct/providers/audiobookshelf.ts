@@ -2,7 +2,7 @@ import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/
 import type { DirectSource } from '../vault';
 import { fetchJson, httpText } from '../http';
 import { deviceId, normalizeBaseUrl } from '../caps';
-import type { DirectProvider, HomeRow, PlaybackState } from '../types';
+import type { Bookmark, DirectProvider, HomeRow, PlaybackState } from '../types';
 import { tr } from '../../i18n';
 
 /**
@@ -297,6 +297,21 @@ export class AudiobookshelfDirect implements DirectProvider {
     );
     for (const r of recents) if (r?.items.length) rows.push({ id: `${this.source.id}:recent-${r.l.id}`, title: tr("Ajouts récents · {0}", [r.l.name]), items: r.items, shape: 'square', priority: 6 });
     return rows;
+  }
+
+  async bookmarks(localId: string): Promise<Bookmark[]> {
+    if (!localId.startsWith('li-')) return [];
+    const id = localId.slice(3);
+    const me = await this.get<{ bookmarks?: { libraryItemId: string; time: number; title: string }[] }>('/api/me');
+    return (me.bookmarks ?? []).filter((b) => b.libraryItemId === id).map((b) => ({ time: b.time, title: b.title })).sort((a, b) => a.time - b.time);
+  }
+
+  async saveBookmark(localId: string, b: Bookmark, isNew: boolean): Promise<void> {
+    await this.send(isNew ? 'POST' : 'PATCH', `/api/me/item/${localId.slice(3)}/bookmark`, { time: b.time, title: b.title });
+  }
+
+  async deleteBookmark(localId: string, time: number): Promise<void> {
+    await this.send('DELETE', `/api/me/item/${localId.slice(3)}/bookmark/${time}`);
   }
 
   async getStreamInfo(localId: string): Promise<StreamInfo> {

@@ -4,10 +4,14 @@ import '@fontsource-variable/inter';
 import App from './App';
 import { initTheme } from './lib/theme';
 import { initSpatialNav } from './lib/spatial';
+import { initProgressSync } from './direct/engine';
+import { initAutoPodcasts } from './lib/downloadActions';
 import './styles.css';
 
 initTheme();
 initSpatialNav();
+initProgressSync();
+initAutoPodcasts();
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

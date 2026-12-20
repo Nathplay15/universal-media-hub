@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import Hls from 'hls.js';
-import { getStream, reportPlayback } from '../direct/engine';
+import Hls, { type HlsConfig } from 'hls.js';
+import { Capacitor } from '@capacitor/core';
+import { nativeLoader } from '../lib/nativeHlsLoader';
+import { bookmarks as listBookmarks, canBookmark, deleteBookmark, getStream, lyrics as fetchLyrics, reportPlayback, saveBookmark } from '../direct/engine';
+import type { Bookmark, LyricLine } from '../direct/types';
 import { recordPlayStart, recordProgress, useStore } from '../lib/store';
 import { fmtClock } from '../lib/format';
 import { haptic } from '../lib/theme';
@@ -32,6 +35,10 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const [sleepAt, setSleepAt] = useState<number | 'chapter' | null>(null);
   const sleepRef = useRef(sleepAt);
   sleepRef.current = sleepAt;
+  const [lyrics, setLyrics] = useState<LyricLine[]>([]);
+  const [showLyrics, setShowLyrics] = useState(false);
+  const [marks, setMarks] = useState<Bookmark[] | null>(null);
+  const lyricsBox = useRef<HTMLDivElement>(null);
   const chaptersRef = useRef(chapters);
   chaptersRef.current = chapters;
   const cur = st.queue[st.index];
@@ -41,6 +48,17 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   useEffect(() => {
     document.documentElement.style.setProperty('--mini-h', cur && !hidden ? '80px' : '0px');
   }, [cur, hidden]);
+
+  // Paroles (musique) ou signets (livre audio) de la piste en cours
+  useEffect(() => {
+    setLyrics([]);
+    setMarks(null);
+    if (!cur) return;
+    let alive = true;
+    if (cur.type === 'book') void canBookmark(cur.id).then((ok) => ok && listBookmarks(cur.id).then((b) => alive && setMarks(b))).catch(() => alive && setMarks([]));
+    else if (!spoken(cur)) void fetchLyrics(cur.id).then((l) => alive && setLyrics(l.filter((x) => x.text.trim() || x.start !== undefined))).catch(() => {});
+    return () => { alive = false; };
+  }, [cur?.id]);
 
   /* ------------------------------------------------------------ Chargement */
   useEffect(() => {
@@ -58,7 +76,15 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         const headers = stream.extra?.headers as Record<string, string> | undefined;
         const isHls = stream.kind === 'hls' || /\.m3u8/i.test(stream.url);
         if (isHls && Hls.isSupported() && (headers || !a.canPlayType('application/vnd.apple.mpegurl'))) {
-          const h = new Hls(headers ? { xhrSetup: (x) => Object.entries(headers).forEach(([k, v]) => x.setRequestHeader(k, v)) } : {});
+          const h = new Hls(Capacitor.isNativePlatform()
+            ? { loader: nativeLoader(headers) as unknown as HlsConfig['loader'] }
+            : headers ? { xhrSetup: (x) => Object.entries(headers).forEach(([k, v]) => x.setRequestHeader(k, v)) } : {});
+          // Erreur définitive du flux : la signaler au lieu de laisser tourner le chargement
+          h.on(Hls.Events.ERROR, (_e, d) => {
+            if (!d.fatal || !alive) return;
+            audioStore.set((s) => ({ ...s, buffering: false, playing: false, error: tr("Flux illisible ({0})", [d.details]) }));
+            toast(tr("Impossible de lire ce morceau"), 'err');
+          });
           h.loadSource(stream.url);
           h.attachMedia(a);
           hls.current = h;
@@ -74,6 +100,14 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
           if (a.readyState >= 1) go();
           else a.addEventListener('loadedmetadata', go, { once: true });
         }
+        // Rien après 30 s : message clair plutôt qu'un chargement sans fin
+        const t0 = setTimeout(() => {
+          if (alive && a.readyState < 2 && audioStore.get().playing) {
+            audioStore.set((s) => ({ ...s, buffering: false, playing: false, error: tr("Le serveur ne répond pas") }));
+            toast(tr("Le flux audio ne démarre pas"), 'err', { label: tr("Réessayer"), run: () => audioStore.set((s) => ({ ...s, playing: true, nonce: s.nonce + 1 })) });
+          }
+        }, 30000);
+        a.addEventListener('canplay', () => clearTimeout(t0), { once: true });
         recordPlayStart(cur);
         void reportPlayback(cur.id, 'start', 0, stream.duration ?? cur.duration ?? 0);
         if (audioStore.get().playing) void a.play().catch(() => audioStore.set((s) => ({ ...s, playing: false })));
@@ -216,6 +250,29 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const isPodcast = spoken(cur);
   const chIndex = chapters.reduce((acc, c, i) => (c.start <= (drag ?? st.position) + 0.5 ? i : acc), -1);
   const seek = (t: number) => el.current && (el.current.currentTime = t);
+  const synced = lyrics.some((l) => l.start !== undefined);
+  const lyIndex = synced ? lyrics.reduce((acc, l, i) => (l.start !== undefined && l.start <= st.position + 0.3 ? i : acc), -1) : -1;
+  useEffect(() => {
+    const box = lyricsBox.current;
+    const line = box?.children[lyIndex] as HTMLElement | undefined;
+    if (box && line) box.scrollTo({ top: line.offsetTop - box.clientHeight / 2 + line.clientHeight / 2, behavior: 'smooth' });
+  }, [lyIndex, showLyrics]);
+  const addMark = async () => {
+    if (!cur) return;
+    const time = Math.round(st.position);
+    const title = chIndex >= 0 ? `${chapters[chIndex].title} · ${fmtClock(time)}` : tr("Signet {0}", [fmtClock(time)]);
+    try { await saveBookmark(cur.id, { time, title }, true); setMarks(await listBookmarks(cur.id)); toast(tr("Signet ajouté"), 'ok'); } catch { toast(tr("Impossible d'ajouter le signet"), 'err'); }
+  };
+  const renameMark = async (b: Bookmark) => {
+    if (!cur) return;
+    const title = window.prompt(tr("Nom du signet"), b.title)?.trim();
+    if (!title || title === b.title) return;
+    try { await saveBookmark(cur.id, { ...b, title }, false); setMarks(await listBookmarks(cur.id)); } catch { toast(tr("Impossible de renommer le signet"), 'err'); }
+  };
+  const removeMark = async (b: Bookmark) => {
+    if (!cur) return;
+    try { await deleteBookmark(cur.id, b.time); setMarks((m) => m?.filter((x) => x.time !== b.time) ?? null); } catch { toast(tr("Impossible de supprimer le signet"), 'err'); }
+  };
   const pos = drag ?? st.position;
   const pct = st.duration ? (pos / st.duration) * 100 : 0;
   const sub = cur ? cur.artist ?? cur.seriesTitle ?? cur.album ?? '' : '';
@@ -249,9 +306,17 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
             <button className="pbtn" onClick={closeAudio} aria-label={tr("Fermer")}><Icon name="x" size={24} /></button>
           </div>
           <div className="np-body">
-            <div className={`np-art ${st.playing ? '' : 'paused'}`}>
-              <Img src={cur.poster ?? cur.thumb} fallback={<Icon name={isPodcast ? 'podcast' : 'music'} size={80} />} />
-            </div>
+            {showLyrics && lyrics.length ? (
+              <div className={`np-lyrics ${synced ? 'synced' : ''}`} ref={lyricsBox}>
+                {lyrics.map((l, i) => (
+                  <p key={i} className={i === lyIndex ? 'on' : i < lyIndex ? 'past' : ''} onClick={() => l.start !== undefined && seek(l.start)}>{l.text || '♪'}</p>
+                ))}
+              </div>
+            ) : (
+              <div className={`np-art ${st.playing ? '' : 'paused'}`}>
+                <Img src={cur.poster ?? cur.thumb} fallback={<Icon name={isPodcast ? 'podcast' : 'music'} size={80} />} />
+              </div>
+            )}
             <div className="np-info">
               <div className="t">{cur.title}</div>
               <div className="a">{chIndex >= 0 ? `${chapters[chIndex].title} · ${sub}` : sub}</div>
@@ -307,7 +372,8 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
             <button className="pbtn" onClick={() => { const i = RATES.indexOf(st.rate); audioStore.set((s) => ({ ...s, rate: RATES[(i + 1) % RATES.length] })); }} aria-label={tr("Vitesse")} style={{ fontWeight: 800, fontSize: '.9rem', width: 'auto', padding: '0 12px' }}>
               {st.rate}×
             </button>
-            {chapters.length > 1 && <button className="pbtn" onClick={() => setPanel('chapters')} aria-label={tr("Chapitres")}><Icon name="list" size={24} /></button>}
+            {lyrics.length > 0 && <button className={`pbtn ${showLyrics ? 'on' : ''}`} onClick={() => setShowLyrics((v) => !v)} aria-label={tr("Paroles")}><Icon name="mic" size={22} /></button>}
+            {(chapters.length > 1 || marks) && <button className="pbtn" onClick={() => setPanel('chapters')} aria-label={tr("Chapitres et signets")}><Icon name={chapters.length > 1 ? 'list' : 'bookmark'} size={24} /></button>}
             <button className={`pbtn ${sleepAt !== null ? 'on' : ''}`} onClick={() => setPanel('sleep')} aria-label={tr("Minuterie de sommeil")}><Icon name="moon" size={22} /></button>
             <button className="pbtn" onClick={() => setQueueOpen(true)} aria-label={tr("File d'attente")}><Icon name="queue" size={24} /></button>
           </div>
@@ -315,11 +381,24 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       )}
 
       {panel === 'chapters' && (
-        <Sheet onClose={() => setPanel(null)} label={tr("Chapitres")} wide>
-          <div className="sheet-title">{tr("Chapitres ·")} {chapters.length}</div>
-          {chapters.map((c, i) => (
-            <SheetItem key={`${c.start}-${i}`} icon={<Icon name="bookmark" />} active={i === chIndex} label={c.title || tr("Chapitre {0}", [i + 1])} right={fmtClock(c.start)} onClick={() => { seek(c.start); setPanel(null); }} />
-          ))}
+        <Sheet onClose={() => setPanel(null)} label={tr("Chapitres et signets")} wide>
+          {marks && <>
+            <div className="sheet-title">{tr("Signets ·")} {marks.length}</div>
+            <SheetItem icon={<Icon name="plus" />} label={tr("Ajouter un signet à {0}", [fmtClock(st.position)])} onClick={() => void addMark()} />
+            {marks.map((b) => (
+              <div key={b.time} style={{ display: 'flex', alignItems: 'center' }}>
+                <div style={{ flex: 1, minWidth: 0 }}><SheetItem icon={<Icon name="bookmark-fill" />} label={b.title} right={fmtClock(b.time)} onClick={() => { seek(b.time); setPanel(null); }} /></div>
+                <button className="icon-btn" onClick={() => void renameMark(b)} aria-label={tr("Renommer")}><Icon name="sliders" size={18} /></button>
+                <button className="icon-btn" onClick={() => void removeMark(b)} aria-label={tr("Supprimer")} style={{ marginRight: 10 }}><Icon name="trash" size={18} /></button>
+              </div>
+            ))}
+          </>}
+          {chapters.length > 1 && <>
+            <div className="sheet-title">{tr("Chapitres ·")} {chapters.length}</div>
+            {chapters.map((c, i) => (
+              <SheetItem key={`${c.start}-${i}`} icon={<Icon name="bookmark" />} active={i === chIndex} label={c.title || tr("Chapitre {0}", [i + 1])} right={fmtClock(c.start)} onClick={() => { seek(c.start); setPanel(null); }} />
+            ))}
+          </>}
         </Sheet>
       )}
 

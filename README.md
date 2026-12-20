@@ -19,13 +19,13 @@ audiobooks and comics behind one interface and one player. No middle server, no 
 
 | Source | What works |
 | --- | --- |
-| **Jellyfin / Emby** | Libraries, direct play or automatic transcoding, synced resume, Next Up, synced favorites and watched state, intro skipping (server markers), chapters, trickplay thumbnails on the seek bar, audio and subtitle tracks, quality selection, live TV |
+| **Jellyfin / Emby** | Libraries, direct play or automatic transcoding, synced resume, Next Up, synced favorites and watched state, intro skipping (server markers), chapters, trickplay thumbnails on the seek bar, song lyrics (synced when available), audio and subtitle tracks, quality selection, live TV |
 | **Plex** | Libraries, On Deck, HLS transcoding, synced resume and scrobbling, subtitles |
 | **Kodi** | Movie and TV library, playback on the phone, **full remote control** (D-pad, volume, tracks), send a video to the TV |
 | **Live TV / IPTV** | M3U/M3U8 playlists and Xtream Codes accounts, XMLTV guide (`.gz` too), channel zapping, `.ts` streams via mpegts.js; free and legal channel lists (iptv-org) in one tap |
 | **Radio** | 40,000+ stations worldwide (Radio Browser directory), no account: stations from your country and the most popular ones |
 | **Navidrome / Subsonic** | Artists, albums, tracks, audio player with a queue |
-| **Audiobookshelf** | Audiobooks and podcasts: progress synced across devices, chapters, speed, sleep timer (including "end of chapter") |
+| **Audiobookshelf** | Audiobooks and podcasts: progress synced across devices, chapters, bookmarks, speed, sleep timer (including "end of chapter"), automatic download of new podcast episodes |
 | **Kavita / Komga** | Comics, manga and BD: page-by-page reader (manga right-to-left mode) or continuous scroll (webtoon), double tap to zoom, synced progress, next volume |
 | **Podcasts** | RSS feeds, one-tap search and subscribe (iTunes directory), per-episode resume |
 | **Stremio addons** | Addon catalogs and HTTP streams |
@@ -67,12 +67,14 @@ These services offer **no public API** that would let another app play their con
 ### Audio, books and comics
 
 - Audio player with a queue, mini player and full "Now Playing" screen; a "Live" badge for radio streams.
-- Audiobooks: chapter list, playback speed, sleep timer until the end of the chapter, progress sent to the server while listening.
+- Audiobooks: chapter list, bookmarks, playback speed, sleep timer until the end of the chapter, progress sent to the server while listening.
 - Comic reader: left-to-right, right-to-left (manga) or vertical scroll, tap zones to turn pages, double tap to zoom, "Continue · Volume N" button on series.
 
 ### Offline
 
-On a movie, an episode or an audiobook, tap **Download** (or "Download season" in a season's "…" menu). Downloads keep running in the background with an Android notification. Downloaded titles live in **Explore → Downloads** and play without any network. By default, downloads wait for Wi-Fi (Settings → Playback).
+On a movie, an episode or an audiobook, tap **Download** (or "Download season" in a season's "…" menu). Downloads keep running in the background with an Android notification. Downloaded titles live in **Explore → Downloads** and play without any network. By default, downloads wait for Wi-Fi (Settings → Playback). On a podcast, **Auto** downloads each new episode as it comes out.
+
+Watched progress recorded without a connection is kept on the phone and sent to the server as soon as the network is back.
 
 ### Privacy
 

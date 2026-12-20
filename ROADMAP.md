@@ -37,18 +37,28 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] Offline downloads of movies, episodes, whole seasons and audiobooks (Wi-Fi only option)
 - [x] Image loading fallback for local servers (posters fetched natively when the WebView blocks them)
 
-## 🚧 v1.1: polish and languages
+## ✅ v1.0.1: languages and quick wins
 
 - [x] **English interface**, following the phone's language, with a language switch in Settings
 - [x] Spanish, Portuguese, German, Italian, Simplified and Traditional Chinese
+- [x] Seerr (Jellyseerr / Overseerr): sign in with a regular user account, no API key needed
+- [x] Comic reader: fallback for page formats the phone can't display (JPEG conversion on Komga, EPUB-packed manga on Kavita)
+- [x] Native player: sound for E-AC-3 / AC-3 on phones (software decoding when the device can't pass it through)
+- [x] **Deferred progress sync**: positions saved while offline are sent once the connection is back
+- [x] **Lyrics** (Jellyfin 10.9+): lyrics tab on the Now Playing screen, line by line and tap-to-seek when synced (LRC)
+- [x] **Audiobookshelf bookmarks**: add, rename, delete and jump, next to the chapters
+- [x] **Automatic download of new podcast episodes** (per podcast, honors the Wi-Fi only setting)
+- [x] Audiobookshelf: HLS streams loaded natively (no more endless spinner on multi-file books) and a clear error instead of an endless load
+
+## 🚧 v1.1: native player and accounts
+
 - [ ] Turn the native player on by default once validated on real devices
 - [ ] Native player: Picture-in-Picture and background playback with a native media notification
-- [ ] Profiles: several Jellyfin/Plex users on one device, picker at startup
+- [ ] Profiles: several Jellyfin/Plex users on one device, picker at startup, optional PIN per profile
 - [ ] Plex sign-in by code (plex.tv/link) and automatic server discovery
 
 ## 📚 v1.2: more sources
 
-- [ ] Audiobookshelf: bookmarks
 - [ ] Kavita / Komga: EPUB ebooks
 - [ ] **Trakt**: watched sync, watchlist, release calendar (needs an OAuth app on trakt.tv: client id + secret)
 - [ ] "Where to watch" on every detail page without Jellyseerr (needs a TMDB API key)
@@ -63,14 +73,12 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 ## 📥 v1.3: offline, continued
 
 - [ ] Lower-quality downloads (server transcoding) to save space; external subtitles offline
-- [ ] Deferred progress sync once the connection is back
-- [ ] Automatic download of new podcast episodes
 
 ## 📺 v1.4: TV and music
 
 - [ ] Grid TV guide, program reminders
 - [ ] Recordings via Jellyfin Live TV / DVR
-- [ ] Lyrics (Jellyfin), synced LRC lyrics and an equalizer
+- [ ] Lyrics for Navidrome/Subsonic and Plex, equalizer
 - [ ] Playlists: create and edit from the app
 - [ ] Polished remote control navigation on Android TV
 
@@ -78,5 +86,6 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 
 - [ ] SyncPlay (watch together, synchronized, via Jellyfin)
 - [ ] Android widgets (Continue Watching, Next Up)
+- [ ] Lyrics in fullscreen karaoke mode
 - [ ] Android Auto for music and podcasts
 - [ ] iOS version (Capacitor iOS; the code is already compatible)
