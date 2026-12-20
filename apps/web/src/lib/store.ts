@@ -86,6 +86,10 @@ export interface Settings {
   /** Ordre des rangées de l'accueil (clés) ; les rangées absentes suivent dans l'ordre par défaut */
   homeOrder: string[];
   homeHero: boolean;
+  /** Contrôle parental : âge maximal (0 = désactivé), code à 4 chiffres, titres sans classification */
+  parentalMaxAge: number;
+  parentalPin: string;
+  parentalHideUnrated: boolean;
   startPage: 'home' | 'libraries' | 'mylist' | 'live' | 'downloads' | 'requests';
   homeShowLibraries: boolean;
   onboarded: boolean;
@@ -124,6 +128,9 @@ export const DEFAULT_SETTINGS: Settings = {
   hiddenRows: [],
   homeOrder: [],
   homeHero: true,
+  parentalMaxAge: 0,
+  parentalPin: '',
+  parentalHideUnrated: false,
   startPage: 'home',
   homeShowLibraries: true,
   onboarded: false,

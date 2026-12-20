@@ -6,6 +6,7 @@ import type { DirectProvider, HomeRow, PlaybackState } from './types';
 import { withTimeout } from './http';
 import { favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
 import { localStream } from '../lib/downloads';
+import { allowedByParental } from '../lib/parental';
 
 /* --------------------------------------------------------------- Fournisseurs */
 
@@ -140,7 +141,7 @@ function remember(items: MediaItem[]): MediaItem[] {
     // Conserve les champs riches déjà connus (détails) si la liste en fournit moins
     itemCache.set(it.id, prev ? { ...prev, ...Object.fromEntries(Object.entries(it).filter(([, v]) => v !== undefined)) } : it);
   }
-  return items.map(decorate);
+  return items.filter(allowedByParental).map(decorate);
 }
 
 export function cachedItem(ref: string): MediaItem | undefined {

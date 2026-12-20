@@ -18,6 +18,7 @@ import { Img } from '../ui/Img';
 import { TopBar } from '../ui/Layout';
 import { toast } from '../ui/toast';
 import { canUseDownloads } from '../lib/downloads';
+import { isLocked, relock, unlock } from '../lib/parental';
 
 export const APP_VERSION: string = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? 'dev';
 
@@ -92,6 +93,9 @@ function SourceIcon({ meta, size = 46 }: { meta: SourceTypeMeta; size?: number }
 /* ------------------------------------------------------------------- Page */
 
 export default function SettingsPage({ section, params }: { section?: string; params: URLSearchParams }) {
+  const [, setOpen] = useState(0);
+  if (isLocked()) return <PinGate onOk={() => setOpen((n) => n + 1)} />;
+  if (section === 'parental') return <Parental />;
   if (section === 'add') return params.get('type') ? <SourceEditor type={params.get('type') as DirectSourceType} /> : <AddSource />;
   if (section === 'edit') return <SourceEditor id={params.get('id') ?? ''} />;
   if (section === 'appearance') return <Appearance />;
@@ -182,6 +186,7 @@ function Overview() {
       <Group title="Personnalisation">
         <Row icon="palette" color="linear-gradient(135deg,#ff6b5b,#ec4899)" title="Apparence" sub="Thème, couleur, taille des affiches" value={s.theme === 'oled' ? 'OLED' : s.theme === 'light' ? 'Clair' : s.theme === 'auto' ? 'Auto' : 'Sombre'} onClick={() => navigate(routes.settings('appearance'))} />
         <Row icon="play" color="linear-gradient(135deg,#7c5cff,#5b7cff)" title="Lecture" sub="Qualité, sous-titres, épisode suivant, intro" onClick={() => navigate(routes.settings('playback'))} />
+        <Row icon="shield" color="linear-gradient(135deg,#1fbf8f,#0b8f6a)" title="Contrôle parental" sub="Code, âge maximal des contenus" value={s.parentalMaxAge ? `${s.parentalMaxAge} ans` : 'Désactivé'} onClick={() => navigate(routes.settings('parental'))} />
         <Row icon="podcast" color="linear-gradient(135deg,#8e2de2,#c86dd7)" title="Découvrir des podcasts" sub="Recherche et abonnement en un geste" onClick={() => navigate(routes.settings('podcasts'))} />
       </Group>
 
@@ -822,6 +827,102 @@ function ImageDiag() {
       {failed.length > 0 && <Row icon="refresh" color="linear-gradient(135deg,#5b8cff,#3a5bd9)" title={busy ? 'Test en cours…' : 'Tester la dernière image en échec'} onClick={busy ? undefined : () => void run()} />}
       {lines.map((l) => <Row key={l} title={l} />)}
     </Group>
+  );
+}
+
+function PinPad({ title, sub, onDone }: { title: string; sub?: string; onDone: (pin: string) => boolean | void }) {
+  const [pin, setPin] = useState('');
+  const [bad, setBad] = useState(false);
+  const press = (d: string) => {
+    haptic(6);
+    const next = (pin + d).slice(0, 4);
+    setBad(false);
+    setPin(next);
+    if (next.length === 4) {
+      const ok = onDone(next);
+      if (ok === false) {
+        setBad(true);
+        window.setTimeout(() => setPin(''), 350);
+      }
+    }
+  };
+  return (
+    <div className="pin-pad">
+      <Icon name="lock" size={34} />
+      <h2>{title}</h2>
+      {sub && <p className="page-sub">{sub}</p>}
+      <div className={`pin-dots ${bad ? 'bad' : ''}`}>{[0, 1, 2, 3].map((i) => <span key={i} className={i < pin.length ? 'on' : ''} />)}</div>
+      <div className="pin-keys">
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) =>
+          k ? <button key={i} onClick={() => (k === '⌫' ? setPin((p) => p.slice(0, -1)) : press(k))} aria-label={k === '⌫' ? 'Effacer' : k}>{k}</button> : <span key={i} />,
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PinGate({ onOk }: { onOk: () => void }) {
+  return (
+    <div className="page">
+      <TopBar back title="Réglages verrouillés" />
+      <PinPad title="Réglages verrouillés" sub="Saisis le code parental" onDone={(p) => (unlock(p) ? onOk() : false)} />
+    </div>
+  );
+}
+
+function Parental() {
+  const s = useSettings();
+  const [setting, setSettingPin] = useState<'new' | 'confirm' | null>(null);
+  const [first, setFirst] = useState('');
+  if (setting)
+    return (
+      <div className="page">
+        <TopBar back title="Code parental" />
+        <PinPad
+          key={setting}
+          title={setting === 'new' ? 'Choisis un code' : 'Confirme le code'}
+          sub="4 chiffres, demandés pour ouvrir les réglages"
+          onDone={(p) => {
+            if (setting === 'new') {
+              setFirst(p);
+              setSettingPin('confirm');
+              return;
+            }
+            if (p !== first) {
+              toast('Les deux codes sont différents', 'err');
+              setSettingPin('new');
+              return false;
+            }
+            setSetting('parentalPin', p);
+            unlock(p);
+            setSettingPin(null);
+            toast('Code parental activé', 'ok');
+          }}
+        />
+      </div>
+    );
+  return (
+    <div className="page">
+      <TopBar back title="Contrôle parental" />
+      <h1 className="page-title">Contrôle parental</h1>
+      <p className="page-sub">Masque partout dans l'app (accueil, bibliothèques, recherche) les films et séries dont la classification dépasse l'âge choisi.</p>
+      <div className="settings-group">
+        <h3>Âge maximal</h3>
+        <div className="segmented" style={{ width: '100%' }}>
+          {([[0, 'Aucun'], [7, '7'], [10, '10'], [12, '12'], [14, '14'], [16, '16']] as const).map(([v, l]) => (
+            <button key={v} className={s.parentalMaxAge === v ? 'active' : ''} style={{ flex: 1 }} onClick={() => { setSetting('parentalMaxAge', v); invalidateLibraries(); }}>{l}</button>
+          ))}
+        </div>
+      </div>
+      <Group>
+        <Toggle k="parentalHideUnrated" icon="eye-off" title="Masquer les titres sans classification" sub="Plus strict : certains titres n'ont pas d'âge renseigné sur le serveur" />
+      </Group>
+      <Group title="Code">
+        <Row icon="lock" color="linear-gradient(135deg,#434343,#1f1f1f)" title={s.parentalPin ? 'Changer le code' : 'Définir un code'} sub="Demandé pour ouvrir les réglages et modifier ces restrictions" onClick={() => setSettingPin('new')} />
+        {s.parentalPin && <Row icon="x" color="linear-gradient(135deg,#ff5a5f,#c0392b)" title="Supprimer le code" onClick={() => { setSetting('parentalPin', ''); relock(); toast('Code supprimé', 'ok'); }} />}
+      </Group>
+      <p className="page-sub" style={{ padding: '0 var(--pad)' }}>Astuce : sur Jellyfin, tu peux aussi créer un utilisateur enfant avec ses propres restrictions côté serveur.</p>
+    </div>
   );
 }
 

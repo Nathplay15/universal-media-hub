@@ -64,7 +64,8 @@ Cette feuille de route liste ce qui est fait et ce qui reste à faire, par ordre
 
 - [x] Aperçus d'images sur la barre de lecture (trickplay Jellyfin)
 - [x] Accueil personnalisable : rangées à masquer ou réordonner, bannière, page de démarrage, taille des affiches
-- [ ] Profils avec code PIN et contrôle parental
+- [x] Contrôle parental : âge maximal (classifications FR, US, UK…), code à 4 chiffres pour les réglages
+- [ ] Profils : plusieurs utilisateurs Jellyfin/Plex sur le même appareil, choix au démarrage
 - [ ] Paroles des musiques (Jellyfin)
 - [ ] Navigation à la télécommande peaufinée sur Android TV
 
