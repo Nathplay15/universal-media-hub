@@ -82,6 +82,8 @@ export interface Settings {
   /** Lecteur natif : lecture qui continue en arrière-plan (notification), image dans l'image en quittant l'app */
   backgroundPlay: boolean;
   autoPip: boolean;
+  /** Clé API TMDB personnelle (fiches enrichies) */
+  tmdbKey: string;
   /** Version des réglages (migrations) */
   settingsRev: number;
   /** Android TV : caler la fréquence de l'écran sur celle du film */
@@ -135,6 +137,7 @@ export const DEFAULT_SETTINGS: Settings = {
   backgroundPlay: false,
   autoPip: true,
   settingsRev: 1,
+  tmdbKey: '',
   matchFrameRate: true,
   downloadWifiOnly: true,
   resumeMode: 'auto',

@@ -56,6 +56,7 @@ interface PlexMeta {
   userRating?: number;
   librarySectionID?: number;
   Genre?: { tag: string }[];
+  Guid?: { id: string }[];
   Role?: { tag: string; role?: string; thumb?: string }[];
   Director?: { tag: string }[];
   Chapter?: { startTimeOffset: number; tag?: string }[];
@@ -228,7 +229,7 @@ export class PlexDirect implements DirectProvider {
       isFolder: type === 'collection' || type === 'playlist' || type === 'artist',
       size: media?.Part?.[0]?.size,
       mediaInfo: media ? { resolution: res, videoCodec: media.videoCodec?.toUpperCase(), audioCodec: media.audioCodec?.toUpperCase(), container: media.container?.toUpperCase(), channels: media.audioChannels } : undefined,
-      extra: { ratingKey: m.ratingKey, viewOffset: m.viewOffset },
+      extra: { ratingKey: m.ratingKey, viewOffset: m.viewOffset, tmdbId: m.Guid?.find((g) => g.id.startsWith('tmdb://'))?.id.slice(7), imdbId: m.Guid?.find((g) => g.id.startsWith('imdb://'))?.id.slice(7) },
     };
   }
 
@@ -266,7 +267,7 @@ export class PlexDirect implements DirectProvider {
   }
 
   private async meta(rk: string): Promise<PlexMeta> {
-    const res = await this.get(`/library/metadata/${rk}?includeChapters=1&includeMarkers=1`);
+    const res = await this.get(`/library/metadata/${rk}?includeChapters=1&includeMarkers=1&includeGuids=1`);
     const m = res.MediaContainer?.Metadata?.[0];
     if (!m) throw new Error(tr("Métadonnée introuvable"));
     return m;

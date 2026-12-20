@@ -7,6 +7,7 @@ import { searchPodcasts, type PodcastSearchResult } from '../direct/providers/on
 import { jellyfinQuickConnect } from '../direct/providers/jellyfin';
 import { plexLinkCode } from '../direct/providers/plex';
 import { openExternal } from '../lib/external';
+import { testTmdbKey } from '../lib/tmdb';
 import { Dlna } from '../plugins';
 import { httpText } from '../direct/http';
 import { imgDiag, plainImageUrl, redactUrl } from '../lib/imgDiag';
@@ -105,6 +106,7 @@ export default function SettingsPage({ section, params }: { section?: string; pa
   if (isLocked()) return <PinGate onOk={() => setOpen((n) => n + 1)} />;
   if (section === 'parental') return <Parental />;
   if (section === 'profiles') return <ProfilesSection />;
+  if (section === 'services') return <ServicesSection />;
   if (section === 'add') return params.get('type') ? <SourceEditor type={params.get('type') as DirectSourceType} /> : <AddSource />;
   if (section === 'edit') return <SourceEditor id={params.get('id') ?? ''} />;
   if (section === 'appearance') return <Appearance />;
@@ -201,6 +203,7 @@ function Overview() {
       </Group>
 
       <Group title={tr("Données")}>
+        <Row icon="link" color="linear-gradient(135deg,#01b4e4,#90cea1)" title={tr("Services")} sub={tr("TMDB : bandes-annonces, où regarder, recommandations")} value={s.tmdbKey ? tr("Activé") : undefined} onClick={() => navigate(routes.settings('services'))} />
         <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Sauvegarde et restauration")} sub={tr("Exporter réglages, historique, Ma liste et sources")} onClick={() => navigate(routes.settings('data'))} />
         <Row icon="info" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("À propos")} value={`v${APP_VERSION}`} onClick={() => navigate(routes.settings('about'))} />
       </Group>
@@ -1069,6 +1072,54 @@ function ProfilesSection() {
       ))}
       <Group>
         <Row icon="plus" color="linear-gradient(135deg,#ff9a44,#fc6076)" title={tr("Ajouter un profil")} onClick={create} />
+      </Group>
+      <div style={{ height: 40 }} />
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------- Services */
+
+function ServicesSection() {
+  const s = useSettings();
+  const [key, setKey] = useState(s.tmdbKey);
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setSetting('tmdbKey', key.trim());
+    if (!key.trim()) return toast(tr("TMDB désactivé"), 'info');
+    setBusy(true);
+    try {
+      await testTmdbKey();
+      toast(tr("Clé TMDB valide : les fiches sont enrichies"), 'ok');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="page">
+      <TopBar back title={tr("Services")} />
+      <div className="page-head"><h1 className="page-title">{tr("Services")}</h1></div>
+      <Group title="TMDB">
+        <div className="setting" style={{ display: 'block' }}>
+          <p className="page-sub" style={{ margin: '0 0 12px' }}>{tr("Avec une clé TMDB (gratuite), les fiches des films et séries affichent la bande-annonce, où les regarder en streaming, la distribution et des recommandations, même sans Seerr.")}</p>
+          <form className="form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+            <div className="field">
+              <label htmlFor="f-tmdb">{tr("Clé API TMDB")}</label>
+              <div className="pw-wrap">
+                <input id="f-tmdb" type={show ? 'text' : 'password'} value={key} onChange={(e) => setKey(e.target.value)} placeholder={tr("Clé API (v3) ou jeton d'accès (v4)")} autoComplete="off" />
+                <button type="button" onClick={() => setShow(!show)} aria-label={show ? tr("Masquer") : tr("Afficher")}><Icon name={show ? 'eye-off' : 'eye'} size={20} /></button>
+              </div>
+              <div className="hint">{tr("themoviedb.org → compte → Paramètres → API → demande une clé (usage personnel).")}</div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn btn-accent" type="submit" disabled={busy}>{busy ? <div className="spinner sm" /> : <Icon name="check" size={18} />} {tr("Enregistrer")}</button>
+              <button className="btn btn-soft" type="button" onClick={() => openExternal('https://www.themoviedb.org/settings/api')}><Icon name="link" size={16} /> themoviedb.org</button>
+            </div>
+          </form>
+        </div>
       </Group>
       <div style={{ height: 40 }} />
     </div>

@@ -64,6 +64,7 @@ interface JfItem {
   DateCreated?: string;
   SeriesName?: string;
   SeriesId?: string;
+  ProviderIds?: Record<string, string>;
   SeasonId?: string;
   SeasonName?: string;
   ParentIndexNumber?: number;
@@ -97,7 +98,7 @@ const FIELDS = [
   'RecursiveItemCount', 'PrimaryImageAspectRatio', 'MediaSourceCount', 'UserData', 'Path',
 ].join(',');
 
-const DETAIL_FIELDS = `${FIELDS},People,Studios,Taglines,MediaSources,MediaStreams,Chapters,OriginalTitle,CriticRating,Trickplay`;
+const DETAIL_FIELDS = `${FIELDS},ProviderIds,People,Studios,Taglines,MediaSources,MediaStreams,Chapters,OriginalTitle,CriticRating,Trickplay`;
 
 const TICKS = 10_000_000;
 
@@ -429,7 +430,7 @@ export class JellyfinDirect implements DirectProvider {
       mediaInfo: v || a
         ? { resolution: res, videoCodec: v?.Codec?.toUpperCase(), audioCodec: a?.Codec?.toUpperCase(), container: ms?.Container?.toUpperCase(), hdr: !!v?.VideoRange && v.VideoRange !== 'SDR', channels: a?.Channels }
         : undefined,
-      extra: { jfType: it.Type, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType },
+      extra: { jfType: it.Type, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType, tmdbId: it.ProviderIds?.Tmdb, imdbId: it.ProviderIds?.Imdb },
     };
   }
 

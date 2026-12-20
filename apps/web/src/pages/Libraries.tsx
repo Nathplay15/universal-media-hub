@@ -55,6 +55,7 @@ export default function Libraries() {
   }
   const hasIptv = sources.some((s) => s.type === 'iptv' && s.enabled);
   const hasSeerr = sources.some((s) => s.type === 'jellyseerr' && s.enabled);
+  const hasArr = sources.some((s) => (s.type === 'sonarr' || s.type === 'radarr') && s.enabled);
   const hasDownloads = useStore(downloadsStore, (d) => Object.values(d).filter((x) => x.state === 'done').length);
 
   return (
@@ -83,6 +84,13 @@ export default function Libraries() {
             <div className="glow" style={{ background: 'linear-gradient(135deg,#6366f1,#a855f7)' }} />
             <span className="ico" style={{ background: 'linear-gradient(135deg,#6366f1,#a855f7)' }}><Icon name="sparkles" size={20} /></span>
             <div><div className="n">{tr("Demandes")}</div><div className="c">{tr("Découvrir et demander")}</div></div>
+          </button>
+        )}
+        {hasArr && (
+          <button className="lib-tile" onClick={() => navigate('/calendar')}>
+            <div className="glow" style={{ background: 'linear-gradient(135deg,#00ccff,#0077b6)' }} />
+            <span className="ico" style={{ background: 'linear-gradient(135deg,#00ccff,#0077b6)' }}><Icon name="clock" size={20} /></span>
+            <div><div className="n">{tr("Agenda")}</div><div className="c">{tr("Prochaines sorties")}</div></div>
           </button>
         )}
         <button className="lib-tile" onClick={() => fileRef.current?.click()}>

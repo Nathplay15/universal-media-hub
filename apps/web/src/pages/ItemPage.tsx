@@ -18,6 +18,7 @@ import { playQueue, audioStore } from '../player/audioStore';
 import { downloadsStore, refreshDownloads } from '../lib/downloads';
 import { autoPodcastsStore, canDownload, downloadItem, toggleAutoPodcast } from '../lib/downloadActions';
 import { canUseDownloads } from '../lib/downloads';
+import { TmdbExtras } from '../ui/TmdbExtras';
 import { tr, locale } from '../i18n';
 
 function Episode({ ep, onPlay }: { ep: MediaItem; onPlay: () => void }) {
@@ -327,6 +328,8 @@ export default function ItemPage({ refId }: { refId: string }) {
         </Section>
       )}
 
+      {(it.type === 'movie' || it.type === 'show') && <TmdbExtras item={it} hasCast={cast.length > 0} part="top" />}
+
       {cast.length > 0 && (
         <Section title={it.type === 'book' ? tr("Auteur et narration") : tr("Distribution")}>
           <div className="row-scroll">
@@ -342,6 +345,7 @@ export default function ItemPage({ refId }: { refId: string }) {
       )}
 
       {similar.length > 0 && <Row title={tr("Titres similaires")} items={similar} />}
+      {(it.type === 'movie' || it.type === 'show') && <TmdbExtras item={it} part="bottom" />}
       <div style={{ height: 30 }} />
     </div>
   );

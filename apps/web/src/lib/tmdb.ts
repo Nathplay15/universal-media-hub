@@ -1,0 +1,108 @@
+import type { MediaItem } from '@umh/types';
+import { httpText } from '../direct/http';
+import { settingsStore } from './store';
+import { langCode, locale, tr } from '../i18n';
+
+/**
+ * Enrichissement des fiches via TMDB (clé API personnelle, gratuite sur themoviedb.org) :
+ * bande-annonce, distribution, plateformes de streaming (JustWatch) et recommandations.
+ */
+
+export interface TmdbProvider { name: string; logo?: string }
+export interface TmdbReco { id: number; type: 'movie' | 'tv'; title: string; year?: number; poster?: string }
+export interface TmdbInfo {
+  id: number;
+  type: 'movie' | 'tv';
+  title: string;
+  trailer?: string;
+  cast: { name: string; role?: string; image?: string }[];
+  streaming: TmdbProvider[];
+  rentBuy: TmdbProvider[];
+  watchLink?: string;
+  recommendations: TmdbReco[];
+}
+
+const API = 'https://api.themoviedb.org/3';
+const IMG = 'https://image.tmdb.org/t/p/';
+const region = (locale.split('-')[1] ?? 'US').toUpperCase();
+const cache = new Map<string, Promise<TmdbInfo | null>>();
+
+export const tmdbEnabled = () => !!settingsStore.get().tmdbKey?.trim();
+
+async function api<T>(path: string): Promise<T> {
+  const key = settingsStore.get().tmdbKey.trim();
+  // Clé v3 (32 caractères) dans l'adresse, ou jeton v4 (long) en en-tête
+  const v4 = key.length > 40;
+  const url = `${API}${path}${path.includes('?') ? '&' : '?'}${v4 ? '' : `api_key=${encodeURIComponent(key)}&`}language=${langCode}`;
+  const r = await httpText(url, { headers: { Accept: 'application/json', ...(v4 ? { Authorization: `Bearer ${key}` } : {}) }, timeoutMs: 15000 });
+  if (r.status === 401) throw new Error(tr("Clé TMDB refusée"));
+  if (!r.ok) throw new Error(tr("TMDB : erreur HTTP {0}", [r.status]));
+  return JSON.parse(r.text) as T;
+}
+
+export async function testTmdbKey(): Promise<void> {
+  await api('/configuration');
+}
+
+async function findId(it: MediaItem, type: 'movie' | 'tv'): Promise<number | null> {
+  const tmdb = Number(it.extra?.tmdbId);
+  if (tmdb) return tmdb;
+  const imdb = it.extra?.imdbId;
+  if (typeof imdb === 'string' && imdb) {
+    const f = await api<{ movie_results?: { id: number }[]; tv_results?: { id: number }[] }>(`/find/${imdb}?external_source=imdb_id`);
+    const hit = (type === 'movie' ? f.movie_results : f.tv_results)?.[0];
+    if (hit) return hit.id;
+  }
+  const yearParam = it.year ? `&${type === 'movie' ? 'year' : 'first_air_date_year'}=${it.year}` : '';
+  const s = await api<{ results?: { id: number }[] }>(`/search/${type}?query=${encodeURIComponent(it.originalTitle ?? it.title)}${yearParam}`);
+  return s.results?.[0]?.id ?? null;
+}
+
+interface Raw {
+  id: number;
+  title?: string;
+  name?: string;
+  videos?: { results?: { key: string; site: string; type: string; official?: boolean }[] };
+  credits?: { cast?: { name: string; character?: string; profile_path?: string | null }[] };
+  'watch/providers'?: { results?: Record<string, { link?: string; flatrate?: { provider_name: string; logo_path?: string }[]; rent?: { provider_name: string; logo_path?: string }[]; buy?: { provider_name: string; logo_path?: string }[] }> };
+  recommendations?: { results?: { id: number; media_type?: string; title?: string; name?: string; release_date?: string; first_air_date?: string; poster_path?: string | null }[] };
+}
+
+export function tmdbInfo(it: MediaItem): Promise<TmdbInfo | null> {
+  const type = it.type === 'movie' ? 'movie' : it.type === 'show' ? 'tv' : null;
+  if (!type || !tmdbEnabled()) return Promise.resolve(null);
+  const k = `${type}:${it.id}:${String(it.extra?.tmdbId ?? '')}:${String(it.extra?.imdbId ?? '')}`;
+  let p = cache.get(k);
+  if (!p) {
+    p = (async () => {
+      const id = await findId(it, type);
+      if (!id) return null;
+      const d = await api<Raw>(`/${type}/${id}?append_to_response=videos,credits,watch/providers,recommendations&include_video_language=${langCode},en,null`);
+      const vids = d.videos?.results?.filter((v) => v.site === 'YouTube') ?? [];
+      const trailer = (vids.find((v) => v.type === 'Trailer' && v.official) ?? vids.find((v) => v.type === 'Trailer') ?? vids.find((v) => v.type === 'Teaser'))?.key;
+      const wp = d['watch/providers']?.results?.[region];
+      const prov = (l?: { provider_name: string; logo_path?: string }[]) => (l ?? []).map((x) => ({ name: x.provider_name, logo: x.logo_path ? `${IMG}w92${x.logo_path}` : undefined }));
+      const rentBuy = [...prov(wp?.rent), ...prov(wp?.buy)].filter((x, i, a) => a.findIndex((y) => y.name === x.name) === i);
+      return {
+        id,
+        type,
+        title: d.title ?? d.name ?? it.title,
+        trailer,
+        cast: (d.credits?.cast ?? []).slice(0, 20).map((c) => ({ name: c.name, role: c.character, image: c.profile_path ? `${IMG}w185${c.profile_path}` : undefined })),
+        streaming: prov(wp?.flatrate),
+        rentBuy,
+        watchLink: wp?.link,
+        recommendations: (d.recommendations?.results ?? []).slice(0, 20).map((r) => ({
+          id: r.id,
+          type: r.media_type === 'tv' || (!r.media_type && type === 'tv') ? 'tv' : 'movie',
+          title: r.title ?? r.name ?? '',
+          year: Number((r.release_date ?? r.first_air_date ?? '').slice(0, 4)) || undefined,
+          poster: r.poster_path ? `${IMG}w342${r.poster_path}` : undefined,
+        })),
+      } satisfies TmdbInfo;
+    })();
+    cache.set(k, p);
+    p.catch(() => cache.delete(k));
+  }
+  return p;
+}

@@ -5,6 +5,7 @@ import { PlexDirect } from './plex';
 import { KodiDirect } from './kodi';
 import { DeviceDirect, DlnaDirect, LanDirect, WebDavDirect } from './files';
 import { SeerrDirect } from './seerr';
+import { ArrDirect } from './arr';
 import { AudiobookshelfDirect } from './audiobookshelf';
 import { KavitaDirect, KomgaDirect } from './comics';
 import { RadioDirect } from './radio';
@@ -42,6 +43,9 @@ export function makeProvider(source: DirectSource): DirectProvider {
       return new DeviceDirect(source);
     case 'jellyseerr':
       return new SeerrDirect(source);
+    case 'sonarr':
+    case 'radarr':
+      return new ArrDirect(source);
     case 'audiobookshelf':
       return new AudiobookshelfDirect(source);
     case 'kavita':

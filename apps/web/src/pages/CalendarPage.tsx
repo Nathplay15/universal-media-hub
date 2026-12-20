@@ -1,0 +1,194 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useApp } from '../App';
+import { getSources } from '../direct/engine';
+import type { DirectSource } from '../direct/vault';
+import { ArrClient, type ArrEntry, type ArrLookup } from '../direct/providers/arr';
+import { navigate, routes } from '../lib/router';
+import { haptic } from '../lib/theme';
+import { Empty, Notice } from '../ui/Empty';
+import { Img } from '../ui/Img';
+import { TopBar } from '../ui/Layout';
+import { Icon } from '../ui/icons';
+import { toast } from '../ui/toast';
+import { tr, locale } from '../i18n';
+
+type Tab = 'upcoming' | 'add';
+
+/** Agenda Sonarr / Radarr : sorties à venir, et ajout de séries ou de films */
+export default function CalendarPage() {
+  const { sources } = useApp();
+  const [all, setAll] = useState<DirectSource[] | null>(null);
+  const [tab, setTab] = useState<Tab>('upcoming');
+  useEffect(() => {
+    getSources().then(setAll).catch(() => setAll([]));
+  }, [sources]);
+  const clients = useMemo(() => (all ?? []).filter((s) => (s.type === 'sonarr' || s.type === 'radarr') && s.enabled).map((s) => new ArrClient(s)), [all]);
+
+  if (!all) return <div className="page"><TopBar back title={tr("Agenda")} /><div className="center" style={{ padding: 60 }}><div className="spinner" /></div></div>;
+  if (!clients.length)
+    return (
+      <div className="page">
+        <TopBar back title={tr("Agenda")} />
+        <Empty icon="clock" title={tr("Connecte Sonarr ou Radarr")} text={tr("Ajoute ton serveur Sonarr (séries) ou Radarr (films) pour voir les prochaines sorties et ajouter des titres.")}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn btn-accent" onClick={() => navigate(routes.settings('add') + '?type=sonarr')}><Icon name="plus" size={18} /> Sonarr</button>
+            <button className="btn btn-accent" onClick={() => navigate(routes.settings('add') + '?type=radarr')}><Icon name="plus" size={18} /> Radarr</button>
+          </div>
+        </Empty>
+      </div>
+    );
+  return (
+    <div className="page">
+      <TopBar back title={tr("Agenda")} />
+      <h1 className="page-title">{tr("Agenda")}</h1>
+      <p className="page-sub">{clients.map((c) => c.source.name).join(' · ')}</p>
+      <div style={{ padding: '14px var(--pad) 4px' }}>
+        <div className="segmented" style={{ width: '100%' }}>
+          {([['upcoming', tr("À venir")], ['add', tr("Ajouter")]] as const).map(([v, l]) => (
+            <button key={v} className={tab === v ? 'active' : ''} style={{ flex: 1 }} onClick={() => setTab(v)}>{l}</button>
+          ))}
+        </div>
+      </div>
+      {tab === 'upcoming' ? <Upcoming clients={clients} /> : <AddTab clients={clients} />}
+      <div style={{ height: 30 }} />
+    </div>
+  );
+}
+
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+function dayLabel(d: Date): string {
+  const today = new Date();
+  const tomorrow = new Date(Date.now() + 86400000);
+  const yesterday = new Date(Date.now() - 86400000);
+  if (dayKey(d) === dayKey(today)) return tr("Aujourd'hui");
+  if (dayKey(d) === dayKey(tomorrow)) return tr("Demain");
+  if (dayKey(d) === dayKey(yesterday)) return tr("Hier");
+  return d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+function Upcoming({ clients }: { clients: ArrClient[] }) {
+  const [list, setList] = useState<ArrEntry[] | null>(null);
+  const [errs, setErrs] = useState<string[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void Promise.allSettled(clients.map((c) => c.calendar(30))).then((rs) => {
+      if (!alive) return;
+      const ok = rs.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+      setErrs(rs.flatMap((r, i) => (r.status === 'rejected' ? [`${clients[i].source.name} : ${(r.reason as Error).message}`] : [])));
+      setList(ok.sort((a, b) => a.date.localeCompare(b.date)));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [clients]);
+  const groups = useMemo(() => {
+    const m = new Map<string, { label: string; items: ArrEntry[] }>();
+    for (const e of list ?? []) {
+      const d = new Date(e.date);
+      const k = dayKey(d);
+      if (!m.has(k)) m.set(k, { label: dayLabel(d), items: [] });
+      m.get(k)!.items.push(e);
+    }
+    return [...m.values()];
+  }, [list]);
+  if (!list) return <div className="center" style={{ padding: 60 }}><div className="spinner" /></div>;
+  return (
+    <div>
+      {errs.map((e) => <Notice key={e}>{e}</Notice>)}
+      {!list.length && !errs.length && <Empty icon="clock" title={tr("Rien de prévu")} text={tr("Aucune sortie dans les 30 prochains jours.")} />}
+      {groups.map((g) => (
+        <div key={g.label} className="cal-day">
+          <h3 className="cal-day-title">{g.label}</h3>
+          <div style={{ padding: '0 var(--pad)' }}>
+          {g.items.map((e) => (
+            <div key={e.key} className="list-item" style={{ margin: '0 0 6px', width: '100%' }}>
+              <div className="list-thumb"><Img src={e.poster} fallback={<Icon name={e.kind === 'sonarr' ? 'tv' : 'film'} size={18} />} /></div>
+              <div className="list-body">
+                <div className="list-title">{e.title}</div>
+                <div className="list-sub">{[e.sub, e.kind === 'sonarr' ? new Date(e.date).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) : null].filter(Boolean).join(' · ')}</div>
+              </div>
+              {e.hasFile ? <span className="badge ok"><Icon name="check" size={12} strokeWidth={3} /> {tr("Disponible")}</span> : <span className="badge">{e.kind === 'sonarr' ? tr("Épisode") : tr("Film")}</span>}
+            </div>
+          ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function AddTab({ clients }: { clients: ArrClient[] }) {
+  const kinds = [...new Set(clients.map((c) => c.kind))];
+  const [kind, setKind] = useState(kinds[0]);
+  const [q, setQ] = useState('');
+  const [res, setRes] = useState<ArrLookup[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
+  const client = clients.find((c) => c.kind === kind)!;
+  useEffect(() => {
+    if (q.trim().length < 2) {
+      setRes(null);
+      return;
+    }
+    let alive = true;
+    const h = setTimeout(() => {
+      setBusy(true);
+      setErr(null);
+      client.lookup(q.trim()).then((r) => alive && setRes(r)).catch((e: Error) => alive && setErr(e.message)).finally(() => alive && setBusy(false));
+    }, 400);
+    return () => {
+      alive = false;
+      clearTimeout(h);
+    };
+  }, [q, client]);
+  const add = async (r: ArrLookup) => {
+    haptic();
+    const key = `${r.title}${r.year}`;
+    setAdding(key);
+    try {
+      await client.add(r);
+      toast(tr("« {0} » ajouté, recherche lancée", [r.title]), 'ok');
+      setRes((l) => l?.map((x) => (x === r ? { ...x, added: true } : x)) ?? null);
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    } finally {
+      setAdding(null);
+    }
+  };
+  return (
+    <div>
+      {kinds.length > 1 && (
+        <div className="chip-row" style={{ margin: '12px var(--pad) 0' }}>
+          {kinds.map((k) => <button key={k} className={`chip ${k === kind ? 'active' : ''}`} onClick={() => setKind(k)}>{k === 'sonarr' ? tr("Séries") : tr("Films")}</button>)}
+        </div>
+      )}
+      <div className="searchbar" style={{ margin: '12px var(--pad) 14px' }}>
+        <Icon name="search" size={20} />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={kind === 'sonarr' ? tr("Série à ajouter…") : tr("Film à ajouter…")} enterKeyHint="search" />
+        {busy ? <div className="spinner sm" /> : q && <button onClick={() => setQ('')} aria-label={tr("Effacer")}><Icon name="x" size={18} /></button>}
+      </div>
+      {err && <Notice>{err}</Notice>}
+      {res && !res.length && !busy && <Empty icon="search" title={tr("Aucun résultat")} text={tr("Essaie un autre titre (ou le titre original).")} />}
+      <div style={{ padding: '0 var(--pad)' }}>
+      {res?.map((r) => {
+        const key = `${r.title}${r.year}`;
+        return (
+          <div key={key} className="list-item" style={{ margin: '0 0 6px', width: '100%', alignItems: 'flex-start' }}>
+            <div className="list-thumb"><Img src={r.poster} fallback={<Icon name={r.kind === 'sonarr' ? 'tv' : 'film'} size={18} />} /></div>
+            <div className="list-body">
+              <div className="list-title">{r.title}{r.year ? ` (${r.year})` : ''}</div>
+              {r.overview && <div className="list-sub" style={{ whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{r.overview}</div>}
+            </div>
+            {r.added ? <span className="badge ok" style={{ alignSelf: 'center' }}><Icon name="check" size={12} strokeWidth={3} /> {tr("Ajouté")}</span> : (
+              <button className="btn btn-soft btn-sm" style={{ alignSelf: 'center' }} disabled={adding === key} onClick={() => void add(r)}>{adding === key ? <div className="spinner sm" /> : <><Icon name="plus" size={16} /> {tr("Ajouter")}</>}</button>
+            )}
+          </div>
+        );
+      })}
+      </div>
+      {!res && !err && <Empty icon="plus" title={kind === 'sonarr' ? tr("Ajoute une série") : tr("Ajoute un film")} text={tr("Elle est ajoutée avec ton dossier et ton profil de qualité par défaut, et la recherche démarre aussitôt.")} />}
+    </div>
+  );
+}

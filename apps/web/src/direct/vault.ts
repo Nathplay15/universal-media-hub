@@ -19,7 +19,9 @@ export type DirectSourceType =
   | 'audiobookshelf'
   | 'kavita'
   | 'komga'
-  | 'radio';
+  | 'radio'
+  | 'sonarr'
+  | 'radarr';
 
 export interface DirectSource {
   id: string;
