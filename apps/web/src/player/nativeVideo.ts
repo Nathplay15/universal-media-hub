@@ -5,9 +5,13 @@ import { tr } from '../i18n';
 
 const OFF_KEY = 'umh_native_off';
 
-/** Le lecteur natif est-il utilisable ici (app Android + réglage activé, sans échec récent pour ce titre) ? */
-export function nativePlayerEnabled(ref?: string): boolean {
-  if (!settingsStore.get().nativePlayer || !Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('NativePlayer')) return false;
+/**
+ * Le lecteur natif est-il utilisable ici (app Android + réglage activé, sans échec récent pour ce titre) ?
+ * `offline` : fichier téléchargé. Pas de transcodage possible pour lui, donc ExoPlayer est utilisé même
+ * si le réglage est désactivé (il lit MKV, HEVC, E-AC-3… que la WebView refuse).
+ */
+export function nativePlayerEnabled(ref?: string, offline = false): boolean {
+  if ((!settingsStore.get().nativePlayer && !offline) || !Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('NativePlayer')) return false;
   if (ref) {
     try {
       if ((JSON.parse(sessionStorage.getItem(OFF_KEY) ?? '[]') as string[]).includes(ref)) return false;

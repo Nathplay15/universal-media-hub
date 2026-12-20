@@ -58,7 +58,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   const g = useRef<{ x: number; y: number; t: number; vol: number; br: number; time: number; mode: 'none' | 'seek' | 'vol' | 'br'; moved: boolean; longTimer?: number } | null>(null);
 
   /** Lecteur natif ExoPlayer (bêta) : un faux élément vidéo qui pilote la vidéo affichée derrière la WebView */
-  const [nativeEl] = useState(() => (nativePlayerEnabled(item.id) && nativeCanPlay(initial.url) ? new NativeVideo() : null));
+  const [nativeEl] = useState(() => (nativePlayerEnabled(item.id, !!initial.extra?.offline) && nativeCanPlay(initial.url) ? new NativeVideo() : null));
   const [nativeAudio, setNativeAudio] = useState(() => Math.max(0, initial.audioTracks.findIndex((a) => a.default)));
   const brightnessTouched = useRef(false);
 

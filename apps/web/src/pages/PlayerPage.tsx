@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { splitRef, type MediaItem } from '@umh/types';
 import { cachedItem, getItem, getStream } from '../direct/engine';
 import { nativePlayerEnabled } from '../player/nativeVideo';
+import { downloadOf } from '../lib/downloads';
 import { back, navigate, routes } from '../lib/router';
 import { Icon } from '../ui/icons';
 import VideoPlayer from '../player/VideoPlayer';
@@ -23,7 +24,7 @@ export default function PlayerPage({ refId, start }: { refId: string; start: str
     if (audioStore.get().playing) audioCmd({ type: 'toggle' });
     (async () => {
       try {
-        const [item, stream] = await Promise.all([getItem(refId), getStream(refId, nativePlayerEnabled(refId) ? { native: true } : {})]);
+        const [item, stream] = await Promise.all([getItem(refId), getStream(refId, nativePlayerEnabled(refId, downloadOf(refId)?.state === 'done') ? { native: true } : {})]);
         if (!alive) return;
         const it = item ?? cached;
         if (!it) throw new Error(tr("Élément introuvable"));
