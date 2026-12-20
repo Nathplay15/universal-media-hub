@@ -34,7 +34,7 @@ audiobooks and comics behind one interface and one player. No middle server, no 
 | **SMB, FTP, SFTP** | Windows shares, NAS, Freebox, seedboxes (Android app) |
 | **UPnP / DLNA** | Servers found automatically on the network (Android app) |
 | **Phone files** | Videos and music stored on the device |
-| **Jellyseerr / Overseerr** | Requests page: trending, popular and upcoming movies and shows, TMDB search, request a movie or specific seasons, track and cancel requests, "Where to watch" |
+| **Seerr (Jellyseerr / Overseerr)** | Each user signs in with their own account (Jellyfin/Emby or local Seerr), or an admin API key. Requests page: trending, popular and upcoming movies and shows, TMDB search, request a movie or specific seasons, track and cancel requests, "Where to watch" |
 
 ### Netflix, Prime Video, Crunchyroll, Spotify…
 
@@ -105,9 +105,9 @@ Add an **Audiobookshelf** source with its address (port 13378 by default) and yo
 
 Add a **Kavita** source with its address and your username + password (or the API key from your Kavita account), or a **Komga** source with its address and your email + password (or an API key). Series show up in Libraries; open one and tap Read.
 
-### Connecting to Jellyseerr
+### Connecting to Seerr (Jellyseerr / Overseerr)
 
-Add a **Jellyseerr / Overseerr** source with its address (port 5055 by default) and the API key (Jellyseerr → Settings → General). A **Requests** tile appears in Explore, and the main search offers "Request via Jellyseerr" when a title isn't found.
+Add a **Seerr** source with its address (port 5055 by default) and **your own username + password** (your Jellyfin/Emby account, or your local Seerr account): every family member can connect with their own account, and requests follow their permissions. An admin API key (Seerr → Settings → General) also works. A **Requests** tile appears in Explore, and the main search offers "Request via Jellyseerr" when a title isn't found.
 
 ### Free TV and radio
 

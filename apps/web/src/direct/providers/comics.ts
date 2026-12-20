@@ -212,12 +212,30 @@ export class KavitaDirect extends ComicsBase {
   async getPages(localId: string): Promise<ReaderInfo> {
     await this.init();
     const chapterId = localId.split('-')[4];
-    const { data } = await this.call<{ pages: number }>(`/api/Reader/chapter-info?chapterId=${chapterId}`);
+    const { data } = await this.call<{ pages: number; seriesFormat?: number }>(`/api/Reader/chapter-info?chapterId=${chapterId}`);
     const prog = await this.call<{ pageNum: number }>(`/api/Reader/get-progress?chapterId=${chapterId}`).catch(() => null);
+    const key = encodeURIComponent(this.apiKey ?? '');
+    registerImageAuth(this.base, { Authorization: `Bearer ${this.token}` });
+    // EPUB (format 3) : chaque page est du HTML ; on va chercher l'image qu'elle contient (mangas « fixed layout »)
+    const epubImage = async (i: number) => {
+      const r = await httpText(`${this.base}/api/Book/${chapterId}/book-page?page=${i}&apiKey=${key}`, { headers: await this.headers(), timeoutMs: 20000 });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      let html = r.text;
+      if (html.startsWith('"')) html = JSON.parse(html) as string;
+      const m = html.match(/<img[^>]+src=["']([^"']+)["']/i) ?? html.match(/<image[^>]+(?:xlink:)?href=["']([^"']+)["']/i);
+      if (!m) throw new Error(tr("Pas d'image dans cette page"));
+      let u = m[1].replace(/&amp;/g, '&');
+      if (u.startsWith('//')) u = location.protocol + u;
+      else if (u.startsWith('/')) u = this.base + u;
+      else if (!/^https?:/i.test(u)) u = `${this.base}/api/Book/${chapterId}/book-resources?file=${encodeURIComponent(u)}`;
+      if (!/apiKey=/i.test(u)) u += (u.includes('?') ? '&' : '?') + `apiKey=${key}`;
+      return u;
+    };
     return {
       count: data.pages,
       start: prog && prog.data.pageNum < data.pages ? prog.data.pageNum : 0,
-      pageUrl: (i) => `${this.base}/api/Reader/image?chapterId=${chapterId}&page=${i}&apiKey=${encodeURIComponent(this.apiKey ?? '')}&extractPdf=true`,
+      pageUrl: (i) => `${this.base}/api/Reader/image?chapterId=${chapterId}&page=${i}&apiKey=${key}&extractPdf=true`,
+      resolveUrl: data.seriesFormat === 3 ? epubImage : undefined,
     };
   }
 
@@ -357,6 +375,8 @@ export class KomgaDirect extends ComicsBase {
       count: n,
       start: p && !p.completed ? Math.max(0, p.page - 1) : 0,
       pageUrl: (i) => `${this.base}/api/v1/books/${data.id}/pages/${i + 1}`,
+      // Formats que le téléphone ne sait pas afficher (JPEG XL, HEIF…) : conversion par Komga
+      altUrl: (i) => `${this.base}/api/v1/books/${data.id}/pages/${i + 1}?convert=jpeg`,
     };
   }
 

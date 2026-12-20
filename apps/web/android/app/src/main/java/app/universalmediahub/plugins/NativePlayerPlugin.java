@@ -36,6 +36,9 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.audio.AudioCapabilities;
+import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
@@ -292,8 +295,23 @@ public class NativePlayerPlugin extends Plugin {
         if (player != null) return;
         Context ctx = getContext();
         // Décodeurs du système en priorité (matériel), FFmpeg seulement pour ce que l'appareil ne sait pas décoder
-        DefaultRenderersFactory renderers = new DefaultRenderersFactory(ctx)
-                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        // Sur téléphone, l'audio est toujours décodé en PCM (FFmpeg en priorité pour AC-3/E-AC-3/DTS) :
+        // certains téléphones annoncent à tort une sortie Dolby « directe » et la piste reste muette.
+        // Sur TV, le son Dolby/DTS peut partir tel quel vers l'ampli (passthrough).
+        final boolean tv = isTv();
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(ctx) {
+            @Override
+            @SuppressWarnings("deprecation")
+            protected AudioSink buildAudioSink(Context c, boolean enableFloatOutput, boolean enableAudioTrackPlaybackParams) {
+                if (tv) return super.buildAudioSink(c, enableFloatOutput, enableAudioTrackPlaybackParams);
+                return new DefaultAudioSink.Builder()
+                        .setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
+                        .setEnableFloatOutput(enableFloatOutput)
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                        .build();
+            }
+        }
+                .setExtensionRendererMode(tv ? DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON : DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
                 .setEnableDecoderFallback(true);
         DefaultTrackSelector selector = new DefaultTrackSelector(ctx);
         // Les sous-titres texte sont affichés par l'interface web : ExoPlayer ne dessine que ceux qu'on lui demande

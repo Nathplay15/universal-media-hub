@@ -49,4 +49,8 @@ export interface ReaderInfo {
   pageUrl: (i: number) => string;
   /** Page où reprendre (0 = début) */
   start: number;
+  /** Adresse de secours si la page ne s'affiche pas (ex. conversion JPEG côté serveur) */
+  altUrl?: (i: number) => string;
+  /** Adresse calculée à la demande (ex. image contenue dans une page EPUB) */
+  resolveUrl?: (i: number) => Promise<string>;
 }

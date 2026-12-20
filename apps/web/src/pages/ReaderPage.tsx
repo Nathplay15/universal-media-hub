@@ -4,16 +4,36 @@ import { cachedItem, getChildren, getItem, getPages, reportPage } from '../direc
 import type { ReaderInfo } from '../direct/types';
 import { setSetting, useSettings } from '../lib/store';
 import { back, navigate, routes } from '../lib/router';
-import { useImageSrc } from '../lib/nativeImage';
+import { authFor, useImageSrc } from '../lib/nativeImage';
+import { httpText } from '../direct/http';
 import { Icon } from '../ui/icons';
 import { toast } from '../ui/toast';
 import { tr } from '../i18n';
 
 /** Page chargée seulement quand elle approche de l'écran */
-function Page({ url, index, vertical, zoomed, onZoom }: { url: string; index: number; vertical: boolean; zoomed: boolean; onZoom: (i: number, x: number, y: number) => void }) {
+function Page({ info, index, vertical, zoomed, onZoom }: { info: ReaderInfo; index: number; vertical: boolean; zoomed: boolean; onZoom: (i: number, x: number, y: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  // Adresses essayées l'une après l'autre : principale (ou calculée), puis secours
+  const [url, setUrl] = useState<string | undefined>(info.resolveUrl ? undefined : info.pageUrl(index));
+  const [usedAlt, setUsedAlt] = useState(false);
+  useEffect(() => {
+    if (!near || url || failed) return;
+    info.resolveUrl!(index).then(setUrl, (e: Error) => setFailed(e.message));
+  }, [near, url, failed, info, index]);
+  const onError = () => {
+    if (info.altUrl && !usedAlt) {
+      setUsedAlt(true);
+      setUrl(info.altUrl(index));
+      return;
+    }
+    // Diagnostic : code HTTP ou format renvoyé par le serveur
+    setFailed('…');
+    void httpText(url!, { headers: authFor(url!), timeoutMs: 15000 })
+      .then((r) => setFailed(r.ok ? tr("format {0}", [r.headers['content-type'] ?? r.headers['Content-Type'] ?? '?']) : `HTTP ${r.status}`))
+      .catch((e: Error) => setFailed(e.message));
+  };
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -21,10 +41,10 @@ function Page({ url, index, vertical, zoomed, onZoom }: { url: string; index: nu
     io.observe(el);
     return () => io.disconnect();
   }, [vertical]);
-  const src = useImageSrc(near ? url : undefined);
+  const src = useImageSrc(near && !failed ? url : undefined);
   return (
     <div ref={ref} className={`rd-page ${zoomed ? 'zoom' : ''}`} data-i={index} onDoubleClick={(e) => onZoom(index, e.clientX, e.clientY)}>
-      {src && !failed ? <img src={src} alt={tr("Page {0}", [index + 1])} draggable={false} onError={() => setFailed(true)} /> : <div className="rd-ph">{failed ? tr("Page illisible") : <div className="spinner" />}</div>}
+      {src && !failed ? <img src={src} alt={tr("Page {0}", [index + 1])} draggable={false} onError={onError} /> : <div className="rd-ph">{failed ? <>{tr("Page illisible")}<small style={{ display: 'block', opacity: 0.6, marginTop: 6 }}>{failed}</small></> : <div className="spinner" />}</div>}
     </div>
   );
 }
@@ -142,7 +162,7 @@ export default function ReaderPage({ refId }: { refId: string }) {
       ) : (
         <div ref={scroller} className={`rd-scroll ${vertical ? 'v' : 'h'} ${mode === 'rtl' ? 'rtl' : ''} ${zoom !== null ? 'zoomed' : ''}`} onScroll={onScroll} onClick={onTap}>
           {Array.from({ length: info.count }, (_, i) => (
-            <Page key={i} url={info.pageUrl(i)} index={i} vertical={vertical} zoomed={zoom === i} onZoom={onZoom} />
+            <Page key={i} info={info} index={i} vertical={vertical} zoomed={zoom === i} onZoom={onZoom} />
           ))}
           {vertical && (
             <div className="rd-end">

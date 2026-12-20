@@ -111,6 +111,9 @@ function region(): string {
   return (m?.[1] ?? (lang.startsWith('fr') ? 'FR' : 'US')).toUpperCase();
 }
 
+/** Sessions ouvertes par identifiant + mot de passe (cookie connect.sid), par source */
+const sessions = new Map<string, Promise<string>>();
+
 export class SeerrClient {
   readonly base: string;
 
@@ -118,15 +121,52 @@ export class SeerrClient {
     this.base = normalizeBaseUrl(source.baseUrl);
   }
 
-  private async req<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  /** Connexion avec le compte de l'utilisateur (Jellyfin/Emby, puis compte local Seerr) */
+  private login(): Promise<string> {
+    let p = sessions.get(this.source.id);
+    if (!p) {
+      p = (async () => {
+        const creds = { username: this.source.username ?? '', password: this.source.password ?? '' };
+        let last = 0;
+        for (const [path, body] of [
+          ['/auth/jellyfin', creds],
+          ['/auth/local', { email: creds.username, password: creds.password }],
+        ] as const) {
+          const r = await httpText(`${this.base}/api/v1${path}`, { method: 'POST', body, headers: { Accept: 'application/json' }, timeoutMs: 20000 });
+          last = r.status;
+          if (r.ok) {
+            const raw = Object.entries(r.headers).find(([k]) => k.toLowerCase() === 'set-cookie')?.[1] ?? '';
+            return /connect\.sid=[^;,\s]+/.exec(raw)?.[0] ?? '';
+          }
+        }
+        throw new Error(last === 401 || last === 403 ? tr("Identifiant ou mot de passe incorrect") : tr("Jellyseerr : {0}", [`HTTP ${last}`]));
+      })();
+      sessions.set(this.source.id, p);
+      p.catch(() => sessions.delete(this.source.id));
+    }
+    return p;
+  }
+
+  private async authHeaders(): Promise<Record<string, string>> {
+    if (this.source.token) return { 'X-Api-Key': this.source.token };
+    const cookie = await this.login();
+    return cookie ? { Cookie: cookie } : {};
+  }
+
+  private async req<T>(path: string, method = 'GET', body?: unknown, retry = true): Promise<T> {
     if (!this.base) throw new Error(tr("Adresse Jellyseerr manquante"));
     const url = `${this.base}/api/v1${path}`;
     const r = await httpText(url, {
       method,
       body,
-      headers: { Accept: 'application/json', 'X-Api-Key': this.source.token ?? '' },
+      headers: { Accept: 'application/json', ...(await this.authHeaders()) },
       timeoutMs: 20000,
     });
+    // Session expirée : se reconnecter une fois
+    if (r.status === 401 && !this.source.token && retry) {
+      sessions.delete(this.source.id);
+      return this.req<T>(path, method, body, false);
+    }
     if (r.status === 401 || r.status === 403) {
       let msg = '';
       try { msg = (JSON.parse(r.text) as { message?: string }).message ?? ''; } catch { /* rien */ }
@@ -276,7 +316,8 @@ export class SeerrDirect implements DirectProvider {
   }
 
   async health(): Promise<HealthResult> {
-    if (!this.source.token) return { ok: false, error: tr("Clé API requise (Jellyseerr → Paramètres → Général)") };
+    if (!this.source.token && !this.source.username) return { ok: false, error: tr("Renseigne ton identifiant et ton mot de passe (ou une clé API)") };
+    sessions.delete(this.source.id);
     try {
       const me = await this.client.me();
       return { ok: true, detail: me.displayName || me.username || me.email || tr("connecté") };

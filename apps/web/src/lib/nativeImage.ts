@@ -24,7 +24,7 @@ export function registerImageAuth(baseUrl: string, headers: Record<string, strin
   authByOrigin.set(origin(baseUrl), headers);
 }
 
-function authFor(url: string): Record<string, string> | undefined {
+export function authFor(url: string): Record<string, string> | undefined {
   return authByOrigin.get(origin(url));
 }
 
@@ -101,7 +101,8 @@ export function useImageSrc(url?: string): string | undefined {
       const tryNative = () => proxyImage(url).then((u) => alive && setSrc(u)).catch(() => {});
       if (preferNative(url)) {
         setSrc(undefined);
-        void tryNative();
+        // En cas d'échec, rendre l'URL directe pour que l'<img> signale l'erreur (sinon chargement sans fin)
+        void proxyImage(url).then((u) => alive && setSrc(u), () => alive && setSrc(url));
       } else {
         const probe = new Image();
         probe.onerror = () => void tryNative();

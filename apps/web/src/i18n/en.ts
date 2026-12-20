@@ -793,4 +793,13 @@ export const en: Record<string, string> = {
   "{0}. Active « Autoriser le contrôle à distance via HTTP » dans Kodi.": "{0}. Enable \"Allow remote control via HTTP\" in Kodi.",
   "URL du serveur requise (ex : {0})": "Server URL required (e.g. {0})",
   "Serveur injoignable ({0}) : {1}. Vérifie http/https, l'IP, le port (8096 en HTTP, 8920 en HTTPS) et que le téléphone est sur le même réseau.": "Server unreachable ({0}): {1}. Check http/https, the IP, the port (8096 for HTTP, 8920 for HTTPS) and that the phone is on the same network.",
+  "Pas d'image dans cette page": "No image on this page",
+  "format {0}": "format {0}",
+  "Seerr (Jellyseerr / Overseerr)": "Seerr (Jellyseerr / Overseerr)",
+  "Identifiant ou e-mail": "Username or email",
+  "Clé API (administrateur, optionnel)": "API key (admin, optional)",
+  "Adresse de Seerr, Jellyseerr ou Overseerr (port 5055 par défaut).": "Seerr, Jellyseerr or Overseerr address (port 5055 by default).",
+  "Ton compte Jellyfin/Emby, ou ton compte local Seerr : chaque utilisateur fait ses propres demandes, avec ses droits.": "Your Jellyfin/Emby account, or your local Seerr account: each user makes their own requests, with their own permissions.",
+  "Laisse vide avec identifiant + mot de passe. Sinon : Seerr → Paramètres → Général → « Clé API » (demandes au nom de l'administrateur).": "Leave empty with username + password. Otherwise: Seerr → Settings → General → \"API Key\" (requests made as the admin).",
+  "Renseigne ton identifiant et ton mot de passe (ou une clé API)": "Enter your username and password (or an API key)",
 };
