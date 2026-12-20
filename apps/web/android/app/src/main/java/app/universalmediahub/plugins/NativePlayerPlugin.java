@@ -96,7 +96,7 @@ public class NativePlayerPlugin extends Plugin {
     /** Image dans l'image automatique en quittant l'app pendant la lecture */
     private boolean autoPip = true;
     private boolean inPip = false;
-    static NativePlayerPlugin instance;
+    public static NativePlayerPlugin instance;
 
     @Override
     public void load() {
