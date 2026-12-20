@@ -75,6 +75,31 @@ jobs:
             echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: APK signed with a debug key (see README)."
           fi
 
+      - name: Check signing key
+        if: env.ANDROID_KEYSTORE_FILE != ''
+        env:
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          OUT="$RUNNER_TEMP/ks.txt"
+          if ! keytool -list -keystore "$ANDROID_KEYSTORE_FILE" -storepass "$PW" > "$OUT" 2>&1; then
+            echo "::error::Can't open the keystore: ANDROID_KEYSTORE_PASSWORD is wrong or ANDROID_KEYSTORE_BASE64 is damaged."
+            grep -i "error" "$OUT" | head -2; exit 1
+          fi
+          TYPE=$(grep -i "keystore type" "$OUT" | sed 's/.*: //')
+          echo "Keystore type: $TYPE"
+          KEYS=$(grep -E "PrivateKeyEntry" "$OUT" | cut -d, -f1)
+          if ! printf '%s\n' "$KEYS" | grep -qixF "$ALIAS"; then
+            if [ "$(printf '%s\n' "$KEYS" | grep -c .)" = "1" ]; then
+              echo "::warning::ANDROID_KEY_ALIAS not found in the keystore: using its only key."
+              echo "ANDROID_KEY_ALIAS_OVERRIDE=$KEYS" >> "$GITHUB_ENV"
+            else
+              echo "::error::ANDROID_KEY_ALIAS not found in the keystore."; exit 1
+            fi
+          fi
+          # PKCS12 : le mot de passe de la clé est celui du keystore
+          if [ "$TYPE" = "PKCS12" ]; then echo "ANDROID_KEY_USE_STORE_PASSWORD=1" >> "$GITHUB_ENV"; fi
+
       - name: Build APK
         working-directory: apps/web/android
         env:
