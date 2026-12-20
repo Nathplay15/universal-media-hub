@@ -65,7 +65,7 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then
             CLEAN=$(printf %s "$KEYSTORE_B64" | tr '_-' '/+' | tr -cd 'A-Za-z0-9+/=')
             echo "Keystore secret: ${#KEYSTORE_B64} chars, ${#CLEAN} base64 chars after cleanup"
-            printf %s "$CLEAN" | base64 -d -i > "$RUNNER_TEMP/release.keystore" || true
+            printf %s "$CLEAN" | python3 -c "import sys,base64; s=sys.stdin.read().rstrip('='); s=s[:len(s)-len(s)%4] if len(s)%4==1 else s; sys.stdout.buffer.write(base64.b64decode(s+'='*(-len(s)%4)))" > "$RUNNER_TEMP/release.keystore" || true
             SIZE=$(stat -c %s "$RUNNER_TEMP/release.keystore")
             echo "Decoded keystore: $SIZE bytes"
             if [ "$SIZE" -lt 500 ]; then echo "::error::ANDROID_KEYSTORE_BASE64 doesn't decode to a keystore. Paste the output of: base64 -w0 mediahub.keystore"; exit 1; fi
