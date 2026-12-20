@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { MediaItem } from '@umh/types';
-import { tr, lang } from '../i18n';
+import { tr, langCode, type Lang } from '../i18n';
 
 /* ------------------------------------------------------------ Store générique */
 
@@ -93,7 +93,7 @@ export interface Settings {
   parentalMaxAge: number;
   parentalPin: string;
   parentalHideUnrated: boolean;
-  language: 'auto' | 'fr' | 'en';
+  language: 'auto' | Lang;
   startPage: 'home' | 'libraries' | 'mylist' | 'live' | 'downloads' | 'requests';
   homeShowLibraries: boolean;
   onboarded: boolean;
@@ -114,8 +114,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoplayCountdown: 10,
   skipIntro: 'button',
   seekStep: 10,
-  subLang: lang,
-  audioLang: lang,
+  subLang: langCode,
+  audioLang: langCode,
   subSize: 100,
   subColor: '#ffffff',
   subBg: 0.35,

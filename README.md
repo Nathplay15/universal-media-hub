@@ -49,7 +49,7 @@ These services offer **no public API** that would let another app play their con
 - My List, watch history and statistics, stored locally and synced with Jellyfin and Plex.
 - TV guide with what's on now and next.
 - **Parental controls**: maximum age (FR, US, UK… ratings), option to hide unrated titles, 4-digit PIN to lock the settings.
-- English and French interface, following the phone's language or chosen in the settings.
+- Interface in English, French, Spanish, Portuguese, German, Italian and Chinese (Simplified and Traditional), following the phone's language or chosen in the settings.
 - Dark, OLED, light or automatic themes, custom accent color, three poster sizes.
 - Built for phones: tab bar, swipeable sheets, long press for actions, haptic feedback. Also works on tablets and Android TV (remote control navigation).
 
@@ -86,7 +86,7 @@ The app talks **directly** to your servers. Credentials are encrypted (AES-GCM) 
 2. Download `MediaHub-vX.Y.Z.apk` and open it. Android will ask you to allow installs from your browser.
 3. Launch the app, tap **Add my first source** and pick Jellyfin, for example.
 
-> The app follows your phone's language (English or French). You can change it in Settings → Appearance → Language.
+> The app follows your phone's language: English, French, Spanish, Portuguese, German, Italian and Chinese (Simplified and Traditional). You can change it in Settings → Appearance → Language.
 
 ### Connecting to Jellyfin
 

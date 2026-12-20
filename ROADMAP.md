@@ -40,7 +40,7 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 ## 🚧 v1.1: polish and languages
 
 - [x] **English interface**, following the phone's language, with a language switch in Settings
-- [ ] More languages (Spanish, German, Italian, Portuguese…)
+- [x] Spanish, Portuguese, German, Italian, Simplified and Traditional Chinese
 - [ ] Turn the native player on by default once validated on real devices
 - [ ] Native player: Picture-in-Picture and background playback with a native media notification
 - [ ] Profiles: several Jellyfin/Plex users on one device, picker at startup

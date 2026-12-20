@@ -3,7 +3,7 @@ import type { DirectSource } from '../vault';
 import type { DirectProvider, HealthResult } from '../types';
 import { httpText, shortUrl } from '../http';
 import { normalizeBaseUrl } from '../caps';
-import { tr, lang } from '../../i18n';
+import { tr, langCode as lang } from '../../i18n';
 
 /**
  * Jellyseerr / Overseerr : découverte (TMDB), demandes d'ajout et suivi.

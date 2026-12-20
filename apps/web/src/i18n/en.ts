@@ -802,4 +802,5 @@ export const en: Record<string, string> = {
   "Ton compte Jellyfin/Emby, ou ton compte local Seerr : chaque utilisateur fait ses propres demandes, avec ses droits.": "Your Jellyfin/Emby account, or your local Seerr account: each user makes their own requests, with their own permissions.",
   "Laisse vide avec identifiant + mot de passe. Sinon : Seerr → Paramètres → Général → « Clé API » (demandes au nom de l'administrateur).": "Leave empty with username + password. Otherwise: Seerr → Settings → General → \"API Key\" (requests made as the admin).",
   "Renseigne ton identifiant et ton mot de passe (ou une clé API)": "Enter your username and password (or an API key)",
+  "Chinois": "Chinese",
 };

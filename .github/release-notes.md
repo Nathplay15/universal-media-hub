@@ -23,5 +23,5 @@ Download **MediaHub-vX.apk** below on your Android phone, open it and allow the 
 - Offline downloads of movies, episodes, seasons and audiobooks
 
 **Languages**
-- English and French interface, following the phone's language; change it in Settings → Appearance → Language
+- English, French, Spanish, Portuguese, German, Italian and Chinese (Simplified and Traditional), following the phone's language; change it in Settings → Appearance → Language
 See the [README](https://github.com/nathplay15/universal-media-hub#readme) and the [roadmap](https://github.com/nathplay15/universal-media-hub/blob/main/ROADMAP.md).

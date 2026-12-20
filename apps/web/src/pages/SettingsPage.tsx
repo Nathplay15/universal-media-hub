@@ -556,7 +556,7 @@ function Appearance() {
 
 /* ------------------------------------------------------------------ Lecture */
 
-const LANGS: [string, string][] = [['fr', tr("Français")], ['en', tr("Anglais")], ['es', tr("Espagnol")], ['de', tr("Allemand")], ['it', tr("Italien")], ['pt', tr("Portugais")], ['ja', tr("Japonais")], ['ko', tr("Coréen")]];
+const LANGS: [string, string][] = [['fr', tr("Français")], ['en', tr("Anglais")], ['es', tr("Espagnol")], ['de', tr("Allemand")], ['it', tr("Italien")], ['pt', tr("Portugais")], ['ja', tr("Japonais")], ['ko', tr("Coréen")], ['zh', tr("Chinois")]];
 
 function Playback() {
   const s = useSettings();
