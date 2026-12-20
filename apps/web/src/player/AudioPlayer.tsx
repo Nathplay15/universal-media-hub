@@ -140,7 +140,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
           toast('Minuterie : lecture en pause', 'info');
         }
       }
-      if (item && Date.now() - lastSave > 10000 && a.duration) {
+      if (item && Date.now() - lastSave > 10000 && a.duration && isFinite(a.duration)) {
         lastSave = Date.now();
         const delta = Math.max(0, Math.min(15, a.currentTime - lastTick.current));
         lastTick.current = a.currentTime;
@@ -255,7 +255,9 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
               <div className="t">{cur.title}</div>
               <div className="a">{chIndex >= 0 ? `${chapters[chIndex].title} · ${sub}` : sub}</div>
             </div>
-            <div>
+            {!isFinite(st.duration) || (!st.duration && !!cur?.extra?.radio) ? (
+              <div className="np-time" style={{ justifyContent: 'center' }}><span className="badge">● En direct</span></div>
+            ) : <div>
               <input
                 type="range"
                 className="np-range"
@@ -279,7 +281,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
                 <span>{fmtClock(pos)}</span>
                 <span>-{fmtClock(Math.max(0, st.duration - pos))}</span>
               </div>
-            </div>
+            </div>}
             <div className="np-ctrl">
               {isPodcast ? (
                 <button className="pbtn" onClick={() => el.current && (el.current.currentTime -= 15)} aria-label="-15 s"><Icon name="rotate-ccw" size={26} /></button>

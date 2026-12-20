@@ -9,6 +9,7 @@ const P: Record<string, ReactNode> = {
   library: (<><rect x="3" y="3" width="7" height="7" rx="1.8" /><rect x="14" y="3" width="7" height="7" rx="1.8" /><rect x="3" y="14" width="7" height="7" rx="1.8" /><rect x="14" y="14" width="7" height="7" rx="1.8" /></>),
   'library-fill': (<><rect x="3" y="3" width="7" height="7" rx="1.8" fill="currentColor" /><rect x="14" y="3" width="7" height="7" rx="1.8" fill="currentColor" /><rect x="3" y="14" width="7" height="7" rx="1.8" fill="currentColor" /><rect x="14" y="14" width="7" height="7" rx="1.8" fill="currentColor" /></>),
   'book-open': (<><path d="M2 5.5A1.5 1.5 0 0 1 3.5 4H9a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H3.5A1.5 1.5 0 0 1 2 16Z" /><path d="M22 5.5A1.5 1.5 0 0 0 20.5 4H15a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5h6a1.5 1.5 0 0 0 1.5-1.5Z" /></>),
+  radio: (<><rect x="2" y="8" width="20" height="13" rx="2.5" /><path d="m6 8 11-5" /><circle cx="16" cy="14.5" r="3" /><path d="M6 13h4M6 16.5h4" /></>),
   bookmark: <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1Z" />,
   'bookmark-fill': <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1Z" fill="currentColor" />,
   folder: (<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />),

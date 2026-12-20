@@ -16,6 +16,7 @@ export interface SourceTypeMeta {
   labels?: Partial<Record<Field, string>>;
   hints?: Partial<Record<Field, string>>;
   help?: string;
+  presets?: { label: string; name: string; values: { baseUrl?: string; epgUrl?: string } }[];
 }
 
 export const SOURCE_TYPES: SourceTypeMeta[] = [
@@ -108,7 +109,24 @@ export const SOURCE_TYPES: SourceTypeMeta[] = [
     fields: ['baseUrl', 'username', 'password', 'epgUrl'],
     placeholders: { baseUrl: 'https://exemple.com/playlist.m3u', epgUrl: 'https://exemple.com/guide.xml(.gz) — optionnel' },
     labels: { baseUrl: 'URL de la playlist M3U (ou du serveur Xtream)', username: 'Utilisateur Xtream (optionnel)', password: 'Mot de passe Xtream', epgUrl: 'Guide TV XMLTV (optionnel)' },
+    help: 'Pas d\'abonnement ? Choisis une liste de chaînes gratuites et légales (projet iptv-org).',
+    presets: [
+      { label: 'Chaînes gratuites · France', name: 'TV gratuite France', values: { baseUrl: 'https://iptv-org.github.io/iptv/countries/fr.m3u' } },
+      { label: 'Belgique', name: 'TV gratuite Belgique', values: { baseUrl: 'https://iptv-org.github.io/iptv/countries/be.m3u' } },
+      { label: 'Suisse', name: 'TV gratuite Suisse', values: { baseUrl: 'https://iptv-org.github.io/iptv/countries/ch.m3u' } },
+      { label: 'Canada', name: 'TV gratuite Canada', values: { baseUrl: 'https://iptv-org.github.io/iptv/countries/ca.m3u' } },
+      { label: 'Infos du monde', name: 'Infos du monde', values: { baseUrl: 'https://iptv-org.github.io/iptv/categories/news.m3u' } },
+    ],
     hints: { username: 'Renseigne-le uniquement pour un abonnement Xtream Codes : la playlist et le guide sont alors trouvés automatiquement.' },
+  },
+  {
+    type: 'radio', label: 'Radios', short: 'RD', icon: 'radio', color: 'linear-gradient(135deg,#f7971e,#ffd200)', category: 'online',
+    desc: 'Plus de 40 000 radios du monde entier, sans compte.',
+    fields: ['path'],
+    labels: { path: 'Pays (code à 2 lettres)' },
+    placeholders: { path: 'FR' },
+    hints: { path: 'Pour la bibliothèque « Radios de mon pays ». Laisse vide pour utiliser la langue du téléphone.' },
+    help: 'Annuaire libre Radio Browser : radios populaires de ton pays et du monde, recherche par nom.',
   },
   {
     type: 'podcast', label: 'Podcasts', short: 'PC', icon: 'podcast', color: 'linear-gradient(135deg,#8e2de2,#c86dd7)', category: 'online',

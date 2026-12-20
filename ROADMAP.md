@@ -50,11 +50,11 @@ Cette feuille de route liste ce qui est fait et ce qui reste à faire, par ordre
 - [ ] Audiobookshelf : signets et téléchargement hors ligne
 - [x] **Kavita** et **Komga** : lecteur de BD / mangas (page par page, sens manga, défilement webtoon, zoom), progression synchronisée
 - [ ] Kavita / Komga : livres numériques EPUB
-- [ ] **Trakt** : synchronisation du vu, liste « à voir », calendrier des sorties
+- [ ] **Trakt** : synchronisation du vu, liste « à voir », calendrier des sorties — demande de créer une application OAuth sur trakt.tv (client id + secret)
 - [ ] **Sonarr / Radarr** : calendrier des épisodes à venir, ajout de films et séries
-- [ ] **Radios** du monde entier (annuaire Radio Browser)
-- [ ] **Chaînes TV gratuites et légales** (listes publiques), dans l'onglet TV
-- [ ] « Où regarder » sur chaque fiche, sans Jellyseerr (via TMDB)
+- [x] **Radios** du monde entier (annuaire Radio Browser)
+- [x] **Chaînes TV gratuites et légales** : listes iptv-org proposées à l'ajout d'une source TV
+- [ ] « Où regarder » sur chaque fiche, sans Jellyseerr (via TMDB) — demande une clé API TMDB
 - [ ] YouTube (lecteur officiel intégré, recherche, abonnements ; clé Google requise)
 - [ ] Spotify : parcourir sa bibliothèque et lancer la lecture dans l'appli Spotify
 

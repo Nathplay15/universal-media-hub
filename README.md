@@ -22,7 +22,7 @@ avec une seule interface et un seul lecteur. Sans serveur intermédiaire, sans c
 | **Jellyfin / Emby** | Bibliothèques, lecture directe ou transcodage automatique, reprise synchronisée, « À suivre », favoris et vus synchronisés, saut d'intro (marqueurs du serveur), chapitres, pistes audio et sous-titres, choix de qualité, TV en direct |
 | **Plex** | Bibliothèques, « En cours » (On Deck), transcodage HLS, reprise et scrobble synchronisés, sous-titres |
 | **Kodi** | Bibliothèque films et séries, lecture sur l'appareil, **télécommande complète** (pavé, volume, pistes), envoi d'une vidéo vers la TV |
-| **TV / IPTV** | Listes M3U/M3U8 et comptes Xtream Codes, guide des programmes XMLTV (y compris `.gz`), zapping, flux `.ts` via mpegts.js |
+| **TV / IPTV** | Listes M3U/M3U8 et comptes Xtream Codes, guide des programmes XMLTV (y compris `.gz`), zapping, flux `.ts` via mpegts.js ; listes de chaînes gratuites et légales (iptv-org) en un tap |
 | **Navidrome / Subsonic** | Artistes, albums, morceaux, lecteur audio avec file d'attente |
 | **Audiobookshelf** | Livres audio et podcasts : reprise synchronisée entre appareils, chapitres, vitesse, minuterie de sommeil (dont « fin du chapitre ») |
 | **Kavita / Komga** | BD, mangas et comics : lecteur page par page (sens de lecture manga possible) ou en défilement continu (webtoon), double tap pour zoomer, reprise et progression synchronisées, tome suivant |
@@ -33,6 +33,7 @@ avec une seule interface et un seul lecteur. Sans serveur intermédiaire, sans c
 | **SMB, FTP, SFTP** | Partages Windows, NAS, Freebox, seedbox (app Android) |
 | **UPnP / DLNA** | Serveurs découverts automatiquement sur le réseau (app Android) |
 | **Fichiers du téléphone** | Lecture des vidéos et musiques de l'appareil |
+| **Radios** | Plus de 40 000 radios du monde entier (annuaire Radio Browser), sans compte : radios de ton pays et les plus écoutées |
 | **Jellyseerr / Overseerr** | Page « Demandes » : tendances, films et séries populaires ou à venir, recherche TMDB, demande d'un film ou de saisons précises, suivi et annulation des demandes, « Où regarder » |
 
 ### Netflix, Prime Video, Crunchyroll, Spotify…

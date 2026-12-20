@@ -326,6 +326,13 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
         </div>
       </div>
       {meta.help && <div className="form-msg" style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', color: 'var(--text-2)', margin: '0 var(--pad) 14px' }}>{meta.help}</div>}
+      {isNew && meta.presets && (
+        <div className="chips" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '0 var(--pad) 14px' }}>
+          {meta.presets.map((p) => (
+            <button key={p.label} type="button" className="chip" onClick={() => set({ ...p.values, name: p.name })}>{p.label}</button>
+          ))}
+        </div>
+      )}
       {meta.nativeOnly && !native && <div className="form-msg err" style={{ margin: '0 var(--pad) 14px' }}>Ce type de source nécessite l'application Android (le navigateur ne peut pas ouvrir ces connexions).</div>}
 
       <form className="form" style={{ padding: '0 var(--pad)' }} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
