@@ -2,20 +2,17 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
-## What's new in 1.0.1
+## What's new in 1.1
 
 **New**
-- Interface in 8 languages: English, French, Spanish, Portuguese, German, Italian, Simplified and Traditional Chinese. It follows the phone's language; change it in Settings → Appearance → Language
-- Song lyrics on the Now Playing screen (Jellyfin 10.9+), line by line and tap-to-seek when synced
-- Audiobookshelf bookmarks: add, rename, delete and jump, next to the chapters
-- Automatic download of new podcast episodes (**Auto** button on a podcast, honors Wi-Fi only)
-- Progress watched offline is sent to the server once the connection is back
-- Seerr (Jellyseerr / Overseerr): every user can sign in with their own account, no API key needed
+- **Profiles**: several people on one phone, each with their own accounts (Jellyfin, Plex…), history, My List and settings. "Who's watching?" screen at startup, optional 4-digit code per profile (Settings → Profiles)
+- **Plex sign-in by code**: tap "Sign in with a code", enter it on plex.tv/link, the server is found automatically
+- **Native ExoPlayer player on by default**: Picture-in-Picture when you leave the app (or with the button), media notification and lock screen controls, optional background playback (Settings → Playback)
+- Downloaded videos always play with ExoPlayer, so MKV / HEVC / E-AC-3 files work offline
 
-**Fixes**
-- Audiobookshelf: books made of several files no longer spin forever; a clear message shows if a stream won't start
-- Native player: sound now plays for E-AC-3 / AC-3 (e.g. HEVC MKV) on phones
-- Comic reader: manga pages in formats the phone can't display are converted (Komga) or extracted from EPUB (Kavita)
+**Also in 1.0.1**
+- Interface in 8 languages, Jellyfin lyrics, Audiobookshelf bookmarks, automatic podcast downloads, offline progress sync, Seerr sign-in with a regular account
+- Fixes: Audiobookshelf books made of several files, E-AC-3 sound on the native player, manga pages in unusual formats
 
 ## Highlights
 
