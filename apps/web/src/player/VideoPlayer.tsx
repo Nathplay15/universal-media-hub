@@ -175,7 +175,12 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       };
       const isHls = kind === 'hls' || /\.m3u8(\?|$)/i.test(url);
       if (nativeEl) {
-        nativeEl.load(url, isHls ? 'hls' : 'direct', isLive ? 0 : at, { audioOrdinal: nativeAudio > 0 ? nativeAudio : undefined });
+        nativeEl.load(url, isHls ? 'hls' : 'direct', isLive ? 0 : at, {
+          audioOrdinal: nativeAudio > 0 ? nativeAudio : undefined,
+          title: item.seriesTitle ? `${item.seriesTitle}${item.seasonNumber !== undefined && item.episodeNumber !== undefined ? ` · S${item.seasonNumber}E${item.episodeNumber}` : ''}` : item.title,
+          subtitle: item.seriesTitle ? item.title : item.year ? String(item.year) : '',
+          artwork: item.backdrop ?? item.poster,
+        });
         return;
       }
       if (mpegts) {
@@ -663,7 +668,11 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
 
   const togglePip = useCallback(async () => {
     const el = v();
-    if (!el || nativeEl) return;
+    if (!el) return;
+    if (nativeEl) {
+      void nativeEl.enterPip().catch(() => toast(tr("Picture-in-Picture indisponible"), 'err'));
+      return;
+    }
     try {
       if (document.pictureInPictureElement) await document.exitPictureInPicture();
       else await el.requestPictureInPicture();
@@ -680,6 +689,8 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     document.addEventListener('fullscreenchange', onFs);
     el?.addEventListener('enterpictureinpicture', onPipIn);
     el?.addEventListener('leavepictureinpicture', onPipOut);
+    nativeEl?.addEventListener('enterpictureinpicture', onPipIn);
+    nativeEl?.addEventListener('leavepictureinpicture', onPipOut);
     // Plein écran automatique sur mobile
     if (Capacitor.isNativePlatform() || window.matchMedia('(pointer: coarse)').matches) void toggleFs();
     return () => {
@@ -965,7 +976,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   return (
     <div
       ref={wrap}
-      className={`player ${nativeEl ? 'native' : ''} ${ui || sheet ? '' : 'ui-hidden'}`}
+      className={`player ${nativeEl ? 'native' : ''} ${ui || sheet ? '' : 'ui-hidden'} ${pip && nativeEl ? 'in-pip' : ''}`}
       style={subStyle}
       onPointerDown={onDown}
       onPointerMove={(e) => {
@@ -1175,7 +1186,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
               {stream.chapters && stream.chapters.length > 1 && <button className="pbtn" onClick={() => setSheet('chapters')} aria-label={tr("Chapitres")}><Icon name="list_ol" size={22} /></button>}
               <button className={`pbtn ${subIdx >= 0 ? 'on' : ''}`} onClick={() => setSheet('subs')} aria-label={tr("Sous-titres")}><Icon name="cc" size={23} /></button>
               {(audioOptions.length > 1) && <button className="pbtn" onClick={() => setSheet('audio')} aria-label={tr("Audio")}><Icon name="music" size={21} /></button>}
-              {document.pictureInPictureEnabled && !nativeEl && <button className={`pbtn ${pip ? 'on' : ''}`} onClick={togglePip} aria-label={tr("Picture-in-Picture")}><Icon name="pip" size={22} /></button>}
+              {(nativeEl ? window.matchMedia('(pointer: coarse)').matches : document.pictureInPictureEnabled) && <button className={`pbtn ${pip ? 'on' : ''}`} onClick={togglePip} aria-label={tr("Picture-in-Picture")}><Icon name="pip" size={22} /></button>}
               <button className="pbtn" onClick={toggleFs} aria-label={tr("Plein écran")}><Icon name={fs ? 'minimize' : 'maximize'} size={21} /></button>
             </div>
           </div>

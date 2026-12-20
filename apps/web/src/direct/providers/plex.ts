@@ -68,6 +68,33 @@ interface PlexContainer {
   MediaContainer?: { Metadata?: PlexMeta[]; Directory?: PlexMeta[]; totalSize?: number; size?: number; Hub?: { title: string; hubIdentifier: string; type: string; Metadata?: PlexMeta[] }[]; SearchResult?: { Metadata?: PlexMeta }[] };
 }
 
+/**
+ * Connexion par code : l'app demande un code à plex.tv, l'utilisateur le saisit sur plex.tv/link
+ * (depuis n'importe quel appareil connecté à son compte), puis l'app récupère le jeton.
+ */
+export async function plexLinkCode(onCode: (code: string) => void, signal: AbortSignal): Promise<{ token: string; user?: string }> {
+  const headers = { Accept: 'application/json', 'X-Plex-Product': 'MediaHub', 'X-Plex-Client-Identifier': deviceId(), 'X-Plex-Device-Name': `MediaHub ${deviceName()}`, 'X-Plex-Platform': deviceName(), 'X-Plex-Version': '2.0.0' };
+  const pin = await httpText('https://plex.tv/api/v2/pins?strong=false', { method: 'POST', headers, timeoutMs: 15000 });
+  if (!pin.ok) throw new Error(tr("plex.tv injoignable (HTTP {0})", [pin.status]));
+  const { id, code } = JSON.parse(pin.text) as { id: number; code: string };
+  onCode(code);
+  const deadline = Date.now() + 10 * 60_000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 2000));
+    if (signal.aborted) throw new Error(tr("Annulé"));
+    const st = await httpText(`https://plex.tv/api/v2/pins/${id}`, { headers, timeoutMs: 8000 }).catch(() => null);
+    if (!st?.ok) continue;
+    const token = (JSON.parse(st.text) as { authToken?: string | null }).authToken;
+    if (token) {
+      const me = await httpText('https://plex.tv/api/v2/user', { headers: { ...headers, 'X-Plex-Token': token }, timeoutMs: 8000 }).catch(() => null);
+      let user: string | undefined;
+      try { user = me?.ok ? (JSON.parse(me.text) as { username?: string; title?: string }).username : undefined; } catch { /* rien */ }
+      return { token, user };
+    }
+  }
+  throw new Error(tr("Code expiré : recommence"));
+}
+
 export class PlexDirect implements DirectProvider {
   private base = '';
   private token = '';

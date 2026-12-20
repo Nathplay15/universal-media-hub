@@ -1,3 +1,4 @@
+import { pkey } from '../lib/profiles';
 import { en } from './en';
 import es from './es';
 import pt from './pt';
@@ -31,7 +32,7 @@ function fromTag(tag: string): Lang {
 function detect(): Lang {
   let pref = 'auto';
   try {
-    pref = JSON.parse(localStorage.getItem('umh_settings') ?? '{}').language ?? 'auto';
+    pref = JSON.parse(localStorage.getItem(pkey('umh_settings')) ?? '{}').language ?? 'auto';
   } catch {
     /* ignore */
   }

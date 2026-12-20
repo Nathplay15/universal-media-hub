@@ -5,6 +5,8 @@ import { deleteSource, getSources, invalidateLibraries, listSourceStatuses, onSo
 import { loadSources, saveSources, type DirectSource, type DirectSourceType } from '../direct/vault';
 import { searchPodcasts, type PodcastSearchResult } from '../direct/providers/online';
 import { jellyfinQuickConnect } from '../direct/providers/jellyfin';
+import { plexLinkCode } from '../direct/providers/plex';
+import { openExternal } from '../lib/external';
 import { Dlna } from '../plugins';
 import { httpText } from '../direct/http';
 import { imgDiag, plainImageUrl, redactUrl } from '../lib/imgDiag';
@@ -20,6 +22,11 @@ import { toast } from '../ui/toast';
 import { canUseDownloads } from '../lib/downloads';
 import { isLocked, relock, unlock } from '../lib/parental';
 import { tr, LANGUAGES } from '../i18n';
+import { PinPad } from '../ui/PinPad';
+import { addProfile, currentProfile, currentProfileId, deleteProfile, listProfiles, MAIN, pkey, switchProfile, updateProfile, type Profile } from '../lib/profiles';
+import { ProfileAvatar } from '../ui/ProfilePicker';
+
+const currentProfileName = () => (listProfiles().length > 1 ? currentProfile().name || tr("Principal") : undefined);
 
 export const APP_VERSION: string = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? 'dev';
 
@@ -97,6 +104,7 @@ export default function SettingsPage({ section, params }: { section?: string; pa
   const [, setOpen] = useState(0);
   if (isLocked()) return <PinGate onOk={() => setOpen((n) => n + 1)} />;
   if (section === 'parental') return <Parental />;
+  if (section === 'profiles') return <ProfilesSection />;
   if (section === 'add') return params.get('type') ? <SourceEditor type={params.get('type') as DirectSourceType} /> : <AddSource />;
   if (section === 'edit') return <SourceEditor id={params.get('id') ?? ''} />;
   if (section === 'appearance') return <Appearance />;
@@ -188,6 +196,7 @@ function Overview() {
         <Row icon="palette" color="linear-gradient(135deg,#ff6b5b,#ec4899)" title={tr("Apparence")} sub={tr("Thème, couleur, taille des affiches")} value={s.theme === 'oled' ? 'OLED' : s.theme === 'light' ? tr("Clair") : s.theme === 'auto' ? tr("Auto") : tr("Sombre")} onClick={() => navigate(routes.settings('appearance'))} />
         <Row icon="play" color="linear-gradient(135deg,#7c5cff,#5b7cff)" title={tr("Lecture")} sub={tr("Qualité, sous-titres, épisode suivant, intro")} onClick={() => navigate(routes.settings('playback'))} />
         <Row icon="shield" color="linear-gradient(135deg,#1fbf8f,#0b8f6a)" title={tr("Contrôle parental")} sub={tr("Code, âge maximal des contenus")} value={s.parentalMaxAge ? tr("{0} ans", [s.parentalMaxAge]) : tr("Désactivé")} onClick={() => navigate(routes.settings('parental'))} />
+        <Row icon="users" color="linear-gradient(135deg,#ff9a44,#fc6076)" title={tr("Profils")} sub={tr("Plusieurs personnes sur cet appareil, chacune avec ses comptes")} value={currentProfileName()} onClick={() => navigate(routes.settings('profiles'))} />
         <Row icon="podcast" color="linear-gradient(135deg,#8e2de2,#c86dd7)" title={tr("Découvrir des podcasts")} sub={tr("Recherche et abonnement en un geste")} onClick={() => navigate(routes.settings('podcasts'))} />
       </Group>
 
@@ -372,6 +381,7 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
               {hint && <div className="hint">{hint}</div>}
               {f === 'baseUrl' && (src.type === 'jellyfin' || src.type === 'emby') && native && <ServerFinder emby={src.type === 'emby'} hasUrl={!!src.baseUrl} onPick={(url, name) => set({ baseUrl: url, name: src.name === meta.label ? name : src.name })} />}
               {f === 'baseUrl' && src.type === 'jellyfin' && <QuickConnect src={src} onDone={(patch) => set(patch)} />}
+              {f === 'token' && src.type === 'plex' && <PlexLink src={src} onDone={(patch) => set(patch)} />}
             </div>
           );
         })}
@@ -485,6 +495,51 @@ function QuickConnect({ src, onDone }: { src: DirectSource; onDone: (patch: Part
   );
 }
 
+function PlexLink({ src, onDone }: { src: DirectSource; onDone: (patch: Partial<DirectSource>) => void }) {
+  const [code, setCode] = useState<string | null>(null);
+  const [ctrl, setCtrl] = useState<AbortController | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => () => ctrl?.abort(), [ctrl]);
+  const start = async () => {
+    const c = new AbortController();
+    setCtrl(c);
+    setErr(null);
+    setCode('····');
+    try {
+      const r = await plexLinkCode(setCode, c.signal);
+      haptic(15);
+      onDone({ token: r.token, options: { ...src.options, plexUser: r.user } });
+      toast(r.user ? tr("Connecté en tant que {0} — appuie sur Connecter", [r.user]) : tr("Compte Plex lié — appuie sur Connecter"), 'ok');
+    } catch (e) {
+      if (!c.signal.aborted) setErr((e as Error).message);
+    } finally {
+      setCode(null);
+      setCtrl(null);
+    }
+  };
+  if (code) {
+    return (
+      <div className="qc-box" ref={(el) => el?.scrollIntoView({ block: 'center', behavior: 'smooth' })}>
+        <div className="qc-label">{tr("Code Plex")}</div>
+        <div className="qc-code">{code}</div>
+        <div className="hint">{tr("Sur un appareil connecté à ton compte Plex, ouvre plex.tv/link et saisis ce code. L'app attend la validation…")}</div>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+          <button type="button" className="btn btn-soft btn-sm" onClick={() => openExternal('https://plex.tv/link')}><Icon name="link" size={16} /> plex.tv/link</button>
+          <button type="button" className="btn btn-soft btn-sm" onClick={() => ctrl?.abort()}>{tr("Annuler")}</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div style={{ marginTop: 10 }}>
+      <button type="button" className="btn btn-soft btn-sm" onClick={() => void start()}>
+        <Icon name="sparkles" size={16} /> {src.token ? tr("Compte lié{0} · refaire", [src.options?.plexUser ? ` (${String(src.options.plexUser)})` : '']) : tr("Se connecter avec un code (plex.tv/link)")}
+      </button>
+      {err && <div className="form-msg err" style={{ marginTop: 8 }}>{err}</div>}
+    </div>
+  );
+}
+
 /* --------------------------------------------------------------- Apparence */
 
 function Appearance() {
@@ -575,8 +630,10 @@ function Playback() {
         />
  {Capacitor.isNativePlatform() && (
           <>
-            <Toggle k="nativePlayer" icon="sparkles" color="linear-gradient(135deg,#00c6ff,#0072ff)" title={tr("Lecteur natif ExoPlayer (bêta)")} sub={tr("Lit MKV, EAC3, DTS, TrueHD, PGS, HDR et Dolby Vision sans transcodage. Repasse sur le lecteur classique en cas d'échec.")} />
+            <Toggle k="nativePlayer" icon="sparkles" color="linear-gradient(135deg,#00c6ff,#0072ff)" title={tr("Lecteur natif ExoPlayer")} sub={tr("Lit MKV, EAC3, DTS, TrueHD, PGS, HDR et Dolby Vision sans transcodage. Repasse sur le lecteur classique en cas d'échec.")} />
             {canUseDownloads() && <Toggle k="downloadWifiOnly" icon="download" title={tr("Télécharger uniquement en Wi-Fi")} sub={tr("Les téléchargements attendent le Wi-Fi pour ne pas consommer tes données mobiles")} />}
+            {s.nativePlayer && <Toggle k="autoPip" icon="pip" title={tr("Image dans l'image automatique")} sub={tr("En quittant l'app pendant un film, la vidéo continue dans une petite fenêtre")} />}
+            {s.nativePlayer && <Toggle k="backgroundPlay" icon="headphones" title={tr("Lecture en arrière-plan")} sub={tr("Le son continue écran éteint ou dans une autre app, avec les commandes dans la notification")} />}
             {s.nativePlayer && <Toggle k="matchFrameRate" icon="tv" title={tr("Fréquence de l'écran adaptée (Android TV)")} sub={tr("Bascule la TV en 24p, 25p… selon le film")} />}
           </>
         )}
@@ -713,7 +770,7 @@ function DataSection() {
   const doExport = async () => {
     const data: Record<string, unknown> = { app: 'universal-media-hub', version: 1, exportedAt: new Date().toISOString() };
     for (const k of BACKUP_KEYS) {
-      const v = localStorage.getItem(k);
+      const v = localStorage.getItem(pkey(k));
       if (v) data[k] = JSON.parse(v);
     }
     if (withSources) data.sources = await loadSources();
@@ -737,7 +794,7 @@ function DataSection() {
     try {
       const data = JSON.parse(await f.text()) as Record<string, unknown>;
       if (data.app !== 'universal-media-hub') throw new Error(tr("Ce fichier n'est pas une sauvegarde Media Hub"));
-      for (const k of BACKUP_KEYS) if (data[k] !== undefined) localStorage.setItem(k, JSON.stringify(data[k]));
+      for (const k of BACKUP_KEYS) if (data[k] !== undefined) localStorage.setItem(pkey(k), JSON.stringify(data[k]));
       if (Array.isArray(data.sources)) {
         const cur = await loadSources();
         const incoming = data.sources as DirectSource[];
@@ -766,7 +823,7 @@ function DataSection() {
   const reset = async () => {
     if (!confirm(tr("Tout réinitialiser ? Les sources, réglages et l'historique de cet appareil seront supprimés."))) return;
     await saveSources([]);
-    for (const k of BACKUP_KEYS) localStorage.removeItem(k);
+    for (const k of BACKUP_KEYS) localStorage.removeItem(pkey(k));
     location.reload();
   };
 
@@ -843,37 +900,6 @@ function ImageDiag() {
       {failed.length > 0 && <Row icon="refresh" color="linear-gradient(135deg,#5b8cff,#3a5bd9)" title={busy ? tr("Test en cours…") : tr("Tester la dernière image en échec")} onClick={busy ? undefined : () => void run()} />}
       {lines.map((l) => <Row key={l} title={l} />)}
     </Group>
-  );
-}
-
-function PinPad({ title, sub, onDone }: { title: string; sub?: string; onDone: (pin: string) => boolean | void }) {
-  const [pin, setPin] = useState('');
-  const [bad, setBad] = useState(false);
-  const press = (d: string) => {
-    haptic(6);
-    const next = (pin + d).slice(0, 4);
-    setBad(false);
-    setPin(next);
-    if (next.length === 4) {
-      const ok = onDone(next);
-      if (ok === false) {
-        setBad(true);
-        window.setTimeout(() => setPin(''), 350);
-      }
-    }
-  };
-  return (
-    <div className="pin-pad">
-      <Icon name="lock" size={34} />
-      <h2>{title}</h2>
-      {sub && <p className="page-sub">{sub}</p>}
-      <div className={`pin-dots ${bad ? 'bad' : ''}`}>{[0, 1, 2, 3].map((i) => <span key={i} className={i < pin.length ? 'on' : ''} />)}</div>
-      <div className="pin-keys">
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) =>
-          k ? <button key={i} onClick={() => (k === '⌫' ? setPin((p) => p.slice(0, -1)) : press(k))} aria-label={k === '⌫' ? tr("Effacer") : k}>{k}</button> : <span key={i} />,
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -972,6 +998,77 @@ function About() {
       <Group>
         <Row icon="github" color="#24292f" title={tr("Code source")} sub="github.com/nathplay15/universal-media-hub" onClick={() => window.open('https://github.com/nathplay15/universal-media-hub', '_blank')} />
         <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Dernière version (APK)")} onClick={() => window.open('https://github.com/nathplay15/universal-media-hub/releases/latest', '_blank')} />
+      </Group>
+      <div style={{ height: 40 }} />
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------- Profils */
+
+function ProfilesSection() {
+  const [list, setList] = useState(listProfiles);
+  const [pinFor, setPinFor] = useState<{ id: string; step: 'new' | 'confirm'; first?: string } | null>(null);
+  const reload = () => setList(listProfiles());
+  const nameOf = (p: Profile) => p.name || tr("Principal");
+  const create = () => {
+    const name = window.prompt(tr("Nom du profil"))?.trim();
+    if (!name) return;
+    addProfile(name);
+    reload();
+    toast(tr("Profil « {0} » créé", [name]), 'ok');
+  };
+  const rename = (p: Profile) => {
+    const name = window.prompt(tr("Nom du profil"), nameOf(p))?.trim();
+    if (!name) return;
+    updateProfile(p.id, { name });
+    reload();
+  };
+  const remove = (p: Profile) => {
+    if (!confirm(tr("Supprimer le profil « {0} » et toutes ses données (sources, historique, Ma liste) ?", [nameOf(p)]))) return;
+    deleteProfile(p.id);
+    reload();
+  };
+  if (pinFor)
+    return (
+      <div className="page">
+        <TopBar back title={tr("Code du profil")} />
+        <PinPad
+          key={pinFor.step}
+          title={pinFor.step === 'new' ? tr("Choisis un code") : tr("Confirme le code")}
+          sub={tr("4 chiffres, demandés pour ouvrir ce profil")}
+          onDone={(p) => {
+            if (pinFor.step === 'new') {
+              setPinFor({ ...pinFor, step: 'confirm', first: p });
+              return;
+            }
+            if (p !== pinFor.first) {
+              toast(tr("Les deux codes sont différents"), 'err');
+              setPinFor({ id: pinFor.id, step: 'new' });
+              return false;
+            }
+            updateProfile(pinFor.id, { pin: p });
+            setPinFor(null);
+            reload();
+            toast(tr("Code activé"), 'ok');
+          }}
+        />
+      </div>
+    );
+  return (
+    <div className="page">
+      <TopBar back title={tr("Profils")} />
+      <div className="page-head"><h1 className="page-title">{tr("Profils")}</h1><p className="page-sub">{tr("Chaque profil a ses propres sources (son compte Jellyfin, Plex…), son historique, Ma liste et ses réglages. Les téléchargements sont partagés.")}</p></div>
+      {list.map((p) => (
+        <Group key={p.id} title={p.id === currentProfileId ? tr("Profil actuel") : undefined}>
+          <Row title={<span style={{ display: 'flex', alignItems: 'center', gap: 12 }}><ProfileAvatar p={p} size={36} />{nameOf(p)}</span>} sub={p.pin ? tr("Protégé par un code") : undefined} value={p.id === currentProfileId ? undefined : tr("Ouvrir")} onClick={p.id === currentProfileId ? undefined : () => switchProfile(p.id)} />
+          <Row icon="sliders" title={tr("Renommer")} onClick={() => rename(p)} />
+          {p.pin ? <Row icon="unlock" title={tr("Retirer le code")} onClick={() => { updateProfile(p.id, { pin: undefined }); reload(); }} /> : <Row icon="lock" title={tr("Protéger par un code")} onClick={() => setPinFor({ id: p.id, step: 'new' })} />}
+          {p.id !== MAIN && p.id !== currentProfileId && <Row icon="trash" color="var(--danger, #e5484d)" title={tr("Supprimer le profil")} onClick={() => remove(p)} />}
+        </Group>
+      ))}
+      <Group>
+        <Row icon="plus" color="linear-gradient(135deg,#ff9a44,#fc6076)" title={tr("Ajouter un profil")} onClick={create} />
       </Group>
       <div style={{ height: 40 }} />
     </div>

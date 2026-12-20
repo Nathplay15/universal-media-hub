@@ -10,6 +10,8 @@ import { Toasts } from './ui/toast';
 import { ItemActionsHost } from './ui/ItemActions';
 import { AudioPlayer } from './player/AudioPlayer';
 import Home from './pages/Home';
+import { needsPicker } from './lib/profiles';
+import { ProfilePicker } from './ui/ProfilePicker';
 
 import Libraries from './pages/Libraries';
 const LibraryPage = lazy(() => import('./pages/LibraryPage'));
@@ -49,6 +51,12 @@ function PageFallback() {
 }
 
 export default function App() {
+  const [picking, setPicking] = useState(needsPicker);
+  if (picking) return <ProfilePicker onDone={() => setPicking(false)} />;
+  return <MainApp />;
+}
+
+function MainApp() {
   const route = useRoute();
   // Page de démarrage choisie dans les réglages (au lancement de l'app seulement)
   useState(() => {

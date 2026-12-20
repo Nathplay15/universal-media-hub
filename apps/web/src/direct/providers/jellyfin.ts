@@ -1,3 +1,4 @@
+import { pkey } from '../../lib/profiles';
 import type { Library, ListOpts, ListResult, MediaItem, Person, StreamInfo, SubtitleTrack } from '@umh/types';
 import type { DirectSource } from '../vault';
 import { fetchJson, httpText, shortUrl } from '../http';
@@ -109,7 +110,7 @@ interface JfSession {
   token: string;
   userId: string;
 }
-const SESSION_KEY = 'umh_jf_sessions';
+const SESSION_KEY = pkey('umh_jf_sessions');
 const sessions = new Map<string, JfSession>(Object.entries((() => {
   try {
     return JSON.parse(localStorage.getItem(SESSION_KEY) ?? '{}') as Record<string, JfSession>;

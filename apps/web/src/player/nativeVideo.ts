@@ -63,6 +63,7 @@ export class NativeVideo extends EventTarget {
   private wantStart = 0;
   /** Nombre d'événements reçus du natif (diagnostic) */
   events = 0;
+  inPip = false;
   videoWidth = 0;
   videoHeight = 0;
   error: { code: number; message: string } | null = null;
@@ -149,6 +150,10 @@ export class NativeVideo extends EventTarget {
         this.tracks = { audio: e.audio ?? [], text: e.text ?? [], videoCodec: e.videoCodec, audioCodec: e.audioCodec };
         this.fire('tracks');
         break;
+      case 'pip':
+        this.inPip = !!e.on;
+        this.fire(e.on ? 'enterpictureinpicture' : 'leavepictureinpicture');
+        break;
       case 'error':
         // Codes 4xxx (décodage) et 3xxx (format) : le fichier n'est pas lisible ; 2xxx : réseau
         this.error = { code: e.code && e.code >= 2000 && e.code < 3000 ? 2 : 4, message: `${e.name ?? tr("Erreur")} : ${e.message ?? ''}` };
@@ -158,7 +163,7 @@ export class NativeVideo extends EventTarget {
     }
   }
 
-  load(url: string, kind: string, at: number, opts: { headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number } = {}): void {
+  load(url: string, kind: string, at: number, opts: { headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; title?: string; subtitle?: string; artwork?: string } = {}): void {
     this.readyState = 0;
     this.firstFrame = false;
     this.seekable = true;
@@ -166,7 +171,7 @@ export class NativeVideo extends EventTarget {
     this.error = null;
     this.pos = at;
     this.stamp = performance.now();
-    void NativePlayer.load({ url, kind, startMs: Math.round(at * 1000), headers: opts.headers, audioOrdinal: opts.audioOrdinal, textOrdinal: opts.textOrdinal, matchFrameRate: settingsStore.get().matchFrameRate }).catch((err: Error) => {
+    void NativePlayer.load({ url, kind, startMs: Math.round(at * 1000), headers: opts.headers, audioOrdinal: opts.audioOrdinal, textOrdinal: opts.textOrdinal, matchFrameRate: settingsStore.get().matchFrameRate, background: settingsStore.get().backgroundPlay, pip: settingsStore.get().autoPip, title: opts.title, subtitle: opts.subtitle, artwork: opts.artwork }).catch((err: Error) => {
       this.error = { code: 4, message: err.message };
       this.fire('error');
     });
@@ -253,6 +258,10 @@ export class NativeVideo extends EventTarget {
   }
 
   /** Plein écran géré par Android (barres système masquées + paysage selon la vidéo) */
+  enterPip(): Promise<void> {
+    return NativePlayer.enterPip();
+  }
+
   setFullscreen(on: boolean): void {
     void NativePlayer.setFullscreen({ on }).catch(() => {});
   }

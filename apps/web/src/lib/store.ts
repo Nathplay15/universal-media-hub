@@ -1,3 +1,4 @@
+import { pkey } from './profiles';
 import { useSyncExternalStore } from 'react';
 import type { MediaItem } from '@umh/types';
 import { tr, langCode, type Lang } from '../i18n';
@@ -10,7 +11,8 @@ export interface Store<T> {
   subscribe(fn: () => void): () => void;
 }
 
-export function createStore<T>(key: string, initial: T, merge = true): Store<T> {
+export function createStore<T>(rawKey: string, initial: T, merge = true): Store<T> {
+  const key = pkey(rawKey);
   let state: T = initial;
   try {
     const raw = localStorage.getItem(key);
@@ -77,6 +79,11 @@ export interface Settings {
   preferTranscode: boolean;
   /** Lecteur natif ExoPlayer (app Android uniquement, bêta) */
   nativePlayer: boolean;
+  /** Lecteur natif : lecture qui continue en arrière-plan (notification), image dans l'image en quittant l'app */
+  backgroundPlay: boolean;
+  autoPip: boolean;
+  /** Version des réglages (migrations) */
+  settingsRev: number;
   /** Android TV : caler la fréquence de l'écran sur celle du film */
   matchFrameRate: boolean;
   /** Téléchargements uniquement en Wi-Fi */
@@ -124,7 +131,10 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultSpeed: 1,
   maxBitrate: 0,
   preferTranscode: false,
-  nativePlayer: false,
+  nativePlayer: true,
+  backgroundPlay: false,
+  autoPip: true,
+  settingsRev: 1,
   matchFrameRate: true,
   downloadWifiOnly: true,
   resumeMode: 'auto',
@@ -145,6 +155,8 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export const settingsStore = createStore<Settings>('umh_settings', DEFAULT_SETTINGS);
+// 1.1 : le lecteur natif ExoPlayer devient le lecteur par défaut
+if ((settingsStore.get().settingsRev ?? 0) < 1) settingsStore.set((s) => ({ ...s, nativePlayer: true, settingsRev: 1 }));
 
 export function useSettings(): Settings {
   return useStore(settingsStore);
@@ -216,8 +228,8 @@ export const historyStore = createStore<Record<string, HistoryEntry>>('umh_histo
 
 // Migration de l'ancien format (umh_progress)
 try {
-  const old = localStorage.getItem('umh_progress');
-  if (old && !localStorage.getItem('umh_history')) {
+  const old = localStorage.getItem(pkey('umh_progress'));
+  if (old && !localStorage.getItem(pkey('umh_history'))) {
     const m = JSON.parse(old) as Record<string, { position: number; duration: number; updatedAt: string }>;
     const next: Record<string, HistoryEntry> = {};
     for (const [ref, e] of Object.entries(m)) {

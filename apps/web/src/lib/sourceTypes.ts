@@ -43,11 +43,11 @@ export const SOURCE_TYPES: SourceTypeMeta[] = [
   },
   {
     type: 'plex', label: 'Plex', short: 'PX', icon: 'globe', color: 'linear-gradient(135deg,#e5a00d,#cc7b19)', category: 'server',
-    desc: 'Serveur Plex via son token. URL vide = découverte automatique.',
+    desc: tr("Connexion par code (plex.tv/link) ou token. URL vide = serveur trouvé automatiquement."),
     fields: ['token', 'baseUrl'],
     placeholders: { baseUrl: 'http://192.168.1.10:32400 (optionnel)', token: 'X-Plex-Token' },
     labels: { token: tr("Token Plex (X-Plex-Token)"), baseUrl: tr("URL du serveur (optionnel)") },
-    hints: { token: tr("Plex Web → n'importe quel média → ⋯ → Infos → « Afficher le XML » : le token est à la fin de l'URL.") },
+    hints: { token: tr("Le plus simple : « Se connecter avec un code ». Sinon, Plex Web → un média → ⋯ → Infos → « Afficher le XML » : le token est à la fin de l'URL.") },
   },
   {
     type: 'kodi', label: 'Kodi', short: 'KO', icon: 'tv', color: 'linear-gradient(135deg,#17b2e7,#1270a8)', category: 'server',

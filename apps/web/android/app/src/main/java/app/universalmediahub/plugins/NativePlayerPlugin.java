@@ -1,6 +1,12 @@
 package app.universalmediahub.plugins;
 
+import android.app.PendingIntent;
+import android.app.PictureInPictureParams;
 import android.app.UiModeManager;
+import android.content.Intent;
+import android.util.Rational;
+import androidx.media3.common.MediaMetadata;
+import androidx.media3.session.MediaSession;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
@@ -84,6 +90,18 @@ public class NativePlayerPlugin extends Plugin {
     private boolean fullscreen = false;
     private int videoW = 0;
     private int videoH = 0;
+    private MediaSession session;
+    /** Lecture qui continue quand l'app passe en arrière-plan (sinon pause) */
+    private boolean background = false;
+    /** Image dans l'image automatique en quittant l'app pendant la lecture */
+    private boolean autoPip = true;
+    private boolean inPip = false;
+    static NativePlayerPlugin instance;
+
+    @Override
+    public void load() {
+        instance = this;
+    }
 
     @PluginMethod
     public void isAvailable(PluginCall call) {
@@ -107,6 +125,11 @@ public class NativePlayerPlugin extends Plugin {
         pendingText = call.getInt("textOrdinal", -2);
         matchFrameRate = Boolean.TRUE.equals(call.getBoolean("matchFrameRate", true));
         frameRateDone = false;
+        background = Boolean.TRUE.equals(call.getBoolean("background", false));
+        autoPip = Boolean.TRUE.equals(call.getBoolean("pip", true));
+        String title = call.getString("title", "");
+        String subtitle = call.getString("subtitle", "");
+        String artwork = call.getString("artwork", null);
 
         getActivity().runOnUiThread(() -> {
             try {
@@ -129,10 +152,14 @@ public class NativePlayerPlugin extends Plugin {
                         new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true));
                 MediaItem.Builder b = new MediaItem.Builder().setUri(Uri.parse(url));
                 if ("hls".equals(kind)) b.setMimeType(MimeTypes.APPLICATION_M3U8);
+                MediaMetadata.Builder meta = new MediaMetadata.Builder().setTitle(title).setArtist(subtitle).setDisplayTitle(title);
+                if (artwork != null && artwork.startsWith("http")) meta.setArtworkUri(Uri.parse(artwork));
+                b.setMediaMetadata(meta.build());
                 MediaSource source = factory.createMediaSource(b.build());
                 player.setMediaSource(source, Math.max(0, startMs));
                 player.prepare();
                 player.setPlayWhenReady(true);
+                startSession();
                 call.resolve();
             } catch (Exception e) {
                 call.reject("ExoPlayer : " + e.getMessage());
@@ -235,6 +262,76 @@ public class NativePlayerPlugin extends Plugin {
             applyFullscreen(on);
             call.resolve();
         });
+    }
+
+    /** Passe en image dans l'image (bouton du lecteur) */
+    @PluginMethod
+    public void enterPip(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (enterPipNow()) call.resolve();
+            else call.reject("Image dans l'image indisponible");
+        });
+    }
+
+    /** Appelé par l'activité quand l'utilisateur quitte l'app (bouton ou geste d'accueil) */
+    public void onUserLeaveHint() {
+        if (player != null && autoPip && player.isPlaying() && videoW > 0) enterPipNow();
+    }
+
+    public void onPipChanged(boolean on) {
+        inPip = on;
+        JSObject o = new JSObject();
+        o.put("on", on);
+        emit("pip", o);
+    }
+
+    private boolean enterPipNow() {
+        if (player == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O || isTv()) return false;
+        try {
+            PictureInPictureParams.Builder p = new PictureInPictureParams.Builder();
+            if (videoW > 0 && videoH > 0) {
+                // Android refuse les formats plus extrêmes que 2,39:1
+                double r = Math.max(1 / 2.39, Math.min(2.39, (double) videoW / videoH));
+                p.setAspectRatio(new Rational((int) Math.round(r * 1000), 1000));
+            }
+            return getActivity().enterPictureInPictureMode(p.build());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @Override
+    protected void handleOnStop() {
+        // Écran éteint, autre app ou fenêtre PiP fermée : pause, sauf si la lecture en arrière-plan est activée
+        if (player != null && !background) {
+            player.pause();
+        }
+    }
+
+    private void startSession() {
+        try {
+            if (session == null) {
+                Intent open = getContext().getPackageManager().getLaunchIntentForPackage(getContext().getPackageName());
+                MediaSession.Builder sb = new MediaSession.Builder(getContext(), player).setId("mediahub-native");
+                if (open != null) sb.setSessionActivity(PendingIntent.getActivity(getContext(), 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+                session = sb.build();
+                PlaybackService.session = session;
+            }
+            getContext().startService(new Intent(getContext(), PlaybackService.class));
+        } catch (Exception ignored) {
+            // Sans notification, la lecture fonctionne quand même
+        }
+    }
+
+    private void stopSession() {
+        try {
+            getContext().stopService(new Intent(getContext(), PlaybackService.class));
+        } catch (Exception ignored) {}
+        if (session != null) {
+            session.release();
+            session = null;
+            PlaybackService.session = null;
+        }
     }
 
     @PluginMethod
@@ -414,6 +511,7 @@ public class NativePlayerPlugin extends Plugin {
 
     private void releaseAll() {
         stopTicker();
+        stopSession();
         if (player != null) {
             player.release();
             player = null;

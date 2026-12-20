@@ -50,12 +50,13 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] **Automatic download of new podcast episodes** (per podcast, honors the Wi-Fi only setting)
 - [x] Audiobookshelf: HLS streams loaded natively (no more endless spinner on multi-file books) and a clear error instead of an endless load
 
-## 🚧 v1.1: native player and accounts
+## ✅ v1.1: native player and accounts
 
-- [ ] Turn the native player on by default once validated on real devices
-- [ ] Native player: Picture-in-Picture and background playback with a native media notification
-- [ ] Profiles: several Jellyfin/Plex users on one device, picker at startup, optional PIN per profile
-- [ ] Plex sign-in by code (plex.tv/link) and automatic server discovery
+- [x] Native ExoPlayer player on by default (falls back to the classic player if a file fails)
+- [x] Downloaded videos always play with ExoPlayer (MKV, HEVC, E-AC-3 offline)
+- [x] Native player: automatic Picture-in-Picture when leaving the app, PiP button, media notification and lock screen controls, optional background playback
+- [x] **Profiles**: several people on one device, each with their own sources and accounts, history, My List and settings; "Who's watching?" picker at startup, optional PIN per profile
+- [x] Plex sign-in by code (plex.tv/link), server found automatically
 
 ## 📚 v1.2: more sources
 

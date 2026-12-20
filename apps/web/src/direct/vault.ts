@@ -1,3 +1,4 @@
+import { pkey } from '../lib/profiles';
 export type DirectSourceType =
   | 'jellyfin'
   | 'emby'
@@ -42,7 +43,7 @@ export interface DirectSource {
   options?: Record<string, unknown>;
 }
 
-const SRC_KEY = 'umh_direct_sources';
+const SRC_KEY = pkey('umh_direct_sources');
 const KEY_KEY = 'umh_device_key';
 
 async function deviceKey(): Promise<CryptoKey> {

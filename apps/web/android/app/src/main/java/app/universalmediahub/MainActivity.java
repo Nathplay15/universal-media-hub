@@ -1,5 +1,6 @@
 package app.universalmediahub;
 
+import android.content.res.Configuration;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 import app.universalmediahub.plugins.CastPlugin;
@@ -17,5 +18,17 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativePlayerPlugin.class);
         registerPlugin(DownloadsPlugin.class);
         super.onCreate(savedInstanceState);
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (NativePlayerPlugin.instance != null) NativePlayerPlugin.instance.onUserLeaveHint();
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean on, Configuration config) {
+        super.onPictureInPictureModeChanged(on, config);
+        if (NativePlayerPlugin.instance != null) NativePlayerPlugin.instance.onPipChanged(on);
     }
 }

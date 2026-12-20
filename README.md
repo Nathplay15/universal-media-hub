@@ -20,7 +20,7 @@ audiobooks and comics behind one interface and one player. No middle server, no 
 | Source | What works |
 | --- | --- |
 | **Jellyfin / Emby** | Libraries, direct play or automatic transcoding, synced resume, Next Up, synced favorites and watched state, intro skipping (server markers), chapters, trickplay thumbnails on the seek bar, song lyrics (synced when available), audio and subtitle tracks, quality selection, live TV |
-| **Plex** | Libraries, On Deck, HLS transcoding, synced resume and scrobbling, subtitles |
+| **Plex** | Sign in with a code (plex.tv/link), server found automatically, libraries, On Deck, HLS transcoding, synced resume and scrobbling, subtitles |
 | **Kodi** | Movie and TV library, playback on the phone, **full remote control** (D-pad, volume, tracks), send a video to the TV |
 | **Live TV / IPTV** | M3U/M3U8 playlists and Xtream Codes accounts, XMLTV guide (`.gz` too), channel zapping, `.ts` streams via mpegts.js; free and legal channel lists (iptv-org) in one tap |
 | **Radio** | 40,000+ stations worldwide (Radio Browser directory), no account: stations from your country and the most popular ones |
@@ -48,6 +48,7 @@ These services offer **no public API** that would let another app play their con
 - Rich detail pages: overview, cast, seasons and episodes, similar titles, technical info (4K, HDR, codecs).
 - My List, watch history and statistics, stored locally and synced with Jellyfin and Plex.
 - TV guide with what's on now and next.
+- **Profiles**: several people on one device, each with their own accounts (Jellyfin, Plex…), history, My List and settings. "Who's watching?" screen at startup, optional 4-digit code per profile (Settings → Profiles).
 - **Parental controls**: maximum age (FR, US, UK… ratings), option to hide unrated titles, 4-digit PIN to lock the settings.
 - Interface in English, French, Spanish, Portuguese, German, Italian and Chinese (Simplified and Traditional), following the phone's language or chosen in the settings.
 - Dark, OLED, light or automatic themes, custom accent color, three poster sizes.
@@ -56,7 +57,7 @@ These services offer **no public API** that would let another app play their con
 ### Player
 
 - Direct play, HLS or MPEG-TS. If the device can't play a file, the app switches to transcoding on its own, at the same position.
-- **Native ExoPlayer player (beta, Android app)**: enable it in Settings → Playback. ExoPlayer (Media3) with the FFmpeg audio decoders published by Jellyfin plays the original file without transcoding: MKV, EAC3, DTS, TrueHD, PGS subtitles, HDR10 and Dolby Vision when the device supports them, Dolby/DTS passthrough to your receiver. On Android TV, the display refresh rate can match the movie (24p, 25p…). The video sits under the usual interface, so gestures, menus, intro skipping and next episode stay the same. Files that can't be seeked fall back to a seekable stream automatically; on any failure the app returns to the classic player.
+- **Native ExoPlayer player (Android app, on by default)**: can be turned off in Settings → Playback. Picture-in-Picture when you leave the app, media notification and lock screen controls, optional background playback. ExoPlayer (Media3) with the FFmpeg audio decoders published by Jellyfin plays the original file without transcoding: MKV, EAC3, DTS, TrueHD, PGS subtitles, HDR10 and Dolby Vision when the device supports them, Dolby/DTS passthrough to your receiver. On Android TV, the display refresh rate can match the movie (24p, 25p…). The video sits under the usual interface, so gestures, menus, intro skipping and next episode stay the same. Files that can't be seeked fall back to a seekable stream automatically; on any failure the app returns to the classic player.
 - Gestures: double tap to skip forward or back (stacking), swipe left side for brightness, right side for volume, horizontally to seek, long press for 2× speed.
 - SRT, VTT and ASS subtitles with adjustable size, color, background, position and delay. Load a file from the phone; image subtitles (PGS) are burned in by the server.
 - Audio tracks, quality, speed, aspect ratio, chapters, trickplay thumbnails while seeking.

@@ -67,7 +67,8 @@ export interface NativeTrack {
 }
 
 export interface NativePlayerEvent {
-  type: 'ready' | 'play' | 'pause' | 'playing' | 'waiting' | 'ended' | 'error' | 'time' | 'tracks' | 'size' | 'firstFrame';
+  type: 'ready' | 'play' | 'pause' | 'playing' | 'waiting' | 'ended' | 'error' | 'time' | 'tracks' | 'size' | 'firstFrame' | 'pip';
+  on?: boolean;
   position?: number;
   duration?: number;
   buffered?: number;
@@ -85,7 +86,8 @@ export interface NativePlayerEvent {
 
 export interface NativePlayerPlugin {
   isAvailable(): Promise<{ available: boolean; tv: boolean }>;
-  load(req: { url: string; kind?: string; startMs?: number; headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; matchFrameRate?: boolean }): Promise<void>;
+  load(req: { url: string; kind?: string; startMs?: number; headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; matchFrameRate?: boolean; background?: boolean; pip?: boolean; title?: string; subtitle?: string; artwork?: string }): Promise<void>;
+  enterPip(): Promise<void>;
   play(): Promise<void>;
   pause(): Promise<void>;
   seek(req: { ms: number }): Promise<void>;
