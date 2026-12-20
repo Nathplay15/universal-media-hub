@@ -1,0 +1,189 @@
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import type { MediaItem } from '@umh/types';
+import { cachedItem, getChildren, getItem, getPages, reportPage } from '../direct/engine';
+import type { ReaderInfo } from '../direct/types';
+import { setSetting, useSettings } from '../lib/store';
+import { back, navigate, routes } from '../lib/router';
+import { useImageSrc } from '../lib/nativeImage';
+import { Icon } from '../ui/icons';
+import { toast } from '../ui/toast';
+
+/** Page chargée seulement quand elle approche de l'écran */
+function Page({ url, index, vertical, zoomed, onZoom }: { url: string; index: number; vertical: boolean; zoomed: boolean; onZoom: (i: number, x: number, y: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setNear(true), { rootMargin: vertical ? '2000px 0px' : '0px 250%' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [vertical]);
+  const src = useImageSrc(near ? url : undefined);
+  return (
+    <div ref={ref} className={`rd-page ${zoomed ? 'zoom' : ''}`} data-i={index} onDoubleClick={(e) => onZoom(index, e.clientX, e.clientY)}>
+      {src && !failed ? <img src={src} alt={`Page ${index + 1}`} draggable={false} onError={() => setFailed(true)} /> : <div className="rd-ph">{failed ? 'Page illisible' : <div className="spinner" />}</div>}
+    </div>
+  );
+}
+
+export default function ReaderPage({ refId }: { refId: string }) {
+  const s = useSettings();
+  const mode = s.readerMode;
+  const vertical = mode === 'vertical';
+  const [item, setItem] = useState<MediaItem | null>(() => cachedItem(refId) ?? null);
+  const [info, setInfo] = useState<ReaderInfo | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const [ui, setUi] = useState(true);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const pageRef = useRef(0);
+  pageRef.current = page;
+
+  useEffect(() => {
+    if (!item) void getItem(refId).then((i) => i && setItem(i));
+    getPages(refId)
+      .then((i) => {
+        if (!i.count) throw new Error('Aucune page dans ce tome');
+        setInfo(i);
+        setPage(i.start);
+      })
+      .catch((e: Error) => setError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refId]);
+
+  const goTo = (i: number, smooth = true) => {
+    const el = scroller.current?.querySelector<HTMLElement>(`[data-i="${i}"]`);
+    el?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start', inline: 'start' });
+  };
+
+  // Position de départ (reprise) et changement de mode de lecture
+  useEffect(() => {
+    if (info) requestAnimationFrame(() => goTo(pageRef.current, false));
+  }, [info, mode]);
+
+  // Page courante d'après le défilement
+  const onScroll = () => {
+    const sc = scroller.current;
+    if (!sc || !info) return;
+    let i: number;
+    if (vertical) {
+      const pages = sc.querySelectorAll<HTMLElement>('.rd-page');
+      i = 0;
+      for (const p of pages) if (p.offsetTop <= sc.scrollTop + sc.clientHeight / 3) i = +(p.dataset.i ?? 0);
+    } else i = Math.round(Math.abs(sc.scrollLeft) / sc.clientWidth);
+    if (i !== pageRef.current) setPage(Math.max(0, Math.min(info.count - 1, i)));
+  };
+
+  // Progression envoyée au serveur (après un court arrêt sur la page)
+  useEffect(() => {
+    if (!info) return;
+    const t = window.setTimeout(() => void reportPage(refId, page, info.count).catch(() => {}), 1200);
+    return () => window.clearTimeout(t);
+  }, [page, info, refId]);
+
+  const next = async () => {
+    const parent = item?.albumId;
+    if (!parent) return back();
+    const list = await getChildren(parent).catch(() => []);
+    const i = list.findIndex((c) => c.id === refId);
+    const n = list[i + 1];
+    if (n) navigate(routes.read(n.id), true);
+    else {
+      toast('Dernier tome de la série', 'info');
+      back();
+    }
+  };
+
+  const step = (d: number) => {
+    if (!info) return;
+    if (vertical) {
+      scroller.current?.scrollBy({ top: d * scroller.current.clientHeight * 0.85, behavior: 'smooth' });
+      return;
+    }
+    const target = page + d;
+    if (target >= info.count) return void next();
+    if (target >= 0) goTo(target);
+  };
+
+  const onTap = (e: MouseEvent) => {
+    if (zoom !== null) return;
+    const x = e.clientX / window.innerWidth;
+    if (x > 0.3 && x < 0.7) return setUi((u) => !u);
+    const forward = x >= 0.7 ? 1 : -1;
+    step(mode === 'rtl' ? -forward : forward);
+  };
+
+  const onZoom = (i: number, x: number, y: number) => {
+    if (zoom === i) return setZoom(null);
+    setZoom(i);
+    requestAnimationFrame(() => {
+      const el = scroller.current?.querySelector<HTMLElement>(`[data-i="${i}"]`);
+      el?.scrollTo({ left: x - window.innerWidth / 4, top: y - window.innerHeight / 4 });
+    });
+  };
+
+  if (error)
+    return (
+      <div className="reader center" style={{ flexDirection: 'column', gap: 14, padding: 30, textAlign: 'center' }}>
+        <Icon name="book-open" size={40} />
+        <div>{error}</div>
+        <button className="btn btn-soft" onClick={() => back()}>Retour</button>
+      </div>
+    );
+
+  return (
+    <div className={`reader ${ui ? '' : 'ui-hidden'}`}>
+      {!info ? (
+        <div className="center" style={{ height: '100%' }}><div className="spinner" /></div>
+      ) : (
+        <div ref={scroller} className={`rd-scroll ${vertical ? 'v' : 'h'} ${mode === 'rtl' ? 'rtl' : ''} ${zoom !== null ? 'zoomed' : ''}`} onScroll={onScroll} onClick={onTap}>
+          {Array.from({ length: info.count }, (_, i) => (
+            <Page key={i} url={info.pageUrl(i)} index={i} vertical={vertical} zoomed={zoom === i} onZoom={onZoom} />
+          ))}
+          {vertical && (
+            <div className="rd-end">
+              <button className="btn btn-accent" onClick={(e) => { e.stopPropagation(); void next(); }}>Tome suivant <Icon name="chevron-right" size={18} /></button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="rd-top">
+        <button className="icon-btn glass" onClick={() => back()} aria-label="Retour"><Icon name="arrow-left" size={22} /></button>
+        <div className="rd-title">
+          <div className="t">{item?.title ?? 'Lecture'}</div>
+          {info && <div className="s">Page {page + 1} / {info.count}</div>}
+        </div>
+      </div>
+
+      {info && (
+        <div className="rd-bottom">
+          <input
+            type="range"
+            className="np-range"
+            min={1}
+            max={info.count}
+            value={page + 1}
+            dir={mode === 'rtl' ? 'rtl' : 'ltr'}
+            onChange={(e) => {
+              const i = +e.target.value - 1;
+              setPage(i);
+              goTo(i, false);
+            }}
+            style={{ width: '100%', ['--pct' as string]: `${((page + 1) / info.count) * 100}%` }}
+            aria-label="Page"
+          />
+          <div className="rd-modes">
+            {([['ltr', 'Gauche → droite'], ['rtl', 'Manga'], ['vertical', 'Défilement']] as const).map(([m, l]) => (
+              <button key={m} className={mode === m ? 'on' : ''} onClick={() => setSetting('readerMode', m)}>{l}</button>
+            ))}
+            {!vertical && page >= info.count - 1 && <button className="on" onClick={() => void next()}>Tome suivant</button>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

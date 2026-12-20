@@ -55,7 +55,7 @@ export function ItemActionsHost() {
   };
   const playable = !it.isFolder && !['show', 'season', 'artist', 'collection', 'playlist', 'podcast', 'folder', 'album'].includes(it.type);
   const fav = !!favs[it.id] || isFavorite(it.id);
-  const canCast = playable && it.type !== 'channel';
+  const canCast = playable && it.type !== 'channel' && it.type !== 'comic';
 
   return (
     <Sheet onClose={close} label={it.title}>

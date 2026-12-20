@@ -38,4 +38,15 @@ export interface DirectProvider {
   /** Épisode suivant (sinon déduit génériquement des enfants de la saison) */
   nextEpisode?(localId: string): Promise<MediaItem | null>;
   genres?(libraryId: string): Promise<string[]>;
+  /** Lecteur de BD : pages d'un tome ou chapitre */
+  getPages?(localId: string): Promise<ReaderInfo>;
+  reportPage?(localId: string, page: number, count: number): Promise<void>;
+}
+
+export interface ReaderInfo {
+  count: number;
+  /** Adresse de la page (0 = première) */
+  pageUrl: (i: number) => string;
+  /** Page où reprendre (0 = début) */
+  start: number;
 }

@@ -20,6 +20,7 @@ export function openItem(it: MediaItem): void {
   haptic();
   if (it.type === 'folder' || (it.isFolder && !DETAIL_TYPES.has(it.type))) return navigate(routes.browse(it.id));
   if (it.type === 'channel') return navigate(routes.play(it.id));
+  if (it.type === 'comic') return navigate(routes.read(it.id));
   if (it.type === 'track') return void playItem(it);
   if (isBareFile(it) && it.type !== 'show') return void playItem(it);
   if (DETAIL_TYPES.has(it.type) || it.overview || it.poster) return navigate(routes.item(it.id));
@@ -30,6 +31,7 @@ export function openItem(it: MediaItem): void {
 export async function playItem(it: MediaItem, context?: MediaItem[]): Promise<void> {
   haptic(12);
   if (it.type === 'book') return playQueue([it], 0);
+  if (it.type === 'comic') return navigate(routes.read(it.id));
   if (isAudio(it)) {
     let queue = context?.filter(isAudio);
     if (!queue || !queue.length) queue = (await playableSiblings(it).catch(() => [it])).filter(isAudio);

@@ -2,7 +2,7 @@ import { splitRef } from '@umh/types';
 import type { Library, ListOpts, ListResult, MediaItem, ProviderStatus, StreamInfo } from '@umh/types';
 import { loadSourcesCached, saveSources, loadSources, type DirectSource } from './vault';
 import { makeProvider } from './providers';
-import type { DirectProvider, HomeRow, PlaybackState } from './types';
+import type { DirectProvider, HomeRow, PlaybackState, ReaderInfo } from './types';
 import { withTimeout } from './http';
 import { favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
 import { localStream } from '../lib/downloads';
@@ -261,6 +261,21 @@ export async function homeRows(onPartial?: (rows: HomeRow[]) => void): Promise<H
     }),
   );
   return rows.sort((a, b) => (a.priority ?? 5) - (b.priority ?? 5));
+}
+
+/* ------------------------------------------------------------ Lecteur de BD */
+
+export async function getPages(ref: string): Promise<ReaderInfo> {
+  const { instanceId, localId } = splitRef(ref);
+  const p = await providerFor(instanceId);
+  if (!p.getPages) throw new Error('Cette source ne propose pas de lecteur');
+  return p.getPages(localId);
+}
+
+export async function reportPage(ref: string, page: number, count: number): Promise<void> {
+  const { instanceId, localId } = splitRef(ref);
+  const p = await providerFor(instanceId);
+  await p.reportPage?.(localId, page, count);
 }
 
 /* ----------------------------------------------------------------- Lecture */

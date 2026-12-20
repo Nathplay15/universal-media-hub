@@ -12,7 +12,9 @@ export type MediaType =
   | 'podcast'
   | 'playlist'
   | 'collection'
-  | 'book';
+  | 'book'
+  /** Tome ou chapitre de BD / manga (lecteur d'images) */
+  | 'comic';
 
 export type ProviderType = 'local' | 'jellyfin' | 'emby' | 'plex' | 'kodi' | 'streamio';
 

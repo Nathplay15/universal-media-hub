@@ -12,7 +12,7 @@ export type CardShape = 'poster' | 'landscape' | 'square' | 'circle';
 
 const TYPE_ICON: Record<string, string> = {
   movie: 'film', show: 'tv', season: 'tv', episode: 'tv', track: 'music', channel: 'live', video: 'film', folder: 'folder-fill',
-  album: 'disc', artist: 'user', podcast: 'podcast', playlist: 'queue', collection: 'layers', book: 'headphones',
+  album: 'disc', artist: 'user', podcast: 'podcast', playlist: 'queue', collection: 'layers', book: 'headphones', comic: 'book-open',
 };
 
 export function shapeFor(it: MediaItem): CardShape {

@@ -86,6 +86,8 @@ export interface Settings {
   /** Ordre des rangées de l'accueil (clés) ; les rangées absentes suivent dans l'ordre par défaut */
   homeOrder: string[];
   homeHero: boolean;
+  /** Lecteur de BD : gauche → droite, manga (droite → gauche) ou défilement vertical (webtoon) */
+  readerMode: 'ltr' | 'rtl' | 'vertical';
   /** Contrôle parental : âge maximal (0 = désactivé), code à 4 chiffres, titres sans classification */
   parentalMaxAge: number;
   parentalPin: string;
@@ -128,6 +130,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hiddenRows: [],
   homeOrder: [],
   homeHero: true,
+  readerMode: 'ltr',
   parentalMaxAge: 0,
   parentalPin: '',
   parentalHideUnrated: false,

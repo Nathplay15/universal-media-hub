@@ -15,7 +15,9 @@ export type DirectSourceType =
   | 'dlna'
   | 'device'
   | 'jellyseerr'
-  | 'audiobookshelf';
+  | 'audiobookshelf'
+  | 'kavita'
+  | 'komga';
 
 export interface DirectSource {
   id: string;

@@ -25,6 +25,7 @@ avec une seule interface et un seul lecteur. Sans serveur intermédiaire, sans c
 | **TV / IPTV** | Listes M3U/M3U8 et comptes Xtream Codes, guide des programmes XMLTV (y compris `.gz`), zapping, flux `.ts` via mpegts.js |
 | **Navidrome / Subsonic** | Artistes, albums, morceaux, lecteur audio avec file d'attente |
 | **Audiobookshelf** | Livres audio et podcasts : reprise synchronisée entre appareils, chapitres, vitesse, minuterie de sommeil (dont « fin du chapitre ») |
+| **Kavita / Komga** | BD, mangas et comics : lecteur page par page (sens de lecture manga possible) ou en défilement continu (webtoon), double tap pour zoomer, reprise et progression synchronisées, tome suivant |
 | **Podcasts** | Flux RSS, recherche et abonnement en un geste (annuaire iTunes), reprise par épisode |
 | **Addons Stremio** | Catalogues et flux HTTP des addons |
 | **Liens directs** | N'importe quelle URL de vidéo, de flux HLS ou d'audio |

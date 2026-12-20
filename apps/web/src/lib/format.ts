@@ -30,7 +30,7 @@ export function typeLabel(t: string): string {
   return (
     {
       movie: 'Film', show: 'Série', season: 'Saison', episode: 'Épisode', track: 'Titre', channel: 'Chaîne', video: 'Vidéo', folder: 'Dossier',
-      album: 'Album', artist: 'Artiste', podcast: 'Podcast', playlist: 'Playlist', collection: 'Collection', book: 'Livre audio',
+      album: 'Album', artist: 'Artiste', podcast: 'Podcast', playlist: 'Playlist', collection: 'Collection', book: 'Livre audio', comic: 'Tome',
     } as Record<string, string>
   )[t] ?? t;
 }

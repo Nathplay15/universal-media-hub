@@ -44,5 +44,6 @@ export const routes = {
   play: (ref: string, extra = '') => `/play?ref=${encodeURIComponent(ref)}${extra}`,
   remote: (sourceId: string, ref?: string) => `/remote?source=${encodeURIComponent(sourceId)}${ref ? `&ref=${encodeURIComponent(ref)}` : ''}`,
   search: (q?: string) => `/search${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+  read: (ref: string) => `/read?ref=${encodeURIComponent(ref)}`,
   settings: (section?: string) => `/settings${section ? `/${section}` : ''}`,
 };

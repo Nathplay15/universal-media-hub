@@ -146,7 +146,10 @@ export default function ItemPage({ refId }: { refId: string }) {
   const director = it.people?.filter((p) => p.role === 'Réalisation').map((p) => p.name);
   const cast = it.people?.filter((p) => p.role !== 'Réalisation' && p.role !== 'Scénario') ?? [];
 
+  const comics = !!children?.length && children.every((c) => c.type === 'comic');
+  const nextComic = comics ? children!.find((c) => !c.watched) ?? children![0] : undefined;
   const primary = () => {
+    if (nextComic) return navigate(routes.read(nextComic.id));
     if (it.type === 'show' || it.type === 'season') {
       if (nextEp) void playItem(nextEp, eps ?? undefined);
       return;
@@ -156,7 +159,7 @@ export default function ItemPage({ refId }: { refId: string }) {
   };
   const primaryLabel = it.type === 'show' || it.type === 'season'
     ? nextEp ? `${nextEp.progress ? 'Reprendre' : 'Lire'} ${epCode(nextEp) || nextEp.title}` : 'Lire'
-    : trackLike ? 'Tout lire' : resume ? 'Reprendre' : 'Lecture';
+    : nextComic ? `${nextComic.progress ? 'Continuer' : 'Lire'} · ${nextComic.title}` : it.type === 'comic' ? (resume ? 'Continuer la lecture' : 'Lire') : trackLike ? 'Tout lire' : resume ? 'Reprendre' : 'Lecture';
 
   const toggleFav = async () => {
     try {
@@ -176,7 +179,7 @@ export default function ItemPage({ refId }: { refId: string }) {
     }
   };
 
-  const showPlay = !['artist', 'collection', 'folder'].includes(it.type) && !(isContainer && !trackLike && it.type !== 'show' && it.type !== 'season');
+  const showPlay = comics || (!['artist', 'collection', 'folder'].includes(it.type) && !(isContainer && !trackLike && it.type !== 'show' && it.type !== 'season'));
 
   return (
     <div className="detail">

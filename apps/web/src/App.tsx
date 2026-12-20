@@ -23,6 +23,7 @@ const PlayerPage = lazy(() => import('./pages/PlayerPage'));
 const RemotePage = lazy(() => import('./pages/RemotePage'));
 const RequestsPage = lazy(() => import('./pages/RequestsPage'));
 const DownloadsPage = lazy(() => import('./pages/DownloadsPage'));
+const ReaderPage = lazy(() => import('./pages/ReaderPage'));
 
 export interface AppCtxValue {
   libraries: Library[];
@@ -94,7 +95,10 @@ export default function App() {
   const key = `${p}?${route.params.toString()}`;
   let page: JSX.Element;
   let fullscreen = false;
-  if (p === '/play') {
+  if (p === '/read') {
+    fullscreen = true;
+    page = <ReaderPage key={key} refId={route.params.get('ref') ?? ''} />;
+  } else if (p === '/play') {
     fullscreen = true;
     page = <PlayerPage key={key} refId={route.params.get('ref') ?? ''} start={route.params.get('start')} />;
   } else if (p === '/remote') {

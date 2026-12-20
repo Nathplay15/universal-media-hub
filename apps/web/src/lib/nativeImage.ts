@@ -16,8 +16,21 @@ const MAX_CACHE = 400;
 let active = 0;
 const queue: (() => void)[] = [];
 
+/** En-têtes d'authentification par serveur (images protégées, ex. Komga) */
+const authByOrigin = new Map<string, Record<string, string>>();
+
+export function registerImageAuth(baseUrl: string, headers: Record<string, string>): void {
+  authByOrigin.set(origin(baseUrl), headers);
+}
+
+function authFor(url: string): Record<string, string> | undefined {
+  return authByOrigin.get(origin(url));
+}
+
 export function canProxyImage(url?: string): boolean {
-  return !!url && Capacitor.isNativePlatform() && location.protocol === 'https:' && /^http:\/\//i.test(url);
+  if (!url || url.startsWith('blob:') || url.startsWith('data:')) return false;
+  if (authFor(url)) return true;
+  return Capacitor.isNativePlatform() && location.protocol === 'https:' && /^http:\/\//i.test(url);
 }
 
 function origin(url: string): string {
@@ -30,7 +43,7 @@ function origin(url: string): string {
 
 /** Ce serveur a déjà échoué en direct : passer tout de suite par le natif */
 export function preferNative(url?: string): boolean {
-  return canProxyImage(url) && viaNative.has(origin(url!));
+  return canProxyImage(url) && (viaNative.has(origin(url!)) || !!authFor(url!));
 }
 
 async function slot<T>(fn: () => Promise<T>): Promise<T> {
@@ -50,7 +63,14 @@ export function proxyImage(url: string): Promise<string> {
   const hit = cache.get(url);
   if (hit) return hit;
   const p = slot(async () => {
-    const r = await CapacitorHttp.request({ url, method: 'GET', responseType: 'blob', connectTimeout: 15000, readTimeout: 20000 });
+    const headers = authFor(url);
+    if (!Capacitor.isNativePlatform()) {
+      // Navigateur (développement) : simple fetch avec les en-têtes
+      const res = await fetch(url, { headers });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return URL.createObjectURL(await res.blob());
+    }
+    const r = await CapacitorHttp.request({ url, method: 'GET', headers, responseType: 'blob', connectTimeout: 15000, readTimeout: 20000 });
     if (r.status < 200 || r.status >= 300) throw new Error(`HTTP ${r.status}`);
     const type = String(r.headers?.['Content-Type'] ?? r.headers?.['content-type'] ?? 'image/jpeg');
     if (typeof r.data !== 'string') throw new Error('réponse vide');

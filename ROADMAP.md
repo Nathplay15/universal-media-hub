@@ -48,7 +48,8 @@ Cette feuille de route liste ce qui est fait et ce qui reste à faire, par ordre
 
 - [x] **Audiobookshelf** : livres audio et podcasts, chapitres, progression synchronisée, minuterie de sommeil
 - [ ] Audiobookshelf : signets et téléchargement hors ligne
-- [ ] **Kavita** et **Komga** : lecteur de BD / mangas (page par page, défilement webtoon, zoom), puis EPUB
+- [x] **Kavita** et **Komga** : lecteur de BD / mangas (page par page, sens manga, défilement webtoon, zoom), progression synchronisée
+- [ ] Kavita / Komga : livres numériques EPUB
 - [ ] **Trakt** : synchronisation du vu, liste « à voir », calendrier des sorties
 - [ ] **Sonarr / Radarr** : calendrier des épisodes à venir, ajout de films et séries
 - [ ] **Radios** du monde entier (annuaire Radio Browser)

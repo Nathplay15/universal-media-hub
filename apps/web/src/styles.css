@@ -891,3 +891,32 @@ body:has(.np) .sheet { z-index: 280; }
 .pin-keys { display: grid; grid-template-columns: repeat(3, 76px); gap: 14px; }
 .pin-keys button { width: 76px; height: 76px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--line); font-size: 1.6rem; font-weight: 650; }
 .pin-keys button:active { background: var(--surface-4); }
+
+/* Lecteur de BD / mangas */
+.reader { position: fixed; inset: 0; z-index: 300; background: #000; color: #fff; overflow: hidden; }
+.rd-scroll { position: absolute; inset: 0; overscroll-behavior: contain; scrollbar-width: none; }
+.rd-scroll::-webkit-scrollbar { display: none; }
+.rd-scroll.h { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; }
+.rd-scroll.h.rtl { direction: rtl; }
+.rd-scroll.v { overflow-y: auto; overflow-x: hidden; }
+.rd-scroll.zoomed { overflow: hidden; }
+.rd-page { position: relative; display: grid; place-items: center; }
+.rd-scroll.h .rd-page { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.rd-scroll.h .rd-page img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.rd-scroll.v .rd-page { width: 100%; min-height: 40vh; }
+.rd-scroll.v .rd-page img { width: 100%; height: auto; display: block; }
+.rd-page.zoom { overflow: auto; place-items: start; }
+.rd-scroll .rd-page.zoom img { max-width: none; max-height: none; width: 200%; height: auto; }
+.rd-ph { color: rgba(255,255,255,.5); font-size: .9rem; min-height: 40vh; display: grid; place-items: center; }
+.rd-end { display: grid; place-items: center; padding: 40px 0 calc(var(--safe-bottom) + 120px); }
+.rd-top, .rd-bottom { position: absolute; left: 0; right: 0; z-index: 2; transition: opacity .25s, transform .25s; }
+.rd-top { top: 0; display: flex; align-items: center; gap: 12px; padding: calc(var(--safe-top) + 10px) 14px 26px; background: linear-gradient(rgba(0,0,0,.75), transparent); }
+.rd-title { min-width: 0; }
+.rd-title .t { font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rd-title .s { font-size: .8rem; opacity: .75; }
+.rd-bottom { bottom: 0; padding: 26px 18px calc(var(--safe-bottom) + 14px); background: linear-gradient(transparent, rgba(0,0,0,.8)); }
+.rd-modes { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+.rd-modes button { padding: 7px 12px; border-radius: 16px; background: rgba(255,255,255,.12); font-size: .82rem; font-weight: 650; }
+.rd-modes button.on { background: var(--accent); }
+.reader.ui-hidden .rd-top { opacity: 0; transform: translateY(-20px); pointer-events: none; }
+.reader.ui-hidden .rd-bottom { opacity: 0; transform: translateY(20px); pointer-events: none; }
