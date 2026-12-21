@@ -2,31 +2,32 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
-## What's new in 1.7: new look, discovery and Android
+## What's new in 1.8: TV remote, family and discovery
 
-**New app icon**
-- Stacked media cards in the app's violet and pink, with a themed icon on Android 13+, a dark splash screen and a new Android TV banner
+**Fire TV, Android TV and remote control**
+- The **Back** button now goes back in the app instead of closing it (phone and TV remotes)
+- The **video player** works with the remote: OK shows the controls, arrows move between the buttons and the seek bar, left / right seek when the controls are hidden, media keys work
+- Every button can be reached with the arrows; drop-down lists no longer change value by accident; hold OK on a track for its actions
 
-**Watching and listening**
-- **"Still watching?"** pauses after 2, 3 or 5 episodes in a row without touching the screen (Settings → Playback)
-- The music **sleep timer** now fades out over the last 15 seconds
-- **Lyrics from LRCLIB** when your server has none (only artist and title are sent, can be turned off)
+**Easier setup**
+- Jellyfin / Emby servers found on your Wi-Fi are shown first: one tap and the address is filled in
+- Typing just the IP address is enough: http:// and the usual port are added for you
+- Enter jumps to the next field and connects from the last one
 
 **Discovery**
-- **Surprise me** in every library: a random pick that follows your filter and genre
-- The **Calendar** now shows the upcoming episodes of your Jellyfin / Emby shows
+- **"Because you watched…"** row on Home
+- **Sagas**: collections in release order with "2 of 4 watched" and "Continue the saga"
+- **Your mixes**: most played, recently played and forgotten favorites
+- Search can be **filtered by source**
+- **Trailer** button on movie pages, from your server
+- **Share** a movie or show as a public link or a QR code (never your server's address)
 
-**Android**
-- **Shortcuts** on the app icon (long press): Continue, Search, Downloads, Live TV
-- **Wallpaper color** (Material You) as the accent color, Android 12+ (Settings → Appearance)
-- The **Back** button now closes the open menu or the full-screen player first
+**Family and data**
+- **Kids profile**: big posters, only the libraries you allow, an age limit and no settings (Settings → Profiles)
+- **Encrypted backups** with a password, to a file or a WebDAV / Nextcloud folder, automatically once a week (Settings → Data)
 
-**Stats**
-- **My recap**: your year in hours, favorite show, artist, genre and day
-- **Export to CSV**, saved in Downloads › MediaHub
-
-**Polish**
-- Library grids with even columns, posters that always show, ratings that stay visible, number of seasons on shows, cleaner page titles, better contrast in the light theme
+**Player**
+- Double tap skip can be set to 5, 10, 15 or 30 seconds
 
 This update is a full APK (it adds native code): install it once, quick updates come back with the next version.
 
