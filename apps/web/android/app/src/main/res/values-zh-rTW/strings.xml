@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="widget_name">繼續</string>
+    <string name="widget_desc">繼續觀看或收聽</string>
+    <string name="widget_empty">開啟 Media Hub 以填入此小工具</string>
+</resources>

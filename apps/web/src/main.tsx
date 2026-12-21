@@ -10,6 +10,7 @@ import { initReminders } from './lib/reminders';
 import { initUpdates } from './lib/updates';
 import { flushOfflineProgress } from './direct/engine';
 import { resumeLanDownloads, resumePageDownloads } from './lib/downloadActions';
+import { listenWidget } from './lib/widget';
 import './styles.css';
 
 initTheme();
@@ -18,6 +19,7 @@ initProgressSync();
 initAutoPodcasts();
 initReminders();
 initUpdates();
+listenWidget();
 // BD lues hors ligne : progression renvoyée, téléchargements interrompus repris
 const syncOffline = () => {
   void flushOfflineProgress();

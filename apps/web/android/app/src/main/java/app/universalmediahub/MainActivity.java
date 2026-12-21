@@ -1,5 +1,6 @@
 package app.universalmediahub;
 
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
@@ -8,6 +9,8 @@ import app.universalmediahub.plugins.DlnaPlugin;
 import app.universalmediahub.plugins.DownloadsPlugin;
 import app.universalmediahub.plugins.LanFilesPlugin;
 import app.universalmediahub.plugins.NativePlayerPlugin;
+import app.universalmediahub.plugins.ResumeWidget;
+import app.universalmediahub.plugins.WidgetPlugin;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -17,7 +20,25 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CastPlugin.class);
         registerPlugin(NativePlayerPlugin.class);
         registerPlugin(DownloadsPlugin.class);
+        registerPlugin(WidgetPlugin.class);
         super.onCreate(savedInstanceState);
+        if (savedInstanceState == null) fromWidget(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        fromWidget(intent);
+    }
+
+    /** Ouverture depuis le widget « Reprendre » : l'app va directement sur la fiche */
+    private void fromWidget(Intent intent) {
+        if (intent == null) return;
+        String route = intent.getStringExtra(ResumeWidget.EXTRA_ROUTE);
+        if (route != null) {
+            intent.removeExtra(ResumeWidget.EXTRA_ROUTE);
+            WidgetPlugin.deliver(route);
+        }
     }
 
     @Override

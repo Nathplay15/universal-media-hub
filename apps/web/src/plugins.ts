@@ -132,3 +132,22 @@ export const Downloads = registerPlugin<DownloadsPlugin>('Downloads');
 export const LanFiles = registerPlugin<LanFilesPlugin>('LanFiles');
 export const Dlna = registerPlugin<DlnaPlugin>('Dlna');
 export const Cast = registerPlugin<CastPlugin>('Cast');
+
+export interface WidgetItem {
+  title: string;
+  sub?: string;
+  /** Route interne ouverte par un appui (#/item?ref=…) */
+  route: string;
+  image?: string;
+  progress?: number;
+}
+
+export interface HomeWidgetPlugin {
+  /** Met à jour le widget « Reprendre » de l'écran d'accueil */
+  update(req: { items: WidgetItem[]; title: string; empty: string }): Promise<void>;
+  /** Route demandée par le widget au démarrage à froid */
+  consumeLaunch(): Promise<{ route?: string }>;
+  addListener(event: 'open', fn: (e: { route: string }) => void): Promise<{ remove: () => Promise<void> }>;
+}
+
+export const HomeWidget = registerPlugin<HomeWidgetPlugin>('HomeWidget');

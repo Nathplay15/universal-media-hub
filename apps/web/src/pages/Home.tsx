@@ -15,6 +15,7 @@ import { Welcome } from './Welcome';
 import { LibTile } from './Libraries';
 import { tr } from '../i18n';
 import { downloadsStore } from '../lib/downloads';
+import { syncWidget } from '../lib/widget';
 
 interface LibRow {
   lib: Library;
@@ -107,6 +108,13 @@ export default function Home() {
     for (const r of libRows) r.items.slice(0, 2).forEach(push);
     return out.slice(0, 8);
   }, [rows, libRows]);
+
+  // Widget « Reprendre » de l'écran d'accueil Android
+  useEffect(() => {
+    if (loading) return;
+    const resume = [...rows.filter((r) => /resume|ondeck|inprogress/.test(r.id)).flatMap((r) => r.items), ...localContinue];
+    syncWidget(resume, rows.filter((r) => r.id.endsWith(':nextup')).flatMap((r) => r.items));
+  }, [rows, localContinue, loading]);
 
   if (sourcesLoaded && sources.length === 0) return <Welcome />;
 

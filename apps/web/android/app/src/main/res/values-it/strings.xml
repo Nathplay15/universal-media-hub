@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="widget_name">Riprendi</string>
+    <string name="widget_desc">Riprendi ciò che stavi guardando o ascoltando</string>
+    <string name="widget_empty">Apri Media Hub per riempire questo widget</string>
+</resources>
