@@ -1,7 +1,10 @@
 package app.universalmediahub.plugins;
 
 import android.app.DownloadManager;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
+import android.provider.MediaStore;
 import android.content.Intent;
 import android.os.Build;
 import android.provider.Settings;
@@ -19,6 +22,9 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 
 /**
@@ -181,6 +187,74 @@ public class DownloadsPlugin extends Plugin {
             call.resolve(o);
         } catch (Exception e) {
             call.reject("Installation impossible : " + e.getMessage());
+        }
+    }
+
+    /**
+     * Enregistre un petit fichier texte (sauvegarde…) dans le dossier public Téléchargements/MediaHub,
+     * visible dans l'app Fichiers. Avant Android 10, dossier de l'app (puis partage).
+     */
+    @PluginMethod
+    public void saveFile(PluginCall call) {
+        String name = call.getString("name", "mediahub.json").replaceAll("[\\\\/:*?\"<>|\\n\\r]+", " ").trim();
+        String text = call.getString("text", "");
+        String mime = call.getString("mime", "application/json");
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        try {
+            JSObject o = new JSObject();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentResolver cr = getContext().getContentResolver();
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MediaHub");
+                Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) throw new Exception("MediaStore");
+                try (OutputStream os = cr.openOutputStream(uri)) {
+                    if (os == null) throw new Exception("MediaStore");
+                    os.write(bytes);
+                }
+                o.put("uri", uri.toString());
+                o.put("location", Environment.DIRECTORY_DOWNLOADS + "/MediaHub/" + name);
+                o.put("public", true);
+            } else {
+                File d = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "backups");
+                if (!d.exists()) d.mkdirs();
+                File f = new File(d, name);
+                try (FileOutputStream os = new FileOutputStream(f)) {
+                    os.write(bytes);
+                }
+                Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+                o.put("uri", uri.toString());
+                o.put("location", f.getAbsolutePath());
+                o.put("public", false);
+            }
+            call.resolve(o);
+        } catch (Exception e) {
+            call.reject("Enregistrement impossible : " + e.getMessage());
+        }
+    }
+
+    /** Ouvre le menu de partage Android pour un fichier enregistré par saveFile */
+    @PluginMethod
+    public void shareFile(PluginCall call) {
+        String uri = call.getString("uri");
+        String mime = call.getString("mime", "application/json");
+        if (uri == null || !uri.startsWith("content://")) {
+            call.reject("Fichier introuvable");
+            return;
+        }
+        try {
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType(mime);
+            i.putExtra(Intent.EXTRA_STREAM, Uri.parse(uri));
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent chooser = Intent.createChooser(i, call.getString("title", "MediaHub"));
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getContext().startActivity(chooser);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Partage impossible : " + e.getMessage());
         }
     }
 }

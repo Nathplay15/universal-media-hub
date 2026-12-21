@@ -88,7 +88,7 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] Lyrics for Navidrome/Subsonic (OpenSubsonic synced lyrics) and Plex
 - [x] Playlists (Jellyfin, Plex, Navidrome): add from any menu, create, remove items, delete
 - [x] Android TV remote: focus stays aligned in rows, lands on the Play button or first poster, comes back where you left it after Back, hold OK for the actions menu
-- [ ] Audio equalizer
+- [x] 10-band music equalizer with presets and preamp (player → sliders icon, or Settings → Playback)
 - [ ] Reorder items inside a playlist (drag and drop)
 
 ## 🔄 Updates

@@ -102,6 +102,11 @@ export interface Settings {
   downloadWifiOnly: boolean;
   /** Débit des vidéos téléchargées (0 = fichier d'origine) */
   downloadQuality: number;
+  /** Égaliseur audio (musique) : 10 bandes en dB, préampli en dB */
+  eqEnabled: boolean;
+  eqPreset: string;
+  eqGains: number[];
+  eqPreamp: number;
   /** Recherche automatique des mises à jour de l'app (GitHub) */
   autoUpdateCheck: boolean;
   /** Proposer aussi les versions bêta */
@@ -165,6 +170,10 @@ export const DEFAULT_SETTINGS: Settings = {
   matchFrameRate: true,
   downloadWifiOnly: true,
   downloadQuality: 0,
+  eqEnabled: false,
+  eqPreset: 'flat',
+  eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  eqPreamp: 0,
   autoUpdateCheck: true,
   betaUpdates: false,
   resumeMode: 'auto',

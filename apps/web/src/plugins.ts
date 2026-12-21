@@ -117,6 +117,10 @@ export interface DownloadsPlugin {
   space(): Promise<{ free: number; used: number }>;
   /** Ouvre l'installeur Android (mise à jour de l'app) */
   install(req: { path: string }): Promise<{ needsPermission: boolean }>;
+  /** Enregistre un fichier texte dans Téléchargements/MediaHub (Android 10+), sinon dans le dossier de l'app */
+  saveFile(req: { name: string; text: string; mime?: string }): Promise<{ uri: string; location: string; public: boolean }>;
+  /** Menu de partage Android pour un fichier enregistré par saveFile */
+  shareFile(req: { uri: string; mime?: string; title?: string }): Promise<void>;
 }
 
 export const NativePlayer = registerPlugin<NativePlayerPlugin>('NativePlayer');

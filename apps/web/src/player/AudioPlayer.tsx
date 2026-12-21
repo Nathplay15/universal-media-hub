@@ -4,7 +4,9 @@ import { Capacitor } from '@capacitor/core';
 import { nativeLoader } from '../lib/nativeHlsLoader';
 import { bookmarks as listBookmarks, canBookmark, deleteBookmark, getStream, lyrics as fetchLyrics, reportPlayback, saveBookmark } from '../direct/engine';
 import type { Bookmark, LyricLine } from '../direct/types';
-import { recordPlayStart, recordProgress, useStore } from '../lib/store';
+import { recordPlayStart, recordProgress, settingsStore, useSettings, useStore } from '../lib/store';
+import { corsOk, isRouted, resumeEq, routeThroughEq } from '../lib/equalizer';
+import { EqualizerSheet } from '../ui/Equalizer';
 import { fmtClock } from '../lib/format';
 import { haptic } from '../lib/theme';
 import { Icon } from '../ui/icons';
@@ -25,6 +27,10 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const st = useStore(audioStore);
   const el = useRef<HTMLAudioElement>(null);
   const hls = useRef<Hls | null>(null);
+  /** Clé de l'élément <audio> : changée pour repartir d'un élément neuf, non branché sur l'égaliseur */
+  const [elKey, setElKey] = useState(0);
+  const [eqOpen, setEqOpen] = useState(false);
+  const eqOn = useSettings().eqEnabled;
   const loadedNonce = useRef(-1);
   const lastTick = useRef(0);
   const [queueOpen, setQueueOpen] = useState(false);
@@ -68,14 +74,28 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     let alive = true;
     audioStore.set((s) => ({ ...s, buffering: true, error: undefined }));
     getStream(cur.id)
-      .then((stream) => {
+      .then(async (stream) => {
         if (!alive || !stream.url) throw new Error(tr("Aucun flux audio"));
+        const headers = stream.extra?.headers as Record<string, string> | undefined;
+        const isHls = stream.kind === 'hls' || /\.m3u8/i.test(stream.url);
+        const viaMse = isHls && Hls.isSupported() && (!!headers || !a.canPlayType('application/vnd.apple.mpegurl'));
+        // Égaliseur : seulement si le flux peut passer par Web Audio sans devenir muet
+        const wantEq = settingsStore.get().eqEnabled && !spoken(cur);
+        const safe = viaMse || ((wantEq || isRouted(a)) && (await corsOk(stream.url)));
+        if (!alive) return;
+        if (isRouted(a) && !safe) {
+          // Élément déjà branché et source incompatible : on repart d'un élément audio neuf
+          loadedNonce.current = -1;
+          setElKey((k) => k + 1);
+          return;
+        }
+        if (wantEq && safe && !isRouted(a) && !routeThroughEq(a)) toast(tr("Égaliseur indisponible sur cet appareil"), 'err');
+        if (isRouted(a) && !viaMse) a.crossOrigin = 'anonymous';
+        else a.removeAttribute('crossorigin');
         hls.current?.destroy();
         hls.current = null;
         setChapters(stream.chapters ?? []);
-        const headers = stream.extra?.headers as Record<string, string> | undefined;
-        const isHls = stream.kind === 'hls' || /\.m3u8/i.test(stream.url);
-        if (isHls && Hls.isSupported() && (headers || !a.canPlayType('application/vnd.apple.mpegurl'))) {
+        if (viaMse) {
           const h = new Hls(Capacitor.isNativePlatform()
             ? { loader: nativeLoader(headers) as unknown as HlsConfig['loader'] }
             : headers ? { xhrSetup: (x) => Object.entries(headers).forEach(([k, v]) => x.setRequestHeader(k, v)) } : {});
@@ -110,7 +130,10 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         a.addEventListener('canplay', () => clearTimeout(t0), { once: true });
         recordPlayStart(cur);
         void reportPlayback(cur.id, 'start', 0, stream.duration ?? cur.duration ?? 0);
-        if (audioStore.get().playing) void a.play().catch(() => audioStore.set((s) => ({ ...s, playing: false })));
+        if (audioStore.get().playing) {
+          resumeEq();
+          void a.play().catch(() => audioStore.set((s) => ({ ...s, playing: false })));
+        }
       })
       .catch((e: Error) => {
         if (!alive) return;
@@ -120,13 +143,22 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     return () => {
       alive = false;
     };
-  }, [cur, st.nonce]);
+  }, [cur, st.nonce, elKey]);
+
+  // Égaliseur activé en cours de morceau : rechargement à la même position pour le brancher
+  useEffect(() => {
+    const a = el.current;
+    if (eqOn && a && cur && !spoken(cur) && !isRouted(a) && a.getAttribute('src')) audioStore.set((s) => ({ ...s, nonce: s.nonce + 1 }));
+  }, [eqOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Play/pause piloté par le store
   useEffect(() => {
     const a = el.current;
     if (!a || !a.src) return;
-    if (st.playing && a.paused) void a.play().catch(() => {});
+    if (st.playing && a.paused) {
+      resumeEq();
+      void a.play().catch(() => {});
+    }
     if (!st.playing && !a.paused) a.pause();
   }, [st.playing]);
 
@@ -211,7 +243,9 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     a.addEventListener('waiting', onWaiting);
     a.addEventListener('pause', onPause);
     a.addEventListener('error', onError);
+    a.addEventListener('play', resumeEq);
     return () => {
+      a.removeEventListener('play', resumeEq);
       a.removeEventListener('timeupdate', onTime);
       a.removeEventListener('ended', onEnded);
       a.removeEventListener('playing', onPlaying);
@@ -219,7 +253,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       a.removeEventListener('pause', onPause);
       a.removeEventListener('error', onError);
     };
-  }, []);
+  }, [elKey]);
 
   /* --------------------------------------------------------- Media Session */
   useEffect(() => {
@@ -279,7 +313,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
 
   return (
     <>
-      <audio ref={el} preload="auto" />
+      <audio key={elKey} ref={el} preload="auto" />
       {cur && !hidden && !st.expanded && (
         <div className="mini" role="region" aria-label={tr("Lecteur audio")}>
           <button style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }} onClick={() => setExpanded(true)}>
@@ -374,6 +408,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
             </button>
             {lyrics.length > 0 && <button className={`pbtn ${showLyrics ? 'on' : ''}`} onClick={() => setShowLyrics((v) => !v)} aria-label={tr("Paroles")}><Icon name="mic" size={22} /></button>}
             {(chapters.length > 1 || marks) && <button className="pbtn" onClick={() => setPanel('chapters')} aria-label={tr("Chapitres et signets")}><Icon name={chapters.length > 1 ? 'list' : 'bookmark'} size={24} /></button>}
+            {!spoken(cur) && <button className={`pbtn ${eqOn ? 'on' : ''}`} onClick={() => setEqOpen(true)} aria-label={tr("Égaliseur")}><Icon name="sliders" size={22} /></button>}
             <button className={`pbtn ${sleepAt !== null ? 'on' : ''}`} onClick={() => setPanel('sleep')} aria-label={tr("Minuterie de sommeil")}><Icon name="moon" size={22} /></button>
             <button className="pbtn" onClick={() => setQueueOpen(true)} aria-label={tr("File d'attente")}><Icon name="queue" size={24} /></button>
           </div>
@@ -413,6 +448,8 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
           {typeof sleepAt === 'number' && <div className="section-sub" style={{ padding: '10px 18px' }}>{tr("Pause dans")} {Math.max(1, Math.round((sleepAt - Date.now()) / 60000))} min</div>}
         </Sheet>
       )}
+
+      {eqOpen && <EqualizerSheet onClose={() => setEqOpen(false)} />}
 
       {queueOpen && (
         <Sheet onClose={() => setQueueOpen(false)} label={tr("File d'attente")} wide>

@@ -12,7 +12,9 @@ import { plexLinkCode } from '../direct/providers/plex';
 import { openExternal } from '../lib/external';
 import { testTmdbKey } from '../lib/tmdb';
 import { traktLogin, traktLogout } from '../lib/trakt';
-import { Dlna } from '../plugins';
+import { Dlna, Downloads } from '../plugins';
+import { EqualizerSheet } from '../ui/Equalizer';
+import { EQ_PRESETS } from '../lib/equalizer';
 import { httpText } from '../direct/http';
 import { imgDiag, plainImageUrl, redactUrl } from '../lib/imgDiag';
 import { ACCENTS, BACKUP_KEYS, clearHistory, setSetting, useSettings, useStore, type Settings } from '../lib/store';
@@ -687,10 +689,15 @@ const LANGS: [string, string][] = [['fr', tr("Français")], ['en', tr("Anglais")
 
 function Playback() {
   const s = useSettings();
+  const [eq, setEq] = useState(false);
   return (
     <div className="page">
       <TopBar back title={tr("Lecture")} />
       <div className="page-head"><h1 className="page-title">{tr("Lecture")}</h1></div>
+      <Group title={tr("Musique")}>
+        <Row icon="sliders" color="linear-gradient(135deg,#f7971e,#ffd200)" title={tr("Égaliseur")} sub={s.eqEnabled ? tr("Activé · {0}", [s.eqPreset === 'custom' ? tr("Personnalisé") : EQ_PRESETS.find((p) => p.id === s.eqPreset)?.label() ?? '']) : tr("Désactivé")} onClick={() => setEq(true)} />
+      </Group>
+      {eq && <EqualizerSheet onClose={() => setEq(false)} />}
       <Group title={tr("Qualité")}>
         <Select
           k="maxBitrate"
@@ -802,14 +809,21 @@ function DataSection() {
       if (v) data[k] = JSON.parse(v);
     }
     if (withSources) data.sources = await loadSources();
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const name = `mediahub-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`;
-    const file = new File([blob], name, { type: 'application/json' });
-    const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
-    if (Capacitor.isNativePlatform() && nav.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], title: name }).catch(() => {});
+    const text = JSON.stringify(data, null, 2);
+    const name = `mediahub-sauvegarde-${new Date().toISOString().slice(0, 10)}-${new Date().toTimeString().slice(0, 5).replace(':', 'h')}.json`;
+    if (Capacitor.isNativePlatform()) {
+      // La WebView Android ignore les liens de téléchargement : écriture native dans Téléchargements/MediaHub
+      try {
+        const r = await Downloads.saveFile({ name, text, mime: 'application/json' });
+        const share = { label: tr("Partager"), run: () => void Downloads.shareFile({ uri: r.uri, mime: 'application/json', title: name }).catch((e: Error) => toast(e.message, 'err')) };
+        if (r.public) toast(tr("Sauvegarde enregistrée dans Téléchargements › MediaHub"), 'ok', share, 6000);
+        else void share.run();
+      } catch (e) {
+        toast((e as Error).message, 'err');
+      }
       return;
     }
+    const blob = new Blob([text], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
