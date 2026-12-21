@@ -12,6 +12,7 @@ import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
+import android.media.audiofx.DynamicsProcessing;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -94,6 +95,10 @@ public class NativePlayerPlugin extends Plugin {
     private MediaSession session;
     /** Lecture qui continue quand l'app passe en arrière-plan (sinon pause) */
     private boolean background = false;
+    /** Mode nuit (compression des écarts de volume) et voix plus claires */
+    private boolean nightMode = false;
+    private boolean dialogBoost = false;
+    private DynamicsProcessing fx;
     /** Image dans l'image automatique en quittant l'app pendant la lecture */
     private boolean autoPip = true;
     private boolean inPip = false;
@@ -486,6 +491,11 @@ public class NativePlayerPlugin extends Plugin {
             }
 
             @Override
+            public void onAudioSessionIdChanged(int audioSessionId) {
+                applyFx();
+            }
+
+            @Override
             public void onRenderedFirstFrame() {
                 emit("firstFrame", null);
             }
@@ -522,9 +532,79 @@ public class NativePlayerPlugin extends Plugin {
         web.setBackgroundColor(Color.TRANSPARENT);
     }
 
+    @PluginMethod
+    public void setAudioFx(PluginCall call) {
+        nightMode = Boolean.TRUE.equals(call.getBoolean("night", false));
+        dialogBoost = Boolean.TRUE.equals(call.getBoolean("dialog", false));
+        getActivity().runOnUiThread(() -> {
+            applyFx();
+            JSObject r = new JSObject();
+            r.put("supported", Build.VERSION.SDK_INT >= Build.VERSION_CODES.P);
+            call.resolve(r);
+        });
+    }
+
+    /** Effets audio Android (9+) sur la session d'ExoPlayer : compresseur + limiteur (nuit), égaliseur centré sur les voix */
+    private void applyFx() {
+        if (fx != null) {
+            try {
+                fx.release();
+            } catch (Exception ignored) {}
+            fx = null;
+        }
+        if (player == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.P || (!nightMode && !dialogBoost)) return;
+        try {
+            int session = player.getAudioSessionId();
+            if (session == C.AUDIO_SESSION_ID_UNSET) return;
+            int channels = 2;
+            DynamicsProcessing.Config cfg = new DynamicsProcessing.Config.Builder(
+                    DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, channels,
+                    dialogBoost, dialogBoost ? 3 : 0,
+                    nightMode, nightMode ? 1 : 0,
+                    false, 0,
+                    nightMode).build();
+            fx = new DynamicsProcessing(0, session, cfg);
+            for (int c = 0; c < channels; c++) {
+                if (dialogBoost) {
+                    DynamicsProcessing.Eq eq = new DynamicsProcessing.Eq(true, true, 3);
+                    // Bandes jusqu'à leur fréquence de coupure : graves atténués, 300 Hz – 4 kHz (voix) renforcés
+                    eq.getBand(0).setCutoffFrequency(300f);
+                    eq.getBand(0).setGain(-3f);
+                    eq.getBand(1).setCutoffFrequency(4000f);
+                    eq.getBand(1).setGain(5f);
+                    eq.getBand(2).setCutoffFrequency(20000f);
+                    eq.getBand(2).setGain(-1f);
+                    fx.setPreEqByChannelIndex(c, eq);
+                }
+                if (nightMode) {
+                    DynamicsProcessing.Mbc mbc = new DynamicsProcessing.Mbc(true, true, 1);
+                    DynamicsProcessing.MbcBand band = mbc.getBand(0);
+                    band.setCutoffFrequency(20000f);
+                    band.setThreshold(-32f);
+                    band.setRatio(4f);
+                    band.setKneeWidth(8f);
+                    band.setAttackTime(5f);
+                    band.setReleaseTime(150f);
+                    band.setPostGain(12f);
+                    fx.setMbcByChannelIndex(c, mbc);
+                    fx.setLimiterByChannelIndex(c, new DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -3f, 0f));
+                }
+            }
+            fx.setEnabled(true);
+        } catch (Exception e) {
+            fx = null;
+        }
+    }
+
     private void releaseAll() {
         stopTicker();
         stopSession();
+        if (fx != null) {
+            try {
+                fx.release();
+            } catch (Exception ignored) {}
+            fx = null;
+        }
         if (player != null) {
             player.release();
             player = null;

@@ -17,10 +17,11 @@ import type { DirectSource } from '../direct/vault';
 import { NativePlayer } from '../plugins';
 import { NativeVideo, disableNativeFor, nativeCanPlay, nativePlayerEnabled } from './nativeVideo';
 import { TrickThumb } from './TrickThumb';
+import { osDownload, osSearch, type OsResult } from '../lib/opensubtitles';
 import { tr } from '../i18n';
 
 type Stream = StreamInfo & { ref: string };
-type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'cast' | null;
+type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'cast' | 'os' | null;
 
 interface SubOption {
   id: string;
@@ -85,6 +86,9 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   const [ui, setUi] = useState(true);
   const [locked, setLocked] = useState(false);
   const [sheet, setSheet] = useState<SheetKind>(null);
+  /** Résultats OpenSubtitles : null = pas encore cherché, chaîne = message d'erreur */
+  const [osRes, setOsRes] = useState<OsResult[] | 'loading' | string | null>(null);
+  const [osBusy, setOsBusy] = useState<number | null>(null);
   const [fs, setFs] = useState(false);
   const nativeFs = useRef(false);
   const [pip, setPip] = useState(false);
@@ -519,6 +523,36 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     if (streamOpts.subtitleBurnIndex !== undefined) void reload({ subtitleBurnIndex: undefined });
     setSubIdx(i);
   };
+
+  const searchOs = () => {
+    setSheet('os');
+    if (Array.isArray(osRes) && osRes.length) return;
+    setOsRes('loading');
+    osSearch(item)
+      .then((r) => setOsRes(r.length ? r : tr("Aucun sous-titre trouvé sur OpenSubtitles")))
+      .catch((e: Error) => setOsRes(e.message));
+  };
+  const pickOs = (r: OsResult) => {
+    setOsBusy(r.fileId);
+    osDownload(r.fileId)
+      .then(({ cues, remaining }) => {
+        setSubs((p) => {
+          const n = [...p.filter((x) => x.id !== `os-${r.fileId}`), { id: `os-${r.fileId}`, label: `${r.language.toUpperCase()} · ${r.release}`, cues, language: r.language }];
+          setSubIdx(n.length - 1);
+          return n;
+        });
+        setSheet(null);
+        toast(remaining !== undefined ? tr("Sous-titres chargés · {0} téléchargements restants aujourd'hui", [remaining]) : tr("{0} sous-titres chargés", [cues.length]), 'ok');
+      })
+      .catch((e: Error) => toast(e.message, 'err'))
+      .finally(() => setOsBusy(null));
+  };
+
+  // Mode nuit / voix plus claires : effets audio du lecteur natif
+  useEffect(() => {
+    if (!nativeEl) return;
+    void NativePlayer.setAudioFx({ night: s.nightMode, dialog: s.dialogBoost }).catch(() => {});
+  }, [nativeEl, s.nightMode, s.dialogBoost]);
 
   const loadExternalSub = (f: File) => {
     void f.text().then((txt) => {
@@ -1289,6 +1323,8 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
           <SheetItem icon={<Icon name="aspect" />} label={tr("Format d'image")} right={aspect === 'contain' ? tr("Adapter") : aspect === 'cover' ? tr("Remplir (zoom)") : tr("Étirer")} onClick={() => setSheet('aspect')} />
           <SheetItem icon={<Icon name="moon" />} label={tr("Minuterie de sommeil")} right={sleepLabel} onClick={() => setSheet('sleep')} />
           <SheetItem icon={<Icon name="sliders" />} label={tr("Style des sous-titres")} onClick={() => setSheet('subStyle')} />
+          {nativeEl && <SheetItem icon={<Icon name="moon" />} label={tr("Mode nuit")} right={s.nightMode ? tr("Activé") : tr("Désactivé")} active={s.nightMode} onClick={() => { setSetting('nightMode', !s.nightMode); toast(!s.nightMode ? tr("Mode nuit : explosions moins fortes, voix plus audibles") : tr("Mode nuit désactivé"), 'info'); }} />}
+          {nativeEl && <SheetItem icon={<Icon name="mic" />} label={tr("Voix plus claires")} right={s.dialogBoost ? tr("Activé") : tr("Désactivé")} active={s.dialogBoost} onClick={() => setSetting('dialogBoost', !s.dialogBoost)} />}
           <SheetItem icon={<Icon name="bug" />} label={tr("Statistiques de lecture")} right={showStats ? tr("Affichées") : tr("Masquées")} onClick={() => { setShowStats(!showStats); setSheet(null); }} />
         </Sheet>
       )}
@@ -1299,6 +1335,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
           {subs.map((t, i) => (
             <SheetItem key={t.id} icon={<Icon name={subIdx === i ? 'check' : 'cc'} />} active={subIdx === i} label={t.label} right={t.burn !== undefined ? tr("Transcodage") : t.cues ? tr("Fichier") : undefined} onClick={() => { pickSub(i); setSheet(null); }} />
           ))}
+          {!isLive && <SheetItem icon={<Icon name="search" />} label={tr("Chercher sur OpenSubtitles")} onClick={searchOs} />}
           <label className="sheet-item" style={{ cursor: 'pointer' }}>
             <Icon name="upload" />
             <span>{tr("Charger un fichier (.srt, .vtt, .ass)…")}</span>
@@ -1417,6 +1454,26 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
           {([['contain', tr("Adapter à l'écran")], ['cover', tr("Remplir (zoom)")], ['fill', tr("Étirer")]] as const).map(([k, l]) => (
             <SheetItem key={k} icon={<Icon name={aspect === k ? 'check' : 'aspect'} />} active={aspect === k} label={l} onClick={() => { setAspect(k); setSetting('playerAspect', k); setSheet(null); }} />
           ))}
+        </Sheet>
+      )}
+      {sheet === 'os' && (
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label="OpenSubtitles">
+          <div className="sheet-title">OpenSubtitles</div>
+          {osRes === 'loading' || osRes === null ? (
+            <div className="found-row muted" style={{ margin: '6px 18px' }}><div className="spinner sm" /> {tr("Recherche…")}</div>
+          ) : typeof osRes === 'string' ? (
+            <div className="form-msg err" style={{ margin: '6px 18px 12px' }}>{osRes}</div>
+          ) : (
+            osRes.slice(0, 40).map((r) => (
+              <SheetItem
+                key={r.fileId}
+                icon={osBusy === r.fileId ? <div className="spinner sm" /> : <span className="os-lang">{r.language.slice(0, 2).toUpperCase()}</span>}
+                label={r.release}
+                right={[r.hearingImpaired ? tr("SME") : '', r.machine ? tr("Traduction auto") : '', `⇣ ${r.downloads}`].filter(Boolean).join(' · ')}
+                onClick={() => osBusy === null && pickOs(r)}
+              />
+            ))
+          )}
         </Sheet>
       )}
       {sheet === 'sleep' && (

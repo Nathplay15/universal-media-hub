@@ -51,6 +51,8 @@ export interface DlnaPlugin {
   discover(): Promise<{ devices: DlnaDevice[] }>;
   browse(req: { deviceId: string; objectId?: string }): Promise<{ items: DlnaItem[] }>;
   discoverJellyfin(): Promise<{ servers: { id: string; name: string; address: string; emby?: boolean }[] }>;
+  /** Serveurs Plex (GDM) et Kodi (Zeroconf) annoncés sur le Wi-Fi */
+  discoverServers(): Promise<{ servers: { type: 'plex' | 'kodi'; name: string; address: string }[] }>;
 }
 
 export interface CastPlugin {
@@ -109,6 +111,8 @@ export interface NativePlayerPlugin {
   setBrightness(req: { value: number }): Promise<void>;
   setSubtitleStyle(req: { scale: number; bottom: number }): Promise<void>;
   setFullscreen(req: { on: boolean }): Promise<void>;
+  /** Mode nuit et voix plus claires (Android 9+) */
+  setAudioFx(req: { night: boolean; dialog: boolean }): Promise<{ supported: boolean }>;
   release(): Promise<void>;
   addListener(event: 'event', fn: (e: NativePlayerEvent) => void): Promise<{ remove: () => Promise<void> }>;
 }

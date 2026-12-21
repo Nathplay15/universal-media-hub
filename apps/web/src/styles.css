@@ -1167,3 +1167,4 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .pair-row { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); }
 .pair-row.ok svg { color: #22c55e; } .pair-row.err svg { color: #ef4444; }
 .pair-row span { color: var(--text-2); font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os-lang { width: 30px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: .72rem; font-weight: 800; background: var(--surface-3); color: var(--text); flex-shrink: 0; }

@@ -1,5 +1,8 @@
 package app.universalmediahub.plugins;
 
+import android.content.Context;
+import android.net.nsd.NsdManager;
+import android.net.nsd.NsdServiceInfo;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -21,7 +24,11 @@ import java.net.InetAddress;
 import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -278,5 +285,118 @@ public class DlnaPlugin extends Plugin {
     private static String childText(Element el, String tag) {
         NodeList nl = el.getElementsByTagName(tag);
         return nl.getLength() > 0 ? nl.item(0).getTextContent().trim() : "";
+    }
+
+    /**
+     * Serveurs Plex (GDM, port 32414) et Kodi (Zeroconf _xbmc-jsonrpc-h._tcp) annoncés sur le Wi-Fi.
+     * Résultat : { servers: [{ type: "plex" | "kodi", name, address }] }
+     */
+    @PluginMethod
+    public void discoverServers(PluginCall call) {
+        new Thread(() -> {
+            JSArray arr = new JSArray();
+            Set<String> seen = new HashSet<>();
+            // Kodi : découverte Zeroconf lancée en parallèle de Plex
+            final List<NsdServiceInfo> found = new ArrayList<>();
+            NsdManager nsd = null;
+            NsdManager.DiscoveryListener dl = null;
+            try {
+                nsd = (NsdManager) getContext().getSystemService(Context.NSD_SERVICE);
+                dl = new NsdManager.DiscoveryListener() {
+                    @Override public void onDiscoveryStarted(String t) {}
+                    @Override public void onServiceFound(NsdServiceInfo si) { synchronized (found) { found.add(si); } }
+                    @Override public void onServiceLost(NsdServiceInfo si) {}
+                    @Override public void onDiscoveryStopped(String t) {}
+                    @Override public void onStartDiscoveryFailed(String t, int e) {}
+                    @Override public void onStopDiscoveryFailed(String t, int e) {}
+                };
+                if (nsd != null) nsd.discoverServices("_xbmc-jsonrpc-h._tcp", NsdManager.PROTOCOL_DNS_SD, dl);
+            } catch (Exception ignored) {
+                dl = null;
+            }
+            // Plex : GDM
+            try (DatagramSocket socket = new DatagramSocket()) {
+                socket.setBroadcast(true);
+                socket.setSoTimeout(600);
+                byte[] probe = "M-SEARCH * HTTP/1.1\r\n\r\n".getBytes(StandardCharsets.UTF_8);
+                socket.send(new DatagramPacket(probe, probe.length, InetAddress.getByName("239.0.0.250"), 32414));
+                socket.send(new DatagramPacket(probe, probe.length, InetAddress.getByName("255.255.255.255"), 32414));
+                long deadline = System.currentTimeMillis() + 2800;
+                while (System.currentTimeMillis() < deadline) {
+                    try {
+                        byte[] buf = new byte[4096];
+                        DatagramPacket resp = new DatagramPacket(buf, buf.length);
+                        socket.receive(resp);
+                        String s = new String(buf, 0, resp.getLength(), StandardCharsets.UTF_8);
+                        if (!s.contains("plex/media-server")) continue;
+                        String name = header(s, "Name");
+                        String port = header(s, "Port");
+                        String id = header(s, "Resource-Identifier");
+                        String ip = resp.getAddress().getHostAddress();
+                        String key = "plex:" + (id.isEmpty() ? ip : id);
+                        if (seen.contains(key)) continue;
+                        seen.add(key);
+                        JSObject r = new JSObject();
+                        r.put("type", "plex");
+                        r.put("name", name.isEmpty() ? "Plex" : name);
+                        r.put("address", "http://" + ip + ":" + (port.isEmpty() ? "32400" : port));
+                        arr.put(r);
+                    } catch (SocketTimeoutException ignored) {}
+                }
+            } catch (Exception ignored) {}
+            // Kodi : résolution des services trouvés, un par un (Android refuse les résolutions simultanées)
+            try {
+                if (nsd != null && dl != null) nsd.stopServiceDiscovery(dl);
+            } catch (Exception ignored) {}
+            List<NsdServiceInfo> list;
+            synchronized (found) { list = new ArrayList<>(found); }
+            for (NsdServiceInfo si : list) {
+                if (nsd == null) break;
+                final NsdServiceInfo[] out = new NsdServiceInfo[1];
+                final CountDownLatch latch = new CountDownLatch(1);
+                try {
+                    resolve(nsd, si, out, latch);
+                    latch.await(2500, TimeUnit.MILLISECONDS);
+                } catch (Exception ignored) {}
+                NsdServiceInfo r0 = out[0];
+                if (r0 == null || hostOf(r0) == null) continue;
+                String ip = hostOf(r0);
+                String key = "kodi:" + ip + ":" + r0.getPort();
+                if (seen.contains(key)) continue;
+                seen.add(key);
+                JSObject r = new JSObject();
+                r.put("type", "kodi");
+                r.put("name", r0.getServiceName());
+                r.put("address", "http://" + ip + ":" + r0.getPort());
+                arr.put(r);
+            }
+            JSObject res = new JSObject();
+            res.put("servers", arr);
+            call.resolve(res);
+        }).start();
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void resolve(NsdManager nsd, NsdServiceInfo si, NsdServiceInfo[] out, CountDownLatch latch) {
+        nsd.resolveService(si, new NsdManager.ResolveListener() {
+            @Override public void onResolveFailed(NsdServiceInfo s, int e) { latch.countDown(); }
+            @Override public void onServiceResolved(NsdServiceInfo s) { out[0] = s; latch.countDown(); }
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    private static String hostOf(NsdServiceInfo si) {
+        InetAddress a = si.getHost();
+        if (a == null) return null;
+        String h = a.getHostAddress();
+        return h != null && h.contains(":") ? null : h; // IPv4 seulement (adresse lisible et utilisable telle quelle)
+    }
+
+    private static String header(String resp, String name) {
+        for (String line : resp.split("\r?\n")) {
+            int i = line.indexOf(':');
+            if (i > 0 && line.substring(0, i).trim().equalsIgnoreCase(name)) return line.substring(i + 1).trim();
+        }
+        return "";
     }
 }

@@ -92,6 +92,13 @@ export interface Settings {
   traktToken: string;
   traktRefresh: string;
   traktExpires: number;
+  /** OpenSubtitles.com : clé d'API personnelle, compte facultatif (mot de passe chiffré sur l'appareil) */
+  osApiKey: string;
+  osUser: string;
+  osPass: string;
+  /** Lecteur natif : mode nuit (écarts de volume réduits) et voix plus claires */
+  nightMode: boolean;
+  dialogBoost: boolean;
   traktUser: string;
   traktScrobble: boolean;
   /** Livres (EPUB) : taille du texte en % */
@@ -181,6 +188,11 @@ export const DEFAULT_SETTINGS: Settings = {
   traktToken: '',
   traktRefresh: '',
   traktExpires: 0,
+  osApiKey: '',
+  osUser: '',
+  osPass: '',
+  nightMode: false,
+  dialogBoost: false,
   traktUser: '',
   traktScrobble: true,
   matchFrameRate: true,

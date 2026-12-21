@@ -14,6 +14,7 @@ import { plexLinkCode } from '../direct/providers/plex';
 import { openExternal } from '../lib/external';
 import { testTmdbKey } from '../lib/tmdb';
 import { traktLogin, traktLogout } from '../lib/trakt';
+import { osSaveAccount } from '../lib/opensubtitles';
 import { Dlna, Downloads } from '../plugins';
 import { EqualizerSheet } from '../ui/Equalizer';
 import { EQ_PRESETS } from '../lib/equalizer';
@@ -306,10 +307,15 @@ const POPULAR: DirectSourceType[] = ['jellyfin', 'plex', 'emby', 'kodi'];
 function AddSource() {
   const native = Capacitor.isNativePlatform();
   // Serveurs Jellyfin / Emby annoncés sur le Wi-Fi : un appui et l'adresse est déjà remplie
-  const [found, setFound] = useState<{ id: string; name: string; address: string; emby?: boolean }[] | null>(native ? null : []);
+  const [found, setFound] = useState<{ id: string; type: DirectSourceType; name: string; address: string }[] | null>(native ? null : []);
   useEffect(() => {
     if (!native) return;
-    Dlna.discoverJellyfin().then((r) => setFound(r.servers)).catch(() => setFound([]));
+    // Jellyfin / Emby (port 7359), Plex (GDM) et Kodi (Zeroconf) cherchés en même temps
+    const jf = Dlna.discoverJellyfin().then((r) => r.servers.map((s) => ({ id: s.id, type: (s.emby ? 'emby' : 'jellyfin') as DirectSourceType, name: s.name, address: s.address }))).catch(() => []);
+    const other = (Capacitor.isPluginAvailable('Dlna') ? Dlna.discoverServers() : Promise.reject(new Error('n/a')))
+      .then((r) => r.servers.map((s) => ({ id: `${s.type}:${s.address}`, type: s.type as DirectSourceType, name: s.name, address: s.address })))
+      .catch(() => []);
+    void Promise.all([jf, other]).then(([a, b]) => setFound([...a, ...b]));
   }, [native]);
   const open = (type: DirectSourceType, url?: string, name?: string) =>
     navigate(`${routes.settings('add')}?type=${type}${url ? `&url=${encodeURIComponent(url)}` : ''}${name ? `&name=${encodeURIComponent(name)}` : ''}`);
@@ -338,11 +344,11 @@ function AddSource() {
         <div className="section" style={{ marginTop: 18 }}>
           <div className="section-head"><h2 className="section-title">{tr("Sur ton Wi-Fi")}</h2></div>
           <div style={{ padding: '4px var(--pad) 6px' }}>
-            {found === null && <div className="found-row muted"><div className="spinner sm" /> {tr("Recherche de serveurs Jellyfin et Emby…")}</div>}
+            {found === null && <div className="found-row muted"><div className="spinner sm" /> {tr("Recherche de serveurs Jellyfin, Emby, Plex et Kodi…")}</div>}
             {found?.length === 0 && <div className="found-row muted">{tr("Aucun serveur détecté automatiquement : choisis son type ci-dessous.")}</div>}
             {found?.map((s) => (
-              <button key={s.id} className="found-row" onClick={() => open(s.emby ? 'emby' : 'jellyfin', s.address, s.name)}>
-                <SourceIcon meta={sourceMeta(s.emby ? 'emby' : 'jellyfin')} size={36} />
+              <button key={s.id} className="found-row" onClick={() => open(s.type, s.address, s.name)}>
+                <SourceIcon meta={sourceMeta(s.type)} size={36} />
                 <span className="b"><b>{s.name}</b><span>{s.address}</span></span>
                 <Icon name="chevron-right" size={18} />
               </button>
@@ -823,9 +829,63 @@ function Playback() {
         <Select k="audioLang" icon="music" title={tr("Langue audio préférée")} options={LANGS} />
         <Select k="subLang" icon="cc" title={tr("Langue des sous-titres")} options={LANGS} />
       </Group>
+      {Capacitor.isNativePlatform() && (
+        <Group title={tr("Son des films")}>
+          <Toggle k="nightMode" icon="moon" title={tr("Mode nuit")} sub={tr("Réduit l'écart entre les explosions et les dialogues, pour regarder sans réveiller toute la maison")} />
+          <Toggle k="dialogBoost" icon="mic" title={tr("Voix plus claires")} sub={tr("Renforce les fréquences de la voix et atténue les basses")} />
+        </Group>
+      )}
+      <OpenSubtitlesBlock />
       <SubPreview />
       <div style={{ height: 40 }} />
     </div>
+  );
+}
+
+function OpenSubtitlesBlock() {
+  const s = useSettings();
+  const [key, setKey] = useState(s.osApiKey);
+  const [user, setUser] = useState(s.osUser);
+  const [pass, setPass] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const save = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      setMsg({ ok: true, text: await osSaveAccount(key, user, pass) });
+      setPass('');
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Group title="OpenSubtitles">
+      <div className="setting" style={{ display: 'block' }}>
+        <p className="page-sub" style={{ margin: '0 0 12px' }}>{tr("Cherche des sous-titres sur OpenSubtitles.com quand ton serveur n'en a pas (lecteur → Sous-titres → Chercher sur OpenSubtitles). Crée une clé d'API gratuite : opensubtitles.com → ton profil → API consumers. Le compte est facultatif mais donne plus de téléchargements par jour.")}</p>
+        <form className="form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+          <div className="field">
+            <label htmlFor="f-oskey">{tr("Clé d'API")}</label>
+            <input id="f-oskey" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+          </div>
+          <div className="field">
+            <label htmlFor="f-osuser">{tr("Identifiant (facultatif)")}</label>
+            <input id="f-osuser" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+          </div>
+          <div className="field">
+            <label htmlFor="f-ospass">{tr("Mot de passe")}</label>
+            <input id="f-ospass" type="password" value={pass} placeholder={s.osPass ? '••••••••' : ''} onChange={(e) => setPass(e.target.value)} autoComplete="off" />
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn btn-accent" type="submit" disabled={busy || !key.trim()}>{busy ? <div className="spinner sm" /> : <Icon name="check" size={16} />} {tr("Enregistrer et tester")}</button>
+            <button className="btn btn-soft" type="button" onClick={() => openExternal('https://www.opensubtitles.com/consumers')}><Icon name="link" size={16} /> opensubtitles.com</button>
+          </div>
+          {msg && <div className={`form-msg ${msg.ok ? 'ok' : 'err'}`} style={{ marginTop: 8 }}>{msg.text}</div>}
+        </form>
+      </div>
+    </Group>
   );
 }
 
