@@ -35,6 +35,11 @@ export function Welcome() {
           <button className="btn btn-accent" style={{ height: 54, padding: '0 26px', fontSize: '1.02rem' }} onClick={() => navigate(routes.settings('add'))}>
             <Icon name="plus" size={20} /> {tr("Ajouter ma première source")}
           </button>
+          {document.documentElement.classList.contains('tv') && (
+            <button className="btn btn-soft" style={{ height: 54, padding: '0 22px', fontSize: '1.02rem' }} onClick={() => navigate(routes.settings('pair'))}>
+              <Icon name="phone" size={20} /> {tr("Configurer avec mon téléphone")}
+            </button>
+          )}
         </div>
       </div>
     </div>

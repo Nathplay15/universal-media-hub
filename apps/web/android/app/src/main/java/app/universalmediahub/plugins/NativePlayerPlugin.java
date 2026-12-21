@@ -16,6 +16,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Display;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
@@ -131,11 +132,22 @@ public class NativePlayerPlugin extends Plugin {
         String title = call.getString("title", "");
         String subtitle = call.getString("subtitle", "");
         String artwork = call.getString("artwork", null);
+        // Radio : son seul, sans surface vidéo ni WebView transparente, et la lecture continue écran éteint
+        final boolean audioOnly = Boolean.TRUE.equals(call.getBoolean("audioOnly", false));
+        if (audioOnly) background = true;
 
         getActivity().runOnUiThread(() -> {
             try {
                 ensurePlayer();
-                getBridge().getWebView().setBackgroundColor(Color.TRANSPARENT);
+                if (audioOnly) {
+                    view.setVisibility(View.GONE);
+                    view.setKeepScreenOn(false);
+                    getBridge().getWebView().setBackgroundColor(Color.parseColor("#0b0b0f"));
+                } else {
+                    view.setVisibility(View.VISIBLE);
+                    view.setKeepScreenOn(true);
+                    getBridge().getWebView().setBackgroundColor(Color.TRANSPARENT);
+                }
                 Map<String, String> props = new HashMap<>();
                 Iterator<String> keys = headers.keys();
                 while (keys.hasNext()) {

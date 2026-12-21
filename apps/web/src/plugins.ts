@@ -97,7 +97,7 @@ export interface NativePlayerEvent {
 
 export interface NativePlayerPlugin {
   isAvailable(): Promise<{ available: boolean; tv: boolean }>;
-  load(req: { url: string; kind?: string; startMs?: number; headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; matchFrameRate?: boolean; background?: boolean; pip?: boolean; title?: string; subtitle?: string; artwork?: string }): Promise<void>;
+  load(req: { url: string; kind?: string; startMs?: number; headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; matchFrameRate?: boolean; background?: boolean; pip?: boolean; title?: string; subtitle?: string; artwork?: string; audioOnly?: boolean }): Promise<void>;
   enterPip(): Promise<void>;
   play(): Promise<void>;
   pause(): Promise<void>;
@@ -136,7 +136,15 @@ export interface DownloadsPlugin {
   shareFile(req: { uri: string; mime?: string; title?: string }): Promise<void>;
 }
 
+export interface PairPlugin {
+  /** Démarre la page de jumelage servie par l'appareil sur le Wi-Fi */
+  start(req: { page: string; done: string }): Promise<{ url: string; ip: string; port: number }>;
+  stop(): Promise<void>;
+  addListener(event: 'submit', fn: (e: { fields: Record<string, string> }) => void): Promise<{ remove: () => Promise<void> }>;
+}
+
 export const NativePlayer = registerPlugin<NativePlayerPlugin>('NativePlayer');
+export const Pair = registerPlugin<PairPlugin>('Pair');
 export const Downloads = registerPlugin<DownloadsPlugin>('Downloads');
 export const LanFiles = registerPlugin<LanFilesPlugin>('LanFiles');
 export const Dlna = registerPlugin<DlnaPlugin>('Dlna');

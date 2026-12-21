@@ -229,3 +229,19 @@ export function completeServerUrl(raw: string, type: DirectSourceType): string {
     return s;
   }
 }
+
+/** Libellés des champs du formulaire d'une source */
+export const FIELD_LABELS: Record<Field, string> = {
+  baseUrl: tr("Adresse du serveur"),
+  host: tr("Hôte / IP"),
+  port: tr("Port"),
+  domain: tr("Domaine (optionnel)"),
+  share: tr("Partage"),
+  path: 'Dossier (optionnel)',
+  username: tr("Identifiant"),
+  password: tr("Mot de passe"),
+  token: tr("Jeton"),
+  urls: tr("Adresses (une par ligne)"),
+  epgUrl: tr("Guide des programmes XMLTV (optionnel)"),
+  userName: tr("Utilisateur"),
+};

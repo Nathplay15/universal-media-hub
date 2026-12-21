@@ -20,6 +20,7 @@ import { useImageSrc } from '../lib/nativeImage';
 import { tr } from '../i18n';
 import { Cast, castCancelled } from '../plugins';
 import { Karaoke } from './Karaoke';
+import { nativeRadioAvailable, pauseNativeRadio, playNativeRadio, radioOwnsNative, resumeNativeRadio, stopNativeRadio } from './nativeRadio';
 
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const SLEEP = [15, 30, 45, 60, 90];
@@ -33,6 +34,29 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const hls = useRef<Hls | null>(null);
   /** Adresses de secours du flux en cours (radios) : essayées tour à tour si le flux ne démarre pas */
   const alts = useRef<string[]>([]);
+  /** Radio lue par ExoPlayer (Android) : adresses et infos pour (re)démarrer le lecteur natif */
+  const native = useRef<{ urls: string[]; info: { title?: string; subtitle?: string; artwork?: string } } | null>(null);
+  const startNative = () => {
+    const n = native.current;
+    if (!n) return;
+    audioStore.set((s) => ({ ...s, buffering: true, error: undefined }));
+    void playNativeRadio(
+      n.urls,
+      n.info,
+      (e) => {
+        if (e.type === 'playing') audioStore.set((s) => ({ ...s, buffering: false, playing: true }));
+        else if (e.type === 'waiting') audioStore.set((s) => ({ ...s, buffering: true }));
+        // Pause / lecture depuis la notification ou l'écran verrouillé
+        else if (e.type === 'pause') audioStore.set((s) => (s.playing ? { ...s, playing: false, buffering: false } : s));
+        else if (e.type === 'play') audioStore.set((s) => (s.playing ? s : { ...s, playing: true }));
+        else if (e.type === 'error') {
+          audioStore.set((s) => ({ ...s, buffering: false, playing: false, error: tr("Cette radio ne répond pas") }));
+          toast(tr("Impossible de lire cette radio"), 'err', { label: tr("Suivant"), run: () => skip(1) });
+        }
+      },
+      () => audioStore.set((s) => ({ ...s, playing: false, buffering: false })),
+    );
+  };
   const nextAlt = (a: HTMLAudioElement): boolean => {
     const n = alts.current.shift();
     if (!n) return false;
@@ -145,6 +169,8 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     if (!a || !cur || loadedNonce.current === st.nonce) return;
     loadedNonce.current = st.nonce;
     let alive = true;
+    native.current = null;
+    stopNativeRadio();
     audioStore.set((s) => ({ ...s, buffering: true, error: undefined }));
     const pre = prefetch.current?.id === cur.id ? prefetch.current.p : null;
     prefetch.current = null;
@@ -156,6 +182,20 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       .catch(() => getStream(cur.id))
       .then(async (stream) => {
         if (!alive || !stream.url) throw new Error(tr("Aucun flux audio"));
+        if (cur.extra?.radio && nativeRadioAvailable()) {
+          // Android : radio confiée à ExoPlayer, l'élément audio de la page reste vide
+          hls.current?.destroy();
+          hls.current = null;
+          a.removeAttribute('src');
+          a.load();
+          setChapters([]);
+          parts.current = null;
+          native.current = { urls: [stream.url, ...((stream.extra?.alts as string[] | undefined) ?? [])], info: { title: cur.title, subtitle: cur.artist ?? '', artwork: cur.poster } };
+          recordPlayStart(cur);
+          if (audioStore.get().playing) startNative();
+          else audioStore.set((s) => ({ ...s, buffering: false }));
+          return;
+        }
         const headers = stream.extra?.headers as Record<string, string> | undefined;
         const isHls = stream.kind === 'hls' || /\.m3u8/i.test(stream.url);
         const viaMse = isHls && Hls.isSupported() && (!!headers || !a.canPlayType('application/vnd.apple.mpegurl'));
@@ -242,8 +282,26 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     if (eqOn && a && cur && !spoken(cur) && !isRouted(a) && a.getAttribute('src')) audioStore.set((s) => ({ ...s, nonce: s.nonce + 1 }));
   }, [eqOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Minuterie de sommeil pour une radio lue par ExoPlayer (pas d'événements de l'élément audio)
+  useEffect(() => {
+    if (typeof sleepAt !== 'number' || !native.current) return;
+    const t = window.setTimeout(() => {
+      if (!native.current) return;
+      setSleepAt(null);
+      audioStore.set((x) => ({ ...x, playing: false }));
+      toast(tr("Minuterie : lecture en pause"), 'info');
+    }, Math.max(0, sleepAt - Date.now()));
+    return () => window.clearTimeout(t);
+  }, [sleepAt, st.index]);
+
   // Play/pause piloté par le store
   useEffect(() => {
+    if (native.current) {
+      if (!st.playing) pauseNativeRadio();
+      else if (radioOwnsNative()) resumeNativeRadio();
+      else startNative(); // pas encore lancée, ou la vidéo a pris le lecteur natif entre-temps
+      return;
+    }
     const a = el.current;
     if (!a || !a.src) return;
     if (st.playing && a.paused) {
@@ -267,6 +325,8 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         else if (c.type === 'seek') setTime(c.to);
         else if (c.type === 'seekBy') setTime(Math.max(0, timeOf(a) + c.by));
         else if (c.type === 'stop') {
+          native.current = null;
+          stopNativeRadio();
           a.pause();
           a.removeAttribute('src');
           a.load();

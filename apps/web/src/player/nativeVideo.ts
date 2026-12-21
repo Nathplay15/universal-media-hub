@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { NativePlayer, type NativePlayerEvent, type NativeTrack } from '../plugins';
 import { settingsStore } from '../lib/store';
 import { tr } from '../i18n';
+import { claimNativeForVideo, releaseNativeVideo } from './nativeRadio';
 
 const OFF_KEY = 'umh_native_off';
 
@@ -73,6 +74,7 @@ export class NativeVideo extends EventTarget {
 
   constructor() {
     super();
+    claimNativeForVideo();
     void NativePlayer.addListener('event', (e) => this.onEvent(e)).then((h) => (this.sub = h));
     document.documentElement.classList.add('native-video');
   }
@@ -274,6 +276,7 @@ export class NativeVideo extends EventTarget {
     void this.sub?.remove();
     this.sub = null;
     document.documentElement.classList.remove('native-video');
+    releaseNativeVideo();
     void NativePlayer.release().catch(() => {});
   }
 }

@@ -8,6 +8,7 @@ import type { ProviderStatus } from '@umh/types';
 import { deleteSource, getSources, invalidateLibraries, listSourceStatuses, onSourcesChanged, reorderSources, saveSource } from '../direct/engine';
 import { loadSources, saveSources, type DirectSource, type DirectSourceType } from '../direct/vault';
 import PodcastsPage from './PodcastsPage';
+import PairPage from './PairPage';
 import { jellyfinQuickConnect } from '../direct/providers/jellyfin';
 import { plexLinkCode } from '../direct/providers/plex';
 import { openExternal } from '../lib/external';
@@ -20,7 +21,7 @@ import { httpText } from '../direct/http';
 import { imgDiag, plainImageUrl, redactUrl } from '../lib/imgDiag';
 import { wallpaperAccent } from '../lib/theme';
 import { ACCENTS, BACKUP_KEYS, clearHistory, setSetting, useSettings, useStore, type Settings } from '../lib/store';
-import { completeServerUrl, SERVER_PORTS, SOURCE_TYPES, sourceMeta, type Field, type SourceTypeMeta } from '../lib/sourceTypes';
+import { completeServerUrl, FIELD_LABELS, SERVER_PORTS, SOURCE_TYPES, sourceMeta, type Field, type SourceTypeMeta } from '../lib/sourceTypes';
 import { back, navigate, routes } from '../lib/router';
 import { haptic } from '../lib/theme';
 import { useApp } from '../App';
@@ -127,6 +128,7 @@ export default function SettingsPage({ section, params }: { section?: string; pa
   if (section === 'parental') return <Parental />;
   if (section === 'profiles') return <ProfilesSection />;
   if (section === 'services') return <ServicesSection />;
+  if (section === 'pair') return <PairPage />;
   if (section === 'add') return params.get('type') ? <SourceEditor key={params.toString()} type={params.get('type') as DirectSourceType} prefill={{ baseUrl: params.get('url') ?? undefined, name: params.get('name') ?? undefined }} /> : <AddSource />;
   if (section === 'edit') return <SourceEditor id={params.get('id') ?? ''} />;
   if (section === 'appearance') return <Appearance />;
@@ -323,6 +325,15 @@ function AddSource() {
         <h1 className="page-title">{tr("Ajouter une source")}</h1>
         <p className="page-sub">{tr("Tout passe directement de ton téléphone à tes serveurs : aucun intermédiaire, tes identifiants restent chiffrés sur l'appareil.")}</p>
       </div>
+      {native && document.documentElement.classList.contains('tv') && (
+        <div style={{ padding: '14px var(--pad) 0' }}>
+          <button className="pair-entry" onClick={() => navigate(routes.settings('pair'))}>
+            <span className="pair-entry-ic"><Icon name="phone" size={22} /></span>
+            <span className="b"><b>{tr("Configurer avec mon téléphone")}</b><small>{tr("Scanne un QR code et tape l'adresse et le mot de passe sur ton téléphone plutôt qu'à la télécommande")}</small></span>
+            <Icon name="chevron-right" size={20} />
+          </button>
+        </div>
+      )}
       {native && (
         <div className="section" style={{ marginTop: 18 }}>
           <div className="section-head"><h2 className="section-title">{tr("Sur ton Wi-Fi")}</h2></div>
@@ -371,20 +382,6 @@ function AddSource() {
   );
 }
 
-const FIELD_LABELS: Record<Field, string> = {
-  baseUrl: tr("Adresse du serveur"),
-  host: tr("Hôte / IP"),
-  port: tr("Port"),
-  domain: tr("Domaine (optionnel)"),
-  share: tr("Partage"),
-  path: 'Dossier (optionnel)',
-  username: tr("Identifiant"),
-  password: tr("Mot de passe"),
-  token: tr("Jeton"),
-  urls: tr("Adresses (une par ligne)"),
-  epgUrl: tr("Guide des programmes XMLTV (optionnel)"),
-  userName: tr("Utilisateur"),
-};
 
 const DEFAULT_PORTS: Partial<Record<DirectSourceType, number>> = { smb: 445, ftp: 21, sftp: 22 };
 

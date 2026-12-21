@@ -1149,3 +1149,21 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 :root.tv .main, :root.tv .row-scroll { scroll-behavior: auto; }
 :root.tv .scrim { background: rgba(0, 0, 0, 0.72); }
 :root.tv .card:focus-visible .card-media { transition-duration: .12s; }
+
+/* Configurer la TV avec le téléphone */
+.pair-entry { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border-radius: var(--r-lg, 18px); background: linear-gradient(135deg, rgb(var(--accent-rgb) / .22), rgb(var(--accent-rgb) / .08)); border: 1px solid rgb(var(--accent-rgb) / .35); text-align: left; }
+.pair-entry .b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pair-entry small { color: var(--text-2); font-size: .82rem; line-height: 1.35; }
+.pair-entry-ic { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: var(--accent); color: #fff; flex-shrink: 0; }
+.pair { display: flex; gap: 36px; align-items: center; padding: 24px var(--pad) 40px; flex-wrap: wrap; justify-content: center; }
+.pair-qr { width: min(300px, 70vw); aspect-ratio: 1; border-radius: 22px; background: #fff; display: grid; place-items: center; padding: 14px; color: #555; flex-shrink: 0; }
+.pair-qr .qr, .pair-qr .qr svg { width: 100%; height: 100%; display: block; }
+.pair-text { flex: 1; min-width: 260px; max-width: 560px; }
+.pair-text .page-title { font-size: 1.6rem; margin-bottom: 12px; }
+.pair-steps { margin: 0 0 16px; padding-left: 22px; color: var(--text-2); display: grid; gap: 8px; }
+.pair-url { font-family: ui-monospace, monospace; font-size: 1.05rem; font-weight: 700; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); word-break: break-all; }
+.pair-url span { color: var(--text-3, var(--text-2)); font-weight: 500; }
+.pair-got { margin-top: 18px; display: grid; gap: 8px; }
+.pair-row { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); }
+.pair-row.ok svg { color: #22c55e; } .pair-row.err svg { color: #ef4444; }
+.pair-row span { color: var(--text-2); font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
