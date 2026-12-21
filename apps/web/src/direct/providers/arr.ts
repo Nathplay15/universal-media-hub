@@ -24,6 +24,8 @@ export interface ArrEntry {
   hasFile: boolean;
   /** Vient de Trakt (série suivie) */
   trakt?: boolean;
+  /** Épisode connu d'une source (Jellyfin) : fiche ouvrable */
+  ref?: string;
 }
 
 export interface ArrLookup {

@@ -82,6 +82,8 @@ export interface DirectProvider {
   lyrics?(localId: string): Promise<LyricLine[]>;
   /** « Radio » : titres dans le même esprit qu'un titre, un album ou un artiste */
   instantMix?(localId: string): Promise<MediaItem[]>;
+  /** Prochains épisodes des séries de la bibliothèque (date de diffusion dans premiere) */
+  upcoming?(): Promise<(MediaItem & { premiere: string })[]>;
   /** Films et séries d'une personne (acteur, réalisateur…) dans cette source */
   personWorks?(person: { name: string; id?: string }): Promise<PersonInfo | null>;
   /** Playlists modifiables : liste, ajout (création si playlistId est null), retrait, suppression */

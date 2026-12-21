@@ -56,7 +56,7 @@ export default function Libraries() {
   }
   const hasIptv = sources.some((s) => s.type === 'iptv' && s.enabled);
   const hasSeerr = sources.some((s) => s.type === 'jellyseerr' && s.enabled);
-  const hasArr = sources.some((s) => (s.type === 'sonarr' || s.type === 'radarr') && s.enabled) || traktConnected();
+  const hasArr = sources.some((s) => ['sonarr', 'radarr', 'jellyfin', 'emby'].includes(s.type) && s.enabled) || traktConnected();
   const hasDownloads = useStore(downloadsStore, (d) => Object.values(d).filter((x) => x.state === 'done').length);
 
   return (

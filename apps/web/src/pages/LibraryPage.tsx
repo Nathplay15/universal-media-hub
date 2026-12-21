@@ -12,6 +12,11 @@ import { Empty, Notice } from '../ui/Empty';
 import { FolderView } from './BrowsePage';
 import { ListRow } from '../ui/ListRow';
 import { tr, locale } from '../i18n';
+import { Img } from '../ui/Img';
+import { playItem } from '../lib/actions';
+import { navigate, routes } from '../lib/router';
+import { toast } from '../ui/toast';
+import { fmtDuration } from '../lib/format';
 
 const SORTS: { value: NonNullable<ListOpts['sort']>; label: string; defOrder: 'asc' | 'desc' }[] = [
   { value: 'title', label: tr("Titre"), defOrder: 'asc' },
@@ -54,6 +59,21 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'sort' | 'genre' | null>(null);
+  const [pick, setPick] = useState<MediaItem | null>(null);
+  const lastPicks = useRef<string[]>([]);
+  /** Un élément au hasard, avec les filtres et le genre choisis (sans reproposer les derniers) */
+  const surprise = async () => {
+    try {
+      const r = await listItems(provider, libId, { limit: 40, sort: 'random', filter, genre });
+      const pool = r.items.filter((i) => !lastPicks.current.includes(i.id));
+      const it = (pool.length ? pool : r.items)[Math.floor(Math.random() * (pool.length || r.items.length))];
+      if (!it) return toast(tr("Rien à proposer avec ces filtres"), 'info');
+      lastPicks.current = [...lastPicks.current.slice(-10), it.id];
+      setPick(it);
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    }
+  };
   const sentinel = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
   const gen = useRef(0);
@@ -146,7 +166,26 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
           </button>
         )}
         {genre && <button className="chip" onClick={() => setGenre(undefined)}><Icon name="x" size={14} /></button>}
+        <button className="chip" onClick={() => void surprise()}><Icon name="shuffle" size={15} /> {tr("Surprends-moi")}</button>
       </div>
+      {pick && (
+        <Sheet onClose={() => setPick(null)} label={tr("Surprends-moi")}>
+          <div className="surprise">
+            <div className="art"><Img src={pick.backdrop ?? pick.thumb ?? pick.poster} fallback={<Icon name="film" size={40} />} /></div>
+            <div className="b">
+              <div className="k">{tr("Et pourquoi pas…")}</div>
+              <div className="t">{pick.title}</div>
+              <div className="m">{[pick.year, pick.duration ? fmtDuration(pick.duration) : null, pick.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ')}</div>
+              {pick.overview && <p className="o">{pick.overview}</p>}
+              <div className="a">
+                {!pick.isFolder && <button className="btn btn-accent" onClick={() => { const it = pick; setPick(null); playItem(it); }}><Icon name="play" size={18} /> {tr("Lire")}</button>}
+                <button className="btn btn-soft" onClick={() => { const it = pick; setPick(null); navigate(routes.item(it.id)); }}>{tr("Voir la fiche")}</button>
+                <button className="btn btn-soft" onClick={() => void surprise()}><Icon name="shuffle" size={16} /> {tr("Autre")}</button>
+              </div>
+            </div>
+          </div>
+        </Sheet>
+      )}
 
       {error && <Notice actions={<button className="btn btn-sm btn-soft" onClick={() => load(true)}>{tr("Réessayer")}</button>}>{error}</Notice>}
 

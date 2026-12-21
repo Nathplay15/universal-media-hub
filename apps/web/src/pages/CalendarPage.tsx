@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../App';
-import { getSources } from '../direct/engine';
+import { getSources, upcomingEpisodes } from '../direct/engine';
 import type { DirectSource } from '../direct/vault';
 import { ArrClient, type ArrEntry, type ArrLookup } from '../direct/providers/arr';
 import { navigate, routes } from '../lib/router';
@@ -24,10 +24,12 @@ export default function CalendarPage() {
     getSources().then(setAll).catch(() => setAll([]));
   }, [sources]);
   const clients = useMemo(() => (all ?? []).filter((s) => (s.type === 'sonarr' || s.type === 'radarr') && s.enabled).map((s) => new ArrClient(s)), [all]);
+  // Serveurs qui connaissent les prochains épisodes (Jellyfin, Emby)
+  const media = (all ?? []).some((s) => (s.type === 'jellyfin' || s.type === 'emby') && s.enabled);
 
   if (!all) return <div className="page"><TopBar back title={tr("Agenda")} /><div className="center" style={{ padding: 60 }}><div className="spinner" /></div></div>;
   const trakt = traktConnected();
-  if (!clients.length && !trakt)
+  if (!clients.length && !trakt && !media)
     return (
       <div className="page">
         <TopBar back title={tr("Agenda")} />
@@ -43,7 +45,7 @@ export default function CalendarPage() {
     <div className="page">
       <TopBar back title={tr("Agenda")} />
       <h1 className="page-title">{tr("Agenda")}</h1>
-      <p className="page-sub">{[...clients.map((c) => c.source.name), trakt ? 'Trakt' : ''].filter(Boolean).join(' · ')}</p>
+      <p className="page-sub">{[...clients.map((c) => c.source.name), trakt ? 'Trakt' : '', media ? tr("Tes séries") : ''].filter(Boolean).join(' · ')}</p>
       {clients.length > 0 && <div style={{ padding: '14px var(--pad) 4px' }}>
         <div className="segmented" style={{ width: '100%' }}>
           {([['upcoming', tr("À venir")], ['add', tr("Ajouter")]] as const).map(([v, l]) => (
@@ -51,7 +53,7 @@ export default function CalendarPage() {
           ))}
         </div>
       </div>}
-      {tab === 'upcoming' || !clients.length ? <Upcoming clients={clients} trakt={trakt} /> : <AddTab clients={clients} />}
+      {tab === 'upcoming' || !clients.length ? <Upcoming clients={clients} trakt={trakt} media={media} /> : <AddTab clients={clients} />}
       <div style={{ height: 30 }} />
     </div>
   );
@@ -69,7 +71,7 @@ function dayLabel(d: Date): string {
   return d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-function Upcoming({ clients, trakt }: { clients: ArrClient[]; trakt: boolean }) {
+function Upcoming({ clients, trakt, media }: { clients: ArrClient[]; trakt: boolean; media: boolean }) {
   const [list, setList] = useState<ArrEntry[] | null>(null);
   const [errs, setErrs] = useState<string[]>([]);
   useEffect(() => {
@@ -80,6 +82,20 @@ function Upcoming({ clients, trakt }: { clients: ArrClient[]; trakt: boolean }) 
       // Séries suivies sur Trakt (sans doublon avec Sonarr)
       jobs.push(traktCalendar().then((l) => l.map((e, i) => ({ key: `t${i}`, kind: 'sonarr' as const, date: e.date!, title: e.title, sub: e.sub, hasFile: false, trakt: true }))));
       names.push('Trakt');
+    }
+    if (media) {
+      // Prochains épisodes des séries de tes serveurs (Jellyfin) : fiche ouvrable
+      jobs.push(upcomingEpisodes().then((groups) => groups.flatMap((g) => g.items.map((it, i) => ({
+        key: `m${g.source}${i}`,
+        kind: 'sonarr' as const,
+        date: it.premiere,
+        title: it.seriesTitle ?? it.title,
+        sub: `${it.seasonNumber !== undefined && it.episodeNumber !== undefined ? `S${String(it.seasonNumber).padStart(2, '0')}E${String(it.episodeNumber).padStart(2, '0')} · ` : ''}${it.title}`,
+        poster: it.poster ?? it.thumb,
+        hasFile: false,
+        ref: it.seriesId ?? it.id,
+      })))));
+      names.push(tr("Tes séries"));
     }
     void Promise.allSettled(jobs).then((rs) => {
       if (!alive) return;
@@ -97,7 +113,7 @@ function Upcoming({ clients, trakt }: { clients: ArrClient[]; trakt: boolean }) 
     return () => {
       alive = false;
     };
-  }, [clients]);
+  }, [clients, trakt, media]);
   const groups = useMemo(() => {
     const m = new Map<string, { label: string; items: ArrEntry[] }>();
     for (const e of list ?? []) {
@@ -118,7 +134,7 @@ function Upcoming({ clients, trakt }: { clients: ArrClient[]; trakt: boolean }) 
           <h3 className="cal-day-title">{g.label}</h3>
           <div style={{ padding: '0 var(--pad)' }}>
           {g.items.map((e) => (
-            <div key={e.key} className="list-item" style={{ margin: '0 0 6px', width: '100%' }}>
+            <div key={e.key} className="list-item" style={{ margin: '0 0 6px', width: '100%', cursor: e.ref ? 'pointer' : undefined }} onClick={e.ref ? () => navigate(routes.item(e.ref!)) : undefined}>
               <div className="list-thumb"><Img src={e.poster} fallback={<Icon name={e.kind === 'sonarr' ? 'tv' : 'film'} size={18} />} /></div>
               <div className="list-body">
                 <div className="list-title">{e.title}</div>

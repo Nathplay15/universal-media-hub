@@ -274,6 +274,23 @@ async function call<T>(ref: string, fn: (p: DirectProvider, id: string) => Promi
   const p = await providerFor(instanceId);
   return (await fn(p, localId)) ?? dflt;
 }
+/** Prochains épisodes de toutes les sources qui le savent (Jellyfin) */
+export async function upcomingEpisodes(): Promise<{ source: string; items: (MediaItem & { premiere: string })[] }[]> {
+  const providers = await enabledProviders();
+  const out = await Promise.all(
+    providers.filter((p) => p.upcoming).map(async (p) => {
+      try {
+        const items = await withTimeout(p.upcoming!(), 15000, p.source.name);
+        remember(items);
+        return { source: p.source.name, items };
+      } catch {
+        return { source: p.source.name, items: [] };
+      }
+    }),
+  );
+  return out.filter((o) => o.items.length);
+}
+
 /** Radio à partir d'un titre, d'un album ou d'un artiste */
 export async function instantMix(ref: string): Promise<MediaItem[]> {
   return remember(await call<MediaItem[]>(ref, (p, id) => p.instantMix?.(id), []));
