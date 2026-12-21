@@ -104,10 +104,30 @@ async function startOne(it: MediaItem): Promise<void> {
   if (video) void saveSubtitles(it.id, st, !quality).catch(() => {});
 }
 
-/** Télécharge un titre, ou tous les épisodes d'une saison. */
+/** Conteneurs téléchargeables d'un coup : saison, série, album, playlist, collection ou série de BD */
+const CONTAINERS = new Set(['season', 'show', 'album', 'playlist', 'collection']);
+export const canDownloadAll = (it: MediaItem) => CONTAINERS.has(it.type) && (canUseDownloads() || typeof indexedDB !== 'undefined');
+
+/** Titres téléchargeables d'un conteneur (sous-dossiers compris : saisons d'une série, tomes d'une BD…) */
+async function collect(it: MediaItem, depth = 0, out: MediaItem[] = []): Promise<MediaItem[]> {
+  for (const c of await getChildren(it.id).catch(() => [] as MediaItem[])) {
+    if (out.length >= 1000) break;
+    if ((c.isFolder || CONTAINERS.has(c.type)) && depth < 3) await collect(c, depth + 1, out);
+    else if (canDownload(c) && c.type !== 'season') out.push(c);
+  }
+  return out;
+}
+
+/** Télécharge un titre, ou tout le contenu d'un conteneur. */
 export async function downloadItem(it: MediaItem): Promise<void> {
   try {
-    const list = it.type === 'season' ? (await getChildren(it.id)).filter((e) => VIDEO.has(e.type)) : [it];
+    const all = CONTAINERS.has(it.type) ? await collect(it) : [it];
+    const list = all.filter((e) => !downloadOf(e.id));
+    if (!list.length) {
+      toast(all.length ? tr("Tout est déjà téléchargé") : tr("Rien à télécharger ici"), 'info');
+      return;
+    }
+    if (list.length > 25 && !window.confirm(tr("Télécharger {0} éléments ?", [list.length]))) return;
     let ok = 0;
     const errors: string[] = [];
     for (const e of list) {
@@ -118,7 +138,7 @@ export async function downloadItem(it: MediaItem): Promise<void> {
         errors.push(`${e.title} : ${(err as Error).message}`);
       }
     }
-    if (ok) toast(list.length > 1 ? tr("{0} épisode(s) en téléchargement", [ok]) : tr("Téléchargement lancé"), 'ok', { label: tr("Voir"), run: () => navigate('/downloads') });
+    if (ok) toast(list.length > 1 ? tr("{0} téléchargement(s) lancé(s)", [ok]) : tr("Téléchargement lancé"), 'ok', { label: tr("Voir"), run: () => navigate('/downloads') });
     if (errors.length) toast(tr("Impossible de télécharger {0}", [errors[0]]), 'err');
     void refreshDownloads();
   } catch (e) {

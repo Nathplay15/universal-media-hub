@@ -13,7 +13,7 @@ import { subLine, typeLabel } from '../lib/format';
 import { toast } from './toast';
 import { Cast } from '../plugins';
 import type { DirectSource } from '../direct/vault';
-import { canDownload, downloadItem } from '../lib/downloadActions';
+import { canDownload, canDownloadAll, downloadItem } from '../lib/downloadActions';
 import { downloadOf, removeDownload } from '../lib/downloads';
 import { tr } from '../i18n';
 import { canAddToPlaylist, showAddToPlaylist } from './PlaylistSheet';
@@ -104,8 +104,8 @@ export function ItemActionsHost() {
       {canCast && Capacitor.isNativePlatform() && <SheetItem icon={<Icon name="cast" />} label={tr("Caster (Chromecast)")} onClick={run(() => castTo(it, { kind: 'chromecast' }))} />}
       {downloadOf(it.id) ? (
         <SheetItem icon={<Icon name="trash" />} label={downloadOf(it.id)!.state === 'done' ? tr("Supprimer le téléchargement") : tr("Annuler le téléchargement")} onClick={run(async () => { await removeDownload(it.id); toast(tr("Téléchargement supprimé"), 'ok'); })} />
-      ) : canDownload(it) ? (
-        <SheetItem icon={<Icon name="download" />} label={it.type === 'season' ? tr("Télécharger la saison") : tr("Télécharger")} onClick={run(() => downloadItem(it))} />
+      ) : canDownload(it) || canDownloadAll(it) ? (
+        <SheetItem icon={<Icon name="download" />} label={it.type === 'season' ? tr("Télécharger la saison") : canDownloadAll(it) ? tr("Tout télécharger") : tr("Télécharger")} onClick={run(() => downloadItem(it))} />
       ) : null}
       {it.progress ? <SheetItem icon={<Icon name="x" />} label={tr("Retirer de « Reprendre »")} onClick={run(() => { removeHistory(it.id); toast(tr("Retiré"), 'ok'); })} /> : null}
     </Sheet>

@@ -18,7 +18,7 @@ import { Notice } from '../ui/Empty';
 import { SkeletonList } from '../ui/Skeleton';
 import { playQueue, audioStore } from '../player/audioStore';
 import { downloadsStore, refreshDownloads } from '../lib/downloads';
-import { autoPodcastsStore, autoSeriesStore, canDownload, downloadItem, setAutoSeries, toggleAutoPodcast } from '../lib/downloadActions';
+import { autoPodcastsStore, autoSeriesStore, canDownload, canDownloadAll, downloadItem, setAutoSeries, toggleAutoPodcast } from '../lib/downloadActions';
 import { canUseDownloads } from '../lib/downloads';
 import { TmdbExtras } from '../ui/TmdbExtras';
 import { tr, locale } from '../i18n';
@@ -77,6 +77,7 @@ export default function ItemPage({ refId }: { refId: string }) {
   const [episodes, setEpisodes] = useState<MediaItem[] | null>(null);
   const [similar, setSimilar] = useState<MediaItem[]>([]);
   const dl = useStore(downloadsStore, (d) => d[refId]);
+  const downloads = useStore(downloadsStore);
   const autoDl = useStore(autoPodcastsStore, (d) => !!d[refId]);
   const autoSeries = useStore(autoSeriesStore, (d) => d[refId]?.count ?? 0);
   const [autoSheet, setAutoSheet] = useState(false);
@@ -268,6 +269,19 @@ export default function ItemPage({ refId }: { refId: string }) {
             {tr("Modifier")}
           </div>
         )}
+        {canDownloadAll(it) && it.type !== 'show' && it.type !== 'season' && children && children.length > 0 && (() => {
+          const leaves = children.filter((c) => !c.isFolder);
+          const done = leaves.filter((c) => downloads[c.id]?.state === 'done').length;
+          const all = leaves.length > 0 && done === leaves.length;
+          return (
+            <div className={`action-col ${all ? 'on' : ''}`}>
+              <button className="icon-btn" onClick={() => (all ? navigate('/downloads') : void downloadItem(it))} aria-label={tr("Tout télécharger")}>
+                <Icon name={all ? 'check-circle-fill' : 'download'} size={20} />
+              </button>
+              {all ? tr("Téléchargé") : done ? `${done}/${leaves.length}` : tr("Télécharger")}
+            </div>
+          );
+        })()}
         {(dl || canDownload(it)) && it.type !== 'season' && (
           <div className={`action-col ${dl?.state === 'done' ? 'on' : ''}`}>
             <button className="icon-btn" onClick={() => (dl ? navigate('/downloads') : void downloadItem(it))} aria-label={tr("Télécharger")}>
