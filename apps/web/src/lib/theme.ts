@@ -1,4 +1,6 @@
-import { settingsStore, type Settings } from './store';
+import { Capacitor } from '@capacitor/core';
+import { setSetting, settingsStore, type Settings } from './store';
+import { HomeWidget } from '../plugins';
 import { tr } from '../i18n';
 
 function hexToRgb(hex: string): string {
@@ -25,8 +27,27 @@ export function applyTheme(s: Settings = settingsStore.get()): void {
   if (meta) meta.setAttribute('content', theme === 'light' ? '#f4f4f8' : theme === 'oled' ? '#000000' : '#0a0a11');
 }
 
+/** Couleur du fond d'écran (Material You), ou null si l'appareil ne la donne pas */
+export async function wallpaperAccent(): Promise<string | null> {
+  if (Capacitor.getPlatform() !== 'android' || !Capacitor.isPluginAvailable('HomeWidget')) return null;
+  try {
+    return (await HomeWidget.systemAccent()).color ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function syncWallpaperAccent(): Promise<void> {
+  if (!settingsStore.get().accentFromWallpaper) return;
+  const c = await wallpaperAccent();
+  if (c && c !== settingsStore.get().accent) setSetting('accent', c);
+}
+
 export function initTheme(): void {
   applyTheme();
+  void syncWallpaperAccent();
+  // Fond d'écran changé pendant que l'app était en arrière-plan
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void syncWallpaperAccent());
   settingsStore.subscribe(() => applyTheme());
   window.matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => applyTheme());
 }

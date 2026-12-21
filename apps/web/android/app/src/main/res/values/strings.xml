@@ -7,4 +7,8 @@
     <string name="widget_name">Continue</string>
     <string name="widget_desc">Pick up what you were watching or listening to</string>
     <string name="widget_empty">Open Media Hub to fill this widget</string>
+    <string name="shortcut_resume">Continue</string>
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_downloads">Downloads</string>
+    <string name="shortcut_live">Live TV</string>
 </resources>

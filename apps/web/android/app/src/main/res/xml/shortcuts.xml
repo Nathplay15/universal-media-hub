@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="resume" android:enabled="true" android:icon="@drawable/shortcut_resume" android:shortcutShortLabel="@string/shortcut_resume">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.universalmediahub" android:targetClass="app.universalmediahub.MainActivity">
+            <extra android:name="umh_route" android:value="/" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="search" android:enabled="true" android:icon="@drawable/shortcut_search" android:shortcutShortLabel="@string/shortcut_search">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.universalmediahub" android:targetClass="app.universalmediahub.MainActivity">
+            <extra android:name="umh_route" android:value="/search" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="downloads" android:enabled="true" android:icon="@drawable/shortcut_downloads" android:shortcutShortLabel="@string/shortcut_downloads">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.universalmediahub" android:targetClass="app.universalmediahub.MainActivity">
+            <extra android:name="umh_route" android:value="/downloads" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="live" android:enabled="true" android:icon="@drawable/shortcut_live" android:shortcutShortLabel="@string/shortcut_live">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="app.universalmediahub" android:targetClass="app.universalmediahub.MainActivity">
+            <extra android:name="umh_route" android:value="/live" />
+        </intent>
+    </shortcut>
+</shortcuts>

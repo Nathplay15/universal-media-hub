@@ -151,6 +151,8 @@ export interface HomeWidgetPlugin {
   update(req: { items: WidgetItem[]; title: string; empty: string }): Promise<void>;
   /** Route demandée par le widget au démarrage à froid */
   consumeLaunch(): Promise<{ route?: string }>;
+  /** Couleur Material You du fond d'écran (Android 12+), absente sinon */
+  systemAccent(): Promise<{ color?: string }>;
   addListener(event: 'open', fn: (e: { route: string }) => void): Promise<{ remove: () => Promise<void> }>;
 }
 

@@ -57,6 +57,8 @@ export type ThemeName = 'dark' | 'oled' | 'light' | 'auto';
 export interface Settings {
   theme: ThemeName;
   accent: string;
+  /** Couleur d'accent prise sur le fond d'écran (Material You) */
+  accentFromWallpaper: boolean;
   cardSize: 'sm' | 'md' | 'lg';
   reduceMotion: boolean;
   haptics: boolean;
@@ -144,6 +146,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'dark',
   accent: '#7c5cff',
+  accentFromWallpaper: false,
   cardSize: 'md',
   reduceMotion: false,
   haptics: true,

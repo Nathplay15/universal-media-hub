@@ -1,4 +1,9 @@
 import { useMemo, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Downloads } from '../plugins';
+import { toast } from './toast';
+import { Sheet } from './Sheet';
+import { Icon } from './icons';
 import { dailyStore, dayKey, historyStore, useStore, type StatKind } from '../lib/store';
 import { fmtDuration } from '../lib/format';
 import { navigate, routes } from '../lib/router';
@@ -94,6 +99,56 @@ export function StatsView() {
     return { secs, movies, eps, tracks, streak, shows, artists, topGenre, nShows: new Set(entries.filter((e) => e.item.type === 'episode').map((e) => e.item.seriesTitle)).size };
   }, [history, daily]);
 
+  const [recap, setRecap] = useState(false);
+  const year = new Date().getFullYear();
+  // Récap de l'année : jours d'écoute, temps total, jour de la semaine préféré
+  const yr = useMemo(() => {
+    let secs = 0;
+    let active = 0;
+    const byDow = [0, 0, 0, 0, 0, 0, 0];
+    const byKind: Record<StatKind, number> = { video: 0, music: 0, spoken: 0 };
+    let best = { day: '', secs: 0 };
+    for (const [day, v] of Object.entries(daily)) {
+      if (!day.startsWith(String(year))) continue;
+      const t = (v.video ?? 0) + (v.music ?? 0) + (v.spoken ?? 0);
+      if (!t) continue;
+      active++;
+      secs += t;
+      for (const k of KINDS) byKind[k.k] += v[k.k] ?? 0;
+      byDow[new Date(`${day}T12:00:00`).getDay()] += t;
+      if (t > best.secs) best = { day, secs: t };
+    }
+    const dow = byDow.indexOf(Math.max(...byDow));
+    return { secs, active, byKind, dow, best };
+  }, [daily, year]);
+
+  const exportCsv = async () => {
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [['date', 'type', 'titre', 'serie', 'artiste', 'album', 'lectures', 'minutes', 'vu'].join(',')];
+    for (const e of Object.values(history).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
+      rows.push([e.updatedAt.slice(0, 10), e.item.type, e.item.title, e.item.seriesTitle, e.item.artist, e.item.album, e.plays, Math.round((e.watchedSeconds || 0) / 60), e.watched ? 'oui' : 'non'].map(esc).join(','));
+    }
+    rows.push('', ['jour', 'video_min', 'musique_min', 'livres_podcasts_min'].join(','));
+    for (const [day, v] of Object.entries(daily).sort()) rows.push([day, Math.round((v.video ?? 0) / 60), Math.round((v.music ?? 0) / 60), Math.round((v.spoken ?? 0) / 60)].join(','));
+    const text = '\ufeff' + rows.join('\n');
+    const name = `mediahub-stats-${dayKey()}.csv`;
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const r = await Downloads.saveFile({ name, text, mime: 'text/csv' });
+        const share = { label: tr("Partager"), run: () => void Downloads.shareFile({ uri: r.uri, mime: 'text/csv', title: name }).catch((e: Error) => toast(e.message, 'err')) };
+        if (r.public) toast(tr("Statistiques enregistrées dans Téléchargements › MediaHub"), 'ok', share, 6000);
+        else void share.run();
+      } catch (e) {
+        toast((e as Error).message, 'err');
+      }
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+    a.download = name;
+    a.click();
+  };
+
   const diff = chart.prev > 0 ? Math.round(((chart.sum - chart.prev) / chart.prev) * 100) : null;
   const periodLabel = { week: tr("7 jours"), month: tr("30 jours"), quarter: tr("12 semaines") };
 
@@ -138,7 +193,30 @@ export function StatsView() {
 
       {s.shows.length > 0 && <Top title={tr("Séries les plus regardées")} rows={s.shows.map(([k, v]) => ({ name: k, value: hours(v.n), n: v.n, ref: v.ref, img: v.img }))} />}
       {s.artists.length > 0 && <Top title={tr("Artistes les plus écoutés")} rows={s.artists.map(([k, v]) => ({ name: k, value: tr("{0} écoute(s)", [v.n]), n: v.n, img: v.img }))} />}
-      <p className="muted" style={{ fontSize: '.74rem', textAlign: 'center', margin: '18px var(--pad) 0' }}>{tr("Ces statistiques restent sur ce téléphone.")}</p>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', margin: '22px var(--pad) 0' }}>
+        {yr.secs > 0 && <button className="btn btn-accent" onClick={() => setRecap(true)}><Icon name="sparkles" size={17} /> {tr("Mon récap {0}", [year])}</button>}
+        <button className="btn btn-soft" onClick={() => void exportCsv()}><Icon name="download" size={17} /> {tr("Exporter (CSV)")}</button>
+      </div>
+      <p className="muted" style={{ fontSize: '.74rem', textAlign: 'center', margin: '14px var(--pad) 0' }}>{tr("Ces statistiques restent sur ce téléphone.")}</p>
+      {recap && (
+        <Sheet onClose={() => setRecap(false)} label={tr("Mon récap {0}", [year])}>
+          <div className="recap">
+            <div className="k">{tr("Ton année {0}", [year])}</div>
+            <div className="big">{hours(yr.secs)}</div>
+            <div className="s">{tr("passées à regarder et écouter, sur {0} jour(s)", [yr.active])}</div>
+            <div className="grid">
+              {KINDS.map((k) => (
+                <div key={k.k}><i style={{ background: k.color }} /><b>{hours(yr.byKind[k.k])}</b><span>{k.label()}</span></div>
+              ))}
+            </div>
+            {s.shows[0] && <div className="line"><span>{tr("Ta série")}</span><b>{s.shows[0][0]}</b></div>}
+            {s.artists[0] && <div className="line"><span>{tr("Ton artiste")}</span><b>{s.artists[0][0]}</b></div>}
+            {s.topGenre && <div className="line"><span>{tr("Ton genre")}</span><b>{s.topGenre}</b></div>}
+            <div className="line"><span>{tr("Ton jour préféré")}</span><b style={{ textTransform: 'capitalize' }}>{new Date(2024, 0, 7 + yr.dow).toLocaleDateString(locale, { weekday: 'long' })}</b></div>
+            {yr.best.day && <div className="line"><span>{tr("Ta plus grosse journée")}</span><b>{new Date(`${yr.best.day}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' })} · {hours(yr.best.secs)}</b></div>}
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 }

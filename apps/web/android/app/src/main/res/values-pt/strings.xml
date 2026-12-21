@@ -3,4 +3,8 @@
     <string name="widget_name">Continuar</string>
     <string name="widget_desc">Retome o que você estava assistindo ou ouvindo</string>
     <string name="widget_empty">Abra o Media Hub para preencher este widget</string>
+    <string name="shortcut_resume">Continuar</string>
+    <string name="shortcut_search">Buscar</string>
+    <string name="shortcut_downloads">Downloads</string>
+    <string name="shortcut_live">TV ao vivo</string>
 </resources>

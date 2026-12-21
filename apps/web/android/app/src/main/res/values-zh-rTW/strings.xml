@@ -3,4 +3,8 @@
     <string name="widget_name">繼續</string>
     <string name="widget_desc">繼續觀看或收聽</string>
     <string name="widget_empty">開啟 Media Hub 以填入此小工具</string>
+    <string name="shortcut_resume">繼續</string>
+    <string name="shortcut_search">搜尋</string>
+    <string name="shortcut_downloads">下載</string>
+    <string name="shortcut_live">直播電視</string>
 </resources>

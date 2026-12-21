@@ -17,6 +17,7 @@ import { EqualizerSheet } from '../ui/Equalizer';
 import { EQ_PRESETS } from '../lib/equalizer';
 import { httpText } from '../direct/http';
 import { imgDiag, plainImageUrl, redactUrl } from '../lib/imgDiag';
+import { wallpaperAccent } from '../lib/theme';
 import { ACCENTS, BACKUP_KEYS, clearHistory, setSetting, useSettings, useStore, type Settings } from '../lib/store';
 import { SOURCE_TYPES, sourceMeta, type Field, type SourceTypeMeta } from '../lib/sourceTypes';
 import { back, navigate, routes } from '../lib/router';
@@ -628,6 +629,8 @@ function PlexLink({ src, onDone }: { src: DirectSource; onDone: (patch: Partial<
 /* --------------------------------------------------------------- Apparence */
 
 function Appearance() {
+  const [wall, setWall] = useState<string | null>(null);
+  useEffect(() => { void wallpaperAccent().then(setWall); }, []);
   const s = useSettings();
   return (
     <div className="page">
@@ -646,10 +649,15 @@ function Appearance() {
         <div className="settings-card" style={{ paddingTop: 16 }}>
           <div className="accent-swatches">
             {ACCENTS.map((a) => (
-              <button key={a.value} className={`swatch ${s.accent === a.value ? 'active' : ''}`} style={{ background: a.value }} onClick={() => { haptic(8); setSetting('accent', a.value); }} aria-label={a.name} title={a.name} />
+              <button key={a.value} className={`swatch ${s.accent === a.value && !s.accentFromWallpaper ? 'active' : ''}`} style={{ background: a.value }} onClick={() => { haptic(8); setSetting('accentFromWallpaper', false); setSetting('accent', a.value); }} aria-label={a.name} title={a.name} />
             ))}
+            {wall && (
+              <button className={`swatch wall ${s.accentFromWallpaper ? 'active' : ''}`} style={{ background: wall }} onClick={() => { haptic(8); setSetting('accentFromWallpaper', true); setSetting('accent', wall); }} aria-label={tr("Couleur du fond d'écran")} title={tr("Couleur du fond d'écran")}>
+                <Icon name="sparkles" size={16} />
+              </button>
+            )}
             <label className="swatch" style={{ background: 'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)', cursor: 'pointer', position: 'relative' }} title={tr("Personnalisée")}>
-              <input type="color" value={s.accent} onChange={(e) => setSetting('accent', e.target.value)} style={{ opacity: 0, position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+              <input type="color" value={s.accent} onChange={(e) => { setSetting('accentFromWallpaper', false); setSetting('accent', e.target.value); }} style={{ opacity: 0, position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
             </label>
           </div>
         </div>

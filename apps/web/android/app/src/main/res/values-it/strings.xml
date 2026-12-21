@@ -3,4 +3,8 @@
     <string name="widget_name">Riprendi</string>
     <string name="widget_desc">Riprendi ciò che stavi guardando o ascoltando</string>
     <string name="widget_empty">Apri Media Hub per riempire questo widget</string>
+    <string name="shortcut_resume">Riprendi</string>
+    <string name="shortcut_search">Cerca</string>
+    <string name="shortcut_downloads">Download</string>
+    <string name="shortcut_live">TV in diretta</string>
 </resources>

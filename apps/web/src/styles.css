@@ -1074,3 +1074,16 @@ body:has(.np) .sheet { z-index: 280; }
 .surprise .m { color: var(--text-2); font-size: .85rem; font-weight: 600; margin-top: 4px; }
 .surprise .o { color: var(--text-2); font-size: .88rem; line-height: 1.45; margin: 10px 0 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .surprise .a { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.swatch.wall { display: grid; place-items: center; color: #fff; }
+.recap { margin: 4px 16px 18px; padding: 24px 20px; border-radius: 22px; background: radial-gradient(120% 90% at 0% 0%, rgb(var(--accent-rgb) / .55), transparent 60%), radial-gradient(120% 90% at 100% 100%, rgba(255,79,163,.45), transparent 60%), var(--surface-2); color: #fff; }
+.recap .k { font-size: .74rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: .8; }
+.recap .big { font-size: 3rem; font-weight: 900; letter-spacing: -0.04em; margin-top: 6px; line-height: 1; }
+.recap .s { opacity: .8; font-weight: 600; margin-top: 6px; }
+.recap .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 18px 0 10px; }
+.recap .grid > div { background: rgba(0,0,0,.22); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+.recap .grid i { width: 10px; height: 10px; border-radius: 3px; }
+.recap .grid b { font-size: 1.05rem; margin-top: 4px; }
+.recap .grid span { font-size: .7rem; opacity: .8; font-weight: 600; }
+.recap .line { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.12); font-size: .92rem; }
+.recap .line span { opacity: .75; }
+.recap .line b { text-align: right; }

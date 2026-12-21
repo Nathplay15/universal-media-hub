@@ -3,4 +3,8 @@
     <string name="widget_name">Fortsetzen</string>
     <string name="widget_desc">Mach dort weiter, wo du aufgehört hast</string>
     <string name="widget_empty">Öffne Media Hub, um dieses Widget zu füllen</string>
+    <string name="shortcut_resume">Fortsetzen</string>
+    <string name="shortcut_search">Suchen</string>
+    <string name="shortcut_downloads">Downloads</string>
+    <string name="shortcut_live">Live-TV</string>
 </resources>

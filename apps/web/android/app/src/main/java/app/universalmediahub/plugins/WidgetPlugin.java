@@ -54,6 +54,17 @@ public class WidgetPlugin extends Plugin {
         return d;
     }
 
+    /** Couleur d'accent du fond d'écran (Material You, Android 12+) */
+    @PluginMethod
+    public void systemAccent(PluginCall call) {
+        JSObject r = new JSObject();
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            int c = getContext().getColor(android.R.color.system_accent1_400);
+            r.put("color", String.format("#%06x", c & 0xFFFFFF));
+        }
+        call.resolve(r);
+    }
+
     @PluginMethod
     public void consumeLaunch(PluginCall call) {
         JSObject r = new JSObject();
