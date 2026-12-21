@@ -20,7 +20,7 @@ import { httpText } from '../direct/http';
 import { imgDiag, plainImageUrl, redactUrl } from '../lib/imgDiag';
 import { wallpaperAccent } from '../lib/theme';
 import { ACCENTS, BACKUP_KEYS, clearHistory, setSetting, useSettings, useStore, type Settings } from '../lib/store';
-import { SOURCE_TYPES, sourceMeta, type Field, type SourceTypeMeta } from '../lib/sourceTypes';
+import { completeServerUrl, SERVER_PORTS, SOURCE_TYPES, sourceMeta, type Field, type SourceTypeMeta } from '../lib/sourceTypes';
 import { back, navigate, routes } from '../lib/router';
 import { haptic } from '../lib/theme';
 import { useApp } from '../App';
@@ -127,7 +127,7 @@ export default function SettingsPage({ section, params }: { section?: string; pa
   if (section === 'parental') return <Parental />;
   if (section === 'profiles') return <ProfilesSection />;
   if (section === 'services') return <ServicesSection />;
-  if (section === 'add') return params.get('type') ? <SourceEditor type={params.get('type') as DirectSourceType} /> : <AddSource />;
+  if (section === 'add') return params.get('type') ? <SourceEditor key={params.toString()} type={params.get('type') as DirectSourceType} prefill={{ baseUrl: params.get('url') ?? undefined, name: params.get('name') ?? undefined }} /> : <AddSource />;
   if (section === 'edit') return <SourceEditor id={params.get('id') ?? ''} />;
   if (section === 'appearance') return <Appearance />;
   if (section === 'playback') return <Playback />;
@@ -299,8 +299,18 @@ function TraktBlock() {
 
 /* ---------------------------------------------------------- Ajout de source */
 
+const POPULAR: DirectSourceType[] = ['jellyfin', 'plex', 'emby', 'kodi'];
+
 function AddSource() {
   const native = Capacitor.isNativePlatform();
+  // Serveurs Jellyfin / Emby annoncés sur le Wi-Fi : un appui et l'adresse est déjà remplie
+  const [found, setFound] = useState<{ id: string; name: string; address: string; emby?: boolean }[] | null>(native ? null : []);
+  useEffect(() => {
+    if (!native) return;
+    Dlna.discoverJellyfin().then((r) => setFound(r.servers)).catch(() => setFound([]));
+  }, [native]);
+  const open = (type: DirectSourceType, url?: string, name?: string) =>
+    navigate(`${routes.settings('add')}?type=${type}${url ? `&url=${encodeURIComponent(url)}` : ''}${name ? `&name=${encodeURIComponent(name)}` : ''}`);
   const cats: [SourceTypeMeta['category'], string][] = [
     ['server', tr("Serveurs multimédia")],
     ['online', tr("En ligne")],
@@ -313,11 +323,39 @@ function AddSource() {
         <h1 className="page-title">{tr("Ajouter une source")}</h1>
         <p className="page-sub">{tr("Tout passe directement de ton téléphone à tes serveurs : aucun intermédiaire, tes identifiants restent chiffrés sur l'appareil.")}</p>
       </div>
+      {native && (
+        <div className="section" style={{ marginTop: 18 }}>
+          <div className="section-head"><h2 className="section-title">{tr("Sur ton Wi-Fi")}</h2></div>
+          <div style={{ padding: '4px var(--pad) 6px' }}>
+            {found === null && <div className="found-row muted"><div className="spinner sm" /> {tr("Recherche de serveurs Jellyfin et Emby…")}</div>}
+            {found?.length === 0 && <div className="found-row muted">{tr("Aucun serveur détecté automatiquement : choisis son type ci-dessous.")}</div>}
+            {found?.map((s) => (
+              <button key={s.id} className="found-row" onClick={() => open(s.emby ? 'emby' : 'jellyfin', s.address, s.name)}>
+                <SourceIcon meta={sourceMeta(s.emby ? 'emby' : 'jellyfin')} size={36} />
+                <span className="b"><b>{s.name}</b><span>{s.address}</span></span>
+                <Icon name="chevron-right" size={18} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="section" style={{ marginTop: 18 }}>
+        <div className="section-head"><h2 className="section-title">{tr("Les plus utilisés")}</h2></div>
+        <div className="type-grid" style={{ padding: '4px var(--pad) 10px' }}>
+          {POPULAR.map((p) => sourceMeta(p)).map((t) => (
+            <button key={t.type} className="type-tile" onClick={() => open(t.type)}>
+              <SourceIcon meta={t} size={40} />
+              <div className="n">{t.label}</div>
+              <div className="d">{t.desc}</div>
+            </button>
+          ))}
+        </div>
+      </div>
       {cats.map(([c, label]) => (
         <div key={c} className="section" style={{ marginTop: 18 }}>
           <div className="section-head"><h2 className="section-title">{label}</h2></div>
           <div className="type-grid" style={{ padding: '4px var(--pad) 10px' }}>
-            {SOURCE_TYPES.filter((t) => t.category === c).map((t) => (
+            {SOURCE_TYPES.filter((t) => t.category === c && !POPULAR.includes(t.type)).map((t) => (
               <button key={t.type} className="type-tile" onClick={() => navigate(`${routes.settings('add')}?type=${t.type}`)}>
                 <SourceIcon meta={t} size={40} />
                 <div className="n">{t.label}</div>
@@ -350,7 +388,7 @@ const FIELD_LABELS: Record<Field, string> = {
 
 const DEFAULT_PORTS: Partial<Record<DirectSourceType, number>> = { smb: 445, ftp: 21, sftp: 22 };
 
-function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
+function SourceEditor({ type, id, prefill }: { type?: DirectSourceType; id?: string; prefill?: { baseUrl?: string; name?: string } }) {
   const { refresh } = useApp();
   const [src, setSrc] = useState<DirectSource | null>(null);
   const [busy, setBusy] = useState(false);
@@ -365,7 +403,7 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
       getSources().then((l) => setSrc(l.find((x) => x.id === id) ?? null)).catch(() => {});
     } else if (type) {
       const meta = sourceMeta(type);
-      setSrc({ id: `${type}-${Date.now().toString(36)}`, type, name: meta.label, enabled: true, port: DEFAULT_PORTS[type] });
+      setSrc({ id: `${type}-${Date.now().toString(36)}`, type, name: prefill?.name || meta.label, enabled: true, port: DEFAULT_PORTS[type], baseUrl: prefill?.baseUrl });
     }
   }, [id, type]);
 
@@ -391,7 +429,8 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
     setBusy(true);
     setMsg(null);
     try {
-      const clean: DirectSource = { ...src, urls: src.urls?.map((u) => u.trim()).filter(Boolean), name: src.name.trim() || meta.label };
+      const clean: DirectSource = { ...src, baseUrl: src.baseUrl && meta.fields.includes('baseUrl') && SERVER_PORTS[src.type] ? completeServerUrl(src.baseUrl, src.type) : src.baseUrl, urls: src.urls?.map((u) => u.trim()).filter(Boolean), name: src.name.trim() || meta.label };
+      if (clean.baseUrl !== src.baseUrl) setSrc(clean);
       const st = await saveSource(clean);
       invalidateLibraries();
       refresh(true);
@@ -435,7 +474,25 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
       )}
       {meta.nativeOnly && !native && <div className="form-msg err" style={{ margin: '0 var(--pad) 14px' }}>{tr("Ce type de source nécessite l'application Android (le navigateur ne peut pas ouvrir ces connexions).")}</div>}
 
-      <form className="form" style={{ padding: '0 var(--pad)' }} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <form
+        className="form"
+        style={{ padding: '0 var(--pad)' }}
+        onSubmit={(e) => { e.preventDefault(); void submit(); }}
+        onKeyDown={(e) => {
+          // Entrée passe au champ suivant (clavier du téléphone ou de la télé), puis connecte depuis le dernier
+          const t = e.target as HTMLElement;
+          if (e.key !== 'Enter' || t.tagName !== 'INPUT') return;
+          const fields = [...e.currentTarget.querySelectorAll<HTMLInputElement>('input:not([type=hidden])')];
+          const i = fields.indexOf(t as HTMLInputElement);
+          if (i < 0) return;
+          e.preventDefault();
+          if (i < fields.length - 1) fields[i + 1].focus();
+          else {
+            t.blur();
+            void submit();
+          }
+        }}
+      >
         <div className="field">
           <label htmlFor="f-name">{tr("Nom")}</label>
           <input id="f-name" value={src.name} onChange={(e) => set({ name: e.target.value })} placeholder={meta.label} />
@@ -477,6 +534,7 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
                 />
               )}
               {hint && <div className="hint">{hint}</div>}
+              {f === 'baseUrl' && !hint && SERVER_PORTS[src.type] && <div className="hint">{tr("L'adresse IP suffit (ex. 192.168.1.10) : http:// et le port {0} sont ajoutés tout seuls.", [SERVER_PORTS[src.type]!])}</div>}
               {f === 'baseUrl' && (src.type === 'jellyfin' || src.type === 'emby') && native && <ServerFinder emby={src.type === 'emby'} hasUrl={!!src.baseUrl} onPick={(url, name) => set({ baseUrl: url, name: src.name === meta.label ? name : src.name })} />}
               {f === 'baseUrl' && src.type === 'jellyfin' && <QuickConnect src={src} onDone={(patch) => set(patch)} />}
               {f === 'token' && src.type === 'plex' && <PlexLink src={src} onDone={(patch) => set(patch)} />}
@@ -916,7 +974,7 @@ function DataSection() {
         <Toggle_ on={encrypt} set={setEncrypt} title={tr("Chiffrer avec un mot de passe")} sub={tr("Recommandé : sans le mot de passe, le fichier est illisible")} />
         <Toggle_ on={withSources} set={setWithSources} title={tr("Inclure les sources")} sub={encrypt ? tr("Serveurs et identifiants, protégés par le mot de passe") : tr("Attention : le fichier contiendra tes mots de passe en clair.")} />
         <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Exporter une sauvegarde")} sub={tr("Réglages, historique, Ma liste")} onClick={() => void doExport()} />
-        <label className="setting" style={{ cursor: 'pointer' }}>
+        <label className="setting" style={{ cursor: 'pointer' }} tabIndex={0} role="button" onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.querySelector('input')?.click(); } }}>
           <div className="ico" style={{ background: 'linear-gradient(135deg,#3a7bd5,#00d2ff)' }}><Icon name="upload" size={19} /></div>
           <div className="b"><div className="t">{tr("Restaurer une sauvegarde")}</div><div className="s">{tr("Fichier .umhb ou .json exporté depuis Media Hub")}</div></div>
           <input type="file" accept="application/json,.json,.umhb,application/octet-stream" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void doImport(f); }} />

@@ -151,6 +151,10 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] "Your mixes" on Home: most played, recently played and forgotten favorites (stored on the phone, play or shuffle)
 - [x] Kids profile: big posters, only the libraries a parent allows, age limit, no settings, a "Profiles" tab to switch back (the parent profile is protected by a PIN)
 - [x] Encrypted backups (password, AES-GCM): to a file, or to a WebDAV / Nextcloud folder, by hand or automatically once a week; restore from either
+- [x] Android Back button (phone, Fire TV and Android TV remotes) goes back in the app instead of closing it; from a page with no history it returns to Home, from Home the app goes to the background
+- [x] Remote control in the video player: OK shows the controls, arrows move between the buttons and the seek bar, left / right seek while the controls are hidden; play / pause / rewind / fast-forward media keys
+- [x] Remote control everywhere: drop-down lists no longer change value with the arrows, small buttons under wide fields (color swatches, lists) are reachable, holding OK on a track opens its actions, calendar entries and "Restore a backup" can be focused
+- [x] Easier source setup: Jellyfin / Emby servers found on the Wi-Fi shown first (one tap), the 4 most used servers at the top, an IP address alone is enough (http:// and the usual port are added), Enter jumps to the next field and connects from the last one
 - Kids profile limits: search still shows titles from every library (the age limit still applies); per-library filtering of search results is still to do
 
 ## 💡 Ideas
@@ -173,6 +177,8 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [ ] Sagas for Plex collections and Kodi movie sets, plus TMDB collections for missing parts ("2 movies of this saga are not on your server")
 
 **Phone and Android**
+- [ ] Set up a source on the TV from the phone (scan a QR code shown on the TV, type the address on the phone)
+- [ ] Plex and Kodi servers detected on the Wi-Fi like Jellyfin / Emby (GDM, Zeroconf)
 - [ ] More widgets: "Now playing" with controls, "Next up" grid, "Upcoming episodes"
 - [ ] Notifications when a new episode of a followed show lands on the server
 - [ ] Tablet and foldable layout (two panes: list + details)

@@ -134,7 +134,7 @@ function Upcoming({ clients, trakt, media }: { clients: ArrClient[]; trakt: bool
           <h3 className="cal-day-title">{g.label}</h3>
           <div style={{ padding: '0 var(--pad)' }}>
           {g.items.map((e) => (
-            <div key={e.key} className="list-item" style={{ margin: '0 0 6px', width: '100%', cursor: e.ref ? 'pointer' : undefined }} onClick={e.ref ? () => navigate(routes.item(e.ref!)) : undefined}>
+            <div key={e.key} className="list-item" style={{ margin: '0 0 6px', width: '100%', cursor: e.ref ? 'pointer' : undefined }} onClick={e.ref ? () => navigate(routes.item(e.ref!)) : undefined} tabIndex={e.ref ? 0 : undefined} role={e.ref ? 'button' : undefined} onKeyDown={e.ref ? (ev) => { if (ev.key === 'Enter') navigate(routes.item(e.ref!)); } : undefined}>
               <div className="list-thumb"><Img src={e.poster} fallback={<Icon name={e.kind === 'sonarr' ? 'tv' : 'film'} size={18} />} /></div>
               <div className="list-body">
                 <div className="list-title">{e.title}</div>

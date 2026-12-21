@@ -1135,3 +1135,9 @@ body:has(.np) .sheet { z-index: 280; }
 html.kids .card-title { font-size: 1rem; }
 html.kids .section-title { font-size: 1.35rem; }
 html.kids .tab, html.kids .rail-item { font-size: .78rem; }
+
+/* Ajout de source : serveurs trouvés sur le Wi-Fi */
+.found-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); margin-bottom: 8px; text-align: left; }
+.found-row.muted { color: var(--text-2); font-size: .9rem; }
+.found-row .b { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.found-row .b span { font-size: .82rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

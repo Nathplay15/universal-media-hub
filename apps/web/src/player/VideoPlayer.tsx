@@ -1,3 +1,4 @@
+import { moveFocus } from '../lib/spatial';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import { Capacitor } from '@capacitor/core';
@@ -122,7 +123,12 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     setUi(true);
     window.clearTimeout(hideTimer.current);
     hideTimer.current = window.setTimeout(() => {
-      if (!v()?.paused && !g.current) setUi(false);
+      if (!v()?.paused && !g.current) {
+        setUi(false);
+        // Les commandes disparaissent : le focus les quitte aussi (les flèches reviennent à l'avance rapide)
+        const a = document.activeElement as HTMLElement | null;
+        if (a?.closest('.player')) a.blur();
+      }
     }, 4500);
   }, []);
 
@@ -750,6 +756,11 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   }, [goNext, isLive, item, next, s.seekStep, seekBy, seekTo, zap]);
 
   /* --------------------------------------------------------------- Clavier */
+  const inPlayer = () => {
+    const a = document.activeElement as HTMLElement | null;
+    return !!a && a !== document.body && !!a.closest('.player');
+  };
+  const focusMain = () => window.setTimeout(() => document.querySelector<HTMLElement>('.player .p-big:not(.sm)')?.focus({ preventScroll: true }), 30);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (sheet || showChannels) {
@@ -766,35 +777,68 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
           e.preventDefault();
           togglePlay();
           break;
+        case 'MediaPlay':
+          e.preventDefault();
+          void el?.play();
+          break;
+        case 'MediaPause':
+          e.preventDefault();
+          el?.pause();
+          break;
+        case 'MediaFastForward':
+          e.preventDefault();
+          seekBy(s.seekStep);
+          break;
+        case 'MediaRewind':
+          e.preventDefault();
+          seekBy(-s.seekStep);
+          break;
+        case 'j':
+          e.preventDefault();
+          seekBy(-10);
+          break;
+        case 'l':
+          e.preventDefault();
+          seekBy(10);
+          break;
         case 'Enter':
-          if (!ui) {
+          if (!ui || !inPlayer()) {
+            // Commandes cachées : OK les affiche et place le focus sur Lecture / Pause
             e.preventDefault();
             poke();
+            focusMain();
             return;
           }
+          poke();
           return;
         case 'ArrowLeft':
-        case 'j':
-          if (ui && e.key === 'ArrowLeft' && document.activeElement && document.activeElement !== document.body && !(document.activeElement as HTMLElement).classList.contains('seek')) return;
-          e.preventDefault();
-          seekBy(e.key === 'j' ? -10 : -s.seekStep);
-          break;
         case 'ArrowRight':
-        case 'l':
-          if (ui && e.key === 'ArrowRight' && document.activeElement && document.activeElement !== document.body && !(document.activeElement as HTMLElement).classList.contains('seek')) return;
-          e.preventDefault();
-          seekBy(e.key === 'l' ? 10 : s.seekStep);
-          break;
         case 'ArrowUp':
+        case 'ArrowDown': {
+          // Télécommande : commandes cachées → gauche / droite avancent ou reculent, haut / bas les affichent
+          // (ou changent de chaîne en direct) ; commandes affichées → les flèches passent d'un bouton à l'autre
           e.preventDefault();
-          if (isLive && !ui) zap(-1);
-          else if (el) setVol(el.volume + 0.05);
+          document.body.classList.add('tv-nav');
+          const dir = ({ ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' } as const)[e.key];
+          const horiz = dir === 'left' || dir === 'right';
+          const onSeek = (document.activeElement as HTMLElement | null)?.classList.contains('seek');
+          if (!ui || !inPlayer()) {
+            if (horiz) seekBy(dir === 'left' ? -s.seekStep : s.seekStep);
+            else if (isLive && !ui) zap(dir === 'up' ? -1 : 1);
+            else {
+              poke();
+              focusMain();
+              return;
+            }
+            break;
+          }
+          if (onSeek && horiz) {
+            seekBy(dir === 'left' ? -s.seekStep : s.seekStep);
+            break;
+          }
+          moveFocus(dir);
           break;
-        case 'ArrowDown':
-          e.preventDefault();
-          if (isLive && !ui) zap(1);
-          else if (el) setVol(el.volume - 0.05);
-          break;
+        }
         case 'ChannelUp':
           zap(-1);
           break;

@@ -1217,4 +1217,9 @@ export const en: Record<string, string> = {
   "Partager…": "Share…",
   "Copier": "Copy",
   "Seul un lien public (TMDB ou IMDb) est partagé, jamais l'adresse de ton serveur.": "Only a public link (TMDB or IMDb) is shared, never your server's address.",
+  "Sur ton Wi-Fi": "On your Wi-Fi",
+  "Recherche de serveurs Jellyfin et Emby…": "Looking for Jellyfin and Emby servers…",
+  "Aucun serveur détecté automatiquement : choisis son type ci-dessous.": "No server found automatically: pick its type below.",
+  "Les plus utilisés": "Most used",
+  "L'adresse IP suffit (ex. 192.168.1.10) : http:// et le port {0} sont ajoutés tout seuls.": "The IP address is enough (e.g. 192.168.1.10): http:// and port {0} are added automatically.",
 };

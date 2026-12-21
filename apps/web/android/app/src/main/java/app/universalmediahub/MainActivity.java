@@ -3,6 +3,8 @@ package app.universalmediahub;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 import app.universalmediahub.plugins.CastPlugin;
 import app.universalmediahub.plugins.DlnaPlugin;
@@ -25,6 +27,26 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LiveUpdatePlugin.class);
         super.onCreate(savedInstanceState);
         if (savedInstanceState == null) fromWidget(getIntent());
+        // Retour (téléphone, télécommande Fire TV / Android TV) : on remonte dans l'historique de l'app
+        // (ferme la feuille ou le lecteur ouvert, revient à la page précédente) au lieu de quitter
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+                if (wv == null) {
+                    moveTaskToBack(true);
+                    return;
+                }
+                if (wv.canGoBack()) {
+                    wv.goBack();
+                    return;
+                }
+                // Plus d'historique : depuis une autre page on revient à l'accueil, depuis l'accueil l'app passe en arrière-plan
+                wv.evaluateJavascript("window.umhRootBack ? String(window.umhRootBack()) : 'false'", (r) -> {
+                    if (r == null || !r.contains("true")) moveTaskToBack(true);
+                });
+            }
+        });
     }
 
     @Override

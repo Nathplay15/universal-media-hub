@@ -1203,5 +1203,10 @@ const d: Record<string, string> = {
   "Partager…": "Compartir…",
   "Copier": "Copiar",
   "Seul un lien public (TMDB ou IMDb) est partagé, jamais l'adresse de ton serveur.": "Solo se comparte un enlace público (TMDB o IMDb), nunca la dirección de tu servidor.",
+  "Sur ton Wi-Fi": "En tu Wi-Fi",
+  "Recherche de serveurs Jellyfin et Emby…": "Buscando servidores Jellyfin y Emby…",
+  "Aucun serveur détecté automatiquement : choisis son type ci-dessous.": "No se detectó ningún servidor: elige su tipo abajo.",
+  "Les plus utilisés": "Los más usados",
+  "L'adresse IP suffit (ex. 192.168.1.10) : http:// et le port {0} sont ajoutés tout seuls.": "Basta la dirección IP (p. ej. 192.168.1.10): http:// y el puerto {0} se añaden solos.",
 };
 export default d;

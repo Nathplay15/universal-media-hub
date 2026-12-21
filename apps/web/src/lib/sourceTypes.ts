@@ -28,7 +28,6 @@ export const SOURCE_TYPES: SourceTypeMeta[] = [
     placeholders: { baseUrl: 'http://192.168.1.10:8096', token: tr("Optionnel") },
     labels: { token: tr("Clé API (alternative)"), userName: tr("Utilisateur à utiliser avec la clé API") },
     hints: {
-      baseUrl: 'Adresse du serveur, avec le port (8096 en HTTP, 8920 en HTTPS). Le « http:// » est ajouté si absent.',
       token: tr("Laisse vide si tu utilises ton identifiant + mot de passe (recommandé : progression et favoris liés à ton compte)."),
       userName: tr("Avec une clé API seulement : nom du profil dont on suit la progression (sinon le premier administrateur)."),
     },
@@ -111,7 +110,7 @@ export const SOURCE_TYPES: SourceTypeMeta[] = [
     fields: ['baseUrl', 'username', 'password', 'token'],
     placeholders: { baseUrl: 'http://192.168.1.10:5000', token: tr("Optionnel") },
     labels: { token: tr("Clé API (alternative)") },
-    hints: { baseUrl: tr("Adresse de Kavita (port 5000 par défaut)."), token: tr("Kavita → Paramètres utilisateur → 3rd Party Clients → clé API. Laisse vide avec identifiant + mot de passe.") },
+    hints: { token: tr("Kavita → Paramètres utilisateur → 3rd Party Clients → clé API. Laisse vide avec identifiant + mot de passe.") },
     help: tr("Lecteur page par page (sens manga possible) ou en défilement continu (webtoon), progression synchronisée avec Kavita."),
   },
   {
@@ -120,7 +119,7 @@ export const SOURCE_TYPES: SourceTypeMeta[] = [
     fields: ['baseUrl', 'username', 'password', 'token'],
     placeholders: { baseUrl: 'http://192.168.1.10:25600', token: tr("Optionnel") },
     labels: { username: tr("E-mail"), token: tr("Clé API (alternative)") },
-    hints: { baseUrl: tr("Adresse de Komga (port 25600 par défaut)."), token: tr("Komga → Mon compte → Clés API. Laisse vide avec e-mail + mot de passe.") },
+    hints: { token: tr("Komga → Mon compte → Clés API. Laisse vide avec e-mail + mot de passe.") },
     help: tr("Lecteur page par page (sens manga possible) ou en défilement continu (webtoon), progression synchronisée avec Komga."),
   },
   {
@@ -205,4 +204,28 @@ export const SOURCE_TYPES: SourceTypeMeta[] = [
 
 export function sourceMeta(type?: string): SourceTypeMeta {
   return SOURCE_TYPES.find((t) => t.type === type) ?? { type: 'links', label: type ?? tr("Source"), short: '?', icon: 'folder', color: 'linear-gradient(135deg,#555,#333)', desc: '', category: 'online', fields: [] };
+}
+
+/** Port habituel de chaque serveur : « 192.168.1.10 » suffit, le port est ajouté tout seul */
+export const SERVER_PORTS: Partial<Record<DirectSourceType, number>> = {
+  jellyfin: 8096, emby: 8096, plex: 32400, kodi: 8080, jellyseerr: 5055, sonarr: 8989, radarr: 7878, subsonic: 4533, audiobookshelf: 13378, kavita: 5000, komga: 25600,
+};
+
+/**
+ * Complète une adresse tapée à la main : ajoute http:// et, pour une adresse du réseau local sans port
+ * (IP, nom.local, nom sans point), le port habituel du serveur. Les noms de domaine restent tels quels (proxy).
+ */
+export function completeServerUrl(raw: string, type: DirectSourceType): string {
+  let s = raw.trim().replace(/\s+/g, '');
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = `http://${s}`;
+  try {
+    const u = new URL(s);
+    const port = SERVER_PORTS[type];
+    const lan = /^\d{1,3}(\.\d{1,3}){3}$/.test(u.hostname) || u.hostname.endsWith('.local') || !u.hostname.includes('.') || u.hostname.startsWith('[');
+    if (port && !u.port && u.protocol === 'http:' && lan && (u.pathname === '/' || u.pathname === '')) u.port = String(port);
+    return u.toString().replace(/\/+$/, '');
+  } catch {
+    return s;
+  }
 }

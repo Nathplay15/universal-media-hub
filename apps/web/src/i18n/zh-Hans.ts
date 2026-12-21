@@ -1223,5 +1223,10 @@ const d: Record<string, string> = {
   "Partager…": "分享…",
   "Copier": "复制",
   "Seul un lien public (TMDB ou IMDb) est partagé, jamais l'adresse de ton serveur.": "只分享公开链接（TMDB 或 IMDb），绝不分享你的服务器地址。",
+  "Sur ton Wi-Fi": "在你的 Wi-Fi 上",
+  "Recherche de serveurs Jellyfin et Emby…": "正在查找 Jellyfin 和 Emby 服务器…",
+  "Aucun serveur détecté automatiquement : choisis son type ci-dessous.": "未自动发现服务器：请在下方选择类型。",
+  "Les plus utilisés": "最常用",
+  "L'adresse IP suffit (ex. 192.168.1.10) : http:// et le port {0} sont ajoutés tout seuls.": "只需输入 IP 地址（如 192.168.1.10）：会自动加上 http:// 和端口 {0}。",
 };
 export default d;

@@ -31,6 +31,14 @@ export function navigate(to: string, replace = false): void {
   else window.location.hash = h;
 }
 
+/** Appelé par Android quand Retour n'a plus d'historique : revient à l'accueil s'il n'y est pas déjà */
+(globalThis as { umhRootBack?: () => boolean }).umhRootBack = () => {
+  const h = window.location.hash;
+  if (!h || h === '#' || h === '#/') return false;
+  navigate('/', true);
+  return true;
+};
+
 export function back(fallback = '/'): void {
   if (window.history.length > 1) window.history.back();
   else navigate(fallback, true);

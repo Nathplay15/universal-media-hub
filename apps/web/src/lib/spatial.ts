@@ -71,32 +71,28 @@ export function moveFocus(dir: 'up' | 'down' | 'left' | 'right'): boolean {
     const overlap = vertical ? Math.min(r.right, c.right) - Math.max(r.left, c.left) > 0 : Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top) > 0;
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
-    const dx = x - cx;
-    const dy = y - cy;
+    // Distances bord à bord : un petit bouton sous un grand élément (curseur, champ) reste atteignable
     let primary: number;
-    let secondary: number;
     switch (dir) {
       case 'right':
         if (r.left < c.right - 4) continue;
-        primary = dx;
-        secondary = Math.abs(dy);
+        primary = Math.max(0, r.left - c.right);
         break;
       case 'left':
         if (r.right > c.left + 4) continue;
-        primary = -dx;
-        secondary = Math.abs(dy);
+        primary = Math.max(0, c.left - r.right);
         break;
       case 'down':
         if (r.top < c.bottom - 4) continue;
-        primary = dy;
-        secondary = Math.abs(dx);
+        primary = Math.max(0, r.top - c.bottom);
         break;
       default:
         if (r.bottom > c.top + 4) continue;
-        primary = -dy;
-        secondary = Math.abs(dx);
+        primary = Math.max(0, c.top - r.bottom);
     }
-    const score = primary + secondary * (overlap ? 0.5 : 2.2) + crossPenalty;
+    const center = vertical ? Math.abs(x - cx) : Math.abs(y - cy);
+    const gap = vertical ? Math.max(0, r.left - c.right, c.left - r.right) : Math.max(0, r.top - c.bottom, c.top - r.bottom);
+    const score = primary + (overlap ? center * 0.05 : gap * 2.2 + center * 0.3) + crossPenalty;
     if (score < bestScore) {
       bestScore = score;
       best = el;
@@ -154,9 +150,22 @@ export function initSpatialNav(): void {
     const map: Record<string, 'up' | 'down' | 'left' | 'right'> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
     const dir = map[e.key];
     if (dir) {
-      if (typing && (dir === 'left' || dir === 'right')) return;
+      if (typing && t?.tagName !== 'SELECT' && (dir === 'left' || dir === 'right')) {
+        // Dans un champ texte, gauche / droite déplacent le curseur ; arrivé au bout, on sort du champ
+        const inp = t as HTMLInputElement;
+        const len = typeof inp.value === 'string' ? inp.value.length : 0;
+        const textual = t?.tagName === 'INPUT' && !['range', 'number'].includes(inp.type);
+        let edge = false;
+        try {
+          edge = textual && inp.selectionStart === inp.selectionEnd && (dir === 'right' ? inp.selectionStart === len : inp.selectionStart === 0);
+        } catch {
+          edge = textual; // type email / url : pas de position du curseur disponible
+        }
+        if (!edge) return;
+      }
       document.body.classList.add('tv-nav');
-      if (moveFocus(dir)) e.preventDefault();
+      // Une liste déroulante ne change jamais de valeur aux flèches (seulement avec OK)
+      if (moveFocus(dir) || t?.tagName === 'SELECT') e.preventDefault();
       return;
     }
     if ((e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack' || (e.key === 'Backspace' && !typing)) && !document.querySelector('.sheet')) {
