@@ -478,6 +478,38 @@ export class PlexDirect implements DirectProvider {
     };
   }
 
+  /** Fichier converti par Plex (H.264/AAC en Matroska) pour un téléchargement plus léger, ou titre illisible tel quel */
+  async downloadTranscoded(localId: string, maxBitrate: number): Promise<{ url: string; ext: string; size?: number }> {
+    await this.init();
+    const height = maxBitrate >= 7_000_000 ? 1080 : maxBitrate >= 3_000_000 ? 720 : maxBitrate >= 1_500_000 ? 480 : 360;
+    const session = `mh-dl-${localId}-${Math.random().toString(36).slice(2, 8)}`;
+    const q = new URLSearchParams({
+      path: `/library/metadata/${localId}`,
+      mediaIndex: '0',
+      partIndex: '0',
+      protocol: 'http',
+      fastSeek: '1',
+      directPlay: '0',
+      directStream: '0',
+      directStreamAudio: '0',
+      videoQuality: '100',
+      maxVideoBitrate: String(Math.round(maxBitrate / 1000)),
+      videoResolution: `${Math.round((height * 16) / 9)}x${height}`,
+      subtitles: 'none',
+      copyts: '1',
+      session,
+      'X-Plex-Session-Identifier': session,
+      'X-Plex-Client-Identifier': deviceId(),
+      'X-Plex-Product': 'MediaHub',
+      'X-Plex-Platform': 'Chrome',
+      'X-Plex-Client-Profile-Extra': 'add-transcode-target(type=videoProfile&context=streaming&protocol=http&container=mkv&videoCodec=h264&audioCodec=aac)',
+      'X-Plex-Token': this.token,
+    });
+    const m = await this.meta(localId).catch(() => null);
+    const dur = m?.duration ? m.duration / 1000 : 0;
+    return { url: `${this.base}/video/:/transcode/universal/start.mkv?${q}`, ext: 'mkv', size: dur ? Math.round((dur * maxBitrate) / 8) : undefined };
+  }
+
   async reportPlayback(localId: string, state: PlaybackState, position: number, duration: number): Promise<void> {
     await this.init();
     const st = state === 'stop' ? 'stopped' : state === 'pause' ? 'paused' : 'playing';
