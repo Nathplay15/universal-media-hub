@@ -17,6 +17,7 @@ import { audioStore, closeAudio, jumpTo, onAudioCmd, peekNext, removeFromQueue, 
 type StreamInfo = Awaited<ReturnType<typeof getStream>>;
 import { useImageSrc } from '../lib/nativeImage';
 import { tr } from '../i18n';
+import { Cast } from '../plugins';
 import { Karaoke } from './Karaoke';
 
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -394,6 +395,30 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     if (navigator.mediaSession) navigator.mediaSession.playbackState = st.playing ? 'playing' : 'paused';
   }, [st.playing]);
 
+  /** Envoie la file (à partir du titre en cours) au Chromecast, qui enchaîne les titres seul */
+  const castQueue = async () => {
+    const s = audioStore.get();
+    const list = s.queue.slice(s.index, s.index + 40);
+    toast(tr("Préparation de la file pour le Chromecast…"), 'info');
+    const out: Parameters<typeof Cast.castQueue>[0]['items'] = [];
+    for (let i = 0; i < list.length; i += 4) {
+      const got = await Promise.all(list.slice(i, i + 4).map((it) => getStream(it.id).then((st) => ({ it, st })).catch(() => null)));
+      for (const g of got) {
+        const url = g?.st.url;
+        if (!g || !url || url.startsWith('blob:') || /127\.0\.0\.1|localhost|^capacitor|^file:/.test(url)) continue;
+        const hlsS = g.st.kind === 'hls' || /\.m3u8/i.test(url);
+        out.push({ url, contentType: hlsS ? 'application/x-mpegURL' : g.st.mimeType ?? 'audio/mpeg', title: g.it.title, artist: g.it.artist, album: g.it.album, image: g.it.poster ?? g.it.thumb });
+      }
+    }
+    try {
+      if (!out.length) throw new Error(tr("Ces titres ne sont pas accessibles depuis un autre appareil"));
+      await Cast.castQueue({ items: out, start: 0 });
+      audioStore.set((x) => ({ ...x, playing: false }));
+      toast(tr("{0} titre(s) envoyé(s) au Chromecast", [out.length]), 'ok');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    }
+  };
   const toggle = () => {
     haptic(10);
     audioStore.set((s) => ({ ...s, playing: !s.playing }));
@@ -529,6 +554,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
             {(chapters.length > 1 || marks) && <button className="pbtn" onClick={() => setPanel('chapters')} aria-label={tr("Chapitres et signets")}><Icon name={chapters.length > 1 ? 'list' : 'bookmark'} size={24} /></button>}
             {!spoken(cur) && <button className={`pbtn ${eqOn ? 'on' : ''}`} onClick={() => setEqOpen(true)} aria-label={tr("Égaliseur")}><Icon name="sliders" size={22} /></button>}
             <button className={`pbtn ${sleepAt !== null ? 'on' : ''}`} onClick={() => setPanel('sleep')} aria-label={tr("Minuterie de sommeil")}><Icon name="moon" size={22} /></button>
+            {Capacitor.isNativePlatform() && !spoken(cur) && <button className="pbtn" onClick={() => void castQueue()} aria-label={tr("Envoyer au Chromecast")}><Icon name="cast" size={22} /></button>}
             <button className="pbtn" onClick={() => setQueueOpen(true)} aria-label={tr("File d'attente")}><Icon name="queue" size={24} /></button>
           </div>
         </div>

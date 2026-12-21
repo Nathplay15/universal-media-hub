@@ -57,6 +57,8 @@ export interface CastPlugin {
   isAvailable(): Promise<{ available: boolean; state: number }>;
   state(): Promise<{ state: number; connected: boolean }>;
   cast(req: { url: string; contentType?: string; title?: string }): Promise<{ ok: boolean }>;
+  /** File de titres musicaux enchaînés par le Chromecast */
+  castQueue(req: { items: { url: string; contentType?: string; title: string; artist?: string; album?: string; image?: string }[]; start?: number }): Promise<{ ok: boolean }>;
   stop(): Promise<{ ok: boolean }>;
 }
 
