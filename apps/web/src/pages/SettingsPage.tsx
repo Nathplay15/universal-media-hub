@@ -1326,6 +1326,26 @@ function KidsEditor({ p, onBack }: { p: Profile; onBack: () => void }) {
           ))}
         </div>
       </div>
+      <div className="settings-group">
+        <h3>{tr("Temps de lecture par jour")}</h3>
+        <div className="segmented" style={{ width: '100%' }}>
+          {([[0, tr("Illimité")], [30, '30m'], [60, '1h'], [90, '1h30'], [120, '2h'], [180, '3h']] as const).map(([v, l]) => (
+            <button key={v} className={((cfg.kidsDailyMinutes as number | undefined) ?? 0) === v ? 'active' : ''} style={{ flex: 1 }} onClick={() => set('kidsDailyMinutes', v)}>{l}</button>
+          ))}
+        </div>
+      </div>
+      <div className="settings-group">
+        <h3>{tr("Heure du coucher")}</h3>
+        <div className="segmented" style={{ width: '100%', flexWrap: 'wrap' }}>
+          {([['', tr("Aucune")], ['19:30', '19:30'], ['20:00', '20:00'], ['20:30', '20:30'], ['21:00', '21:00'], ['21:30', '21:30'], ['22:00', '22:00']] as const).map(([v, l]) => (
+            <button key={v} className={((cfg.kidsBedtime as string | undefined) ?? '') === v ? 'active' : ''} style={{ flex: 1 }} onClick={() => set('kidsBedtime', v)}>{l}</button>
+          ))}
+        </div>
+        <p className="page-sub" style={{ margin: '8px 4px 0', fontSize: '.84rem' }}>
+          {tr("Seul le temps de lecture compte. Une fois la limite atteinte (ou après l'heure du coucher, jusqu'à 7 h), l'app affiche un écran de fin ; un parent peut accorder 30 minutes de plus avec son code.")}
+          {!listProfiles().some((x) => !x.kids && x.pin) && <b> {tr("Mets un code sur ton profil pour que l'enfant ne puisse pas le débloquer seul.")}</b>}
+        </p>
+      </div>
       <Group title={tr("Bibliothèques autorisées")}>
         {libs.map((l) => {
           const key = `${l.provider}:${l.id}`;
@@ -1410,7 +1430,7 @@ function ProfilesSection() {
       {list.map((p) => (
         <Group key={p.id} title={p.id === currentProfileId ? tr("Profil actuel") : undefined}>
           <Row title={<span style={{ display: 'flex', alignItems: 'center', gap: 12 }}><ProfileAvatar p={p} size={36} />{nameOf(p)}</span>} sub={[p.kids ? tr("Profil enfant") : '', p.pin ? tr("Protégé par un code") : ''].filter(Boolean).join(' · ') || undefined} value={p.id === currentProfileId ? undefined : tr("Ouvrir")} onClick={p.id === currentProfileId ? undefined : () => switchProfile(p.id)} />
-          {p.kids && p.id !== currentProfileId && <Row icon="shield" color="linear-gradient(135deg,#1fbf8f,#0b8f6a)" title={tr("Bibliothèques et âge")} onClick={() => setKidsFor(p)} />}
+          {p.kids && p.id !== currentProfileId && <Row icon="shield" color="linear-gradient(135deg,#1fbf8f,#0b8f6a)" title={tr("Bibliothèques, âge et temps d'écran")} onClick={() => setKidsFor(p)} />}
           <Row icon="sliders" title={tr("Renommer")} onClick={() => rename(p)} />
           {p.pin ? <Row icon="unlock" title={tr("Retirer le code")} onClick={() => { updateProfile(p.id, { pin: undefined }); reload(); }} /> : <Row icon="lock" title={tr("Protéger par un code")} onClick={() => setPinFor({ id: p.id, step: 'new' })} />}
           {p.id !== MAIN && p.id !== currentProfileId && <Row icon="trash" color="var(--danger, #e5484d)" title={tr("Supprimer le profil")} onClick={() => remove(p)} />}

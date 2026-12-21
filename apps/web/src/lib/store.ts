@@ -146,6 +146,9 @@ export interface Settings {
   parentalHideUnrated: boolean;
   /** Profil enfant : bibliothèques autorisées (`source:id`), vide = toutes */
   kidsLibraries: string[];
+  /** Profil enfant : minutes de lecture par jour (0 = illimité) et heure du coucher « HH:MM » ('' = aucune) */
+  kidsDailyMinutes: number;
+  kidsBedtime: string;
   language: 'auto' | Lang;
   startPage: 'home' | 'libraries' | 'mylist' | 'live' | 'downloads' | 'requests';
   homeShowLibraries: boolean;
@@ -221,6 +224,8 @@ export const DEFAULT_SETTINGS: Settings = {
   parentalPin: '',
   parentalHideUnrated: false,
   kidsLibraries: [],
+  kidsDailyMinutes: 0,
+  kidsBedtime: '',
   language: 'auto',
   startPage: 'home',
   homeShowLibraries: true,

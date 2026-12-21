@@ -15,6 +15,8 @@ import { PlaylistSheetHost } from './ui/PlaylistSheet';
 import { AudioPlayer } from './player/AudioPlayer';
 import Home from './pages/Home';
 import { isKids, needsPicker } from './lib/profiles';
+import { isVideoPlaying, startScreenTime, type LockReason } from './lib/screenTime';
+import { ScreenLock } from './ui/ScreenLock';
 import { maybeAutoBackup } from './lib/backup';
 if (isKids) document.documentElement.classList.add('kids');
 import { ProfilePicker } from './ui/ProfilePicker';
@@ -102,6 +104,15 @@ function MainApp() {
     if (!isKids) maybeAutoBackup();
   }, []);
 
+  // Profil enfant : temps de lecture du jour et heure du coucher
+  const [lock, setLock] = useState<LockReason | null>(null);
+  useEffect(() => startScreenTime(() => audioStore.get().playing || isVideoPlaying(), setLock), []);
+  useEffect(() => {
+    if (!lock) return;
+    audioStore.set((s) => (s.playing ? { ...s, playing: false } : s));
+    window.dispatchEvent(new Event('umh-screen-lock'));
+  }, [lock]);
+
   useEffect(() => {
     refresh();
     return onSourcesChanged(() => refresh(true));
@@ -162,6 +173,7 @@ function MainApp() {
       <PlaylistSheetHost />
       {!fullscreen && <UpdateSheet />}
       <Toasts />
+      {lock && <ScreenLock reason={lock} onUnlock={() => setLock(null)} />}
     </AppCtx.Provider>
   );
 }

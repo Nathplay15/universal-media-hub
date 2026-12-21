@@ -26,7 +26,7 @@ function scrollMode(): ScrollBehavior {
 }
 
 /** Fenêtres et écrans plein écran : la télécommande reste dedans au lieu d'aller sur la page cachée derrière */
-const OVERLAYS = '.sheet, .p-channels, .np, .karaoke, .reader, .profile-picker';
+const OVERLAYS = '.sheet, .p-channels, .np, .karaoke, .reader, .profile-picker, .screen-lock';
 
 function scope(): HTMLElement {
   let best: HTMLElement | null = null;

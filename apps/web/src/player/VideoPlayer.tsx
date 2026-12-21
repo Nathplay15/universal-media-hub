@@ -18,6 +18,7 @@ import { NativePlayer } from '../plugins';
 import { NativeVideo, disableNativeFor, nativeCanPlay, nativePlayerEnabled } from './nativeVideo';
 import { TrickThumb } from './TrickThumb';
 import { osDownload, osSearch, type OsResult } from '../lib/opensubtitles';
+import { setVideoPlaying } from '../lib/screenTime';
 import { tr } from '../i18n';
 
 type Stream = StreamInfo & { ref: string };
@@ -77,6 +78,16 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
+  // Temps d'écran (profil enfant) : la lecture compte, et l'écran de fin met la vidéo en pause
+  useEffect(() => {
+    setVideoPlaying(playing);
+    return () => setVideoPlaying(false);
+  }, [playing]);
+  useEffect(() => {
+    const stop = () => v()?.pause();
+    window.addEventListener('umh-screen-lock', stop);
+    return () => window.removeEventListener('umh-screen-lock', stop);
+  }, []);
   const [time, setTime] = useState(0);
   const [dur, setDur] = useState(initial.duration ?? item.duration ?? 0);
   const [buffered, setBuffered] = useState(0);
