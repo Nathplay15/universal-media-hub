@@ -76,7 +76,6 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] Lower-quality downloads (Jellyfin transcoding to 1080p / 720p / 480p / 360p, Settings → Playback) to save space
 - [x] Subtitles kept offline (text subtitles saved with the download, image subtitles of original files still selectable)
 - [x] Smart downloads: keep the next 2 to 10 unwatched episodes of a show downloaded, watched ones deleted automatically
-- [ ] Lower-quality downloads for Plex and Emby (original file only for now)
 
 ## 📺 v1.4: TV and music
 
@@ -89,6 +88,16 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] Playlists (Jellyfin, Plex, Navidrome): add from any menu, create, remove items, delete
 - [x] Android TV remote: focus stays aligned in rows, lands on the Play button or first poster, comes back where you left it after Back, hold OK for the actions menu
 - [x] 10-band music equalizer with presets and preamp (player → sliders icon, or Settings → Playback)
+
+## 📥 v1.5: offline everywhere (planned)
+
+- [x] Fix: Favorites / Unwatched filters no longer flash on Kavita and Audiobookshelf (already on main)
+- [ ] Download comics, manga and EPUB books (Kavita, Komga) to read offline, with progress synced when back online
+- [ ] Download audiobooks split into several files (Audiobookshelf), with chapters and bookmarks offline
+- [ ] Download a whole album, playlist or show in one tap (today: tracks one by one, seasons)
+- [ ] Lower-quality downloads for Plex and Emby, and titles that Plex can only send transcoded
+- [ ] Downloads from network shares (SMB, FTP, SFTP) and DLNA
+- [ ] Offline music: downloaded tracks and playlists in a dedicated "On this phone" section
 - [ ] Reorder items inside a playlist (drag and drop)
 
 ## 🔄 Updates
