@@ -136,6 +136,9 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] Launcher shortcuts (long press the icon): Continue, Search, Downloads, Live TV
 - [x] Material You: accent color taken from the wallpaper (Android 12+, Settings → Appearance)
 - [x] Stats export to CSV and a yearly "My recap" (hours, active days, favorite show, artist, genre, day of the week, biggest day)
+- [x] New app icon: stacked media cards in the app's violet / pink (adaptive, themed icon on Android 13+, dark splash screen, Android TV banner)
+- [x] Android Back button closes the open sheet or the full-screen player before leaving the page
+- [x] Interface polish: library grids keep equal columns, posters already in cache always show, ratings stay visible on cards, shows display their number of seasons, page titles no longer appear twice, readable light theme on banners and logos, API key login tucked away for Jellyfin / Emby
 
 ## 💡 Ideas
 
@@ -158,7 +161,6 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [ ] Global search: filters by type and source (recent searches are already there)
 
 **Phone and Android**
-- [ ] New app icon matching the interface (violet / pink)
 - [ ] More widgets: "Now playing" with controls, "Next up" grid, "Upcoming episodes"
 - [ ] Notifications when a new episode of a followed show lands on the server
 - [ ] Tablet and foldable layout (two panes: list + details)

@@ -2,26 +2,33 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
-## What's new in 1.6: music, stats and storage
+## What's new in 1.7: new look, discovery and Android
 
-**Music**
-- **Crossfade** between tracks, from 2 to 12 seconds (Settings → Playback), and the next track is prepared in advance for faster transitions
-- **Start a radio** from a track, an album or an artist (Jellyfin, Navidrome) in the "…" menu
-- **Chromecast**: send the whole music queue to your TV from the player, with title, artist and cover
+**New app icon**
+- Stacked media cards in the app's violet and pink, with a themed icon on Android 13+, a dark splash screen and a new Android TV banner
 
-**Downloads**
-- Save downloads to the **SD card** (Settings → Playback → Download location, shown when a card is inserted)
-- **Delete watched videos** automatically 1 to 30 days after watching them
+**Watching and listening**
+- **"Still watching?"** pauses after 2, 3 or 5 episodes in a row without touching the screen (Settings → Playback)
+- The music **sleep timer** now fades out over the last 15 seconds
+- **Lyrics from LRCLIB** when your server has none (only artist and title are sent, can be turned off)
 
-**Stats** (My list → Stats)
-- Time spent per day over 7 days, 30 days or 12 weeks, split by video, music and audiobooks, compared with the period before
-- Your most watched shows and most played artists, kept on your phone only
+**Discovery**
+- **Surprise me** in every library: a random pick that follows your filter and genre
+- The **Calendar** now shows the upcoming episodes of your Jellyfin / Emby shows
 
-**Home**
-- New **Recently played** row with the albums you listened to
+**Android**
+- **Shortcuts** on the app icon (long press): Continue, Search, Downloads, Live TV
+- **Wallpaper color** (Material You) as the accent color, Android 12+ (Settings → Appearance)
+- The **Back** button now closes the open menu or the full-screen player first
 
-**Also in 1.5**
-- Offline comics, manga and books, multi-file audiobooks, Download all, network share downloads, karaoke lyrics, home screen widget, playlist reordering
+**Stats**
+- **My recap**: your year in hours, favorite show, artist, genre and day
+- **Export to CSV**, saved in Downloads › MediaHub
+
+**Polish**
+- Library grids with even columns, posters that always show, ratings that stay visible, number of seasons on shows, cleaner page titles, better contrast in the light theme
+
+This update is a full APK (it adds native code): install it once, quick updates come back with the next version.
 
 ## Highlights
 
