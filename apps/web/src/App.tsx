@@ -15,6 +15,7 @@ import { PlaylistSheetHost } from './ui/PlaylistSheet';
 import { AudioPlayer } from './player/AudioPlayer';
 import Home from './pages/Home';
 import { isKids, needsPicker } from './lib/profiles';
+import { maybeAutoBackup } from './lib/backup';
 if (isKids) document.documentElement.classList.add('kids');
 import { ProfilePicker } from './ui/ProfilePicker';
 
@@ -95,6 +96,10 @@ function MainApp() {
       })
       .catch(() => setLibraries([]))
       .finally(() => setLibsLoading(false));
+  }, []);
+
+  useEffect(() => {
+    if (!isKids) maybeAutoBackup();
   }, []);
 
   useEffect(() => {

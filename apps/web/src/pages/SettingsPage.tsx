@@ -24,6 +24,7 @@ import { SOURCE_TYPES, sourceMeta, type Field, type SourceTypeMeta } from '../li
 import { back, navigate, routes } from '../lib/router';
 import { haptic } from '../lib/theme';
 import { useApp } from '../App';
+import { applyBackup, backupStore, buildBackup, decryptBackup, encryptBackup, isEncrypted, REMOTE_NAME, restoreFromWebdav, saveBackupConfig, uploadBackup } from '../lib/backup';
 import { Icon } from '../ui/icons';
 import { Img } from '../ui/Img';
 import { TopBar } from '../ui/Layout';
@@ -837,20 +838,25 @@ function DataSection() {
   const [withSources, setWithSources] = useState(false);
   const { refresh } = useApp();
 
+  const [encrypt, setEncrypt] = useState(true);
+  const askPassword = (msg: string) => window.prompt(msg)?.trim() || '';
+
   const doExport = async () => {
-    const data: Record<string, unknown> = { app: 'universal-media-hub', version: 1, exportedAt: new Date().toISOString() };
-    for (const k of BACKUP_KEYS) {
-      const v = localStorage.getItem(pkey(k));
-      if (v) data[k] = JSON.parse(v);
+    let password = '';
+    if (encrypt) {
+      password = askPassword(tr("Mot de passe de la sauvegarde (il sera demandé pour la restaurer)"));
+      if (!password) return;
     }
-    if (withSources) data.sources = await loadSources();
-    const text = JSON.stringify(data, null, 2);
-    const name = `mediahub-sauvegarde-${new Date().toISOString().slice(0, 10)}-${new Date().toTimeString().slice(0, 5).replace(':', 'h')}.json`;
+    const data = await buildBackup(withSources);
+    const text = password ? await encryptBackup(JSON.stringify(data), password) : JSON.stringify(data, null, 2);
+    const ext = password ? 'umhb' : 'json';
+    const mime = password ? 'application/octet-stream' : 'application/json';
+    const name = `mediahub-sauvegarde-${new Date().toISOString().slice(0, 10)}-${new Date().toTimeString().slice(0, 5).replace(':', 'h')}.${ext}`;
     if (Capacitor.isNativePlatform()) {
       // La WebView Android ignore les liens de téléchargement : écriture native dans Téléchargements/MediaHub
       try {
-        const r = await Downloads.saveFile({ name, text, mime: 'application/json' });
-        const share = { label: tr("Partager"), run: () => void Downloads.shareFile({ uri: r.uri, mime: 'application/json', title: name }).catch((e: Error) => toast(e.message, 'err')) };
+        const r = await Downloads.saveFile({ name, text, mime });
+        const share = { label: tr("Partager"), run: () => void Downloads.shareFile({ uri: r.uri, mime, title: name }).catch((e: Error) => toast(e.message, 'err')) };
         if (r.public) toast(tr("Sauvegarde enregistrée dans Téléchargements › MediaHub"), 'ok', share, 6000);
         else void share.run();
       } catch (e) {
@@ -858,7 +864,7 @@ function DataSection() {
       }
       return;
     }
-    const blob = new Blob([text], { type: 'application/json' });
+    const blob = new Blob([text], { type: mime });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
@@ -869,15 +875,13 @@ function DataSection() {
 
   const doImport = async (f: File) => {
     try {
-      const data = JSON.parse(await f.text()) as Record<string, unknown>;
-      if (data.app !== 'universal-media-hub') throw new Error(tr("Ce fichier n'est pas une sauvegarde Media Hub"));
-      for (const k of BACKUP_KEYS) if (data[k] !== undefined) localStorage.setItem(pkey(k), JSON.stringify(data[k]));
-      if (Array.isArray(data.sources)) {
-        const cur = await loadSources();
-        const incoming = data.sources as DirectSource[];
-        const merged = [...cur.filter((c) => !incoming.some((i) => i.id === c.id)), ...incoming];
-        await saveSources(merged);
+      let data = JSON.parse(await f.text()) as Record<string, unknown>;
+      if (isEncrypted(data)) {
+        const password = askPassword(tr("Mot de passe de la sauvegarde"));
+        if (!password) return;
+        data = await decryptBackup(data, password);
       }
+      await applyBackup(data);
       toast(tr("Sauvegarde restaurée, redémarrage…"), 'ok');
       window.setTimeout(() => location.reload(), 900);
     } catch (e) {
@@ -909,14 +913,16 @@ function DataSection() {
       <TopBar back title={tr("Données")} />
       <div className="page-head"><h1 className="page-title">{tr("Sauvegarde et données")}</h1></div>
       <Group title={tr("Sauvegarde")}>
-        <Toggle_ on={withSources} set={setWithSources} title={tr("Inclure les sources")} sub={tr("Attention : le fichier contiendra tes mots de passe en clair.")} />
+        <Toggle_ on={encrypt} set={setEncrypt} title={tr("Chiffrer avec un mot de passe")} sub={tr("Recommandé : sans le mot de passe, le fichier est illisible")} />
+        <Toggle_ on={withSources} set={setWithSources} title={tr("Inclure les sources")} sub={encrypt ? tr("Serveurs et identifiants, protégés par le mot de passe") : tr("Attention : le fichier contiendra tes mots de passe en clair.")} />
         <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Exporter une sauvegarde")} sub={tr("Réglages, historique, Ma liste")} onClick={() => void doExport()} />
         <label className="setting" style={{ cursor: 'pointer' }}>
           <div className="ico" style={{ background: 'linear-gradient(135deg,#3a7bd5,#00d2ff)' }}><Icon name="upload" size={19} /></div>
-          <div className="b"><div className="t">{tr("Restaurer une sauvegarde")}</div><div className="s">{tr("Fichier .json exporté depuis Media Hub")}</div></div>
-          <input type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void doImport(f); }} />
+          <div className="b"><div className="t">{tr("Restaurer une sauvegarde")}</div><div className="s">{tr("Fichier .umhb ou .json exporté depuis Media Hub")}</div></div>
+          <input type="file" accept="application/json,.json,.umhb,application/octet-stream" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void doImport(f); }} />
         </label>
       </Group>
+      <WebdavBlock />
       <Group title={tr("Nettoyage")}>
         <Row icon="refresh" title={tr("Vider le cache des bibliothèques")} onClick={clearCache} />
         <Row icon="history" title={tr("Effacer l'historique local")} onClick={purge} />
@@ -924,6 +930,90 @@ function DataSection() {
       </Group>
       <div style={{ height: 40 }} />
     </div>
+  );
+}
+
+/** Sauvegarde chiffrée sur un dossier WebDAV (Nextcloud, NAS…), à la main ou chaque semaine */
+function WebdavBlock() {
+  const cfg = useStore(backupStore);
+  const [url, setUrl] = useState(cfg.url);
+  const [user, setUser] = useState(cfg.user);
+  const [pass, setPass] = useState('');
+  const [secret, setSecret] = useState('');
+  const [busy, setBusy] = useState<'' | 'save' | 'up' | 'down'>('');
+  const save = async () => {
+    setBusy('save');
+    try {
+      if (!url.trim()) throw new Error(tr("Indique l'adresse du dossier WebDAV"));
+      if (!/^https?:\/\//.test(url.trim())) throw new Error(tr("L'adresse doit commencer par http:// ou https://"));
+      if (!secret && !cfg.secret) throw new Error(tr("Choisis un mot de passe de chiffrement"));
+      await saveBackupConfig({ url: url.trim(), user: user.trim(), ...(pass ? { plainPass: pass } : {}), ...(secret ? { plainSecret: secret } : {}) });
+      setPass('');
+      setSecret('');
+      toast(tr("Dossier WebDAV enregistré"), 'ok');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    } finally {
+      setBusy('');
+    }
+  };
+  const up = async () => {
+    setBusy('up');
+    try {
+      await uploadBackup();
+      toast(tr("Sauvegarde envoyée"), 'ok');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    } finally {
+      setBusy('');
+    }
+  };
+  const down = async () => {
+    if (!confirm(tr("Remplacer les réglages, l'historique et Ma liste de ce profil par la sauvegarde du dossier WebDAV ?"))) return;
+    setBusy('down');
+    try {
+      await restoreFromWebdav();
+      toast(tr("Sauvegarde restaurée, redémarrage…"), 'ok');
+      window.setTimeout(() => location.reload(), 900);
+    } catch (e) {
+      toast((e as Error).message, 'err');
+      setBusy('');
+    }
+  };
+  const ready = !!cfg.url && !!cfg.secret;
+  return (
+    <Group title={tr("Sauvegarde WebDAV (Nextcloud, NAS…)")}>
+      <div className="setting" style={{ display: 'block' }}>
+        <form className="form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+          <div className="field">
+            <label htmlFor="f-dav-url">{tr("Adresse du dossier")}</label>
+            <input id="f-dav-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://cloud.exemple.fr/remote.php/dav/files/moi/MediaHub" autoComplete="off" autoCapitalize="off" inputMode="url" />
+            <div className="hint">{tr("Le fichier {0} y est remplacé à chaque sauvegarde.", [REMOTE_NAME])}</div>
+          </div>
+          <div className="field">
+            <label htmlFor="f-dav-user">{tr("Utilisateur")}</label>
+            <input id="f-dav-user" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" autoCapitalize="off" />
+          </div>
+          <div className="field">
+            <label htmlFor="f-dav-pass">{tr("Mot de passe WebDAV")}</label>
+            <input id="f-dav-pass" type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder={cfg.pass ? tr("Enregistré (laisser vide pour le garder)") : tr("Mot de passe d'application conseillé")} autoComplete="off" />
+          </div>
+          <div className="field">
+            <label htmlFor="f-dav-secret">{tr("Mot de passe de chiffrement")}</label>
+            <input id="f-dav-secret" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={cfg.secret ? tr("Enregistré (laisser vide pour le garder)") : tr("Retiens-le : il sera demandé pour restaurer")} autoComplete="off" />
+          </div>
+          <button className="btn btn-accent" type="submit" disabled={!!busy}>{busy === 'save' ? <div className="spinner sm" /> : <Icon name="check" size={18} />} {tr("Enregistrer")}</button>
+        </form>
+      </div>
+      {ready && (
+        <>
+          <Toggle_ on={cfg.auto} set={(v) => backupStore.set((c) => ({ ...c, auto: v }))} title={tr("Sauvegarde automatique chaque semaine")} sub={tr("Au lancement de l'app, si la dernière a plus de 7 jours")} />
+          <Toggle_ on={cfg.withSources} set={(v) => backupStore.set((c) => ({ ...c, withSources: v }))} title={tr("Inclure les sources")} sub={tr("Serveurs et identifiants, protégés par le mot de passe")} />
+          <Row icon="upload" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Sauvegarder maintenant")} sub={cfg.lastError ? `⚠ ${cfg.lastError}` : cfg.lastAt ? tr("Dernière sauvegarde : {0}", [new Date(cfg.lastAt).toLocaleString(locale)]) : tr("Jamais sauvegardé")} value={busy === 'up' ? <div className="spinner sm" /> : undefined} onClick={() => void up()} />
+          <Row icon="download" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("Restaurer depuis WebDAV")} value={busy === 'down' ? <div className="spinner sm" /> : undefined} onClick={() => void down()} />
+        </>
+      )}
+    </Group>
   );
 }
 
