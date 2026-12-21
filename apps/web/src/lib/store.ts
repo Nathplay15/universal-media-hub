@@ -100,6 +100,8 @@ export interface Settings {
   matchFrameRate: boolean;
   /** Téléchargements uniquement en Wi-Fi */
   downloadWifiOnly: boolean;
+  /** Débit des vidéos téléchargées (0 = fichier d'origine) */
+  downloadQuality: number;
   resumeMode: 'auto' | 'ask' | 'never';
   keepScreenOn: boolean;
   hiddenRows: string[];
@@ -158,6 +160,7 @@ export const DEFAULT_SETTINGS: Settings = {
   traktScrobble: true,
   matchFrameRate: true,
   downloadWifiOnly: true,
+  downloadQuality: 0,
   resumeMode: 'auto',
   keepScreenOn: true,
   hiddenRows: [],

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Sheet, SheetItem } from '../ui/Sheet';
 import type { MediaItem } from '@umh/types';
 import { cachedItem, getChildren, getItem, related, setFavorite, setWatched } from '../direct/engine';
 import { favoritesStore, useStore, watchedStore } from '../lib/store';
@@ -16,7 +17,7 @@ import { Notice } from '../ui/Empty';
 import { SkeletonList } from '../ui/Skeleton';
 import { playQueue, audioStore } from '../player/audioStore';
 import { downloadsStore, refreshDownloads } from '../lib/downloads';
-import { autoPodcastsStore, canDownload, downloadItem, toggleAutoPodcast } from '../lib/downloadActions';
+import { autoPodcastsStore, autoSeriesStore, canDownload, downloadItem, setAutoSeries, toggleAutoPodcast } from '../lib/downloadActions';
 import { canUseDownloads } from '../lib/downloads';
 import { TmdbExtras } from '../ui/TmdbExtras';
 import { tr, locale } from '../i18n';
@@ -76,6 +77,8 @@ export default function ItemPage({ refId }: { refId: string }) {
   const [similar, setSimilar] = useState<MediaItem[]>([]);
   const dl = useStore(downloadsStore, (d) => d[refId]);
   const autoDl = useStore(autoPodcastsStore, (d) => !!d[refId]);
+  const autoSeries = useStore(autoSeriesStore, (d) => d[refId]?.count ?? 0);
+  const [autoSheet, setAutoSheet] = useState(false);
   const dlActive = !!dl && dl.state !== 'done' && dl.state !== 'failed';
   useEffect(() => {
     if (!dlActive) return;
@@ -257,6 +260,21 @@ export default function ItemPage({ refId }: { refId: string }) {
             </button>
             {dl ? (dl.state === 'done' ? tr("Téléchargé") : dl.state === 'failed' ? tr("Échec") : `${dl.total ? Math.round((dl.bytes / dl.total) * 100) : 0} %`) : tr("Télécharger")}
           </div>
+        )}
+        {it.type === 'show' && canUseDownloads() && (
+          <div className={`action-col ${autoSeries ? 'on' : ''}`}>
+            <button className="icon-btn" onClick={() => setAutoSheet(true)} aria-label={tr("Hors ligne")}><Icon name={autoSeries ? 'check-circle-fill' : 'download'} size={20} /></button>
+            {autoSeries ? tr("{0} prêts", [autoSeries]) : tr("Hors ligne")}
+          </div>
+        )}
+        {autoSheet && (
+          <Sheet onClose={() => setAutoSheet(false)} label={tr("Téléchargements automatiques")}>
+            <div className="sheet-title">{tr("Téléchargements automatiques")}</div>
+            <p className="muted" style={{ margin: '0 16px 10px', fontSize: '.85rem' }}>{tr("Les prochains épisodes non vus sont téléchargés tout seuls, et ceux que tu as vus sont supprimés pour libérer de la place.")}</p>
+            {[0, 2, 3, 5, 10].map((n) => (
+              <SheetItem key={n} label={n ? tr("Garder {0} épisodes", [n]) : tr("Désactivé")} active={autoSeries === n} onClick={() => { setAutoSheet(false); setAutoSeries(it, n); }} />
+            ))}
+          </Sheet>
         )}
         {it.type === 'podcast' && canUseDownloads() && (
           <div className={`action-col ${autoDl ? 'on' : ''}`}>

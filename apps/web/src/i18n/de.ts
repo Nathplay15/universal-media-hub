@@ -889,5 +889,14 @@ const d: Record<string, string> = {
   "Genres": "Genres",
   "Pause": "Pause",
   "Position": "Position",
+  "Hors ligne · {0}": "Offline · {0}",
+  "Qualité des téléchargements": "Download-Qualität",
+  "Une qualité réduite prend bien moins de place (transcodée par Jellyfin). Les sous-titres sont gardés hors ligne.": "Eine niedrigere Qualität braucht viel weniger Platz (von Jellyfin transkodiert). Untertitel bleiben offline verfügbar.",
+  "Original": "Original",
+  "Les {0} prochains épisodes non vus restent téléchargés, ceux déjà vus sont supprimés": "Die nächsten {0} ungesehenen Folgen bleiben geladen, gesehene werden gelöscht",
+  "{0} prêts": "{0} bereit",
+  "Téléchargements automatiques": "Automatische Downloads",
+  "Les prochains épisodes non vus sont téléchargés tout seuls, et ceux que tu as vus sont supprimés pour libérer de la place.": "Die nächsten ungesehenen Folgen werden automatisch geladen, gesehene werden gelöscht, um Platz zu schaffen.",
+  "Garder {0} épisodes": "{0} Folgen behalten",
 };
 export default d;

@@ -919,5 +919,14 @@ const d: Record<string, string> = {
   "themoviedb.org → compte → Paramètres → API → demande une clé (usage personnel).": "themoviedb.org → cuenta → Ajustes → API → solicita una clave (uso personal).",
   "Recommandations": "Recomendaciones",
   "Bande-annonce": "Tráiler",
+  "Hors ligne · {0}": "Sin conexión · {0}",
+  "Qualité des téléchargements": "Calidad de las descargas",
+  "Une qualité réduite prend bien moins de place (transcodée par Jellyfin). Les sous-titres sont gardés hors ligne.": "Una calidad reducida ocupa mucho menos espacio (transcodificada por Jellyfin). Los subtítulos se guardan sin conexión.",
+  "Original": "Original",
+  "Les {0} prochains épisodes non vus restent téléchargés, ceux déjà vus sont supprimés": "Los {0} próximos episodios no vistos quedan descargados, los vistos se eliminan",
+  "{0} prêts": "{0} listos",
+  "Téléchargements automatiques": "Descargas automáticas",
+  "Les prochains épisodes non vus sont téléchargés tout seuls, et ceux que tu as vus sont supprimés pour libérer de la place.": "Los próximos episodios no vistos se descargan solos, y los que ya viste se eliminan para liberar espacio.",
+  "Garder {0} épisodes": "Mantener {0} episodios",
 };
 export default d;

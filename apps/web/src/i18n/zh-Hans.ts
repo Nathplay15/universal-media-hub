@@ -939,5 +939,14 @@ const d: Record<string, string> = {
   "themoviedb.org → compte → Paramètres → API → demande une clé (usage personnel).": "themoviedb.org → 账户 → 设置 → API → 申请密钥（个人用途）。",
   "Recommandations": "推荐",
   "Bande-annonce": "预告片",
+  "Hors ligne · {0}": "离线 · {0}",
+  "Qualité des téléchargements": "下载质量",
+  "Une qualité réduite prend bien moins de place (transcodée par Jellyfin). Les sous-titres sont gardés hors ligne.": "较低画质占用的空间少得多（由 Jellyfin 转码）。字幕会保存以供离线使用。",
+  "Original": "原始",
+  "Les {0} prochains épisodes non vus restent téléchargés, ceux déjà vus sont supprimés": "接下来 {0} 集未看的剧集会保持下载，已看的会被删除",
+  "{0} prêts": "{0} 集就绪",
+  "Téléchargements automatiques": "自动下载",
+  "Les prochains épisodes non vus sont téléchargés tout seuls, et ceux que tu as vus sont supprimés pour libérer de la place.": "接下来未看的剧集会自动下载，已看的会被删除以释放空间。",
+  "Garder {0} épisodes": "保留 {0} 集",
 };
 export default d;

@@ -77,7 +77,7 @@ These services offer **no public API** that would let another app play their con
 
 ### Offline
 
-On a movie, an episode or an audiobook, tap **Download** (or "Download season" in a season's "…" menu). Downloads keep running in the background with an Android notification. Downloaded titles live in **Explore → Downloads** and play without any network. By default, downloads wait for Wi-Fi (Settings → Playback). On a podcast, **Auto** downloads each new episode as it comes out.
+On a movie, an episode or an audiobook, tap **Download** (or "Download season" in a season's "…" menu). Downloads keep running in the background with an Android notification. Downloaded titles live in **Explore → Downloads** and play without any network. By default, downloads wait for Wi-Fi (Settings → Playback). On a podcast, **Auto** downloads each new episode as it comes out. On a show, **Offline** keeps the next 2 to 10 unwatched episodes downloaded and deletes the ones you've watched. With Jellyfin, videos can be downloaded in a lower quality to save space (Settings → Playback → Download quality), and subtitles are kept for offline viewing.
 
 Watched progress recorded without a connection is kept on the phone and sent to the server as soon as the network is back.
 

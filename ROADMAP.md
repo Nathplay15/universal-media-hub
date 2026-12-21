@@ -73,7 +73,10 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 
 ## 📥 v1.3: offline, continued
 
-- [ ] Lower-quality downloads (server transcoding) to save space; external subtitles offline
+- [x] Lower-quality downloads (Jellyfin transcoding to 1080p / 720p / 480p / 360p, Settings → Playback) to save space
+- [x] Subtitles kept offline (text subtitles saved with the download, image subtitles of original files still selectable)
+- [x] Smart downloads: keep the next 2 to 10 unwatched episodes of a show downloaded, watched ones deleted automatically
+- [ ] Lower-quality downloads for Plex and Emby (original file only for now)
 
 ## 📺 v1.4: TV and music
 

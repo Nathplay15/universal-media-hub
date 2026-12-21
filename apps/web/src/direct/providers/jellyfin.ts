@@ -771,6 +771,33 @@ export class JellyfinDirect implements DirectProvider {
     };
   }
 
+  async downloadTranscoded(localId: string, maxBitrate: number): Promise<{ url: string; ext: string; size?: number }> {
+    await this.init();
+    const item = await this.raw(localId);
+    const ms = item.MediaSources?.[0];
+    if (!ms) throw new Error(tr("Aucune source média pour cet élément"));
+    const height = maxBitrate >= 7_000_000 ? 1080 : maxBitrate >= 3_000_000 ? 720 : 480;
+    const audio = 192_000;
+    const video = Math.max(300_000, maxBitrate - audio);
+    const q = new URLSearchParams({
+      MediaSourceId: ms.Id,
+      Static: 'false',
+      Container: 'ts',
+      VideoCodec: 'h264',
+      AudioCodec: 'aac',
+      MaxAudioChannels: '2',
+      VideoBitrate: String(video),
+      AudioBitrate: String(audio),
+      MaxHeight: String(height),
+      MaxWidth: String(Math.round((height * 16) / 9)),
+      DeviceId: `${deviceId()}-dl-${localId.slice(-6)}`,
+      api_key: this.token,
+    });
+    if (ms.DefaultAudioStreamIndex !== undefined && ms.DefaultAudioStreamIndex !== null) q.set('AudioStreamIndex', String(ms.DefaultAudioStreamIndex));
+    const dur = item.RunTimeTicks ? item.RunTimeTicks / TICKS : 0;
+    return { url: `${this.base}/Videos/${localId}/stream.ts?${q}`, ext: 'ts', size: dur ? Math.round((dur * maxBitrate) / 8) : undefined };
+  }
+
   async reportPlayback(localId: string, state: PlaybackState, position: number, _duration: number, ctx?: Record<string, unknown>): Promise<void> {
     await this.init();
     const s = this.playSessions.get(localId);

@@ -3,6 +3,7 @@ import type { MediaItem, StreamInfo } from '@umh/types';
 import { Downloads } from '../plugins';
 import { createStore } from './store';
 import { tr } from '../i18n';
+import { deleteOfflineSubs, offlineSubtitleTracks } from './offlineSubs';
 
 /** Téléchargements hors ligne (fichiers dans le dossier de l'app, gérés par Android). */
 export interface DownloadEntry {
@@ -14,6 +15,10 @@ export interface DownloadEntry {
   bytes: number;
   total: number;
   addedAt: string;
+  /** Qualité réduite choisie au téléchargement (absent = fichier d'origine) */
+  quality?: string;
+  /** Taille estimée (téléchargement transcodé : le serveur ne l'annonce pas) */
+  estimated?: boolean;
 }
 
 export const downloadsStore = createStore<Record<string, DownloadEntry>>('umh_downloads', {}, false);
@@ -36,7 +41,7 @@ export async function refreshDownloads(): Promise<void> {
     for (const d of pending) {
       const s = byId.get(d.dmId);
       // Absent du gestionnaire : annulé depuis la notification
-      next[d.ref] = s ? { ...d, state: s.state, bytes: s.bytes, total: s.total > 0 ? s.total : d.total } : { ...d, state: 'failed' };
+      next[d.ref] = s ? { ...d, state: s.state, bytes: s.bytes, total: s.state === 'done' ? s.bytes : s.total > 0 ? s.total : Math.max(d.total, s.bytes) } : { ...d, state: 'failed' };
     }
     return next;
   });
@@ -46,6 +51,7 @@ export async function removeDownload(ref: string): Promise<void> {
   const d = downloadOf(ref);
   if (!d) return;
   await Downloads.remove({ id: d.dmId, path: d.path }).catch(() => {});
+  void deleteOfflineSubs(ref);
   downloadsStore.set((cur) => {
     const next = { ...cur };
     delete next[ref];
@@ -67,10 +73,10 @@ export async function localStream(ref: string, native?: boolean): Promise<Stream
     kind: 'direct',
     url: native ? file : Capacitor.convertFileSrc(file),
     duration: d.item.duration,
-    subtitles: [],
+    subtitles: await offlineSubtitleTracks(ref).catch(() => []),
     audioTracks: [],
     qualities: [],
-    extra: { playMethod: tr("Hors ligne"), offline: true, isAudio: d.item.type === 'track' || d.item.type === 'book' },
+    extra: { playMethod: d.quality ? tr("Hors ligne · {0}", [d.quality]) : tr("Hors ligne"), offline: true, isAudio: d.item.type === 'track' || d.item.type === 'book' },
   };
 }
 

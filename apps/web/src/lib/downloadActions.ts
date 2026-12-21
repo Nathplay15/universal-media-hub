@@ -1,7 +1,9 @@
-import type { MediaItem } from '@umh/types';
-import { getChildren, getStream } from '../direct/engine';
+import type { MediaItem, StreamInfo } from '@umh/types';
+import { downloadTranscoded, getChildren, getStream } from '../direct/engine';
+import { httpText } from '../direct/http';
+import { saveOfflineSubs, type OfflineSub } from './offlineSubs';
 import { Downloads } from '../plugins';
-import { canUseDownloads, downloadOf, downloadsStore, refreshDownloads } from './downloads';
+import { canUseDownloads, downloadOf, downloadsStore, refreshDownloads, removeDownload } from './downloads';
 import { createStore, settingsStore } from './store';
 import { toast } from '../ui/toast';
 import { navigate } from './router';
@@ -22,14 +24,52 @@ function extFor(it: MediaItem, url: string, container?: unknown): string {
   return AUDIO.has(it.type) ? 'm4a' : 'mp4';
 }
 
+const QUALITY_LABEL: Record<number, string> = { 8_000_000: '1080p', 4_000_000: '720p', 2_000_000: '480p', 1_000_000: '360p' };
+
+/** Sous-titres texte enregistrés avec le titre, pour les avoir hors ligne */
+async function saveSubtitles(ref: string, st: StreamInfo, original: boolean): Promise<void> {
+  const lang = settingsStore.get().subLang;
+  const tracks = st.subtitles
+    .filter((t) => !t.url.startsWith('burn:') && /^https?:/i.test(t.url))
+    .sort((a, b) => Number(!!b.default) - Number(!!a.default) || Number(!!b.language?.toLowerCase().startsWith(lang)) - Number(!!a.language?.toLowerCase().startsWith(lang)))
+    .slice(0, 10);
+  // Fichier d'origine : ses sous-titres image (PGS…) restent lisibles par ExoPlayer
+  const out: OfflineSub[] = original ? st.subtitles.filter((t) => t.url.startsWith('burn:') && t.ordinal !== undefined).map((t) => ({ id: t.id, label: t.label, language: t.language, format: t.format, ordinal: t.ordinal, text: '' })) : [];
+  for (const t of tracks) {
+    const r = await httpText(t.url, { headers: st.extra?.headers as Record<string, string> | undefined, timeoutMs: 30000 }).catch(() => null);
+    if (r?.ok && r.text.trim()) out.push({ id: t.id, label: t.label, language: t.language, format: t.format, default: t.default, text: r.text });
+  }
+  if (out.length) await saveOfflineSubs(ref, out);
+}
+
 async function startOne(it: MediaItem): Promise<void> {
   if (downloadOf(it.id)) return;
   const st = await getStream(it.id, { native: true });
-  if (!st.url || st.kind !== 'direct' || !/^https?:/i.test(st.url) || st.isLive) throw new Error(tr("ce titre n'est disponible qu'en flux transcodé"));
+  const video = VIDEO.has(it.type) && !st.extra?.isAudio;
+  const original = !!st.url && st.kind === 'direct' && /^https?:/i.test(st.url) && !st.isLive;
+  const wanted = video ? settingsStore.get().downloadQuality : 0;
+  let url = st.url ?? '';
+  let ext = '';
+  let headers = st.extra?.headers as Record<string, string> | undefined;
+  let quality: string | undefined;
+  let size = it.size ?? 0;
+  if (video && (wanted || !original)) {
+    // Qualité réduite, ou titre que le serveur ne sait envoyer qu'en transcodé
+    const br = wanted || 4_000_000;
+    const t = await downloadTranscoded(it.id, br).catch(() => null);
+    if (t) {
+      url = t.url;
+      ext = t.ext;
+      headers = t.headers ?? headers;
+      quality = QUALITY_LABEL[br] ?? `${Math.round(br / 1e6)} Mb/s`;
+      size = t.size ?? 0;
+    } else if (!original) throw new Error(tr("ce titre n'est disponible qu'en flux transcodé"));
+  } else if (!original) throw new Error(tr("ce titre n'est disponible qu'en flux transcodé"));
   const base = [it.seriesTitle, it.seasonNumber !== undefined && it.episodeNumber !== undefined ? `S${String(it.seasonNumber).padStart(2, '0')}E${String(it.episodeNumber).padStart(2, '0')}` : '', it.title].filter(Boolean).join(' - ');
-  const fileName = `${base.replace(/[#%?]/g, ' ').slice(0, 80)} [${it.id.replace(/[^a-z0-9]/gi, '').slice(-8)}].${extFor(it, st.url, st.extra?.container)}`;
-  const r = await Downloads.start({ url: st.url, fileName, title: base || it.title, headers: st.extra?.headers as Record<string, string> | undefined, wifiOnly: settingsStore.get().downloadWifiOnly });
-  downloadsStore.set((cur) => ({ ...cur, [it.id]: { ref: it.id, item: { ...it, progress: undefined }, dmId: r.id, path: r.path, state: 'queued', bytes: 0, total: it.size ?? 0, addedAt: new Date().toISOString() } }));
+  const fileName = `${base.replace(/[#%?]/g, ' ').slice(0, 80)} [${it.id.replace(/[^a-z0-9]/gi, '').slice(-8)}].${ext || extFor(it, url, st.extra?.container)}`;
+  const r = await Downloads.start({ url, fileName, title: quality ? `${base || it.title} · ${quality}` : base || it.title, headers, wifiOnly: settingsStore.get().downloadWifiOnly });
+  downloadsStore.set((cur) => ({ ...cur, [it.id]: { ref: it.id, item: { ...it, progress: undefined }, dmId: r.id, path: r.path, state: 'queued', bytes: 0, total: size, addedAt: new Date().toISOString(), quality, estimated: !!quality } }));
+  if (video) void saveSubtitles(it.id, st, !quality).catch(() => {});
 }
 
 /** Télécharge un titre, ou tous les épisodes d'une saison. */
@@ -100,7 +140,81 @@ export async function checkAutoPodcasts(): Promise<void> {
   }
 }
 
+/* ------------------------------------------------------------ Séries : les prochains épisodes toujours prêts hors ligne */
+
+/** Séries suivies → nombre d'épisodes non vus à garder téléchargés */
+export const autoSeriesStore = createStore<Record<string, { title: string; count: number }>>('umh_auto_series', {}, false);
+
+export function setAutoSeries(it: MediaItem, count: number): void {
+  if (!count) {
+    autoSeriesStore.set(({ [it.id]: _, ...rest }) => rest);
+    toast(tr("Téléchargement automatique désactivé"), 'info');
+    return;
+  }
+  autoSeriesStore.set((s) => ({ ...s, [it.id]: { title: it.title, count } }));
+  toast(tr("Les {0} prochains épisodes non vus restent téléchargés, ceux déjà vus sont supprimés", [count]), 'ok');
+  void checkAutoSeries(it.id);
+}
+
+let checkingSeries = false;
+export async function checkAutoSeries(only?: string): Promise<void> {
+  if (checkingSeries || !canUseDownloads()) return;
+  checkingSeries = true;
+  let started = 0;
+  try {
+    for (const [ref, sub] of Object.entries(autoSeriesStore.get())) {
+      if (only && ref !== only) continue;
+      try {
+        const seasons = (await getChildren(ref)).filter((x) => x.type === 'season' && x.seasonNumber !== 0).sort((a, b) => (a.seasonNumber ?? 0) - (b.seasonNumber ?? 0));
+        const watched = new Set<string>();
+        const next: MediaItem[] = [];
+        for (const season of seasons) {
+          const eps = (await getChildren(season.id)).filter((e) => e.type === 'episode');
+          for (const e of eps) {
+            if (e.watched) watched.add(e.id);
+            else if (next.length < sub.count) next.push(e);
+          }
+        }
+        // Épisodes vus : place libérée
+        for (const d of Object.values(downloadsStore.get())) {
+          if (d.item.seriesId === ref && watched.has(d.ref)) await removeDownload(d.ref);
+        }
+        for (const e of next) {
+          if (downloadOf(e.id)) continue;
+          await startOne(e).then(() => started++).catch(() => {});
+        }
+      } catch {
+        /* source injoignable : on réessaiera */
+      }
+    }
+  } finally {
+    checkingSeries = false;
+  }
+  if (started) {
+    toast(tr("{0} épisode(s) en téléchargement", [started]), 'ok', { label: tr("Voir"), run: () => navigate('/downloads') });
+    void refreshDownloads();
+  }
+}
+
 export function initAutoPodcasts(): void {
-  setTimeout(() => void checkAutoPodcasts(), 20000);
-  setInterval(() => void checkAutoPodcasts(), 6 * 3600 * 1000);
+  const check = () => {
+    void checkAutoPodcasts();
+    void checkAutoSeries();
+  };
+  setTimeout(check, 20000);
+  setInterval(check, 6 * 3600 * 1000);
+  // Retour dans l'app (après un épisode regardé ailleurs, par exemple) : au plus toutes les 30 min
+  let last = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - last > 30 * 60000) {
+      last = Date.now();
+      void checkAutoSeries();
+    }
+  });
+}
+
+/** À la fin d'un épisode : prépare la suite s'il fait partie d'une série suivie. */
+export function afterEpisodeWatched(it: MediaItem): void {
+  const ref = Object.keys(autoSeriesStore.get()).find((r) => r === it.seriesId);
+  if (ref) setTimeout(() => void checkAutoSeries(ref), 5000);
 }

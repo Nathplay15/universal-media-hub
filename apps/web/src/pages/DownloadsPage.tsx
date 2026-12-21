@@ -46,7 +46,7 @@ export default function DownloadsPage() {
       ) : (
         <div style={{ marginTop: 14 }}>
           {list.map((d) => {
-            const pct = d.total > 0 ? Math.min(100, (d.bytes / d.total) * 100) : 0;
+            const pct = d.total > 0 ? Math.min(d.estimated ? 99 : 100, (d.bytes / d.total) * 100) : 0;
             return (
               <div key={d.ref} className="list-item" style={{ alignItems: 'center' }}>
                 <button style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, textAlign: 'left' }} onClick={() => (d.state === 'done' ? void playItem(d.item) : undefined)} disabled={d.state !== 'done'}>
@@ -58,7 +58,8 @@ export default function DownloadsPage() {
                     <div className="list-sub">{subLine(d.item)}</div>
                     <div className="list-sub" style={{ color: d.state === 'failed' ? 'var(--danger, #ff5a5f)' : d.state === 'done' ? 'var(--accent-2)' : undefined }}>
                       {STATE[d.state]}
-                      {d.state === 'done' ? ` · ${fmtBytes(d.bytes || d.total)}` : d.total > 0 && d.state !== 'failed' ? tr(" · {0} % de {1}", [Math.round(pct), fmtBytes(d.total)]) : ''}
+                      {d.quality ? ` · ${d.quality}` : ''}
+                      {d.state === 'done' ? ` · ${fmtBytes(d.bytes || d.total)}` : d.total > 0 && d.state !== 'failed' ? tr(" · {0} % de {1}", [Math.round(pct), `${d.estimated ? '≈ ' : ''}${fmtBytes(d.total)}`]) : ''}
                     </div>
                     {(d.state === 'running' || d.state === 'paused' || d.state === 'queued') && (
                       <div className="card-progress" style={{ position: 'static', marginTop: 6 }}><div style={{ width: `${pct}%` }} /></div>

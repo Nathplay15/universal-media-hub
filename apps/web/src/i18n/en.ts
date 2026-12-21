@@ -933,4 +933,13 @@ export const en: Record<string, string> = {
   "Menu": "Menu",
   "Position": "Position",
   "Source": "Source",
+  "Hors ligne · {0}": "Offline · {0}",
+  "Qualité des téléchargements": "Download quality",
+  "Une qualité réduite prend bien moins de place (transcodée par Jellyfin). Les sous-titres sont gardés hors ligne.": "A lower quality takes much less space (transcoded by Jellyfin). Subtitles are kept offline.",
+  "Original": "Original",
+  "Les {0} prochains épisodes non vus restent téléchargés, ceux déjà vus sont supprimés": "The next {0} unwatched episodes stay downloaded, watched ones are deleted",
+  "{0} prêts": "{0} ready",
+  "Téléchargements automatiques": "Automatic downloads",
+  "Les prochains épisodes non vus sont téléchargés tout seuls, et ceux que tu as vus sont supprimés pour libérer de la place.": "The next unwatched episodes are downloaded automatically, and the ones you've watched are deleted to free up space.",
+  "Garder {0} épisodes": "Keep {0} episodes",
 };

@@ -272,6 +272,7 @@ async function call<T>(ref: string, fn: (p: DirectProvider, id: string) => Promi
   return (await fn(p, localId)) ?? dflt;
 }
 export const lyrics = (ref: string) => call<LyricLine[]>(ref, (p, id) => p.lyrics?.(id), []);
+export const downloadTranscoded = (ref: string, maxBitrate: number) => call<{ url: string; ext: string; size?: number; headers?: Record<string, string> } | null>(ref, (p, id) => p.downloadTranscoded?.(id, maxBitrate), null);
 export const canBookmark = async (ref: string) => { try { return !!(await providerFor(splitRef(ref).instanceId)).bookmarks; } catch { return false; } };
 export const bookmarks = (ref: string) => call<Bookmark[]>(ref, (p, id) => p.bookmarks?.(id), []);
 export const saveBookmark = (ref: string, b: Bookmark, isNew: boolean) => call<void>(ref, (p, id) => p.saveBookmark?.(id, b, isNew), undefined);
@@ -356,6 +357,10 @@ export async function reportPlayback(ref: string, state: PlaybackState, position
     const p = await providerFor(instanceId);
     if (!p.reportPlayback) return;
     await p.reportPlayback(localId, state, position, duration, ctx);
+    if (state === 'stop' && duration > 0 && position / duration >= 0.9) {
+      const it = cachedItem(ref);
+      if (it?.type === 'episode') void import('../lib/downloadActions').then((d) => d.afterEpisodeWatched(it));
+    }
     if (pendingProgress.get()[ref]) pendingProgress.set(({ [ref]: _, ...rest }) => rest);
   } catch {
     if (state !== 'start' && position > 0) pendingProgress.set((s) => ({ ...s, [ref]: { position, duration, at: Date.now() } }));

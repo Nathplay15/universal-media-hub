@@ -43,6 +43,8 @@ export interface DirectProvider {
   reportPage?(localId: string, page: number, count: number): Promise<void>;
   /** Paroles d'une piste (start en secondes si synchronisées) */
   lyrics?(localId: string): Promise<LyricLine[]>;
+  /** Vidéo transcodée par le serveur pour un téléchargement plus léger (MPEG-TS : lisible et navigable hors ligne) */
+  downloadTranscoded?(localId: string, maxBitrate: number): Promise<{ url: string; ext: string; size?: number; headers?: Record<string, string> }>;
   /** Signets d'un livre audio */
   bookmarks?(localId: string): Promise<Bookmark[]>;
   saveBookmark?(localId: string, b: Bookmark, isNew: boolean): Promise<void>;
