@@ -201,7 +201,8 @@ export default function ItemPage({ refId }: { refId: string }) {
   return (
     <div className="detail">
       <TopBar back overlay title={it.title} right={<button className="icon-btn glass" onClick={() => showActions(it)} aria-label={tr("Plus d'actions")}><Icon name="more-v" size={20} /></button>} />
-      <div className="detail-backdrop">
+      {/* Sans image de fond (albums, livres…), la pochette floutée sert d'ambiance */}
+      <div className={`detail-backdrop ${!it.backdrop && !it.thumb ? 'from-poster' : ''}`}>
         <Img src={it.backdrop ?? it.thumb ?? it.poster} eager />
       </div>
       <div className="detail-head">
@@ -225,7 +226,7 @@ export default function ItemPage({ refId }: { refId: string }) {
             {it.mediaInfo?.resolution ? <span className="tag solid">{it.mediaInfo.resolution}</span> : null}
             {it.mediaInfo?.hdr ? <span className="tag">HDR</span> : null}
             {it.mediaInfo?.channels && it.mediaInfo.channels > 2 ? <span className="tag">{it.mediaInfo.channels === 6 ? '5.1' : it.mediaInfo.channels === 8 ? '7.1' : `${it.mediaInfo.channels}ch`}</span> : null}
-            {it.childCount && isContainer ? <span>{it.childCount} {it.type === 'show' ? tr("épisodes") : it.type === 'album' || (it.type === 'playlist' && trackLike) ? tr("titres") : tr("éléments")}</span> : null}
+            {it.childCount && isContainer ? <span>{it.type === 'show' ? tr("{0} saison{1}", [it.childCount, it.childCount > 1 ? 's' : '']) : <>{it.childCount} {it.type === 'album' || (it.type === 'playlist' && trackLike) ? tr("titres") : tr("éléments")}</>}</span> : null}
             {it.duration && !isContainer && it.type !== 'track' ? <span className="muted">{tr("Fin à")} {endsAt(it.duration - (it.progress ?? 0) * it.duration)}</span> : null}
           </div>
         </div>

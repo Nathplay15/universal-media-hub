@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { noteImgFail, noteImgOk, plainImageUrl } from '../lib/imgDiag';
 import { canProxyImage, preferNative, proxyImage } from '../lib/nativeImage';
 
@@ -11,6 +11,8 @@ export function Img({ src, alt = '', className, fallback, eager }: { src?: strin
   const [url, setUrl] = useState<string | undefined>(() => (preferNative(src) ? undefined : src));
   const tried = useRef({ native: false, plain: false });
   const holder = useRef<HTMLSpanElement>(null);
+  const imgEl = useRef<HTMLImageElement>(null);
+  const lastSrc = useRef(src);
 
   const viaNative = (u: string) => {
     tried.current.native = true;
@@ -26,8 +28,13 @@ export function Img({ src, alt = '', className, fallback, eager }: { src?: strin
   };
 
   useEffect(() => {
-    tried.current = { native: false, plain: false };
-    setState('loading');
+    // Ne repartir de zéro que si l'adresse change : au premier affichage, une image en cache
+    // peut déjà avoir fini de charger, et la remettre en « loading » la laisserait invisible.
+    if (lastSrc.current !== src) {
+      lastSrc.current = src;
+      tried.current = { native: false, plain: false };
+      setState('loading');
+    }
     if (!src || !preferNative(src)) {
       setUrl(src);
       return;
@@ -50,10 +57,17 @@ export function Img({ src, alt = '', className, fallback, eager }: { src?: strin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
 
+  // Image déjà présente dans le cache : l'événement load a pu partir avant d'être écouté
+  useLayoutEffect(() => {
+    const el = imgEl.current;
+    if (el && el.complete && el.naturalWidth > 0 && state !== 'ok') setState('ok');
+  }, [url, state]);
+
   if (!src || state === 'err') return <>{fallback ?? null}</>;
   if (!url) return <span ref={holder} className={className} style={{ display: 'block', width: '100%', height: '100%' }} />;
   return (
     <img
+      ref={imgEl}
       src={url}
       alt={alt}
       className={`${className ?? ''} ${state === 'ok' ? 'loaded' : ''}`}

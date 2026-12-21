@@ -1154,5 +1154,7 @@ const d: Record<string, string> = {
   "Ton genre": "你的類型",
   "Ton jour préféré": "你最喜歡的一天",
   "Ta plus grosse journée": "你最投入的一天",
+  "Utiliser une clé API à la place": "改用 API 金鑰",
+  "Tout ce que tu as regardé et écouté": "你看過和聽過的一切",
 };
 export default d;

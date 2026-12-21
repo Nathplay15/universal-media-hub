@@ -57,7 +57,7 @@ export function subLine(it: MediaItem): string {
     case 'season':
       return it.childCount ? tr("{0} épisodes", [it.childCount]) : '';
     case 'show':
-      return [it.year, it.childCount ? tr("{0} ép.", [it.childCount]) : ''].filter(Boolean).join(' · ');
+      return [it.year, it.childCount ? tr("{0} saison{1}", [it.childCount, it.childCount > 1 ? 's' : '']) : ''].filter(Boolean).join(' · ');
     case 'folder':
       return it.childCount ? tr("{0} éléments", [it.childCount]) : tr("Dossier");
     case 'book':

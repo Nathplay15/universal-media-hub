@@ -1,5 +1,5 @@
 import { Logo } from './Logo';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { navigate } from '../lib/router';
 import { Icon } from './icons';
 import { haptic } from '../lib/theme';
@@ -57,16 +57,28 @@ export function Layout({ path, children, hasMini }: { path: string; children: Re
 /** Barre supérieure : transparente en haut de page, floutée au défilement. */
 export function TopBar({ title, back, right, overlay, brand }: { title?: ReactNode; back?: boolean; right?: ReactNode; overlay?: boolean; brand?: boolean }) {
   const [solid, setSolid] = useState(false);
+  // Grand titre de page encore visible : le petit titre de la barre attend qu'il passe dessous
+  const [bigTitle, setBigTitle] = useState(false);
+  const bar = useRef<HTMLElement>(null);
   useEffect(() => {
     const main = document.getElementById('main');
     if (!main) return;
-    const on = () => setSolid(main.scrollTop > (overlay ? 220 : 8));
+    const on = () => {
+      setSolid(main.scrollTop > (overlay ? 220 : 8));
+      const big = main.querySelector<HTMLElement>('.page-title');
+      setBigTitle(!!big && big.getBoundingClientRect().bottom > (bar.current?.getBoundingClientRect().bottom ?? 64));
+    };
     on();
+    // Le contenu de la page peut arriver un peu après la barre
+    const late = window.setTimeout(on, 350);
     main.addEventListener('scroll', on, { passive: true });
-    return () => main.removeEventListener('scroll', on);
+    return () => {
+      window.clearTimeout(late);
+      main.removeEventListener('scroll', on);
+    };
   }, [overlay]);
   return (
-    <header className={`topbar ${solid ? 'solid' : ''} ${overlay ? 'overlay' : ''}`}>
+    <header ref={bar} className={`topbar ${solid ? 'solid' : ''} ${overlay ? 'overlay' : ''}`}>
       {back && (
         <button className={`icon-btn ${overlay && !solid ? 'glass' : ''}`} onClick={() => (window.history.length > 1 ? window.history.back() : navigate('/'))} aria-label={tr("Retour")}>
           <Icon name="arrow-left" />
@@ -78,7 +90,7 @@ export function TopBar({ title, back, right, overlay, brand }: { title?: ReactNo
           MediaHub
         </div>
       )}
-      {title !== undefined ? <div className="title" style={{ opacity: overlay && !solid ? 0 : 1, transition: 'opacity .25s' }}>{title}</div> : <div className="spacer" />}
+      {title !== undefined ? <div className="title" style={{ opacity: (overlay && !solid) || bigTitle ? 0 : 1, transition: 'opacity .25s' }}>{title}</div> : <div className="spacer" />}
       {right}
     </header>
   );

@@ -1,9 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackClose } from '../lib/backClose';
 
 export function Sheet({ onClose, children, wide, label, container }: { onClose: () => void; children: ReactNode; wide?: boolean; label?: string; container?: HTMLElement | null }) {
   const ref = useRef<HTMLDivElement>(null);
   const start = useRef<{ y: number; t: number } | null>(null);
+  useBackClose(true, onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack') {

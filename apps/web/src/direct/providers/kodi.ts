@@ -47,7 +47,7 @@ interface KVideo {
 }
 
 const MOVIE_PROPS = ['title', 'year', 'plot', 'rating', 'runtime', 'genre', 'art', 'file', 'playcount', 'dateadded', 'resume', 'tagline', 'mpaa', 'studio', 'streamdetails'];
-const SHOW_PROPS = ['title', 'year', 'plot', 'rating', 'genre', 'art', 'playcount', 'dateadded', 'episode', 'watchedepisodes', 'mpaa', 'studio'];
+const SHOW_PROPS = ['title', 'year', 'plot', 'rating', 'genre', 'art', 'playcount', 'dateadded', 'episode', 'watchedepisodes', 'season', 'mpaa', 'studio'];
 const EP_PROPS = ['title', 'plot', 'rating', 'runtime', 'art', 'file', 'playcount', 'dateadded', 'resume', 'season', 'episode', 'showtitle', 'tvshowid', 'streamdetails'];
 
 export class KodiDirect implements DirectProvider {
@@ -148,9 +148,10 @@ export class KodiDirect implements DirectProvider {
       poster: this.img(s.art?.poster ?? s.thumbnail),
       backdrop: this.img(s.art?.fanart ?? s.fanart),
       logo: this.img(s.art?.clearlogo),
-      watched: !!s.episodes && s.watchedepisodes === s.episodes,
-      unplayedCount: s.episodes !== undefined ? s.episodes - (s.watchedepisodes ?? 0) : undefined,
-      childCount: s.episodes,
+      // Pour une série, Kodi renvoie le nombre d'épisodes dans « episode » et le nombre de saisons dans « season »
+      watched: !!s.episode && s.watchedepisodes === s.episode,
+      unplayedCount: s.episode !== undefined ? s.episode - (s.watchedepisodes ?? 0) : undefined,
+      childCount: s.season,
       dateAdded: s.dateadded?.replace(' ', 'T'),
       extra: { tvshowid: s.tvshowid },
     };

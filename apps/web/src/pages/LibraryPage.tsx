@@ -155,7 +155,7 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
         <button className="chip" onClick={() => setSheet('sort')}>
           <Icon name="sort" size={16} /> {sortLabel} {prefs.sort !== 'random' && <Icon name={prefs.order === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} />}
         </button>
-        {(['all', 'unwatched', 'favorites'] as const).map((f) => (
+        {(['all', 'unwatched', 'favorites'] as const).filter((f) => f !== 'unwatched' || !['album', 'artist', 'track', 'channel', 'playlist'].includes(lib?.type ?? '')).map((f) => (
           <button key={f} className={`chip ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
             {f === 'all' ? tr("Tout") : f === 'unwatched' ? tr("Non vus") : tr("Favoris")}
           </button>

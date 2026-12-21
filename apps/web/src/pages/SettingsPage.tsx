@@ -355,6 +355,8 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [showPw, setShowPw] = useState(false);
+  // Jellyfin / Emby : la clé API est une méthode de secours, repliée tant qu'elle n'est pas utilisée
+  const [apiOpen, setApiOpen] = useState(false);
   const isNew = !id;
 
   useEffect(() => {
@@ -415,7 +417,7 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
   return (
     <div className="page">
       <TopBar back title={isNew ? tr("Ajouter · {0}", [meta.label]) : src.name} />
-      <div className="page-head" style={{ display: 'flex', gap: 16, alignItems: 'center', paddingLeft: 'var(--pad)', paddingRight: 'var(--pad)' }}>
+      <div className="page-head inline" style={{ display: 'flex', gap: 16, alignItems: 'center', paddingLeft: 'var(--pad)', paddingRight: 'var(--pad)' }}>
         <SourceIcon meta={meta} size={56} />
         <div>
           <h1 className="page-title" style={{ fontSize: '1.5rem' }}>{meta.label}</h1>
@@ -438,6 +440,14 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
           <input id="f-name" value={src.name} onChange={(e) => set({ name: e.target.value })} placeholder={meta.label} />
         </div>
         {meta.fields.map((f) => {
+          const apiField = (src.type === 'jellyfin' || src.type === 'emby') && (f === 'token' || f === 'userName');
+          if (apiField && !apiOpen && !src.token && !valueOf('userName')) {
+            return f === 'token' ? (
+              <button key={f} type="button" className="btn btn-soft btn-sm" style={{ marginBottom: 14 }} onClick={() => setApiOpen(true)}>
+                <Icon name="key" size={16} /> {tr("Utiliser une clé API à la place")}
+              </button>
+            ) : null;
+          }
           const label = meta.labels?.[f] ?? FIELD_LABELS[f];
           const ph = meta.placeholders?.[f] ?? (f === 'port' && DEFAULT_PORTS[src.type] ? String(DEFAULT_PORTS[src.type]) : '');
           const hint = meta.hints?.[f];

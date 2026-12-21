@@ -1,3 +1,4 @@
+import { useBackClose } from '../lib/backClose';
 import { useEffect, useRef, useState } from 'react';
 import Hls, { type HlsConfig } from 'hls.js';
 import { Capacitor } from '@capacitor/core';
@@ -432,6 +433,13 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     audioStore.set((s) => ({ ...s, playing: !s.playing }));
   };
   const setExpanded = (v: boolean) => audioStore.set((s) => ({ ...s, expanded: v }));
+  // Retour ferme le lecteur plein écran ; ouvrir une autre page (raccourci, widget, lien) le réduit
+  useBackClose(!!cur && st.expanded, () => setExpanded(false));
+  useEffect(() => {
+    const collapse = () => audioStore.set((s) => (s.expanded ? { ...s, expanded: false } : s));
+    window.addEventListener('hashchange', collapse);
+    return () => window.removeEventListener('hashchange', collapse);
+  }, []);
   const isPodcast = spoken(cur);
   const chIndex = chapters.reduce((acc, c, i) => (c.start <= (drag ?? st.position) + 0.5 ? i : acc), -1);
   const seek = (t: number) => setTime(t);

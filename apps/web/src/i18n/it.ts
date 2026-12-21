@@ -1118,5 +1118,7 @@ const d: Record<string, string> = {
   "Ton genre": "Il tuo genere",
   "Ton jour préféré": "Il tuo giorno preferito",
   "Ta plus grosse journée": "La tua giornata più intensa",
+  "Utiliser une clé API à la place": "Usa invece una chiave API",
+  "Tout ce que tu as regardé et écouté": "Tutto ciò che hai guardato e ascoltato",
 };
 export default d;

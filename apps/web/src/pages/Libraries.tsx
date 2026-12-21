@@ -39,7 +39,12 @@ export function LibTile({ lib }: { lib: Library }) {
       </span>
       <div style={{ minWidth: 0, position: 'relative' }}>
         <div className="n">{lib.name}</div>
-        <div className="c">{lib.itemCount ? `${lib.itemCount} · ` : ''}{LIB_LABEL[lib.type] ?? tr("Bibliothèque")}</div>
+        {(() => {
+            // Pas de sous-titre qui répète le nom (« Films / Films »)
+            const label = LIB_LABEL[lib.type] ?? tr("Bibliothèque");
+            const sub = [lib.itemCount ? tr("{0} éléments", [lib.itemCount]) : '', label.toLowerCase() === lib.name.toLowerCase() ? '' : label].filter(Boolean).join(' · ');
+            return sub ? <div className="c">{sub}</div> : null;
+          })()}
       </div>
     </button>
   );
@@ -73,7 +78,7 @@ export default function Libraries() {
             <div><div className="n">{tr("TV en direct")}</div><div className="c">{tr("Guide des programmes")}</div></div>
           </button>
         )}
-        {(canUseDownloads() || hasDownloads) && (
+        {(canUseDownloads() || hasDownloads > 0) && (
           <button className="lib-tile" onClick={() => navigate('/downloads')}>
             <div className="glow" style={{ background: 'linear-gradient(135deg,#1fbf8f,#11998e)' }} />
             <span className="ico" style={{ background: 'linear-gradient(135deg,#1fbf8f,#11998e)' }}><Icon name="download" size={20} /></span>
@@ -107,7 +112,7 @@ export default function Libraries() {
         <button className="lib-tile" onClick={() => navigate('/mylist?tab=history')}>
           <div className="glow" style={{ background: 'linear-gradient(135deg,#8e2de2,#4a00e0)' }} />
           <span className="ico" style={{ background: 'linear-gradient(135deg,#8e2de2,#4a00e0)' }}><Icon name="history" size={20} /></span>
-          <div><div className="n">{tr("Historique")}</div><div className="c">{tr("Tout ce que tu as lu")}</div></div>
+          <div><div className="n">{tr("Historique")}</div><div className="c">{tr("Tout ce que tu as regardé et écouté")}</div></div>
         </button>
       </div>
       <input

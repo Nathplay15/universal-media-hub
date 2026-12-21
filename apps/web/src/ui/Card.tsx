@@ -130,7 +130,13 @@ export const Card = memo(function Card({ it, shape, onPress, hideTitle, subtitle
       {!hideTitle && (
         <>
           <div className="card-title">{title}</div>
-          {sub && <div className="card-sub">{sub}{s.showRatings && it.rating && sh === 'poster' ? ` · ★ ${it.rating.toFixed(1)}` : ''}</div>}
+          {sub && (
+            <div className="card-sub">
+              {/* La note reste visible : c'est le reste du texte qui se coupe */}
+              <span className="t">{sub}</span>
+              {s.showRatings && it.rating && sh === 'poster' ? <span className="r">★ {it.rating.toFixed(1)}</span> : null}
+            </div>
+          )}
         </>
       )}
     </button>

@@ -1148,4 +1148,6 @@ export const en: Record<string, string> = {
   "Ton genre": "Your genre",
   "Ton jour préféré": "Your favourite day",
   "Ta plus grosse journée": "Your biggest day",
+  "Utiliser une clé API à la place": "Use an API key instead",
+  "Tout ce que tu as regardé et écouté": "Everything you watched and listened to",
 };
