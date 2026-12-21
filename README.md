@@ -73,7 +73,8 @@ These services offer **no public API** that would let another app play their con
 
 - Audio player with a queue, mini player and full "Now Playing" screen; a "Live" badge for radio streams.
 - Audiobooks: chapter list, bookmarks, playback speed, sleep timer until the end of the chapter, progress sent to the server while listening.
-- Music: synced lyrics with a full-screen karaoke mode, 10-band equalizer, playlists you can edit and reorder (Jellyfin, Plex, Navidrome).
+- Music: synced lyrics with a full-screen karaoke mode, 10-band equalizer, crossfade, "Start a radio" from any track, album or artist (Jellyfin, Navidrome), the whole queue sent to a Chromecast, playlists you can edit and reorder (Jellyfin, Plex, Navidrome).
+- Stats on the phone only: time spent per day by video / music / audiobooks, most watched shows, most played artists (My list → Stats).
 - Android home screen widget **Continue**: what you were watching or listening to, one tap away.
 - Comic reader: left-to-right, right-to-left (manga) or vertical scroll, tap zones to turn pages, double tap to zoom, "Continue · Volume N" button on series.
 
@@ -81,7 +82,7 @@ These services offer **no public API** that would let another app play their con
 
 On a movie, an episode or an audiobook, tap **Download** (or "Download season" in a season's "…" menu). Downloads keep running in the background with an Android notification. Downloaded titles live in **Explore → Downloads** and play without any network. By default, downloads wait for Wi-Fi (Settings → Playback). On a podcast, **Auto** downloads each new episode as it comes out. On a show, **Offline** keeps the next 2 to 10 unwatched episodes downloaded and deletes the ones you've watched. With Jellyfin, videos can be downloaded in a lower quality to save space (Settings → Playback → Download quality), and subtitles are kept for offline viewing.
 
-Almost everything can be downloaded: movies, episodes, music, podcasts, audiobooks (even when Audiobookshelf splits them into several files), comics, manga and EPUB books from Kavita and Komga (reading progress is sent back when the server is reachable again), and files from network shares (SMB, FTP, SFTP, WebDAV, DLNA). **Download all** on an album, a playlist, a season or a show grabs everything in one tap. The Downloads page sorts them by category and groups offline music by album. Plex can also download in a lower quality.
+Almost everything can be downloaded: movies, episodes, music, podcasts, audiobooks (even when Audiobookshelf splits them into several files), comics, manga and EPUB books from Kavita and Komga (reading progress is sent back when the server is reachable again), and files from network shares (SMB, FTP, SFTP, WebDAV, DLNA). **Download all** on an album, a playlist, a season or a show grabs everything in one tap. The Downloads page sorts them by category and groups offline music by album. Plex can also download in a lower quality. Downloads can go to an SD card, and watched movies and episodes can be deleted automatically after a few days (Settings → Playback).
 
 Watched progress recorded without a connection is kept on the phone and sent to the server as soon as the network is back.
 

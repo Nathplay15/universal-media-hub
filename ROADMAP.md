@@ -109,21 +109,61 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] In-app updates (OTA): the app checks GitHub releases once a day, downloads the new APK and opens the Android installer (Settings → About → Updates, optional beta channel)
 - [x] Instant interface updates without reinstalling (web bundle hot update, from v1.5 on)
 
-## 🧪 To check on a real phone (1.5)
+## 🧪 To check on a real phone
 
-- Copy from network shares (SMB / FTP / SFTP) and resume after cutting the Wi-Fi
-- Plex lower-quality download, Plex and Navidrome playlist reordering
-- Widget on the home screen (images, tap opens the item)
-- Quick update: will only be testable from 1.5 to the next version (1.4 has no quick update code)
+- 1.5: copy from network shares (SMB / FTP / SFTP) and resume after cutting the Wi-Fi; Plex lower-quality download; Plex and Navidrome playlist reordering; home screen widget
+- 1.6: downloads to an SD card; Chromecast music queue; crossfade with the screen off; 1.6 comes as a full APK (it adds native code), quick updates start with the version after
+
+## 🎧 v1.6: music, stats and storage (ready, not released yet)
+
+- [x] Crossfade between tracks (2 to 12 s, Settings → Playback) and the next track prepared 30 s in advance for faster transitions
+- [x] "Start a radio" from a track, an album or an artist (Jellyfin instant mix, Navidrome similar songs)
+- [x] Send the whole music queue to a Chromecast (title, artist, cover; the TV plays the tracks one after another)
+- [x] Downloads to the SD card (Settings → Playback → Download location, shown when a card is inserted)
+- [x] Downloaded movies and episodes deleted automatically 1 to 30 days after being watched
+- [x] Stats: time spent per day (7 days, 30 days, 12 weeks) by video / music / audiobooks, comparison with the previous period, most watched shows and most played artists
+- [x] "Recently played" row on Home (albums you listened to)
+- Already there before 1.6: per-profile Home layout (each profile has its own settings), video sleep timer, Jellyfin intro / recap / credits skipping
 
 ## 💡 Ideas
 
+**Watching**
 - [ ] SyncPlay (watch together, synchronized, via Jellyfin): needs the Jellyfin websocket, clock sync and hooks in both players; to build and test against a real Jellyfin server
-- [ ] Android Auto for music and podcasts: music plays in the web view today, Android Auto needs a native media library service that can browse sources without the app open (big native rewrite of the audio player)
+- [ ] "Still watching?" prompt after 3 episodes in a row without touching the screen
+- [ ] Trailers on movie pages (TMDB / YouTube) and an autoplay muted preview in the Home hero
+- [ ] Subtitle search and download from OpenSubtitles when the server has none
+- [ ] Audio night mode (dynamic range compression) and dialogue boost for movies
+- [ ] Brightness and volume gestures memorized per app session; double tap left/right with a configurable skip (5 to 30 s)
+- [ ] Chapters thumbnails on the seek bar for Plex (Jellyfin already has trickplay)
+
+**Music**
+- [ ] True gapless playback for live albums (two audio players overlapping)
+- [ ] Smart playlists stored on the phone (most played, never played, added this month)
+- [ ] Lyrics from LRCLIB when the server has none
+- [ ] Android Auto for music and podcasts: needs a native media library service that can browse sources without the app open (big native rewrite of the audio player)
+- [ ] Sleep timer that fades the volume out instead of stopping at once
+
+**Home and discovery**
+- [ ] "Because you watched…" rows from your history and TMDB recommendations
+- [ ] Random pick button ("Surprise me") per library with filters (genre, length, unwatched)
+- [ ] Collections / sagas view (Jellyfin box sets) with progress ("3 of 8 watched")
+- [ ] Upcoming episodes calendar for the shows you follow (Jellyfin / Sonarr)
+- [ ] Global search across every source with filters by type and source, recent searches
+
+**Phone and Android**
+- [ ] More widgets: "Now playing" with controls, "Next up" grid, "Upcoming episodes"
+- [ ] App shortcuts on the launcher icon (Continue, Search, Downloads, Live TV)
+- [ ] Notifications when a new episode of a followed show lands on the server
+- [ ] Material You colors (accent taken from the wallpaper) as an option
+- [ ] Tablet and foldable layout (two panes: list + details)
+- [ ] Share a movie or show to a friend as a link (TMDB page) or a QR code
+
+**Privacy, accounts and data**
+- [ ] Encrypted backup to a file or a WebDAV / Nextcloud folder, automatic once a week
+- [ ] Stats export (CSV) and a yearly "Recap" (top shows, artists, hours)
+- [ ] Trakt: two-way sync of watched history and ratings, not only scrobbling
+- [ ] Kids profile with a simplified interface (big posters, only allowed libraries)
+
+**Platforms**
 - [ ] iOS version (Capacitor iOS; the code is mostly compatible, but building and signing needs a Mac and a paid Apple account, impossible from this repo's CI for free)
-- [ ] Downloads: storage choice (SD card), auto-delete watched movies after N days
-- [ ] Music: crossfade between tracks, gapless playback, "radio" from a track (Jellyfin instant mix)
-- [ ] Sleep timer for videos, and "skip intro / credits" from Jellyfin media segments in the native player
-- [ ] Home screen: per-profile row layout and a "Recently added in music" row
-- [ ] Watch statistics (time watched per week, top shows), on the phone only
-- [ ] Chromecast queue for music (several tracks in a row)
+- [ ] Wear OS remote (play / pause / next from the watch)
