@@ -2,7 +2,8 @@ import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/
 import type { DirectSource } from '../vault';
 import { fetchJson, httpText } from '../http';
 import { deviceId, deviceName, normalizeBaseUrl } from '../caps';
-import type { DirectProvider, HomeRow, PersonInfo, PlaybackState } from '../types';
+import type { DirectProvider, HomeRow, LyricLine, PersonInfo, PlaybackState } from '../types';
+import { parseLrc } from '../util';
 import { tr } from '../../i18n';
 
 interface PlexStream {
@@ -307,6 +308,17 @@ export class PlexDirect implements DirectProvider {
     );
     const items = lists.flat().sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).map((m) => this.toItem(m));
     return { items, image };
+  }
+
+  /** Paroles d'une piste (Plex Pass : fichiers LRC/TXT ou paroles trouvées par Plex) */
+  async lyrics(localId: string): Promise<LyricLine[]> {
+    await this.init();
+    const m = await this.meta(localId).catch(() => null);
+    const streams = (m?.Media ?? []).flatMap((x) => x.Part ?? []).flatMap((p) => p.Stream ?? []).filter((x) => x.streamType === 4 && x.key);
+    const st = streams.find((x) => x.codec === 'lrc') ?? streams[0];
+    if (!st?.key) return [];
+    const r = await httpText(`${this.base}${st.key}${st.key.includes('?') ? '&' : '?'}X-Plex-Token=${this.token}`, { headers: { ...this.headers(), Accept: 'text/plain, */*' }, timeoutMs: 15000 });
+    return r.ok ? parseLrc(r.text) : [];
   }
 
   async search(q: string, limit = 40): Promise<MediaItem[]> {

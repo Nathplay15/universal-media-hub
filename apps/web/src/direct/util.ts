@@ -374,3 +374,22 @@ export function pageLocal(all: MediaItem[], opts: { offset?: number; limit?: num
   const limit = opts.limit ?? 100;
   return { items: items.slice(offset, offset + limit), total: items.length };
 }
+
+/** Paroles au format LRC ([mm:ss.xx] texte) ; sans horodatage : lignes simples. */
+export function parseLrc(text: string): { text: string; start?: number }[] {
+  const out: { text: string; start?: number }[] = [];
+  let timed = false;
+  for (const raw of text.replace(/\r/g, '').split('\n')) {
+    const tags = [...raw.matchAll(/\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g)];
+    const line = raw.replace(/\[[^\]]*\]/g, '').trim();
+    if (tags.length) {
+      timed = true;
+      for (const t of tags) out.push({ text: line, start: parseInt(t[1], 10) * 60 + parseFloat(t[2].replace(':', '.')) });
+    } else if (!/^\[[a-z]+:/i.test(raw.trim())) out.push({ text: line });
+  }
+  if (timed) return out.filter((l) => l.start !== undefined).sort((a, b) => (a.start ?? 0) - (b.start ?? 0));
+  // Texte simple : on retire les lignes vides du début et de la fin
+  while (out.length && !out[0].text) out.shift();
+  while (out.length && !out[out.length - 1].text) out.pop();
+  return out;
+}

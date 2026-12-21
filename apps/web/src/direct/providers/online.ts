@@ -2,8 +2,8 @@ import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/
 import type { DirectSource } from '../vault';
 import { fetchJson, fetchText } from '../http';
 import { normalizeBaseUrl } from '../caps';
-import { AUDIO_EXTS, extOf, hashStr, mimeFor, pageLocal, parseM3u, parseRss, parseXmltv, type EpgProgram, type M3uEntry, type RssFeed } from '../util';
-import type { DirectProvider, GuideProgram, HomeRow } from '../types';
+import { AUDIO_EXTS, extOf, hashStr, mimeFor, pageLocal, parseLrc, parseM3u, parseRss, parseXmltv, type EpgProgram, type M3uEntry, type RssFeed } from '../util';
+import type { DirectProvider, GuideProgram, HomeRow, LyricLine } from '../types';
 import { tr, locale } from '../../i18n';
 
 /* ================================================================= IPTV ==== */
@@ -387,6 +387,27 @@ export class SubsonicDirect implements DirectProvider {
   async genres(): Promise<string[]> {
     const r = await this.call<{ genres?: { genre?: { value: string }[] } }>('getGenres');
     return (r.genres?.genre ?? []).map((g) => g.value).sort((a, b) => a.localeCompare(b, 'fr'));
+  }
+
+  /** Paroles : OpenSubsonic (synchronisées si possible), sinon getLyrics (texte simple) */
+  async lyrics(localId: string): Promise<LyricLine[]> {
+    if (!localId.startsWith('so-')) return [];
+    const id = localId.slice(3);
+    try {
+      const r = await this.call<{ lyricsList?: { structuredLyrics?: { synced?: boolean; line?: { start?: number; value: string }[] }[] } }>('getLyricsBySongId', `id=${encodeURIComponent(id)}`);
+      const list = r.lyricsList?.structuredLyrics ?? [];
+      const best = list.find((l) => l.synced && l.line?.length) ?? list.find((l) => l.line?.length);
+      if (best?.line) return best.line.map((l) => ({ text: l.value, start: best.synced && typeof l.start === 'number' ? l.start / 1000 : undefined }));
+    } catch {
+      /* serveur sans OpenSubsonic */
+    }
+    try {
+      const song = (await this.call<{ song: SsSong }>('getSong', `id=${encodeURIComponent(id)}`)).song;
+      const r = await this.call<{ lyrics?: { value?: string } }>('getLyrics', `artist=${encodeURIComponent(song.artist ?? '')}&title=${encodeURIComponent(song.title ?? '')}`);
+      return r.lyrics?.value ? parseLrc(r.lyrics.value) : [];
+    } catch {
+      return [];
+    }
   }
 
   async getItem(localId: string): Promise<MediaItem | null> {

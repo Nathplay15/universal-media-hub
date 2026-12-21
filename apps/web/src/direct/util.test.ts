@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MediaItem } from '@umh/types';
-import { extOf, formatBytes, pageLocal, parseItunesDuration, parseM3u, parseName, parseXmltv, parseXmltvDate } from './util';
+import { extOf, formatBytes, pageLocal, parseItunesDuration, parseLrc, parseM3u, parseName, parseXmltv, parseXmltvDate } from './util';
 import { normalizeBaseUrl } from './caps';
 
 describe('parseName', () => {
@@ -107,5 +107,15 @@ describe('pageLocal', () => {
     const p = pageLocal(all, { offset: 1, limit: 1 });
     expect(p.items).toHaveLength(1);
     expect(p.total).toBe(3);
+  });
+});
+
+describe('parseLrc', () => {
+  it('lit les paroles synchronisées, plusieurs horodatages par ligne', () => {
+    const l = parseLrc('[ar:Artiste]\n[00:12.50]Bonjour\n[01:02.00][00:05.10]Refrain\n');
+    expect(l).toEqual([{ text: 'Refrain', start: 5.1 }, { text: 'Bonjour', start: 12.5 }, { text: 'Refrain', start: 62 }]);
+  });
+  it('garde le texte simple sans horodatage', () => {
+    expect(parseLrc('\nLigne 1\n\nLigne 2\n')).toEqual([{ text: 'Ligne 1' }, { text: '' }, { text: 'Ligne 2' }]);
   });
 });
