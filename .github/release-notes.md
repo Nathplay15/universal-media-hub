@@ -2,19 +2,28 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
-## What's new in 1.4
+## What's new in 1.5: offline everywhere
+
+**Offline**
+- **Comics, manga and EPUB books** (Kavita, Komga) download to read without a connection; your reading progress is sent back when the server is reachable again
+- **Audiobooks split into several files** (Audiobookshelf) download and play as one book, with chapters
+- **Download all** on an album, a playlist, a season or a show
+- **Plex** downloads in a lower quality, so titles Plex can only send converted can be downloaded too
+- **Network shares** (SMB, FTP, SFTP, WebDAV, DLNA): copy files to the phone, resumed after an interruption
+- **Downloads page** sorted by category, offline music grouped by album with Play all / Shuffle, Retry on failures
+- **No connection?** Home shows a banner that leads to your downloads
 
 **New**
-- **Equalizer** for music: 10 bands, presets (Bass boost, Vocal, Rock, Pop, Electronic, Jazz, Classical…), preamp and a live response curve. Open it from the sliders icon in the full-screen player or in Settings → Playback
-- **Playlists** for Jellyfin, Plex and Navidrome: "Add to playlist" from any item menu (albums and seasons add all their tracks or episodes), create a new playlist, and "Edit" on a playlist page to remove items or delete it
-- **Lyrics** for Navidrome / Subsonic (synced when the server has them) and Plex
-- **Android TV remote**: focus stays aligned in rows and no longer jumps to the side menu, lands on Play or the first poster when a page opens, comes back where you were after Back; hold OK on a poster for the actions menu
+- **Karaoke lyrics**: full-screen lyrics, the current line fills up with the song, the screen stays on
+- **Home screen widget "Continue"**: what you were watching or listening to, one tap away
+- **Reorder playlists** by dragging (or with the arrows of a TV remote) on Jellyfin, Plex and Navidrome
+- **Quick updates**: from now on, most updates install in a few seconds without reinstalling the APK (Settings → About to go back if needed)
 
 **Fixed**
-- Backup export now really saves the file: it goes to **Downloads › MediaHub** (visible in the Files app), with a Share button
+- Favorites / Unwatched filters no longer flash on Kavita and Audiobookshelf
 
-**Also in 1.3**
-- In-app updates, TV guide with reminders, Jellyfin recordings, Podcasts page, actor pages, Seerr rows on Home and in search
+**Also in 1.4**
+- Equalizer, playlists, lyrics for Navidrome and Plex, Android TV remote improvements, backup export to Downloads › MediaHub
 
 ## Highlights
 
@@ -34,7 +43,7 @@ Download **MediaHub-vX.apk** below on your Android phone, open it and allow the 
 **Personalization and offline**
 - Customizable home (hide / reorder rows, start page)
 - Parental controls with a PIN
-- Offline downloads of movies, episodes, seasons and audiobooks
+- Offline downloads of movies, episodes, music, audiobooks, comics and books
 
 
 See the [README](https://github.com/nathplay15/universal-media-hub#readme) and the [roadmap](https://github.com/nathplay15/universal-media-hub/blob/main/ROADMAP.md).

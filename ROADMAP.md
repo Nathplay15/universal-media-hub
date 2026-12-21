@@ -89,7 +89,7 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] Android TV remote: focus stays aligned in rows, lands on the Play button or first poster, comes back where you left it after Back, hold OK for the actions menu
 - [x] 10-band music equalizer with presets and preamp (player → sliders icon, or Settings → Playback)
 
-## 📥 v1.5: offline everywhere (ready, not released yet)
+## 📥 v1.5: offline everywhere
 
 - [x] Fix: Favorites / Unwatched filters no longer flash on Kavita and Audiobookshelf
 - [x] Download comics, manga and EPUB books (Kavita, Komga) to read offline, with progress sent back when the server is reachable again
@@ -109,7 +109,7 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] In-app updates (OTA): the app checks GitHub releases once a day, downloads the new APK and opens the Android installer (Settings → About → Updates, optional beta channel)
 - [x] Instant interface updates without reinstalling (web bundle hot update, from v1.5 on)
 
-## 🧪 To check on a real phone before releasing 1.5
+## 🧪 To check on a real phone (1.5)
 
 - Copy from network shares (SMB / FTP / SFTP) and resume after cutting the Wi-Fi
 - Plex lower-quality download, Plex and Navidrome playlist reordering
