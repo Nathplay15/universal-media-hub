@@ -87,6 +87,8 @@ export interface DirectProvider {
   addToPlaylist?(playlistId: string | null, itemIds: string[], name?: string, kind?: 'audio' | 'video'): Promise<string>;
   removeFromPlaylist?(playlistId: string, entries: PlaylistEntry[]): Promise<void>;
   deletePlaylist?(playlistId: string): Promise<void>;
+  /** Déplace l'élément `from` à la position `to` (entries = contenu actuel, dans l'ordre) */
+  movePlaylistItem?(playlistId: string, entries: PlaylistEntry[], from: number, to: number): Promise<void>;
   /** Guide TV : programmes des chaînes entre deux instants */
   guide?(channels: string[], from: number, to: number): Promise<Record<string, GuideProgram[]>>;
   /** Enregistreur (DVR) : enregistrements, programmation, annulation */

@@ -329,6 +329,15 @@ export class PlexDirect implements DirectProvider {
     for (const e of entries) await this.send('DELETE', `/playlists/${playlistId}/items/${e.entryId ?? e.localId}`);
   }
 
+  async movePlaylistItem(playlistId: string, entries: PlaylistEntry[], from: number, to: number): Promise<void> {
+    await this.init();
+    const order = [...entries];
+    const [moved] = order.splice(from, 1);
+    order.splice(to, 0, moved);
+    const after = to > 0 ? order[to - 1].entryId : undefined;
+    await this.send('PUT', `/playlists/${playlistId}/items/${moved.entryId ?? moved.localId}/move${after ? `?after=${after}` : ''}`);
+  }
+
   async deletePlaylist(playlistId: string): Promise<void> {
     await this.init();
     await this.send('DELETE', `/playlists/${playlistId}`);

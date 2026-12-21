@@ -319,6 +319,22 @@ export async function removeFromPlaylist(playlistRef: string, children: MediaIte
   if (entries.length) await p.removeFromPlaylist(localId, entries);
 }
 
+export async function canReorderPlaylist(playlistRef: string): Promise<boolean> {
+  try {
+    return !!(await providerFor(splitRef(playlistRef).instanceId)).movePlaylistItem;
+  } catch {
+    return false;
+  }
+}
+
+export async function movePlaylistItem(playlistRef: string, children: MediaItem[], from: number, to: number): Promise<void> {
+  const { instanceId, localId } = splitRef(playlistRef);
+  const p = await providerFor(instanceId);
+  if (!p.movePlaylistItem) throw new Error(tr("Cette source ne permet pas de modifier les playlists"));
+  const entries = children.map((c, index) => ({ localId: splitRef(c.id).localId, index, entryId: (c.extra as { playlistItemId?: string | number } | undefined)?.playlistItemId?.toString() }));
+  await p.movePlaylistItem(localId, entries, from, to);
+}
+
 export async function deletePlaylist(playlistRef: string): Promise<void> {
   const { instanceId, localId } = splitRef(playlistRef);
   const p = await providerFor(instanceId);

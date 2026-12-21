@@ -452,6 +452,15 @@ export class SubsonicDirect implements DirectProvider {
     await this.call('updatePlaylist', [`playlistId=${encodeURIComponent(playlistId.slice(3))}`, ...entries.map((e) => `songIndexToRemove=${e.index}`)].join('&'));
   }
 
+  /** Subsonic n'a pas de déplacement : la liste complète est réécrite dans le nouvel ordre */
+  async movePlaylistItem(playlistId: string, entries: PlaylistEntry[], from: number, to: number): Promise<void> {
+    const order = [...entries];
+    const [moved] = order.splice(from, 1);
+    order.splice(to, 0, moved);
+    const songs = order.filter((e) => e.localId.startsWith('so-')).map((e) => `songId=${encodeURIComponent(e.localId.slice(3))}`);
+    await this.call('createPlaylist', [`playlistId=${encodeURIComponent(playlistId.slice(3))}`, ...songs].join('&'));
+  }
+
   async deletePlaylist(playlistId: string): Promise<void> {
     await this.call('deletePlaylist', `id=${encodeURIComponent(playlistId.slice(3))}`);
   }

@@ -606,6 +606,12 @@ export class JellyfinDirect implements DirectProvider {
     await this.post(`/Playlists/${playlistId}/Items?EntryIds=${ids}`, undefined, 'DELETE');
   }
 
+  async movePlaylistItem(playlistId: string, entries: PlaylistEntry[], from: number, to: number): Promise<void> {
+    await this.init();
+    const e = entries[from];
+    await this.post(`/Playlists/${playlistId}/Items/${e.entryId ?? e.localId}/Move/${to}`);
+  }
+
   async deletePlaylist(playlistId: string): Promise<void> {
     await this.init();
     await this.post(`/Items/${playlistId}`, undefined, 'DELETE');

@@ -1019,3 +1019,7 @@ body:has(.np) .sheet { z-index: 280; }
 .eq-knob { position: absolute; left: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.45); transition: transform .15s var(--spring); }
 .eq-track:active .eq-knob, .eq-track:focus-visible .eq-knob { transform: scale(1.2); box-shadow: 0 0 0 5px rgb(var(--accent-rgb) / .3), 0 2px 8px rgba(0,0,0,.45); }
 .eq-hz { font-size: .7rem; color: var(--text-2); font-weight: 650; }
+.dl-album { display: flex; align-items: center; gap: 12px; padding: 8px var(--pad); }
+.pl-row { transition: transform .18s ease; touch-action: pan-y; }
+.pl-row.dragging { transition: none; position: relative; z-index: 2; background: var(--surface-3); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.pl-handle { width: 32px; height: 40px; display: grid; place-items: center; color: var(--text-3); touch-action: none; cursor: grab; flex: none; }

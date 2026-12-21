@@ -14,6 +14,7 @@ import { Icon } from '../ui/icons';
 import { Welcome } from './Welcome';
 import { LibTile } from './Libraries';
 import { tr } from '../i18n';
+import { downloadsStore } from '../lib/downloads';
 
 interface LibRow {
   lib: Library;
@@ -23,7 +24,24 @@ interface LibRow {
 /** Cache mémoire : retour instantané sur l'accueil (après le lecteur, par ex.). */
 let memo: { rows: HomeRow[]; libRows: LibRow[]; at: number } | null = null;
 
+function useOnline(): boolean {
+  const [on, setOn] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const up = () => setOn(true);
+    const down = () => setOn(false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => {
+      window.removeEventListener('online', up);
+      window.removeEventListener('offline', down);
+    };
+  }, []);
+  return on;
+}
+
 export default function Home() {
+  const offline = !useOnline();
+  const dlCount = useStore(downloadsStore, (d) => Object.values(d).filter((x) => x.state === 'done').length);
   const { libraries, libsLoading, sources, sourcesLoaded, errors, refresh } = useApp();
   const s = useSettings();
   const history = useStore(historyStore);
@@ -162,7 +180,14 @@ export default function Home() {
       />
       {edit ? null : !s.homeHero ? <div style={{ height: 'calc(var(--safe-top) + 64px)' }} /> : heroItems.length > 0 ? <Hero items={heroItems} /> : loading ? <div className="hero skeleton" style={{ borderRadius: 0 }} /> : null}
 
-      {errors.length > 0 && (
+      {offline && dlCount > 0 && !edit && (
+        <Notice kind="info" actions={<button className="btn btn-sm btn-accent" onClick={() => navigate('/downloads')}><Icon name="download" size={16} /> {tr("Mes téléchargements")}</button>}>
+          <b>{tr("Pas de connexion")}</b>
+          <div style={{ fontSize: '.85rem', opacity: 0.85, marginTop: 4 }}>{tr("{0} élément(s) disponibles hors ligne sur ce téléphone.", [dlCount])}</div>
+        </Notice>
+      )}
+
+      {errors.length > 0 && !(offline && dlCount > 0) && (
         <Notice
           actions={
             <>
