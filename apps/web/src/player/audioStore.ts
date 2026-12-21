@@ -15,6 +15,8 @@ export interface AudioState {
   /** Incrémenté à chaque demande de lecture (force le rechargement) */
   nonce: number;
   rate: number;
+  /** Mode aléatoire : prochain titre déjà tiré (permet de le précharger) */
+  shuffleNext?: number;
 }
 
 export const audioStore = createStore<AudioState>(
@@ -49,21 +51,36 @@ export function enqueue(items: MediaItem[], next = false): void {
   });
 }
 
+/** Index du titre suivant (null en fin de file), tiré à l'avance en mode aléatoire */
+export function peekNext(): number | null {
+  const s = audioStore.get();
+  if (!s.queue.length) return null;
+  if (s.shuffle && s.queue.length > 1) {
+    if (s.shuffleNext !== undefined && s.shuffleNext !== s.index && s.shuffleNext < s.queue.length) return s.shuffleNext;
+    let i: number;
+    do i = Math.floor(Math.random() * s.queue.length);
+    while (i === s.index);
+    audioStore.set((x) => ({ ...x, shuffleNext: i }));
+    return i;
+  }
+  const i = s.index + 1;
+  if (i < s.queue.length) return i;
+  return s.repeat === 'all' ? 0 : null;
+}
+
 export function skip(delta: number): void {
+  const pre = delta > 0 && audioStore.get().shuffle ? peekNext() : null;
   audioStore.set((s) => {
     if (!s.queue.length) return s;
     if (delta < 0 && s.position > 4) return { ...s, nonce: s.nonce + 1, position: 0 };
     let i = s.index + delta;
-    if (s.shuffle && delta > 0 && s.queue.length > 1) {
-      do i = Math.floor(Math.random() * s.queue.length);
-      while (i === s.index);
-    }
+    if (s.shuffle && delta > 0 && s.queue.length > 1 && pre !== null) i = pre;
     if (i >= s.queue.length) {
       if (s.repeat === 'all') i = 0;
       else return { ...s, playing: false };
     }
     if (i < 0) i = 0;
-    return { ...s, index: i, playing: true, position: 0, nonce: s.nonce + 1 };
+    return { ...s, index: i, playing: true, position: 0, nonce: s.nonce + 1, shuffleNext: undefined };
   });
 }
 

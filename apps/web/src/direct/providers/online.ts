@@ -410,6 +410,22 @@ export class SubsonicDirect implements DirectProvider {
     }
   }
 
+  async instantMix(localId: string): Promise<MediaItem[]> {
+    const id = localId.slice(3);
+    const r = await this.call<{ similarSongs?: { song?: SsSong[] } }>('getSimilarSongs', `id=${encodeURIComponent(id)}&count=60`);
+    const songs = (r.similarSongs?.song ?? []).map((s) => this.songItem(s));
+    // Le titre de départ en premier quand c'est un titre
+    if (localId.startsWith('so-')) {
+      try {
+        const first = this.songItem((await this.call<{ song: SsSong }>('getSong', `id=${encodeURIComponent(id)}`)).song);
+        return [first, ...songs.filter((x) => x.id !== first.id)];
+      } catch {
+        /* sans le titre de départ */
+      }
+    }
+    return songs;
+  }
+
   async getItem(localId: string): Promise<MediaItem | null> {
     const [kind, id] = [localId.slice(0, 2), localId.slice(3)];
     try {

@@ -17,7 +17,8 @@ import { canDownload, canDownloadAll, downloadItem } from '../lib/downloadAction
 import { downloadOf, removeDownload } from '../lib/downloads';
 import { tr } from '../i18n';
 import { canAddToPlaylist, showAddToPlaylist } from './PlaylistSheet';
-import { canEditPlaylists } from '../direct/engine';
+import { canEditPlaylists, canInstantMix, instantMix } from '../direct/engine';
+import { playQueue } from '../player/audioStore';
 
 const actionStore = createStore<MediaItem | null>('umh_action_tmp', null, false);
 actionStore.set(null);
@@ -43,13 +44,25 @@ export async function castTo(it: MediaItem, target: { kind: 'kodi'; source: Dire
   }
 }
 
+/** Radio : file de titres dans le même esprit (mix instantané du serveur) */
+export async function startRadio(it: MediaItem): Promise<void> {
+  toast(tr("Préparation de la radio…"), 'info');
+  const items = await instantMix(it.id);
+  if (!items.length) throw new Error(tr("Pas assez de titres similaires pour une radio"));
+  playQueue(items, 0);
+  toast(tr("Radio · {0}", [it.title]), 'ok');
+}
+
 export function ItemActionsHost() {
   const it = useStore(actionStore);
   const favs = useStore(favoritesStore);
   const [kodis, setKodis] = useState<DirectSource[]>([]);
   const [plEdit, setPlEdit] = useState(false);
+  const [mix, setMix] = useState(false);
   useEffect(() => {
     setPlEdit(false);
+    setMix(false);
+    if (it) void canInstantMix(it).then(setMix);
     if (it && canAddToPlaylist(it)) void canEditPlaylists(it.provider).then(setPlEdit);
     if (it) getSources().then((s) => setKodis(s.filter((x) => x.type === 'kodi' && x.enabled))).catch(() => {});
   }, [it]);
@@ -78,6 +91,7 @@ export function ItemActionsHost() {
       {playable && it.progress ? <SheetItem icon={<Icon name="replay" />} label={tr("Lire depuis le début")} onClick={run(() => playFromStart(it))} /> : null}
       {isAudio(it) && <SheetItem icon={<Icon name="queue" />} label={tr("Lire ensuite")} onClick={run(() => { enqueue([it], true); toast(tr("Ajouté juste après"), 'ok'); })} />}
       {isAudio(it) && <SheetItem icon={<Icon name="plus" />} label={tr("Ajouter à la file d'attente")} onClick={run(() => { enqueue([it]); toast(tr("Ajouté à la file"), 'ok'); })} />}
+      {mix && <SheetItem icon={<Icon name="radio" />} label={tr("Lancer une radio")} onClick={run(() => startRadio(it))} />}
       {plEdit && <SheetItem icon={<Icon name="queue" />} label={tr("Ajouter à une playlist")} onClick={run(() => showAddToPlaylist(it))} />}
       {it.type !== 'folder' && <SheetItem icon={<Icon name="info" />} label={tr("Voir la fiche")} onClick={run(() => navigate(routes.item(it.id)))} />}
       {it.seriesId && <SheetItem icon={<Icon name="tv" />} label={tr("Aller à la série")} onClick={run(() => navigate(routes.item(it.seriesId!)))} />}

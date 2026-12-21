@@ -13,7 +13,8 @@ import { Icon } from '../ui/icons';
 import { Img } from '../ui/Img';
 import { Sheet, SheetItem } from '../ui/Sheet';
 import { toast } from '../ui/toast';
-import { audioStore, closeAudio, jumpTo, onAudioCmd, removeFromQueue, skip } from './audioStore';
+import { audioStore, closeAudio, jumpTo, onAudioCmd, peekNext, removeFromQueue, skip } from './audioStore';
+type StreamInfo = Awaited<ReturnType<typeof getStream>>;
 import { useImageSrc } from '../lib/nativeImage';
 import { tr } from '../i18n';
 import { Karaoke } from './Karaoke';
@@ -38,6 +39,25 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const parts = useRef<{ url: string; start: number; duration: number }[] | null>(null);
   const part = useRef(0);
   const switching = useRef(false);
+  /** Fondu enchaîné : minuterie du fondu, fondu de sortie en cours, fondu d'entrée à faire */
+  const fadeTimer = useRef<number | undefined>(undefined);
+  const fadingOut = useRef(false);
+  const fadeIn = useRef(false);
+  /** Flux du titre suivant résolu à l'avance (enchaînement sans attente) */
+  const prefetch = useRef<{ id: string; p: Promise<StreamInfo> } | null>(null);
+  const ramp = (a: HTMLAudioElement, to: number, secs: number, done?: () => void) => {
+    window.clearInterval(fadeTimer.current);
+    const from = a.volume;
+    const t0 = performance.now();
+    fadeTimer.current = window.setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / Math.max(1, secs * 1000));
+      a.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+      if (k >= 1) {
+        window.clearInterval(fadeTimer.current);
+        done?.();
+      }
+    }, 40);
+  };
   const timeOf = (a: HTMLAudioElement) => (parts.current ? parts.current[part.current].start : 0) + a.currentTime;
   const durationOf = (a: HTMLAudioElement) => {
     const ps = parts.current;
@@ -111,7 +131,14 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     loadedNonce.current = st.nonce;
     let alive = true;
     audioStore.set((s) => ({ ...s, buffering: true, error: undefined }));
-    getStream(cur.id)
+    const pre = prefetch.current?.id === cur.id ? prefetch.current.p : null;
+    prefetch.current = null;
+    // Fondu : le nouveau titre démarre en silence puis monte, sinon volume normal
+    window.clearInterval(fadeTimer.current);
+    fadingOut.current = false;
+    a.volume = fadeIn.current ? 0 : 1;
+    (pre ?? getStream(cur.id))
+      .catch(() => getStream(cur.id))
       .then(async (stream) => {
         if (!alive || !stream.url) throw new Error(tr("Aucun flux audio"));
         const headers = stream.extra?.headers as Record<string, string> | undefined;
@@ -239,6 +266,31 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       const now = timeOf(a);
       const dur = durationOf(a);
       audioStore.set((x) => ({ ...x, position: now, duration: isFinite(dur) ? dur : x.duration }));
+      // Musique : titre suivant préparé 30 s avant la fin, puis fondu enchaîné si activé
+      if (item && !spoken(item) && !parts.current && isFinite(dur) && dur > 20 && !a.paused) {
+        const left = dur - now;
+        const ni = left < 30 && s.repeat !== 'one' ? peekNext() : null;
+        const next = ni !== null ? s.queue[ni] : undefined;
+        if (next && prefetch.current?.id !== next.id) {
+          const p = getStream(next.id);
+          p.catch(() => {});
+          prefetch.current = { id: next.id, p };
+        }
+        const cf = settingsStore.get().crossfade;
+        if (cf > 0 && next && left <= cf && !fadingOut.current) {
+          fadingOut.current = true;
+          ramp(a, 0, Math.max(0.3, left - 0.1), () => {
+            if (!fadingOut.current) return;
+            fadeIn.current = true;
+            finish();
+          });
+        } else if (fadingOut.current && left > cf + 1) {
+          // Retour en arrière pendant le fondu : on l'annule
+          fadingOut.current = false;
+          window.clearInterval(fadeTimer.current);
+          a.volume = 1;
+        }
+      }
       const sl = sleepRef.current;
       if (sl !== null && !a.paused) {
         const chs = chaptersRef.current;
@@ -264,6 +316,11 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         setTime(ps[part.current + 1].start);
         return;
       }
+      if (fadingOut.current) return;
+      finish();
+    };
+    /** Titre terminé (ou fondu de sortie fini) : progression enregistrée, titre suivant */
+    const finish = () => {
       const s = audioStore.get();
       const item = s.queue[s.index];
       const dur = durationOf(a);
@@ -276,10 +333,22 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         void a.play();
       } else skip(1);
     };
-    const onPlaying = () => audioStore.set((s) => ({ ...s, buffering: false, playing: true }));
+    const onPlaying = () => {
+      audioStore.set((s) => ({ ...s, buffering: false, playing: true }));
+      if (fadeIn.current) {
+        fadeIn.current = false;
+        ramp(a, 1, Math.min(3, Math.max(1, settingsStore.get().crossfade)));
+      }
+    };
     const onWaiting = () => audioStore.set((s) => ({ ...s, buffering: true }));
     const onPause = () => {
       if (!a.ended && !switching.current) audioStore.set((s) => ({ ...s, playing: false }));
+      // Pause pendant un fondu : volume rétabli, pas de passage au titre suivant
+      if (fadingOut.current && !a.ended) {
+        fadingOut.current = false;
+        window.clearInterval(fadeTimer.current);
+        a.volume = 1;
+      }
     };
     const onError = () => {
       if (!a.getAttribute('src') && !hls.current) return;

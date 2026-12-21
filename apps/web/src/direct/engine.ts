@@ -273,6 +273,18 @@ async function call<T>(ref: string, fn: (p: DirectProvider, id: string) => Promi
   const p = await providerFor(instanceId);
   return (await fn(p, localId)) ?? dflt;
 }
+/** Radio à partir d'un titre, d'un album ou d'un artiste */
+export async function instantMix(ref: string): Promise<MediaItem[]> {
+  return remember(await call<MediaItem[]>(ref, (p, id) => p.instantMix?.(id), []));
+}
+export async function canInstantMix(it: MediaItem): Promise<boolean> {
+  if (!['track', 'album', 'artist'].includes(it.type)) return false;
+  try {
+    return !!(await providerFor(splitRef(it.id).instanceId)).instantMix;
+  } catch {
+    return false;
+  }
+}
 export const lyrics = (ref: string) => call<LyricLine[]>(ref, (p, id) => p.lyrics?.(id), []);
 export const downloadTranscoded = (ref: string, maxBitrate: number) => call<{ url: string; ext: string; size?: number; headers?: Record<string, string> } | null>(ref, (p, id) => p.downloadTranscoded?.(id, maxBitrate), null);
 export const downloadParts = (ref: string) => call<DownloadParts | null>(ref, (p, id) => p.downloadParts?.(id), null);

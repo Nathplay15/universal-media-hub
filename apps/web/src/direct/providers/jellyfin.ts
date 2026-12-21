@@ -676,6 +676,12 @@ export class JellyfinDirect implements DirectProvider {
     await this.post(`/Users/${this.userId}/FavoriteItems/${localId}`, undefined, favorite ? 'POST' : 'DELETE');
   }
 
+  async instantMix(localId: string): Promise<MediaItem[]> {
+    await this.init();
+    const r = (await this.get(`/Items/${localId}/InstantMix?UserId=${this.userId}&Limit=60&Fields=${FIELDS}`)) as { Items?: JfItem[] };
+    return (r.Items ?? []).filter((i) => i.Type === 'Audio').map((i) => this.toItem(i));
+  }
+
   async lyrics(localId: string): Promise<LyricLine[]> {
     const r = (await this.get(`/Audio/${localId}/Lyrics`)) as { Lyrics?: { Text?: string; Start?: number }[] };
     return (r.Lyrics ?? []).map((l) => ({ text: l.Text ?? '', start: typeof l.Start === 'number' ? l.Start / 1e7 : undefined }));

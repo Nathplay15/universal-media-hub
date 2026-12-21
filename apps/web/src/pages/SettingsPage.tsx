@@ -696,6 +696,7 @@ function Playback() {
       <div className="page-head"><h1 className="page-title">{tr("Lecture")}</h1></div>
       <Group title={tr("Musique")}>
         <Row icon="sliders" color="linear-gradient(135deg,#f7971e,#ffd200)" title={tr("Égaliseur")} sub={s.eqEnabled ? tr("Activé · {0}", [s.eqPreset === 'custom' ? tr("Personnalisé") : EQ_PRESETS.find((p) => p.id === s.eqPreset)?.label() ?? '']) : tr("Désactivé")} onClick={() => setEq(true)} />
+        <Select k="crossfade" icon="shuffle" color="linear-gradient(135deg,#ff6a88,#ff99ac)" title={tr("Fondu enchaîné")} sub={tr("La fin d'un titre se fond dans le début du suivant")} options={[[0, tr("Désactivé")], [2, '2 s'], [4, '4 s'], [6, '6 s'], [8, '8 s'], [12, '12 s']]} />
       </Group>
       {eq && <EqualizerSheet onClose={() => setEq(false)} />}
       <Group title={tr("Qualité")}>

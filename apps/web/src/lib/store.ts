@@ -104,6 +104,8 @@ export interface Settings {
   downloadQuality: number;
   /** Égaliseur audio (musique) : 10 bandes en dB, préampli en dB */
   eqEnabled: boolean;
+  /** Fondu enchaîné entre deux titres (secondes, 0 = désactivé) */
+  crossfade: number;
   eqPreset: string;
   eqGains: number[];
   eqPreamp: number;
@@ -171,6 +173,7 @@ export const DEFAULT_SETTINGS: Settings = {
   downloadWifiOnly: true,
   downloadQuality: 0,
   eqEnabled: false,
+  crossfade: 0,
   eqPreset: 'flat',
   eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   eqPreamp: 0,

@@ -80,6 +80,8 @@ export interface DirectProvider {
   reportPage?(localId: string, page: number, count: number): Promise<void>;
   /** Paroles d'une piste (start en secondes si synchronisées) */
   lyrics?(localId: string): Promise<LyricLine[]>;
+  /** « Radio » : titres dans le même esprit qu'un titre, un album ou un artiste */
+  instantMix?(localId: string): Promise<MediaItem[]>;
   /** Films et séries d'une personne (acteur, réalisateur…) dans cette source */
   personWorks?(person: { name: string; id?: string }): Promise<PersonInfo | null>;
   /** Playlists modifiables : liste, ajout (création si playlistId est null), retrait, suppression */
