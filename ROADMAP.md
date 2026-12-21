@@ -113,6 +113,7 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 
 - 1.5: copy from network shares (SMB / FTP / SFTP) and resume after cutting the Wi-Fi; Plex lower-quality download; Plex and Navidrome playlist reordering; home screen widget
 - 1.6: downloads to an SD card; Chromecast music queue; crossfade with the screen off; 1.6 comes as a full APK (it adds native code), quick updates start with the version after
+- 1.7: launcher shortcuts; wallpaper color on Android 12+; "Still watching?" after chained episodes; CSV export saved to Downloads; 1.7 is a full APK again (native code changed)
 
 ## 🎧 v1.6: music, stats and storage
 
@@ -125,11 +126,21 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] "Recently played" row on Home (albums you listened to)
 - Already there before 1.6: per-profile Home layout (each profile has its own settings), video sleep timer, Jellyfin intro / recap / credits skipping
 
+## ✨ v1.7: discovery and Android
+
+- [x] "Still watching?" after 2, 3 or 5 episodes in a row without touching the screen (Settings → Playback, can be turned off)
+- [x] Music sleep timer fades the volume out over the last 15 seconds
+- [x] Lyrics from LRCLIB when the server has none (synced when available, only artist and title are sent, can be turned off)
+- [x] "Surprise me" in every library: a random pick that respects the current filter and genre
+- [x] Upcoming episodes of your Jellyfin / Emby shows in the calendar (with Sonarr / Radarr), tap to open
+- [x] Launcher shortcuts (long press the icon): Continue, Search, Downloads, Live TV
+- [x] Material You: accent color taken from the wallpaper (Android 12+, Settings → Appearance)
+- [x] Stats export to CSV and a yearly "My recap" (hours, active days, favorite show, artist, genre, day of the week, biggest day)
+
 ## 💡 Ideas
 
 **Watching**
 - [ ] SyncPlay (watch together, synchronized, via Jellyfin): needs the Jellyfin websocket, clock sync and hooks in both players; to build and test against a real Jellyfin server
-- [ ] "Still watching?" prompt after 3 episodes in a row without touching the screen
 - [ ] Trailers on movie pages (TMDB / YouTube) and an autoplay muted preview in the Home hero
 - [ ] Subtitle search and download from OpenSubtitles when the server has none
 - [ ] Audio night mode (dynamic range compression) and dialogue boost for movies
@@ -139,28 +150,22 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 **Music**
 - [ ] True gapless playback for live albums (two audio players overlapping)
 - [ ] Smart playlists stored on the phone (most played, never played, added this month)
-- [ ] Lyrics from LRCLIB when the server has none
 - [ ] Android Auto for music and podcasts: needs a native media library service that can browse sources without the app open (big native rewrite of the audio player)
-- [ ] Sleep timer that fades the volume out instead of stopping at once
 
 **Home and discovery**
 - [ ] "Because you watched…" rows from your history and TMDB recommendations
-- [ ] Random pick button ("Surprise me") per library with filters (genre, length, unwatched)
 - [ ] Collections / sagas view (Jellyfin box sets) with progress ("3 of 8 watched")
-- [ ] Upcoming episodes calendar for the shows you follow (Jellyfin / Sonarr)
-- [ ] Global search across every source with filters by type and source, recent searches
+- [ ] Global search: filters by type and source (recent searches are already there)
 
 **Phone and Android**
+- [ ] New app icon matching the interface (violet / pink)
 - [ ] More widgets: "Now playing" with controls, "Next up" grid, "Upcoming episodes"
-- [ ] App shortcuts on the launcher icon (Continue, Search, Downloads, Live TV)
 - [ ] Notifications when a new episode of a followed show lands on the server
-- [ ] Material You colors (accent taken from the wallpaper) as an option
 - [ ] Tablet and foldable layout (two panes: list + details)
 - [ ] Share a movie or show to a friend as a link (TMDB page) or a QR code
 
 **Privacy, accounts and data**
 - [ ] Encrypted backup to a file or a WebDAV / Nextcloud folder, automatic once a week
-- [ ] Stats export (CSV) and a yearly "Recap" (top shows, artists, hours)
 - [ ] Trakt: two-way sync of watched history and ratings, not only scrobbling
 - [ ] Kids profile with a simplified interface (big posters, only allowed libraries)
 
