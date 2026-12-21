@@ -158,10 +158,11 @@ p { margin: 0; }
 .topbar .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.22rem; letter-spacing: -0.03em; }
 .topbar .title { font-weight: 750; font-size: 1.12rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
 .topbar .spacer { flex: 1; }
-.brand-badge {
-  width: 34px; height: 34px; border-radius: 11px; background: var(--accent-grad); display: grid; place-items: center; color: #fff;
-  box-shadow: 0 6px 20px rgb(var(--accent-rgb) / 0.45);
-}
+.brand-badge { display: grid; place-items: center; background: none; border: 0; padding: 0; }
+.logo { display: block; flex: none; filter: drop-shadow(0 6px 14px rgb(124 92 255 / .35)); }
+.welcome-logo { margin-bottom: 22px; }
+.welcome-logo .logo, .about-logo .logo { filter: drop-shadow(0 14px 32px rgb(124 92 255 / .45)); }
+.about-logo { display: grid; place-items: center; margin: 0 auto 14px; }
 
 /* Barre d'onglets (mobile) */
 .tabbar {

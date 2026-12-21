@@ -1,3 +1,4 @@
+import { Logo } from './Logo';
 import { useEffect, useState, type ReactNode } from 'react';
 import { navigate } from '../lib/router';
 import { Icon } from './icons';
@@ -26,7 +27,7 @@ export function Layout({ path, children, hasMini }: { path: string; children: Re
     <div className="app">
       <nav className="rail" aria-label={tr("Navigation principale")}>
         <button className="brand-badge" onClick={() => go('/', path)} aria-label="MediaHub">
-          <Icon name="play" size={17} />
+          <Logo size={38} />
         </button>
         {TABS.map((t) => (
           <button key={t.path} className={`rail-item ${t.match(path) ? 'active' : ''}`} onClick={() => go(t.path, path)}>
@@ -73,7 +74,7 @@ export function TopBar({ title, back, right, overlay, brand }: { title?: ReactNo
       )}
       {brand && (
         <div className="brand">
-          <span className="brand-badge"><Icon name="play" size={16} /></span>
+          <Logo size={32} />
           MediaHub
         </div>
       )}

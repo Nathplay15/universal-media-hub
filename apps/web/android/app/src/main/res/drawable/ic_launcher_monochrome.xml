@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône monochrome (icônes à thème, Android 13+) : la pile de cartes du logo -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="54" android:translateY="54" android:scaleX="0.94" android:scaleY="0.94">
+        <group android:translateX="-51" android:translateY="-51">
+            <group android:rotation="14" android:pivotX="52" android:pivotY="48">
+                <path android:fillColor="#FFFFFF" android:fillAlpha="0.45" android:pathData="M39,22h26a9,9 0 0 1 9,9v34a9,9 0 0 1 -9,9h-26a9,9 0 0 1 -9,-9v-34a9,9 0 0 1 9,-9z"/>
+            </group>
+            <group android:rotation="6" android:pivotX="50" android:pivotY="50">
+                <path android:fillColor="#FFFFFF" android:fillAlpha="0.7" android:pathData="M37,24h26a9,9 0 0 1 9,9v34a9,9 0 0 1 -9,9h-26a9,9 0 0 1 -9,-9v-34a9,9 0 0 1 9,-9z"/>
+            </group>
+            <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M35,26h26a9,9 0 0 1 9,9v34a9,9 0 0 1 -9,9h-26a9,9 0 0 1 -9,-9v-34a9,9 0 0 1 9,-9zM42,42Q42,40.8 43.2,41.5L58.2,50.8Q59.5,52 58.2,53.2L43.2,62.5Q42,63.2 42,62z"/>
+        </group>
+    </group>
+</vector>

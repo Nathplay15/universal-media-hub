@@ -1,3 +1,4 @@
+import { Logo } from '../ui/Logo';
 import { navigate, routes } from '../lib/router';
 import { SOURCE_TYPES } from '../lib/sourceTypes';
 import { Icon } from '../ui/icons';
@@ -13,9 +14,7 @@ export function Welcome() {
         ))}
       </div>
       <div className="page-enter">
-        <span className="brand-badge" style={{ width: 54, height: 54, borderRadius: 18, marginBottom: 22 }}>
-          <Icon name="play" size={26} />
-        </span>
+        <div className="welcome-logo"><Logo size={64} /></div>
         <h1>
           {tr("Tous tes médias.")}
           <br />

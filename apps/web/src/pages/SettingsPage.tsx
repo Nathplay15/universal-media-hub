@@ -1,3 +1,4 @@
+import { Logo } from '../ui/Logo';
 import { canSelfUpdate, checkForUpdate, liveBundle, resetLiveBundle, updatePrefs, type UpdateInfo } from '../lib/updates';
 import { UpdateSheet } from '../ui/UpdateSheet';
 import { APP_VERSION } from '../lib/version';
@@ -1052,9 +1053,7 @@ function About() {
     <div className="page">
       <TopBar back title={tr("À propos")} />
       <div className="center" style={{ padding: '30px var(--pad) 10px', flexDirection: 'column', textAlign: 'center' }}>
-        <div className="brand-mark" style={{ width: 76, height: 76, borderRadius: 22, display: 'grid', placeItems: 'center', background: 'var(--accent-grad)', color: '#fff', margin: '0 auto 14px', boxShadow: '0 16px 40px rgb(var(--accent-rgb) / .4)' }}>
-          <Icon name="play" size={36} />
-        </div>
+        <div className="about-logo"><Logo size={84} /></div>
         <h1 className="page-title" style={{ fontSize: '1.6rem' }}>{tr("Media Hub")}</h1>
         <p className="page-sub">Version {APP_VERSION}</p>
         <p className="page-sub" style={{ maxWidth: 420, margin: '10px auto 0' }}>{tr("Un seul lecteur pour Jellyfin, Plex, Kodi, la TV, tes NAS et tes podcasts. Sans serveur intermédiaire, sans compte, sans pub.")}</p>
