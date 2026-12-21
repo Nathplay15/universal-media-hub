@@ -1129,3 +1129,9 @@ body:has(.np) .sheet { z-index: 280; }
 .mix-tile-s { font-size: .8rem; opacity: .65; }
 .mix-head { display: flex; gap: 16px; align-items: center; padding: calc(var(--safe-top) + 64px) var(--pad) 4px; }
 .mix-head .mix-art { width: 112px; flex: none; }
+
+/* Profil enfant : affiches plus grandes, titres plus lisibles */
+:root.kids, :root.kids[data-cards] { --poster-w: 150px; --wide-w: 270px; --square-w: 150px; }
+html.kids .card-title { font-size: 1rem; }
+html.kids .section-title { font-size: 1.35rem; }
+html.kids .tab, html.kids .rail-item { font-size: .78rem; }

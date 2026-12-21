@@ -32,7 +32,7 @@ import { canUseDownloads, fmtBytes } from '../lib/downloads';
 import { isLocked, relock, unlock } from '../lib/parental';
 import { tr, locale, LANGUAGES } from '../i18n';
 import { PinPad } from '../ui/PinPad';
-import { addProfile, currentProfile, currentProfileId, deleteProfile, listProfiles, MAIN, pkey, switchProfile, updateProfile, type Profile } from '../lib/profiles';
+import { addKidsProfile, profileSettings, setProfileSetting, addProfile, currentProfile, currentProfileId, deleteProfile, listProfiles, MAIN, pkey, switchProfile, updateProfile, type Profile } from '../lib/profiles';
 import { ProfileAvatar } from '../ui/ProfilePicker';
 
 const currentProfileName = () => (listProfiles().length > 1 ? currentProfile().name || tr("Principal") : undefined);
@@ -1090,7 +1090,51 @@ function About() {
 
 /* --------------------------------------------------------------- Profils */
 
+/** Réglages d'un profil enfant, modifiés depuis le profil parent */
+function KidsEditor({ p, onBack }: { p: Profile; onBack: () => void }) {
+  const { libraries } = useApp();
+  const [cfg, setCfg] = useState(() => profileSettings(p.id));
+  const allowed = (cfg.kidsLibraries as string[] | undefined) ?? [];
+  const age = (cfg.parentalMaxAge as number | undefined) ?? 0;
+  const set = (k: string, v: unknown) => {
+    setProfileSetting(p.id, k, v);
+    setCfg(profileSettings(p.id));
+  };
+  const libs = libraries.filter((l) => l.type !== 'channel');
+  const toggle = (key: string) => {
+    const base = allowed.length ? allowed : libs.map((l) => `${l.provider}:${l.id}`);
+    const next = base.includes(key) ? base.filter((x) => x !== key) : [...base, key];
+    set('kidsLibraries', next.length ? next : ['none']);
+  };
+  return (
+    <div className="page">
+      <TopBar back title={p.name} />
+      <div className="page-head"><h1 className="page-title">{p.name}</h1><p className="page-sub">{tr("Profil enfant : grandes affiches, pas d'accès aux réglages, seulement les bibliothèques et l'âge choisis ici.")}</p></div>
+      <div className="settings-group">
+        <h3>{tr("Âge maximal")}</h3>
+        <div className="segmented" style={{ width: '100%' }}>
+          {([[0, tr("Aucun")], [7, '7'], [10, '10'], [12, '12'], [14, '14'], [16, '16']] as const).map(([v, l]) => (
+            <button key={v} className={age === v ? 'active' : ''} style={{ flex: 1 }} onClick={() => set('parentalMaxAge', v)}>{l}</button>
+          ))}
+        </div>
+      </div>
+      <Group title={tr("Bibliothèques autorisées")}>
+        {libs.map((l) => {
+          const key = `${l.provider}:${l.id}`;
+          const on = !allowed.length || allowed.includes(key);
+          return <Row key={key} icon={on ? 'check-circle-fill' : 'check-circle'} color={on ? 'var(--accent)' : undefined} title={l.name} sub={l.sourceName} onClick={() => toggle(key)} />;
+        })}
+        {!libs.length && <Row title={tr("Aucune bibliothèque")} />}
+      </Group>
+      <div className="center" style={{ padding: 10 }}><button className="btn btn-soft" onClick={onBack}>{tr("Terminé")}</button></div>
+      <div style={{ height: 40 }} />
+    </div>
+  );
+}
+
 function ProfilesSection() {
+  const { libraries } = useApp();
+  const [kidsFor, setKidsFor] = useState<Profile | null>(null);
   const [list, setList] = useState(listProfiles);
   const [pinFor, setPinFor] = useState<{ id: string; step: 'new' | 'confirm'; first?: string } | null>(null);
   const reload = () => setList(listProfiles());
@@ -1101,6 +1145,17 @@ function ProfilesSection() {
     addProfile(name);
     reload();
     toast(tr("Profil « {0} » créé", [name]), 'ok');
+  };
+  const createKids = () => {
+    const name = window.prompt(tr("Prénom de l'enfant"))?.trim();
+    if (!name) return;
+    const libs = libraries.filter((l) => ['movie', 'show', 'collection', 'video'].includes(l.type)).map((l) => `${l.provider}:${l.id}`);
+    const kid = addKidsProfile(name, libs);
+    reload();
+    toast(tr("Profil enfant « {0} » créé", [name]), 'ok');
+    // Sans code sur ce profil, l'enfant pourrait y revenir : on propose d'en mettre un tout de suite
+    if (!currentProfile().pin) setPinFor({ id: currentProfileId, step: 'new' });
+    else setKidsFor(kid);
   };
   const rename = (p: Profile) => {
     const name = window.prompt(tr("Nom du profil"), nameOf(p))?.trim();
@@ -1113,6 +1168,7 @@ function ProfilesSection() {
     deleteProfile(p.id);
     reload();
   };
+  if (kidsFor) return <KidsEditor p={kidsFor} onBack={() => setKidsFor(null)} />;
   if (pinFor)
     return (
       <div className="page">
@@ -1120,7 +1176,7 @@ function ProfilesSection() {
         <PinPad
           key={pinFor.step}
           title={pinFor.step === 'new' ? tr("Choisis un code") : tr("Confirme le code")}
-          sub={tr("4 chiffres, demandés pour ouvrir ce profil")}
+          sub={pinFor.id === currentProfileId && !currentProfile().pin ? tr("Protège ton profil : sans code, l'enfant pourrait quitter son profil") : tr("4 chiffres, demandés pour ouvrir ce profil")}
           onDone={(p) => {
             if (pinFor.step === 'new') {
               setPinFor({ ...pinFor, step: 'confirm', first: p });
@@ -1145,7 +1201,8 @@ function ProfilesSection() {
       <div className="page-head"><h1 className="page-title">{tr("Profils")}</h1><p className="page-sub">{tr("Chaque profil a ses propres sources (son compte Jellyfin, Plex…), son historique, Ma liste et ses réglages. Les téléchargements sont partagés.")}</p></div>
       {list.map((p) => (
         <Group key={p.id} title={p.id === currentProfileId ? tr("Profil actuel") : undefined}>
-          <Row title={<span style={{ display: 'flex', alignItems: 'center', gap: 12 }}><ProfileAvatar p={p} size={36} />{nameOf(p)}</span>} sub={p.pin ? tr("Protégé par un code") : undefined} value={p.id === currentProfileId ? undefined : tr("Ouvrir")} onClick={p.id === currentProfileId ? undefined : () => switchProfile(p.id)} />
+          <Row title={<span style={{ display: 'flex', alignItems: 'center', gap: 12 }}><ProfileAvatar p={p} size={36} />{nameOf(p)}</span>} sub={[p.kids ? tr("Profil enfant") : '', p.pin ? tr("Protégé par un code") : ''].filter(Boolean).join(' · ') || undefined} value={p.id === currentProfileId ? undefined : tr("Ouvrir")} onClick={p.id === currentProfileId ? undefined : () => switchProfile(p.id)} />
+          {p.kids && p.id !== currentProfileId && <Row icon="shield" color="linear-gradient(135deg,#1fbf8f,#0b8f6a)" title={tr("Bibliothèques et âge")} onClick={() => setKidsFor(p)} />}
           <Row icon="sliders" title={tr("Renommer")} onClick={() => rename(p)} />
           {p.pin ? <Row icon="unlock" title={tr("Retirer le code")} onClick={() => { updateProfile(p.id, { pin: undefined }); reload(); }} /> : <Row icon="lock" title={tr("Protéger par un code")} onClick={() => setPinFor({ id: p.id, step: 'new' })} />}
           {p.id !== MAIN && p.id !== currentProfileId && <Row icon="trash" color="var(--danger, #e5484d)" title={tr("Supprimer le profil")} onClick={() => remove(p)} />}
@@ -1153,6 +1210,7 @@ function ProfilesSection() {
       ))}
       <Group>
         <Row icon="plus" color="linear-gradient(135deg,#ff9a44,#fc6076)" title={tr("Ajouter un profil")} onClick={create} />
+        <Row icon="sparkles" color="linear-gradient(135deg,#3a9bff,#1fbf8f)" title={tr("Ajouter un profil enfant")} sub={tr("Grandes affiches, bibliothèques choisies, pas de réglages")} onClick={createKids} />
       </Group>
       <div style={{ height: 40 }} />
     </div>

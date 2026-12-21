@@ -4,8 +4,9 @@ import { navigate } from '../lib/router';
 import { Icon } from './icons';
 import { haptic } from '../lib/theme';
 import { tr } from '../i18n';
+import { isKids, openPicker } from '../lib/profiles';
 
-const TABS = [
+const ALL_TABS = [
   { path: '/', label: tr("Accueil"), icon: 'home', active: 'home-fill', match: (p: string) => p === '/' },
   { path: '/libraries', label: tr("Explorer"), icon: 'library', active: 'library-fill', match: (p: string) => p.startsWith('/librar') || p.startsWith('/browse') || p.startsWith('/live') },
   { path: '/search', label: tr("Rechercher"), icon: 'search', active: 'search', match: (p: string) => p.startsWith('/search') },
@@ -13,8 +14,14 @@ const TABS = [
   { path: '/settings', label: tr("Réglages"), icon: 'settings', active: 'settings', match: (p: string) => p.startsWith('/settings') },
 ];
 
+/** Profil enfant : pas de réglages, un bouton pour changer de profil à la place */
+const TABS = isKids
+  ? [...ALL_TABS.filter((t) => t.path !== '/settings'), { path: '#profiles', label: tr("Profils"), icon: 'users', active: 'users', match: () => false }]
+  : ALL_TABS;
+
 function go(path: string, current: string) {
   haptic();
+  if (path === '#profiles') return openPicker();
   if (current === path) document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' });
   else navigate(path);
 }

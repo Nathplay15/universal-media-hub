@@ -9,6 +9,7 @@ import { createStore, favoritesStore, getLocalProgress, historyStore, setLocalFa
 import { localStream } from '../lib/downloads';
 import { clearProgress, notePage, offlineReader, pendingProgress as pendingPages, queueProgress } from '../lib/offlineBooks';
 import { allowedByParental } from '../lib/parental';
+import { isKids } from '../lib/profiles';
 import { tr } from '../i18n';
 
 /* --------------------------------------------------------------- Fournisseurs */
@@ -172,9 +173,16 @@ export async function listLibraries(force = false): Promise<Library[]> {
       }
     }),
   );
-  const libs = results.flat();
+  const libs = results.flat().filter(kidsAllowsLibrary);
   libCache = { at: Date.now(), libs };
   return libs;
+}
+
+/** Profil enfant : seules les bibliothèques choisies par le parent sont visibles */
+export function kidsAllowsLibrary(l: { provider: string; id: string }): boolean {
+  if (!isKids) return true;
+  const allowed = settingsStore.get().kidsLibraries;
+  return !allowed.length || allowed.includes(`${l.provider}:${l.id}`);
 }
 
 export function invalidateLibraries(): void {
@@ -264,7 +272,15 @@ export async function homeRows(onPartial?: (rows: HomeRow[]) => void): Promise<H
       }
     }),
   );
-  return rows.sort((a, b) => (a.priority ?? 5) - (b.priority ?? 5));
+  return rows.filter(kidsRow).sort((a, b) => (a.priority ?? 5) - (b.priority ?? 5));
+}
+
+/** Profil enfant : pas de rangées « Ajouts récents » des bibliothèques non autorisées, ni de rangées vides */
+function kidsRow(r: HomeRow): boolean {
+  if (!isKids) return true;
+  if (!r.items.length) return false;
+  const m = /^([^:]+):latest:(.+)$/.exec(r.id);
+  return !m || kidsAllowsLibrary({ provider: m[1], id: m[2] });
 }
 
 /* ------------------------------------------------------------ Paroles et signets */

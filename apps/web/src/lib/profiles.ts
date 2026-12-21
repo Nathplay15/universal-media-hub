@@ -10,6 +10,8 @@ export interface Profile {
   color: string;
   /** Code à 4 chiffres facultatif */
   pin?: string;
+  /** Profil enfant : interface simplifiée, bibliothèques choisies par un parent, pas d'accès aux réglages */
+  kids?: boolean;
 }
 
 const LIST_KEY = 'umh_profiles';
@@ -44,6 +46,21 @@ export function currentProfile(): Profile {
   return listProfiles().find((p) => p.id === currentProfileId) ?? listProfiles()[0];
 }
 
+/** Le profil en cours est un profil enfant */
+export const isKids: boolean = currentProfileId !== MAIN && !!listProfiles().find((p) => p.id === currentProfileId)?.kids;
+
+/** Clé de stockage d'un autre profil (réglages d'un profil enfant modifiés depuis le profil parent) */
+export function keyFor(key: string, profileId: string): string {
+  return profileId === MAIN || SHARED.has(key) ? key : `${key}@${profileId}`;
+}
+
+/** Revient au choix du profil (bouton « Profils » du mode enfant) */
+export function openPicker(): void {
+  sessionStorage.removeItem(OK_KEY);
+  location.hash = '#/';
+  location.reload();
+}
+
 /** Clé de stockage propre au profil en cours */
 export function pkey(key: string): string {
   return currentProfileId === MAIN || SHARED.has(key) ? key : `${key}@${currentProfileId}`;
@@ -62,11 +79,35 @@ export function switchProfile(id: string): void {
   location.reload();
 }
 
-export function addProfile(name: string, pin?: string): Profile {
+export function addProfile(name: string, pin?: string, kids = false): Profile {
   const list = listProfiles();
-  const p: Profile = { id: Math.random().toString(36).slice(2, 10), name, color: PROFILE_COLORS[list.length % PROFILE_COLORS.length], pin };
+  const p: Profile = { id: Math.random().toString(36).slice(2, 10), name, color: PROFILE_COLORS[list.length % PROFILE_COLORS.length], pin, kids: kids || undefined };
   saveProfiles([...list, p]);
   return p;
+}
+
+/**
+ * Profil enfant : reprend les sources du profil en cours (mêmes serveurs, chiffrés avec la clé de l'appareil)
+ * et démarre avec un contrôle parental à 10 ans et les bibliothèques vidéo autorisées.
+ */
+export function addKidsProfile(name: string, allowedLibraries: string[]): Profile {
+  const p = addProfile(name, undefined, true);
+  const src = localStorage.getItem(pkey('umh_direct_sources'));
+  if (src) localStorage.setItem(keyFor('umh_direct_sources', p.id), src);
+  localStorage.setItem(keyFor('umh_settings', p.id), JSON.stringify({ parentalMaxAge: 10, parentalHideUnrated: true, kidsLibraries: allowedLibraries, homeHero: true }));
+  return p;
+}
+
+/** Lit ou modifie un réglage d'un autre profil sans l'ouvrir */
+export function profileSettings(profileId: string): Record<string, unknown> {
+  try {
+    return JSON.parse(localStorage.getItem(keyFor('umh_settings', profileId)) ?? '{}') as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+export function setProfileSetting(profileId: string, k: string, v: unknown): void {
+  localStorage.setItem(keyFor('umh_settings', profileId), JSON.stringify({ ...profileSettings(profileId), [k]: v }));
 }
 
 export function updateProfile(id: string, patch: Partial<Profile>): void {

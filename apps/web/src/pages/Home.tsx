@@ -18,6 +18,7 @@ import { downloadsStore } from '../lib/downloads';
 import { syncWidget } from '../lib/widget';
 import { MIX_KINDS, mixTracks } from '../lib/mixes';
 import { MixTile } from '../ui/MixTile';
+import { isKids } from '../lib/profiles';
 
 interface LibRow {
   lib: Library;
@@ -175,7 +176,7 @@ export default function Home() {
   if (sourcesLoaded && sources.length === 0) return <Welcome />;
 
   const hidden = new Set(s.hiddenRows);
-  const hasSeerr = sources.some((x) => x.type === 'jellyseerr' && x.enabled);
+  const hasSeerr = !isKids && sources.some((x) => x.type === 'jellyseerr' && x.enabled);
   const resumeRows = rows.filter((r) => /resume|ondeck|inprogress/.test(r.id));
   const otherRows = rows.filter((r) => !/resume|ondeck|inprogress/.test(r.id));
   const continueAll = [...resumeRows.flatMap((r) => r.items), ...localContinue];
@@ -192,7 +193,7 @@ export default function Home() {
       key: 'mixes',
       title: tr("Tes mix"),
       empty: !mixes.length,
-      el: (
+      el: !mixes.length ? null : (
         <Section title={tr("Tes mix")}>
           <div className="row-scroll">
             {mixes.map((m) => <MixTile key={m.kind} kind={m.kind} count={m.count} />)}
@@ -304,7 +305,7 @@ export default function Home() {
           {tr("Rien à reprendre pour l'instant. Lance un film ou un épisode et il apparaîtra ici ; en attendant, parcours tes bibliothèques dans l'onglet Explorer.")}
         </Notice>
       )}
-      {!edit && !loading && (
+      {!edit && !loading && !isKids && (
         <div className="center" style={{ padding: '18px 0 4px' }}>
           <button className="btn btn-sm btn-soft" onClick={() => navigate('/?edit=1')}><Icon name="sliders" size={16} /> {tr("Personnaliser l'accueil")}</button>
         </div>

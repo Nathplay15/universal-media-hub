@@ -14,7 +14,8 @@ import { ShareSheetHost } from './ui/ShareSheet';
 import { PlaylistSheetHost } from './ui/PlaylistSheet';
 import { AudioPlayer } from './player/AudioPlayer';
 import Home from './pages/Home';
-import { needsPicker } from './lib/profiles';
+import { isKids, needsPicker } from './lib/profiles';
+if (isKids) document.documentElement.classList.add('kids');
 import { ProfilePicker } from './ui/ProfilePicker';
 
 import Libraries from './pages/Libraries';
@@ -133,6 +134,7 @@ function MainApp() {
   else if (p === '/person') page = <PersonPage name={route.params.get('name') ?? ''} src={route.params.get('src') ?? undefined} id={route.params.get('id') ?? undefined} img={route.params.get('img') ?? undefined} />;
   else if (p === '/podcasts') page = <PodcastsPage initial={route.params.get('q') ?? ''} />;
   else if (p === '/live') page = <LiveTvPage sourceId={route.params.get('source') ?? undefined} />;
+  else if (p.startsWith('/settings') && isKids) page = <Home />;
   else if (p.startsWith('/settings')) page = <SettingsPage section={route.parts[1]} params={route.params} />;
   else page = <Home />;
 

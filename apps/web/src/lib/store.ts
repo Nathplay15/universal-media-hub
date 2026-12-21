@@ -135,6 +135,8 @@ export interface Settings {
   parentalMaxAge: number;
   parentalPin: string;
   parentalHideUnrated: boolean;
+  /** Profil enfant : bibliothèques autorisées (`source:id`), vide = toutes */
+  kidsLibraries: string[];
   language: 'auto' | Lang;
   startPage: 'home' | 'libraries' | 'mylist' | 'live' | 'downloads' | 'requests';
   homeShowLibraries: boolean;
@@ -203,6 +205,7 @@ export const DEFAULT_SETTINGS: Settings = {
   parentalMaxAge: 0,
   parentalPin: '',
   parentalHideUnrated: false,
+  kidsLibraries: [],
   language: 'auto',
   startPage: 'home',
   homeShowLibraries: true,
