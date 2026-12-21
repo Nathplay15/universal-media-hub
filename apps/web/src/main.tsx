@@ -9,7 +9,7 @@ import { initAutoPodcasts } from './lib/downloadActions';
 import { initReminders } from './lib/reminders';
 import { initUpdates } from './lib/updates';
 import { flushOfflineProgress } from './direct/engine';
-import { resumePageDownloads } from './lib/downloadActions';
+import { resumeLanDownloads, resumePageDownloads } from './lib/downloadActions';
 import './styles.css';
 
 initTheme();
@@ -22,6 +22,7 @@ initUpdates();
 const syncOffline = () => {
   void flushOfflineProgress();
   void resumePageDownloads();
+  void resumeLanDownloads();
 };
 window.setTimeout(syncOffline, 4000);
 window.addEventListener('online', syncOffline);

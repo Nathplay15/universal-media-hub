@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import type { MediaItem, StreamInfo } from '@umh/types';
-import { Downloads } from '../plugins';
+import { Downloads, LanFiles } from '../plugins';
 import { createStore } from './store';
 import { tr } from '../i18n';
 import { deleteOfflineSubs, offlineSubtitleTracks } from './offlineSubs';
@@ -29,6 +29,9 @@ export interface DownloadEntry {
   lastPage?: number;
   /** Livre audio en plusieurs fichiers : une entrée Android par fichier, lus à la suite */
   parts?: { dmId: number; path: string; duration: number; state?: DownloadEntry['state']; bytes?: number; total?: number }[];
+  /** Copie native depuis un partage réseau (SMB, FTP, SFTP, WebDAV) */
+  lanId?: string;
+  fileName?: string;
   /** Chapitres gardés pour la lecture hors ligne */
   chapters?: { start: number; title: string }[];
 }
@@ -42,9 +45,27 @@ export function downloadOf(ref: string): DownloadEntry | undefined {
 }
 
 /** Met à jour l'état des téléchargements en cours auprès d'Android. */
+/** Copies depuis un partage réseau : état donné par le plugin ; inconnue (appli relancée) = en pause, reprise plus tard */
+async function refreshLan(): Promise<void> {
+  const lan = Object.values(downloadsStore.get()).filter((d) => d.lanId && (d.state === 'queued' || d.state === 'running'));
+  if (!lan.length) return;
+  const { items } = await LanFiles.downloadStatus({ ids: lan.map((d) => d.lanId!) });
+  const byId = new Map(items.map((s) => [s.id, s]));
+  downloadsStore.set((cur) => {
+    const next = { ...cur };
+    for (const d of lan) {
+      const s = byId.get(d.lanId!);
+      if (!next[d.ref]) continue;
+      next[d.ref] = s ? { ...next[d.ref], state: s.state, bytes: s.bytes, total: s.total > 0 ? s.total : d.total } : { ...next[d.ref], state: 'paused' };
+    }
+    return next;
+  });
+}
+
 export async function refreshDownloads(): Promise<void> {
+  if (canUseDownloads()) await refreshLan().catch(() => {});
   const all = downloadsStore.get();
-  const pending = Object.values(all).filter((d) => d.kind !== 'pages' && d.state !== 'done' && d.state !== 'failed');
+  const pending = Object.values(all).filter((d) => d.kind !== 'pages' && !d.lanId && d.state !== 'done' && d.state !== 'failed');
   if (!pending.length || !canUseDownloads()) return;
   const ids = pending.flatMap((d) => (d.parts ? d.parts.map((p) => p.dmId) : [d.dmId]));
   const { items } = await Downloads.status({ ids });
@@ -79,6 +100,7 @@ export async function removeDownload(ref: string): Promise<void> {
   const d = downloadOf(ref);
   if (!d) return;
   if (d.kind === 'pages') void deletePages(ref);
+  else if (d.lanId) await LanFiles.cancelDownload({ id: d.lanId, path: d.path }).catch(() => {});
   else if (d.parts) for (const p of d.parts) await Downloads.remove({ id: p.dmId, path: p.path }).catch(() => {});
   else await Downloads.remove({ id: d.dmId, path: d.path }).catch(() => {});
   void deleteOfflineSubs(ref);

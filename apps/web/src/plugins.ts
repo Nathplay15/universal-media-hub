@@ -26,6 +26,10 @@ export interface LanFilesPlugin {
   propfind(req: { url: string; auth?: string; depth?: number }): Promise<{ status: number; xml: string }>;
   openStream(req: LanConn): Promise<{ id: string; url: string }>;
   closeStream(req: { id: string }): Promise<void>;
+  /** Copie un fichier dans le dossier de l'app (reprise si le fichier partiel existe) */
+  download(req: LanConn & { fileName: string }): Promise<{ id: string; path: string }>;
+  downloadStatus(req: { ids: string[] }): Promise<{ items: { id: string; state: 'queued' | 'running' | 'done' | 'failed'; bytes: number; total: number }[] }>;
+  cancelDownload(req: { id?: string; path?: string }): Promise<void>;
 }
 
 export interface DlnaDevice {

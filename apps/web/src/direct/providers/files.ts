@@ -214,6 +214,11 @@ export class WebDavDirect extends FsProvider {
     return parsePropfind(r.text, p);
   }
 
+  async lanDownload(localId: string, fileName: string): Promise<{ id: string; path: string } | null> {
+    if (!Capacitor.isNativePlatform() || !this.source.username) return null;
+    return LanFiles.download({ type: 'http', url: this.base + this.encodePath(decodeURIComponent(localId)), user: this.source.username, pass: this.source.password, fileName });
+  }
+
   protected async openUrl(path: string): Promise<{ url: string; id?: string }> {
     const url = this.base + this.encodePath(path);
     if (Capacitor.isNativePlatform() && this.source.username) {
@@ -258,6 +263,11 @@ export class LanDirect extends FsProvider {
     if (!Capacitor.isNativePlatform()) throw new Error(tr("Disponible uniquement dans l'application Android"));
     const r = await LanFiles.browse(this.conn(path));
     return r.items;
+  }
+
+  async lanDownload(localId: string, fileName: string): Promise<{ id: string; path: string } | null> {
+    if (!Capacitor.isNativePlatform()) throw new Error(tr("Disponible uniquement dans l'application Android"));
+    return LanFiles.download({ ...this.conn(decodeURIComponent(localId)), fileName });
   }
 
   protected async openUrl(path: string): Promise<{ url: string; id?: string }> {

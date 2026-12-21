@@ -1,5 +1,5 @@
 import type { MediaItem, StreamInfo } from '@umh/types';
-import { downloadParts, downloadTranscoded, getChildren, getPages, getStream } from '../direct/engine';
+import { downloadParts, downloadTranscoded, getChildren, getPages, getStream, lanDownload } from '../direct/engine';
 import { downloadPages, unfinishedPageDownloads } from './offlineBooks';
 import { httpText } from '../direct/http';
 import { saveOfflineSubs, type OfflineSub } from './offlineSubs';
@@ -17,6 +17,15 @@ export function canDownload(it: MediaItem): boolean {
   // BD et livres : copiés page par page dans l'app (aucun fichier Android nécessaire)
   if (it.type === 'comic') return typeof indexedDB !== 'undefined';
   return canUseDownloads() && (VIDEO.has(it.type) || AUDIO.has(it.type) || it.type === 'season') && !it.isFolder;
+}
+
+/** Reprend les copies depuis un partage réseau interrompues (appli fermée) */
+export async function resumeLanDownloads(): Promise<void> {
+  await refreshDownloads().catch(() => {});
+  for (const d of Object.values(downloadsStore.get()).filter((x) => x.lanId && x.state === 'paused' && x.fileName)) {
+    const r = await lanDownload(d.ref, d.fileName!).catch(() => null);
+    if (r) downloadsStore.set((cur) => (cur[d.ref] ? { ...cur, [d.ref]: { ...cur[d.ref], lanId: r.id, path: r.path, state: 'running' } } : cur));
+  }
 }
 
 /** Reprend les BD dont le téléchargement a été interrompu (appli fermée, réseau coupé) */
@@ -59,6 +68,14 @@ async function startOne(it: MediaItem): Promise<void> {
     const info = await getPages(it.id, { online: true });
     if (!info.count) throw new Error(tr("Aucune page dans ce tome"));
     void downloadPages(it, info);
+    return;
+  }
+  // Partage réseau : copie native du fichier (le gestionnaire Android n'y a pas accès)
+  const name = it.title.replace(/[#%?/\\]/g, ' ').slice(0, 80);
+  const lanName = `${name} [${it.id.replace(/[^a-z0-9]/gi, '').slice(-8)}].${(it.extra?.ext as string | undefined) ?? (decodeURIComponent(it.id).match(/\.([a-z0-9]{2,4})$/i)?.[1] ?? 'bin')}`;
+  const lan = await lanDownload(it.id, lanName);
+  if (lan) {
+    downloadsStore.set((cur) => ({ ...cur, [it.id]: { ref: it.id, item: { ...it, progress: undefined }, dmId: -1, path: lan.path, state: 'queued', bytes: 0, total: it.size ?? 0, addedAt: new Date().toISOString(), lanId: lan.id, fileName: lanName } }));
     return;
   }
   // Livre audio en plusieurs fichiers : chacun téléchargé, lus à la suite hors ligne

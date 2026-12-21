@@ -21,6 +21,10 @@ import java.security.Security;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.io.FileOutputStream;
+import android.os.Environment;
 
 import fi.iki.elonen.NanoHTTPD;
 
@@ -258,6 +262,115 @@ public class LanFilesPlugin extends Plugin {
                 call.reject("openStream: " + e.getMessage());
             }
         }).start();
+    }
+
+    /* ------------------------------------------------------------ Téléchargements hors ligne */
+
+    static class Job {
+        volatile long bytes;
+        volatile long total = -1;
+        volatile String state = "queued";
+        volatile boolean cancel;
+        String path;
+    }
+
+    final Map<String, Job> jobs = new ConcurrentHashMap<>();
+    private final ExecutorService pool = Executors.newFixedThreadPool(2);
+
+    /** Même dossier que les téléchargements Android (films, épisodes…) */
+    private java.io.File downloadsDir() {
+        java.io.File d = getContext().getExternalFilesDir(Environment.DIRECTORY_MOVIES);
+        if (d == null) d = new java.io.File(getContext().getFilesDir(), "downloads");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    /**
+     * Copie un fichier SMB / FTP / SFTP / WebDAV dans le dossier de l'app. Reprend là où il s'était
+     * arrêté si le fichier partiel existe (même nom).
+     */
+    @PluginMethod
+    public void download(PluginCall call) {
+        String name = call.getString("fileName", "media").replaceAll("[\\\\/:*?\"<>|#%\\n\\r]+", " ").trim();
+        if (name.isEmpty()) name = "media";
+        java.io.File out = new java.io.File(downloadsDir(), name);
+        String id = UUID.randomUUID().toString();
+        Job job = new Job();
+        job.path = out.getAbsolutePath();
+        jobs.put(id, job);
+        pool.submit(() -> {
+            RemoteResource r = null;
+            try {
+                job.state = "running";
+                r = createResource(call);
+                long total = r.size();
+                job.total = total;
+                long have = out.exists() ? out.length() : 0;
+                if (have > total) {
+                    out.delete();
+                    have = 0;
+                }
+                job.bytes = have;
+                if (have < total) {
+                    try (InputStream in = r.open(have); FileOutputStream fos = new FileOutputStream(out, have > 0)) {
+                        byte[] buf = new byte[256 * 1024];
+                        int n;
+                        while (!job.cancel && (n = in.read(buf)) != -1) {
+                            fos.write(buf, 0, n);
+                            job.bytes += n;
+                        }
+                    }
+                }
+                job.state = !job.cancel && job.bytes >= total ? "done" : "failed";
+            } catch (Exception e) {
+                job.state = "failed";
+            } finally {
+                if (r != null) {
+                    try { r.close(); } catch (Exception ignored) {}
+                }
+                if (job.cancel) out.delete();
+            }
+        });
+        JSObject res = new JSObject();
+        res.put("id", id);
+        res.put("path", job.path);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void downloadStatus(PluginCall call) {
+        JSArray items = new JSArray();
+        JSArray ids = call.getArray("ids");
+        try {
+            for (int i = 0; ids != null && i < ids.length(); i++) {
+                String id = ids.getString(i);
+                Job j = jobs.get(id);
+                if (j == null) continue;
+                JSObject o = new JSObject();
+                o.put("id", id);
+                o.put("state", j.state);
+                o.put("bytes", j.bytes);
+                o.put("total", j.total);
+                items.put(o);
+            }
+        } catch (Exception ignored) {}
+        JSObject res = new JSObject();
+        res.put("items", items);
+        call.resolve(res);
+    }
+
+    @PluginMethod
+    public void cancelDownload(PluginCall call) {
+        Job j = jobs.remove(call.getString("id", ""));
+        if (j != null) j.cancel = true;
+        String path = call.getString("path");
+        if (path != null) {
+            java.io.File f = new java.io.File(path);
+            try {
+                if (f.getCanonicalPath().startsWith(downloadsDir().getCanonicalPath())) f.delete();
+            } catch (IOException ignored) {}
+        }
+        call.resolve();
     }
 
     @PluginMethod

@@ -96,6 +96,8 @@ export interface DirectProvider {
   cancelTimer?(id: string, series: boolean): Promise<void>;
   /** Vidéo transcodée par le serveur pour un téléchargement plus léger (MPEG-TS : lisible et navigable hors ligne) */
   downloadTranscoded?(localId: string, maxBitrate: number): Promise<{ url: string; ext: string; size?: number; headers?: Record<string, string> }>;
+  /** Partages réseau (SMB, FTP, SFTP, WebDAV protégé) : copie native du fichier (null = téléchargement Android classique) */
+  lanDownload?(localId: string, fileName: string): Promise<{ id: string; path: string } | null>;
   /** Livre audio en plusieurs fichiers : chaque fichier à télécharger (null = un seul fichier) */
   downloadParts?(localId: string): Promise<DownloadParts | null>;
   /** Signets d'un livre audio */
