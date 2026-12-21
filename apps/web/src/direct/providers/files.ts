@@ -7,6 +7,7 @@ import { LanFiles, Dlna } from '../../plugins';
 import { AUDIO_EXTS, SUB_EXTS, VIDEO_EXTS, extOf, fileToItem, isMediaFile, mimeFor, sortFileItems, type FileEntry } from '../util';
 import type { DirectProvider } from '../types';
 import { tr } from '../../i18n';
+import { settingsStore } from '../../lib/store';
 
 /** Base commune aux sources « système de fichiers » : navigation par dossiers, recherche récursive, sous-titres voisins. */
 abstract class FsProvider implements DirectProvider {
@@ -216,7 +217,7 @@ export class WebDavDirect extends FsProvider {
 
   async lanDownload(localId: string, fileName: string): Promise<{ id: string; path: string } | null> {
     if (!Capacitor.isNativePlatform() || !this.source.username) return null;
-    return LanFiles.download({ type: 'http', url: this.base + this.encodePath(decodeURIComponent(localId)), user: this.source.username, pass: this.source.password, fileName });
+    return LanFiles.download({ type: 'http', url: this.base + this.encodePath(decodeURIComponent(localId)), user: this.source.username, pass: this.source.password, fileName, volume: settingsStore.get().downloadVolume });
   }
 
   protected async openUrl(path: string): Promise<{ url: string; id?: string }> {
@@ -267,7 +268,7 @@ export class LanDirect extends FsProvider {
 
   async lanDownload(localId: string, fileName: string): Promise<{ id: string; path: string } | null> {
     if (!Capacitor.isNativePlatform()) throw new Error(tr("Disponible uniquement dans l'application Android"));
-    return LanFiles.download({ ...this.conn(decodeURIComponent(localId)), fileName });
+    return LanFiles.download({ ...this.conn(decodeURIComponent(localId)), fileName, volume: settingsStore.get().downloadVolume });
   }
 
   protected async openUrl(path: string): Promise<{ url: string; id?: string }> {

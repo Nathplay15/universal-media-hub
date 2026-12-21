@@ -5,7 +5,7 @@ import { httpText } from '../direct/http';
 import { saveOfflineSubs, type OfflineSub } from './offlineSubs';
 import { Downloads } from '../plugins';
 import { canUseDownloads, downloadOf, downloadsStore, refreshDownloads, removeDownload, type DownloadEntry } from './downloads';
-import { createStore, settingsStore } from './store';
+import { createStore, historyStore, settingsStore, watchedStore } from './store';
 import { toast } from '../ui/toast';
 import { navigate } from './router';
 import { tr } from '../i18n';
@@ -86,7 +86,7 @@ async function startOne(it: MediaItem): Promise<void> {
       const tag = it.id.replace(/[^a-z0-9]/gi, '').slice(-8);
       const parts: NonNullable<DownloadEntry['parts']> = [];
       for (const [i, p] of multi.parts.entries()) {
-        const r = await Downloads.start({ url: p.url, fileName: `${base} [${tag}] ${String(i + 1).padStart(3, '0')}.${p.ext}`, title: `${it.title} · ${i + 1}/${multi.parts.length}`, wifiOnly: settingsStore.get().downloadWifiOnly });
+        const r = await Downloads.start({ url: p.url, fileName: `${base} [${tag}] ${String(i + 1).padStart(3, '0')}.${p.ext}`, title: `${it.title} · ${i + 1}/${multi.parts.length}`, wifiOnly: settingsStore.get().downloadWifiOnly, volume: settingsStore.get().downloadVolume });
         parts.push({ dmId: r.id, path: r.path, duration: p.duration });
       }
       downloadsStore.set((cur) => ({ ...cur, [it.id]: { ref: it.id, item: { ...it, progress: undefined }, dmId: parts[0].dmId, path: parts[0].path, state: 'queued', bytes: 0, total: it.size ?? 0, addedAt: new Date().toISOString(), parts, chapters: multi.chapters.length ? multi.chapters : undefined } }));
@@ -116,7 +116,7 @@ async function startOne(it: MediaItem): Promise<void> {
   } else if (!original) throw new Error(tr("ce titre n'est disponible qu'en flux transcodé"));
   const base = [it.seriesTitle, it.seasonNumber !== undefined && it.episodeNumber !== undefined ? `S${String(it.seasonNumber).padStart(2, '0')}E${String(it.episodeNumber).padStart(2, '0')}` : '', it.title].filter(Boolean).join(' - ');
   const fileName = `${base.replace(/[#%?]/g, ' ').slice(0, 80)} [${it.id.replace(/[^a-z0-9]/gi, '').slice(-8)}].${ext || extFor(it, url, st.extra?.container)}`;
-  const r = await Downloads.start({ url, fileName, title: quality ? `${base || it.title} · ${quality}` : base || it.title, headers, wifiOnly: settingsStore.get().downloadWifiOnly });
+  const r = await Downloads.start({ url, fileName, title: quality ? `${base || it.title} · ${quality}` : base || it.title, headers, wifiOnly: settingsStore.get().downloadWifiOnly, volume: settingsStore.get().downloadVolume });
   downloadsStore.set((cur) => ({ ...cur, [it.id]: { ref: it.id, item: { ...it, progress: undefined }, dmId: r.id, path: r.path, state: 'queued', bytes: 0, total: size, addedAt: new Date().toISOString(), quality, estimated: !!quality, chapters: st.chapters?.length ? st.chapters.map((c) => ({ start: c.start, title: c.title })) : undefined } }));
   if (video) void saveSubtitles(it.id, st, !quality).catch(() => {});
 }
@@ -265,10 +265,34 @@ export async function checkAutoSeries(only?: string): Promise<void> {
   }
 }
 
+/** Films et épisodes téléchargés et vus depuis plus de N jours : supprimés pour libérer de la place */
+export async function cleanWatchedDownloads(): Promise<number> {
+  const days = settingsStore.get().autoDeleteWatched;
+  if (!days) return 0;
+  const limit = Date.now() - days * 86400000;
+  const hist = historyStore.get();
+  const seen = watchedStore.get();
+  let n = 0;
+  for (const d of Object.values(downloadsStore.get())) {
+    if (d.state !== 'done' || !['movie', 'episode', 'video'].includes(d.item.type)) continue;
+    const h = hist[d.ref];
+    const watched = h?.watched || seen[d.ref];
+    // Date de visionnage : historique local, sinon date du téléchargement
+    const at = Date.parse(h?.updatedAt ?? d.addedAt);
+    if (watched && at < limit) {
+      await removeDownload(d.ref);
+      n++;
+    }
+  }
+  if (n) toast(tr("{0} téléchargement(s) déjà vu(s) supprimé(s)", [n]), 'info');
+  return n;
+}
+
 export function initAutoPodcasts(): void {
   const check = () => {
     void checkAutoPodcasts();
     void checkAutoSeries();
+    void cleanWatchedDownloads();
   };
   setTimeout(check, 20000);
   setInterval(check, 6 * 3600 * 1000);

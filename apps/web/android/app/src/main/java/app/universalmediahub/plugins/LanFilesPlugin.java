@@ -293,7 +293,7 @@ public class LanFilesPlugin extends Plugin {
     public void download(PluginCall call) {
         String name = call.getString("fileName", "media").replaceAll("[\\\\/:*?\"<>|#%\\n\\r]+", " ").trim();
         if (name.isEmpty()) name = "media";
-        java.io.File out = new java.io.File(downloadsDir(), name);
+        java.io.File out = new java.io.File(Storage.dir(getContext(), call.getInt("volume", 0)), name);
         String id = UUID.randomUUID().toString();
         Job job = new Job();
         job.path = out.getAbsolutePath();
@@ -367,8 +367,8 @@ public class LanFilesPlugin extends Plugin {
         if (path != null) {
             java.io.File f = new java.io.File(path);
             try {
-                if (f.getCanonicalPath().startsWith(downloadsDir().getCanonicalPath())) f.delete();
-            } catch (IOException ignored) {}
+                if (Storage.inside(getContext(), f)) f.delete();
+            } catch (Exception ignored) {}
         }
         call.resolve();
     }

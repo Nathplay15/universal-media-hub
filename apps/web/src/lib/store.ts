@@ -100,6 +100,10 @@ export interface Settings {
   matchFrameRate: boolean;
   /** Téléchargements uniquement en Wi-Fi */
   downloadWifiOnly: boolean;
+  /** Emplacement des téléchargements : 0 = téléphone, 1+ = carte SD */
+  downloadVolume: number;
+  /** Films et épisodes téléchargés supprimés N jours après avoir été vus (0 = jamais) */
+  autoDeleteWatched: number;
   /** Débit des vidéos téléchargées (0 = fichier d'origine) */
   downloadQuality: number;
   /** Égaliseur audio (musique) : 10 bandes en dB, préampli en dB */
@@ -171,6 +175,8 @@ export const DEFAULT_SETTINGS: Settings = {
   traktScrobble: true,
   matchFrameRate: true,
   downloadWifiOnly: true,
+  downloadVolume: 0,
+  autoDeleteWatched: 0,
   downloadQuality: 0,
   eqEnabled: false,
   crossfade: 0,

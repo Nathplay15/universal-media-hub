@@ -1,3 +1,4 @@
+import { settingsStore } from '../lib/store';
 import { useEffect, useState } from 'react';
 import { Downloads } from '../plugins';
 import { canUseDownloads, downloadsStore, fmtBytes, refreshDownloads, removeDownload, type DownloadEntry } from '../lib/downloads';
@@ -70,7 +71,7 @@ export default function DownloadsPage() {
 
   useEffect(() => {
     void refreshDownloads();
-    if (canUseDownloads()) Downloads.space().then(setSpace).catch(() => {});
+    if (canUseDownloads()) Downloads.space({ volume: settingsStore.get().downloadVolume }).then(setSpace).catch(() => {});
   }, [list.length]);
   useEffect(() => {
     if (!active) return;

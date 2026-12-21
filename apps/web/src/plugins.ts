@@ -27,7 +27,7 @@ export interface LanFilesPlugin {
   openStream(req: LanConn): Promise<{ id: string; url: string }>;
   closeStream(req: { id: string }): Promise<void>;
   /** Copie un fichier dans le dossier de l'app (reprise si le fichier partiel existe) */
-  download(req: LanConn & { fileName: string }): Promise<{ id: string; path: string }>;
+  download(req: LanConn & { fileName: string; volume?: number }): Promise<{ id: string; path: string }>;
   downloadStatus(req: { ids: string[] }): Promise<{ items: { id: string; state: 'queued' | 'running' | 'done' | 'failed'; bytes: number; total: number }[] }>;
   cancelDownload(req: { id?: string; path?: string }): Promise<void>;
 }
@@ -115,10 +115,12 @@ export interface DownloadStatus {
 }
 
 export interface DownloadsPlugin {
-  start(req: { url: string; fileName: string; title?: string; headers?: Record<string, string>; wifiOnly?: boolean; folder?: 'updates' }): Promise<{ id: number; path: string }>;
+  start(req: { url: string; fileName: string; title?: string; headers?: Record<string, string>; wifiOnly?: boolean; folder?: 'updates'; volume?: number }): Promise<{ id: number; path: string }>;
   status(req: { ids: number[] }): Promise<{ items: DownloadStatus[] }>;
   remove(req: { id?: number; path?: string }): Promise<void>;
-  space(): Promise<{ free: number; used: number }>;
+  space(req?: { volume?: number }): Promise<{ free: number; used: number }>;
+  /** Emplacements possibles : 0 = mémoire du téléphone, puis cartes SD */
+  volumes(): Promise<{ items: { index: number; removable: boolean; mounted: boolean; free: number; total: number }[] }>;
   /** Ouvre l'installeur Android (mise à jour de l'app) */
   install(req: { path: string }): Promise<{ needsPermission: boolean }>;
   /** Enregistre un fichier texte dans Téléchargements/MediaHub (Android 10+), sinon dans le dossier de l'app */

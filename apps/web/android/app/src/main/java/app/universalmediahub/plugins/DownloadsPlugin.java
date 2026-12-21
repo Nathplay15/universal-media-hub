@@ -76,7 +76,8 @@ public class DownloadsPlugin extends Plugin {
             r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             r.setAllowedOverMetered(!Boolean.TRUE.equals(call.getBoolean("wifiOnly", false)));
             r.setAllowedOverRoaming(false);
-            File target = new File("updates".equals(call.getString("folder")) ? updatesDir() : dir(), name);
+            int volume = call.getInt("volume", 0);
+            File target = new File("updates".equals(call.getString("folder")) ? updatesDir() : Storage.dir(getContext(), volume), name);
             if (target.exists()) target.delete();
             r.setDestinationUri(Uri.fromFile(target));
             long id = dm().enqueue(r);
@@ -137,7 +138,7 @@ public class DownloadsPlugin extends Plugin {
                 File f = new File(path);
                 // Seulement dans le dossier de l'app
                 String c = f.getCanonicalPath();
-                if ((c.startsWith(dir().getCanonicalPath()) || c.startsWith(updatesDir().getCanonicalPath())) && f.exists()) f.delete();
+                if ((Storage.inside(getContext(), f) || c.startsWith(updatesDir().getCanonicalPath())) && f.exists()) f.delete();
             }
             call.resolve();
         } catch (Exception e) {
@@ -147,14 +148,36 @@ public class DownloadsPlugin extends Plugin {
 
     @PluginMethod
     public void space(PluginCall call) {
-        File d = dir();
+        File d = Storage.dir(getContext(), call.getInt("volume", 0));
         long used = 0;
-        File[] files = d.listFiles();
-        if (files != null) for (File f : files) used += f.length();
+        for (File r : Storage.roots(getContext())) {
+            File[] files = r.listFiles();
+            if (files != null) for (File f : files) used += f.length();
+        }
         JSObject o = new JSObject();
         o.put("free", d.getUsableSpace());
         o.put("used", used);
         call.resolve(o);
+    }
+
+    /** Emplacements possibles : mémoire du téléphone, carte SD… */
+    @PluginMethod
+    public void volumes(PluginCall call) {
+        JSArray out = new JSArray();
+        java.util.List<File> roots = Storage.roots(getContext());
+        for (int i = 0; i < roots.size(); i++) {
+            File f = roots.get(i);
+            JSObject o = new JSObject();
+            o.put("index", i);
+            o.put("removable", i > 0 && Storage.removable(f));
+            o.put("mounted", i == 0 || Storage.isUsable(f));
+            o.put("free", f.getUsableSpace());
+            o.put("total", f.getTotalSpace());
+            out.put(o);
+        }
+        JSObject r = new JSObject();
+        r.put("items", out);
+        call.resolve(r);
     }
 
     /** Ouvre l'installeur Android sur un APK téléchargé dans le dossier des mises à jour. */

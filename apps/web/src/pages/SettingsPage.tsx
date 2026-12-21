@@ -26,7 +26,7 @@ import { Icon } from '../ui/icons';
 import { Img } from '../ui/Img';
 import { TopBar } from '../ui/Layout';
 import { toast } from '../ui/toast';
-import { canUseDownloads } from '../lib/downloads';
+import { canUseDownloads, fmtBytes } from '../lib/downloads';
 import { isLocked, relock, unlock } from '../lib/parental';
 import { tr, locale, LANGUAGES } from '../i18n';
 import { PinPad } from '../ui/PinPad';
@@ -99,6 +99,17 @@ function Select<K extends keyof Settings>({ k, title, sub, options, icon, color 
       </select>
     </label>
   );
+}
+
+/** Emplacement des téléchargements : visible seulement s'il y a une carte SD */
+function StorageSelect() {
+  const [vols, setVols] = useState<{ index: number; removable: boolean; mounted: boolean; free: number }[]>([]);
+  useEffect(() => {
+    void Downloads.volumes().then((r) => setVols(r.items.filter((v) => v.mounted))).catch(() => {});
+  }, []);
+  if (vols.length < 2) return null;
+  const label = (v: (typeof vols)[number]) => `${v.index === 0 ? tr("Téléphone") : v.removable ? tr("Carte SD") : tr("Stockage {0}", [v.index + 1])} · ${tr("{0} libres", [fmtBytes(v.free)])}`;
+  return <Select k="downloadVolume" icon="folder" title={tr("Emplacement des téléchargements")} sub={tr("Les prochains téléchargements iront à cet endroit")} options={vols.map((v) => [v.index, label(v)])} />;
 }
 
 function SourceIcon({ meta, size = 46 }: { meta: SourceTypeMeta; size?: number }) {
@@ -713,6 +724,8 @@ function Playback() {
             <Toggle k="nativePlayer" icon="sparkles" color="linear-gradient(135deg,#00c6ff,#0072ff)" title={tr("Lecteur natif ExoPlayer")} sub={tr("Lit MKV, EAC3, DTS, TrueHD, PGS, HDR et Dolby Vision sans transcodage. Repasse sur le lecteur classique en cas d'échec.")} />
             {canUseDownloads() && <Toggle k="downloadWifiOnly" icon="download" title={tr("Télécharger uniquement en Wi-Fi")} sub={tr("Les téléchargements attendent le Wi-Fi pour ne pas consommer tes données mobiles")} />}
             {canUseDownloads() && <Select k="downloadQuality" icon="layers" title={tr("Qualité des téléchargements")} sub={tr("Une qualité réduite prend bien moins de place (convertie par Jellyfin, Emby ou Plex). Les sous-titres sont gardés hors ligne.")} options={[[0, tr("Original")], [8_000_000, '1080p · 8 Mb/s'], [4_000_000, '720p · 4 Mb/s'], [2_000_000, '480p · 2 Mb/s'], [1_000_000, '360p · 1 Mb/s']]} />}
+            {canUseDownloads() && <StorageSelect />}
+            {canUseDownloads() && <Select k="autoDeleteWatched" icon="trash" title={tr("Supprimer les vidéos vues")} sub={tr("Films et épisodes téléchargés effacés automatiquement après les avoir regardés")} options={[[0, tr("Jamais")], [1, tr("Après 1 jour")], [7, tr("Après {0} jours", [7])], [14, tr("Après {0} jours", [14])], [30, tr("Après {0} jours", [30])]]} />}
             {s.nativePlayer && <Toggle k="autoPip" icon="pip" title={tr("Image dans l'image automatique")} sub={tr("En quittant l'app pendant un film, la vidéo continue dans une petite fenêtre")} />}
             {s.nativePlayer && <Toggle k="backgroundPlay" icon="headphones" title={tr("Lecture en arrière-plan")} sub={tr("Le son continue écran éteint ou dans une autre app, avec les commandes dans la notification")} />}
             {s.nativePlayer && <Toggle k="matchFrameRate" icon="tv" title={tr("Fréquence de l'écran adaptée (Android TV)")} sub={tr("Bascule la TV en 24p, 25p… selon le film")} />}
