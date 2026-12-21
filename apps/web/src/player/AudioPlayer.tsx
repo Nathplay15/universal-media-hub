@@ -18,7 +18,7 @@ import { audioStore, closeAudio, jumpTo, onAudioCmd, peekNext, removeFromQueue, 
 type StreamInfo = Awaited<ReturnType<typeof getStream>>;
 import { useImageSrc } from '../lib/nativeImage';
 import { tr } from '../i18n';
-import { Cast } from '../plugins';
+import { Cast, castCancelled } from '../plugins';
 import { Karaoke } from './Karaoke';
 
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -425,7 +425,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       audioStore.set((x) => ({ ...x, playing: false }));
       toast(tr("{0} titre(s) envoyé(s) au Chromecast", [out.length]), 'ok');
     } catch (e) {
-      toast((e as Error).message, 'err');
+      if (!castCancelled(e)) toast((e as Error).message, 'err');
     }
   };
   const toggle = () => {

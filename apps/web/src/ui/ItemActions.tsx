@@ -11,7 +11,7 @@ import { getSources, getStream, sendToKodi, setFavorite, setWatched } from '../d
 import { enqueue } from '../player/audioStore';
 import { subLine, typeLabel } from '../lib/format';
 import { toast } from './toast';
-import { Cast } from '../plugins';
+import { Cast, castCancelled } from '../plugins';
 import type { DirectSource } from '../direct/vault';
 import { canDownload, canDownloadAll, downloadItem } from '../lib/downloadActions';
 import { downloadOf, removeDownload } from '../lib/downloads';
@@ -41,7 +41,7 @@ export async function castTo(it: MediaItem, target: { kind: 'kodi'; source: Dire
       toast(tr("Envoyé au Chromecast"), 'ok');
     }
   } catch (e) {
-    toast((e as Error).message, 'err');
+    if (!castCancelled(e)) toast((e as Error).message, 'err');
   }
 }
 

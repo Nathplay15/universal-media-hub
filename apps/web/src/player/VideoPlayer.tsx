@@ -11,7 +11,7 @@ import { Icon } from '../ui/icons';
 import { Img } from '../ui/Img';
 import { Sheet, SheetItem } from '../ui/Sheet';
 import { toast, Toasts } from '../ui/toast';
-import { Cast } from '../plugins';
+import { Cast, castCancelled } from '../plugins';
 import { applyCues, loadCues, parseSubtitles, type Cue } from './subs';
 import type { DirectSource } from '../direct/vault';
 import { NativePlayer } from '../plugins';
@@ -1470,7 +1470,6 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
             <SheetItem
               icon={<Icon name="cast" />}
               label="Chromecast"
-              right={tr("Choisis l'appareil dans Android")}
               onClick={async () => {
                 setSheet(null);
                 try {
@@ -1478,7 +1477,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
                   v()?.pause();
                   toast(tr("Envoyé au Chromecast"), 'ok');
                 } catch (e) {
-                  toast((e as Error).message, 'err');
+                  if (!castCancelled(e)) toast((e as Error).message, 'err');
                 }
               }}
             />

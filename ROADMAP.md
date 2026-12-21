@@ -157,6 +157,12 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] Easier source setup: Jellyfin / Emby servers found on the Wi-Fi shown first (one tap), the 4 most used servers at the top, an IP address alone is enough (http:// and the usual port are added), Enter jumps to the next field and connects from the last one
 - Kids profile limits: search still shows titles from every library (the age limit still applies); per-library filtering of search results is still to do
 
+## 🔜 Next version
+
+- [x] Chromecast no longer closes the app: the Cast framework is now always called on Android's main thread, errors are caught
+- [x] Chromecast device picker inside the app (no need to go through Android's Cast menu first), the video or music starts once connected
+- [ ] To check on a real phone with a Chromecast
+
 ## 💡 Ideas
 
 **Watching**

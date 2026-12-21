@@ -60,7 +60,12 @@ export interface CastPlugin {
   /** File de titres musicaux enchaînés par le Chromecast */
   castQueue(req: { items: { url: string; contentType?: string; title: string; artist?: string; album?: string; image?: string }[]; start?: number }): Promise<{ ok: boolean }>;
   stop(): Promise<{ ok: boolean }>;
+  /** Sélecteur d'appareils Chromecast (cast et castQueue l'ouvrent d'eux-mêmes sans connexion) */
+  pick(): Promise<{ connected: boolean }>;
 }
+
+/** Sélecteur Chromecast fermé sans choisir d'appareil : pas un message d'erreur */
+export const castCancelled = (e: unknown): boolean => /Aucun Chromecast choisi/.test((e as Error)?.message ?? '');
 
 export interface NativeTrack {
   ordinal: number;
