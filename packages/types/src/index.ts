@@ -65,6 +65,8 @@ export interface MediaItem {
 }
 
 export interface Person {
+  /** Identifiant de la personne chez la source d'origine */
+  id?: string;
   name: string;
   role?: string;
   image?: string;

@@ -2,7 +2,7 @@ import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/
 import type { DirectSource } from '../vault';
 import { fetchJson, httpText } from '../http';
 import { deviceId, deviceName, normalizeBaseUrl } from '../caps';
-import type { DirectProvider, HomeRow, PlaybackState } from '../types';
+import type { DirectProvider, HomeRow, PersonInfo, PlaybackState } from '../types';
 import { tr } from '../../i18n';
 
 interface PlexStream {
@@ -57,7 +57,7 @@ interface PlexMeta {
   librarySectionID?: number;
   Genre?: { tag: string }[];
   Guid?: { id: string }[];
-  Role?: { tag: string; role?: string; thumb?: string }[];
+  Role?: { id?: number; tag: string; role?: string; thumb?: string }[];
   Director?: { tag: string }[];
   Chapter?: { startTimeOffset: number; tag?: string }[];
   Marker?: { type: string; startTimeOffset: number; endTimeOffset: number }[];
@@ -211,7 +211,7 @@ export class PlexDirect implements DirectProvider {
       rating: m.audienceRating ?? m.rating,
       people: [
         ...(m.Director ?? []).map((d) => ({ name: d.tag, role: tr("Réalisation") })),
-        ...(m.Role ?? []).slice(0, 25).map((r) => ({ name: r.tag, role: r.role, image: r.thumb })),
+        ...(m.Role ?? []).slice(0, 25).map((r) => ({ id: r.id !== undefined ? String(r.id) : undefined, name: r.tag, role: r.role, image: r.thumb })),
       ],
       progress: m.duration && m.viewOffset ? m.viewOffset / m.duration : undefined,
       watched,
@@ -288,6 +288,25 @@ export class PlexDirect implements DirectProvider {
     const path = m?.type === 'playlist' ? `/playlists/${localId}/items` : m?.type === 'collection' ? `/library/collections/${localId}/children` : `/library/metadata/${localId}/children`;
     const res = await this.get(`${path}?X-Plex-Container-Size=1000`);
     return (res.MediaContainer?.Metadata ?? []).map((x) => this.toItem(x));
+  }
+
+  async personWorks(person: { name: string; id?: string }): Promise<PersonInfo | null> {
+    await this.init();
+    let id = person.id;
+    let image: string | undefined;
+    if (!id) {
+      const res = (await this.get(`/hubs/search?query=${encodeURIComponent(person.name)}&limit=10`).catch(() => null)) as { MediaContainer?: { Hub?: { type?: string; Directory?: { id?: number; tag?: string; thumb?: string }[] }[] } } | null;
+      const actor = (res?.MediaContainer?.Hub ?? []).filter((h) => h.type === 'actor' || h.type === 'director').flatMap((h) => h.Directory ?? []).find((d) => d.tag?.toLowerCase() === person.name.toLowerCase());
+      if (actor?.id === undefined) return null;
+      id = String(actor.id);
+      image = actor.thumb;
+    }
+    const sections = (await this.listLibraries()).filter((l) => l.type === 'movie' || l.type === 'show');
+    const lists = await Promise.all(
+      sections.map((s) => this.get(`/library/sections/${s.id}/all?actor=${id}`).then((r) => r.MediaContainer?.Metadata ?? []).catch(() => [])),
+    );
+    const items = lists.flat().sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).map((m) => this.toItem(m));
+    return { items, image };
   }
 
   async search(q: string, limit = 40): Promise<MediaItem[]> {

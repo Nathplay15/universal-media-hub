@@ -17,6 +17,15 @@ export interface HealthResult {
   detail?: string;
 }
 
+/** Fiche d'une personne et ses titres dans une source */
+export interface PersonInfo {
+  items: MediaItem[];
+  bio?: string;
+  image?: string;
+  born?: string;
+  place?: string;
+}
+
 /** Programme du guide TV (heures en millisecondes) */
 export interface GuideProgram {
   id: string;
@@ -71,6 +80,8 @@ export interface DirectProvider {
   reportPage?(localId: string, page: number, count: number): Promise<void>;
   /** Paroles d'une piste (start en secondes si synchronisées) */
   lyrics?(localId: string): Promise<LyricLine[]>;
+  /** Films et séries d'une personne (acteur, réalisateur…) dans cette source */
+  personWorks?(person: { name: string; id?: string }): Promise<PersonInfo | null>;
   /** Guide TV : programmes des chaînes entre deux instants */
   guide?(channels: string[], from: number, to: number): Promise<Record<string, GuideProgram[]>>;
   /** Enregistreur (DVR) : enregistrements, programmation, annulation */

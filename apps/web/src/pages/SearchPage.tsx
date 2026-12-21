@@ -145,6 +145,11 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
       {shown.map((g) => (
         <Row key={g.key} title={g.label} sub={`${g.items.length}`} items={g.items} shape={g.shape} />
       ))}
+      {q.trim().length >= 2 && (results || pending === 0) && (
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 18 }}>
+          <button className="btn btn-soft btn-sm" onClick={() => navigate(`/podcasts?q=${encodeURIComponent(q.trim())}`)}><Icon name="podcast" size={16} /> {tr("Chercher « {0} » dans les podcasts", [q.trim()])}</button>
+        </div>
+      )}
       {results && results.length > 0 && <p className="page-sub" style={{ marginTop: 24, textAlign: 'center' }}>{tr("Astuce : appuie longuement sur un résultat pour plus d'actions.")}</p>}
       <div style={{ height: 20 }} />
     </div>

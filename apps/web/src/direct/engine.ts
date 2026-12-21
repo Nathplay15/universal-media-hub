@@ -461,6 +461,29 @@ export async function channelList(ref: string): Promise<MediaItem[]> {
   return p.channelList ? p.channelList() : [];
 }
 
+/* ------------------------------------------------------------ Personnes */
+
+/** Titres d'une personne dans toutes les sources (l'identifiant sert pour la source d'origine). */
+export async function personWorks(name: string, origin?: { provider: string; id?: string }): Promise<{ items: MediaItem[]; bio?: string; image?: string; born?: string; place?: string }> {
+  const providers = (await enabledProviders()).filter((p) => p.personWorks);
+  const res = await Promise.all(
+    providers.map((p) =>
+      withTimeout(p.personWorks!({ name, id: origin?.provider === p.source.id ? origin.id : undefined }), 20000, p.source.name).catch(() => null),
+    ),
+  );
+  const items: MediaItem[] = [];
+  const out: { items: MediaItem[]; bio?: string; image?: string; born?: string; place?: string } = { items };
+  for (const r of res) {
+    if (!r) continue;
+    items.push(...remember(r.items));
+    out.bio ??= r.bio;
+    out.image ??= r.image;
+    out.born ??= r.born;
+    out.place ??= r.place;
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------ Guide TV et enregistreur */
 
 /** Programmes des chaînes (références) entre deux instants, par référence de chaîne. */

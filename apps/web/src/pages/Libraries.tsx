@@ -94,6 +94,11 @@ export default function Libraries() {
             <div><div className="n">{tr("Agenda")}</div><div className="c">{tr("Prochaines sorties")}</div></div>
           </button>
         )}
+        <button className="lib-tile" onClick={() => navigate('/podcasts')}>
+          <div className="glow" style={{ background: 'linear-gradient(135deg,#8e2de2,#c86dd7)' }} />
+          <span className="ico" style={{ background: 'linear-gradient(135deg,#8e2de2,#c86dd7)' }}><Icon name="podcast" size={20} /></span>
+          <div><div className="n">{tr("Podcasts")}</div><div className="c">{tr("Découvrir et s'abonner")}</div></div>
+        </button>
         <button className="lib-tile" onClick={() => fileRef.current?.click()}>
           <div className="glow" style={{ background: 'linear-gradient(135deg,#3a7bd5,#00d2ff)' }} />
           <span className="ico" style={{ background: 'linear-gradient(135deg,#3a7bd5,#00d2ff)' }}><Icon name="phone" size={20} /></span>

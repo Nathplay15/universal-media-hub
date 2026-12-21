@@ -39,6 +39,8 @@ export function back(fallback = '/'): void {
 export const routes = {
   home: () => '/',
   item: (ref: string) => `/item?ref=${encodeURIComponent(ref)}`,
+  person: (name: string, origin?: { provider: string; id?: string; image?: string }) =>
+    `/person?name=${encodeURIComponent(name)}${origin ? `&src=${encodeURIComponent(origin.provider)}${origin.id ? `&id=${encodeURIComponent(origin.id)}` : ''}${origin.image ? `&img=${encodeURIComponent(origin.image)}` : ''}` : ''}`,
   browse: (ref: string) => `/browse?ref=${encodeURIComponent(ref)}`,
   library: (provider: string, id: string) => `/library/${encodeURIComponent(provider)}/${encodeURIComponent(id)}`,
   play: (ref: string, extra = '') => `/play?ref=${encodeURIComponent(ref)}${extra}`,

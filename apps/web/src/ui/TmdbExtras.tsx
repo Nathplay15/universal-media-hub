@@ -59,7 +59,7 @@ export function TmdbExtras({ item, hasCast, part }: { item: MediaItem; hasCast?:
         <Section title={tr("Distribution")}>
           <div className="row-scroll">
             {info.cast.map((p, i) => (
-              <button key={`${p.name}${i}`} className="person" onClick={() => navigate(routes.search(p.name))}>
+              <button key={`${p.name}${i}`} className="person" onClick={() => navigate(routes.person(p.name, { provider: item.provider, image: p.image }))}>
                 <div className="person-img"><Img src={p.image} fallback={<span>{initials(p.name)}</span>} /></div>
                 <div className="person-name">{p.name}</div>
                 {p.role && <div className="person-role">{p.role}</div>}

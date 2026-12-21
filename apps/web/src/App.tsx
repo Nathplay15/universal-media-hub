@@ -27,6 +27,8 @@ const RequestsPage = lazy(() => import('./pages/RequestsPage'));
 const DownloadsPage = lazy(() => import('./pages/DownloadsPage'));
 const ReaderPage = lazy(() => import('./pages/ReaderPage'));
 const CalendarPage = lazy(() => import('./pages/CalendarPage'));
+const PodcastsPage = lazy(() => import('./pages/PodcastsPage'));
+const PersonPage = lazy(() => import('./pages/PersonPage'));
 
 export interface AppCtxValue {
   libraries: Library[];
@@ -122,6 +124,8 @@ function MainApp() {
   else if (p === '/downloads') page = <DownloadsPage />;
   else if (p === '/requests') page = <RequestsPage key={key} tab={route.params.get('tab') ?? undefined} q={route.params.get('q') ?? undefined} />;
   else if (p === '/calendar') page = <CalendarPage />;
+  else if (p === '/person') page = <PersonPage name={route.params.get('name') ?? ''} src={route.params.get('src') ?? undefined} id={route.params.get('id') ?? undefined} img={route.params.get('img') ?? undefined} />;
+  else if (p === '/podcasts') page = <PodcastsPage initial={route.params.get('q') ?? ''} />;
   else if (p === '/live') page = <LiveTvPage sourceId={route.params.get('source') ?? undefined} />;
   else if (p.startsWith('/settings')) page = <SettingsPage section={route.parts[1]} params={route.params} />;
   else page = <Home />;

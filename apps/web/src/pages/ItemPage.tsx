@@ -352,7 +352,7 @@ export default function ItemPage({ refId }: { refId: string }) {
         <Section title={it.type === 'book' ? tr("Auteur et narration") : tr("Distribution")}>
           <div className="row-scroll">
             {cast.map((p, i) => (
-              <button key={`${p.name}${i}`} className="person" onClick={() => navigate(routes.search(p.name))}>
+              <button key={`${p.name}${i}`} className="person" onClick={() => navigate(routes.person(p.name, { provider: it.provider, id: p.id, image: p.image }))}>
                 <div className="person-img"><Img src={p.image} fallback={<span>{initials(p.name)}</span>} /></div>
                 <div className="person-name">{p.name}</div>
                 {p.role && <div className="person-role">{p.role}</div>}

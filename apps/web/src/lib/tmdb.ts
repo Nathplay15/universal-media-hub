@@ -29,11 +29,11 @@ const cache = new Map<string, Promise<TmdbInfo | null>>();
 
 export const tmdbEnabled = () => !!settingsStore.get().tmdbKey?.trim();
 
-async function api<T>(path: string): Promise<T> {
+async function api<T>(path: string, language = langCode): Promise<T> {
   const key = settingsStore.get().tmdbKey.trim();
   // Clé v3 (32 caractères) dans l'adresse, ou jeton v4 (long) en en-tête
   const v4 = key.length > 40;
-  const url = `${API}${path}${path.includes('?') ? '&' : '?'}${v4 ? '' : `api_key=${encodeURIComponent(key)}&`}language=${langCode}`;
+  const url = `${API}${path}${path.includes('?') ? '&' : '?'}${v4 ? '' : `api_key=${encodeURIComponent(key)}&`}language=${language}`;
   const r = await httpText(url, { headers: { Accept: 'application/json', ...(v4 ? { Authorization: `Bearer ${key}` } : {}) }, timeoutMs: 15000 });
   if (r.status === 401) throw new Error(tr("Clé TMDB refusée"));
   if (!r.ok) throw new Error(tr("TMDB : erreur HTTP {0}", [r.status]));
@@ -103,6 +103,48 @@ export function tmdbInfo(it: MediaItem): Promise<TmdbInfo | null> {
     })();
     cache.set(k, p);
     p.catch(() => cache.delete(k));
+  }
+  return p;
+}
+
+/* ------------------------------------------------------------ Personnes */
+
+export interface TmdbPerson {
+  bio?: string;
+  image?: string;
+  born?: string;
+  place?: string;
+  credits: TmdbReco[];
+}
+
+const personCache = new Map<string, Promise<TmdbPerson | null>>();
+
+/** Biographie et films connus d'une personne (par son nom). */
+export function tmdbPerson(name: string): Promise<TmdbPerson | null> {
+  if (!tmdbEnabled()) return Promise.resolve(null);
+  let p = personCache.get(name);
+  if (!p) {
+    p = (async () => {
+      const s = await api<{ results?: { id: number; name: string }[] }>(`/search/person?query=${encodeURIComponent(name)}`);
+      const id = s.results?.find((x) => x.name.toLowerCase() === name.toLowerCase())?.id ?? s.results?.[0]?.id;
+      if (!id) return null;
+      type Credit = { id: number; media_type: string; title?: string; name?: string; release_date?: string; first_air_date?: string; poster_path?: string; popularity?: number; vote_count?: number; character?: string };
+      let d = await api<{ biography?: string; profile_path?: string; birthday?: string; place_of_birth?: string; combined_credits?: { cast?: Credit[]; crew?: Credit[] } }>(`/person/${id}?append_to_response=combined_credits`);
+      // Biographie absente dans la langue de l'app : version anglaise
+      if (!d.biography && langCode !== 'en') {
+        const en = await api<{ biography?: string }>(`/person/${id}`, 'en').catch(() => null);
+        if (en?.biography) d = { ...d, biography: en.biography };
+      }
+      const seen = new Set<string>();
+      const credits = [...(d.combined_credits?.cast ?? []), ...(d.combined_credits?.crew ?? [])]
+        .filter((c) => (c.media_type === 'movie' || c.media_type === 'tv') && c.poster_path && (c.vote_count ?? 0) > 20)
+        .sort((a, b) => (b.vote_count ?? 0) - (a.vote_count ?? 0))
+        .filter((c) => !seen.has(`${c.media_type}${c.id}`) && !!seen.add(`${c.media_type}${c.id}`))
+        .slice(0, 30)
+        .map((c) => ({ id: c.id, type: c.media_type as 'movie' | 'tv', title: c.title ?? c.name ?? '', year: parseInt((c.release_date ?? c.first_air_date ?? '').slice(0, 4), 10) || undefined, poster: `${IMG}w342${c.poster_path}` }));
+      return { bio: d.biography || undefined, image: d.profile_path ? `${IMG}h632${d.profile_path}` : undefined, born: d.birthday, place: d.place_of_birth, credits };
+    })().catch(() => null);
+    personCache.set(name, p);
   }
   return p;
 }

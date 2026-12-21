@@ -4,7 +4,7 @@ import type { DirectSource } from '../vault';
 import { fetchJson, httpText, shortUrl } from '../http';
 import { hashStr } from '../util';
 import { deviceId, deviceName, jellyfinDeviceProfile, normalizeBaseUrl } from '../caps';
-import type { DirectProvider, GuideProgram, HomeRow, LiveTimer, LyricLine, PlaybackState } from '../types';
+import type { DirectProvider, GuideProgram, PersonInfo, HomeRow, LiveTimer, LyricLine, PlaybackState } from '../types';
 import { tr } from '../../i18n';
 
 interface JfStream {
@@ -408,6 +408,7 @@ export class JellyfinDirect implements DirectProvider {
     const v = streams.find((s) => s.Type === 'Video');
     const a = streams.find((s) => s.Type === 'Audio' && s.IsDefault) ?? streams.find((s) => s.Type === 'Audio');
     const people: Person[] | undefined = it.People?.slice(0, 30).map((p) => ({
+      id: p.Id,
       name: p.Name,
       role: p.Role || (p.Type === 'Director' ? tr("Réalisation") : p.Type === 'Writer' ? tr("Scénario") : undefined),
       image: p.PrimaryImageTag ? this.imgUrl(p.Id, 'Primary', p.PrimaryImageTag, 240) : undefined,
@@ -791,6 +792,27 @@ export class JellyfinDirect implements DirectProvider {
       isLive,
       trickplay: this.trickplay(item, localId, ms.Id, key),
       extra: { playMethod: method, container: ms.Container },
+    };
+  }
+
+  async personWorks(person: { name: string; id?: string }): Promise<PersonInfo | null> {
+    await this.init();
+    let id = person.id;
+    if (!id) {
+      const r = (await this.get(`/Persons?${this.uq()}&searchTerm=${encodeURIComponent(person.name)}&Limit=5`)) as { Items?: JfItem[] };
+      id = (r.Items ?? []).find((x) => x.Name?.toLowerCase() === person.name.toLowerCase())?.Id;
+      if (!id) return null;
+    }
+    const [info, works] = await Promise.all([
+      (this.get(`${this.items()}/${id}`) as Promise<JfItem & { PremiereDate?: string; ProductionLocations?: string[] }>).catch(() => null),
+      this.get(`${this.items()}?PersonIds=${id}&Recursive=true&IncludeItemTypes=Movie,Series&SortBy=ProductionYear,SortName&SortOrder=Descending&Fields=${FIELDS}&Limit=200`) as Promise<{ Items?: JfItem[] }>,
+    ]);
+    return {
+      items: (works.Items ?? []).map((i) => this.toItem(i)),
+      bio: info?.Overview,
+      image: info?.ImageTags?.Primary ? this.imgUrl(id, 'Primary', info.ImageTags.Primary, 500) : undefined,
+      born: info?.PremiereDate,
+      place: info?.ProductionLocations?.[0],
     };
   }
 

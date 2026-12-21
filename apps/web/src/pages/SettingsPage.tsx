@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import type { ProviderStatus } from '@umh/types';
 import { deleteSource, getSources, invalidateLibraries, listSourceStatuses, onSourcesChanged, reorderSources, saveSource } from '../direct/engine';
 import { loadSources, saveSources, type DirectSource, type DirectSourceType } from '../direct/vault';
-import { searchPodcasts, type PodcastSearchResult } from '../direct/providers/online';
+import PodcastsPage from './PodcastsPage';
 import { jellyfinQuickConnect } from '../direct/providers/jellyfin';
 import { plexLinkCode } from '../direct/providers/plex';
 import { openExternal } from '../lib/external';
@@ -113,7 +113,7 @@ export default function SettingsPage({ section, params }: { section?: string; pa
   if (section === 'appearance') return <Appearance />;
   if (section === 'playback') return <Playback />;
   if (section === 'data') return <DataSection />;
-  if (section === 'podcasts') return <PodcastSearch />;
+  if (section === 'podcasts') return <PodcastsPage />;
   if (section === 'about') return <About />;
   return <Overview />;
 }
@@ -200,7 +200,7 @@ function Overview() {
         <Row icon="play" color="linear-gradient(135deg,#7c5cff,#5b7cff)" title={tr("Lecture")} sub={tr("Qualité, sous-titres, épisode suivant, intro")} onClick={() => navigate(routes.settings('playback'))} />
         <Row icon="shield" color="linear-gradient(135deg,#1fbf8f,#0b8f6a)" title={tr("Contrôle parental")} sub={tr("Code, âge maximal des contenus")} value={s.parentalMaxAge ? tr("{0} ans", [s.parentalMaxAge]) : tr("Désactivé")} onClick={() => navigate(routes.settings('parental'))} />
         <Row icon="users" color="linear-gradient(135deg,#ff9a44,#fc6076)" title={tr("Profils")} sub={tr("Plusieurs personnes sur cet appareil, chacune avec ses comptes")} value={currentProfileName()} onClick={() => navigate(routes.settings('profiles'))} />
-        <Row icon="podcast" color="linear-gradient(135deg,#8e2de2,#c86dd7)" title={tr("Découvrir des podcasts")} sub={tr("Recherche et abonnement en un geste")} onClick={() => navigate(routes.settings('podcasts'))} />
+        <Row icon="podcast" color="linear-gradient(135deg,#8e2de2,#c86dd7)" title={tr("Découvrir des podcasts")} sub={tr("Recherche et abonnement en un geste")} onClick={() => navigate('/podcasts')} />
       </Group>
 
       <Group title={tr("Données")}>
@@ -455,7 +455,7 @@ function SourceEditor({ type, id }: { type?: DirectSourceType; id?: string }) {
           );
         })}
         {src.type === 'podcast' && (
-          <button type="button" className="btn btn-soft btn-sm" style={{ marginBottom: 14 }} onClick={() => navigate(routes.settings('podcasts'))}>
+          <button type="button" className="btn btn-soft btn-sm" style={{ marginBottom: 14 }} onClick={() => navigate('/podcasts')}>
             <Icon name="search" size={16} /> {tr("Chercher un podcast")}
           </button>
         )}
@@ -754,79 +754,6 @@ function SubPreview() {
         </div>
         <Toggle k="subBold" title={tr("Texte gras")} />
       </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------- Podcasts */
-
-function PodcastSearch() {
-  const [q, setQ] = useState('');
-  const [res, setRes] = useState<PodcastSearchResult[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [subs, setSubs] = useState<string[]>([]);
-  const { refresh } = useApp();
-
-  useEffect(() => {
-    getSources().then((l) => setSubs(l.filter((x) => x.type === 'podcast').flatMap((x) => x.urls ?? []))).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    if (q.trim().length < 2) return;
-    const t = window.setTimeout(() => {
-      setBusy(true);
-      searchPodcasts(q.trim())
-        .then(setRes)
-        .catch((e: Error) => toast(e.message, 'err'))
-        .finally(() => setBusy(false));
-    }, 400);
-    return () => window.clearTimeout(t);
-  }, [q]);
-
-  const subscribe = async (p: PodcastSearchResult) => {
-    const list = await getSources();
-    let src = list.find((x) => x.type === 'podcast');
-    if (!src) src = { id: `podcast-${Date.now().toString(36)}`, type: 'podcast', name: tr("Podcasts"), enabled: true, urls: [] };
-    if ((src.urls ?? []).includes(p.feedUrl)) return;
-    await saveSource({ ...src, urls: [...(src.urls ?? []), p.feedUrl] });
-    setSubs((s) => [...s, p.feedUrl]);
-    refresh(true);
-    haptic(15);
-    toast(tr("Abonné à {0}", [p.title]), 'ok');
-  };
-
-  return (
-    <div className="page">
-      <TopBar back title={tr("Podcasts")} />
-      <div className="page-head">
-        <h1 className="page-title">{tr("Découvrir des podcasts")}</h1>
-      </div>
-      <div style={{ padding: '0 var(--pad) 12px' }}>
-        <div className="search-box">
-          <Icon name="search" size={20} />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Nom, sujet, animateur…")} enterKeyHint="search" />
-          {busy && <div className="spinner sm" />}
-        </div>
-      </div>
-      {res?.length === 0 && <p className="page-sub" style={{ padding: '0 var(--pad)' }}>{tr("Aucun résultat.")}</p>}
-      <div className="list">
-        {res?.map((p) => {
-          const on = subs.includes(p.feedUrl);
-          return (
-            <div key={p.feedUrl} className="list-item">
-              <div className="list-thumb sq"><Img src={p.artwork} fallback={<Icon name="podcast" size={20} />} /></div>
-              <div className="list-body">
-                <div className="list-title">{p.title}</div>
-                <div className="list-sub">{p.author}{p.genre ? ` · ${p.genre}` : ''}</div>
-              </div>
-              <button className={`btn btn-sm ${on ? 'btn-soft' : 'btn-accent'}`} disabled={on} onClick={() => void subscribe(p)}>
-                {on ? <><Icon name="check" size={16} /> {tr("Abonné")}</> : <><Icon name="plus" size={16} /> {tr("S'abonner")}</>}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-      <div style={{ height: 40 }} />
     </div>
   );
 }

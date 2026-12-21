@@ -468,11 +468,54 @@ export interface PodcastSearchResult {
   genre?: string;
 }
 
+/** Pays des annuaires de podcasts : celui de l'appareil, sinon celui de la langue */
+export function podcastCountry(): string {
+  const tag = (typeof navigator !== 'undefined' && (navigator.languages?.[0] ?? navigator.language)) || '';
+  const region = /-([A-Za-z]{2})\b/.exec(tag)?.[1];
+  if (region) return region.toUpperCase();
+  return ({ fr: 'FR', en: 'US', es: 'ES', pt: 'BR', de: 'DE', it: 'IT', zh: 'TW' } as Record<string, string>)[locale.slice(0, 2)] ?? 'US';
+}
+
+type ItunesPodcast = { collectionId?: number; collectionName: string; artistName: string; feedUrl?: string; artworkUrl600?: string; artworkUrl100?: string; primaryGenreName?: string };
+const toResult = (x: ItunesPodcast): PodcastSearchResult => ({ title: x.collectionName, author: x.artistName, feedUrl: x.feedUrl!, artwork: x.artworkUrl600 ?? x.artworkUrl100, genre: x.primaryGenreName });
+
 export async function searchPodcasts(term: string): Promise<PodcastSearchResult[]> {
-  const r = await fetchJson<{ results?: { collectionName: string; artistName: string; feedUrl?: string; artworkUrl600?: string; artworkUrl100?: string; primaryGenreName?: string }[] }>(
-    `https://itunes.apple.com/search?media=podcast&limit=30&country=FR&term=${encodeURIComponent(term)}`,
-  );
-  return (r.results ?? []).filter((x) => x.feedUrl).map((x) => ({ title: x.collectionName, author: x.artistName, feedUrl: x.feedUrl!, artwork: x.artworkUrl600 ?? x.artworkUrl100, genre: x.primaryGenreName }));
+  const r = await fetchJson<{ results?: ItunesPodcast[] }>(`https://itunes.apple.com/search?media=podcast&limit=30&country=${podcastCountry()}&term=${encodeURIComponent(term)}`);
+  return (r.results ?? []).filter((x) => x.feedUrl).map(toResult);
+}
+
+const topCache = new Map<string, PodcastSearchResult[]>();
+
+/** Classement des podcasts les plus écoutés (Apple Podcasts), par catégorie */
+export async function topPodcasts(genre?: number): Promise<PodcastSearchResult[]> {
+  const cc = podcastCountry();
+  const key = `${cc}-${genre ?? 0}`;
+  const cached = topCache.get(key);
+  if (cached) return cached;
+  let ids: string[] = [];
+  try {
+    const r = await fetchJson<{ feed?: { entry?: { id?: { attributes?: { 'im:id'?: string } } }[] } }>(`https://itunes.apple.com/${cc.toLowerCase()}/rss/toppodcasts/limit=40${genre ? `/genre=${genre}` : ''}/json`);
+    ids = (r.feed?.entry ?? []).map((e) => e.id?.attributes?.['im:id'] ?? '').filter(Boolean);
+  } catch {
+    /* ancien flux indisponible : nouveau flux, sans catégories */
+  }
+  if (!ids.length && !genre) {
+    const r = await fetchJson<{ feed?: { results?: { id: string }[] } }>(`https://rss.marketingtools.apple.com/api/v2/${cc.toLowerCase()}/podcasts/top/40/podcasts.json`);
+    ids = (r.feed?.results ?? []).map((x) => x.id);
+  }
+  if (!ids.length) return [];
+  const l = await fetchJson<{ results?: ItunesPodcast[] }>(`https://itunes.apple.com/lookup?entity=podcast&country=${cc}&id=${ids.join(',')}`);
+  const byId = new Map((l.results ?? []).filter((x) => x.feedUrl).map((x) => [String(x.collectionId), toResult(x)]));
+  const out = ids.map((id) => byId.get(id)).filter((x): x is PodcastSearchResult => !!x);
+  topCache.set(key, out);
+  return out;
+}
+
+/** Vérifie un flux RSS collé par l'utilisateur et renvoie son titre */
+export async function probePodcastFeed(url: string): Promise<PodcastSearchResult> {
+  const f = parseRss(await fetchText(url, { timeoutMs: 30000 }));
+  if (!f.title && !f.episodes.length) throw new Error(tr("Ce lien n'est pas un flux de podcast"));
+  return { title: f.title || url, author: f.author ?? '', feedUrl: url, artwork: f.image };
 }
 
 export class PodcastDirect implements DirectProvider {
