@@ -16,6 +16,7 @@ import { toast } from '../ui/toast';
 import { audioStore, closeAudio, jumpTo, onAudioCmd, removeFromQueue, skip } from './audioStore';
 import { useImageSrc } from '../lib/nativeImage';
 import { tr } from '../i18n';
+import { Karaoke } from './Karaoke';
 
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const SLEEP = [15, 30, 45, 60, 90];
@@ -78,6 +79,8 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   sleepRef.current = sleepAt;
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
   const [showLyrics, setShowLyrics] = useState(false);
+  const [karaoke, setKaraoke] = useState(false);
+  const posFn = useRef(() => (el.current ? timeOf(el.current) : 0));
   const [marks, setMarks] = useState<Bookmark[] | null>(null);
   const lyricsBox = useRef<HTMLDivElement>(null);
   const chaptersRef = useRef(chapters);
@@ -453,12 +456,17 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
               {st.rate}×
             </button>
             {lyrics.length > 0 && <button className={`pbtn ${showLyrics ? 'on' : ''}`} onClick={() => setShowLyrics((v) => !v)} aria-label={tr("Paroles")}><Icon name="mic" size={22} /></button>}
+            {showLyrics && synced && <button className="pbtn" onClick={() => setKaraoke(true)} aria-label={tr("Paroles en plein écran")}><Icon name="maximize" size={22} /></button>}
             {(chapters.length > 1 || marks) && <button className="pbtn" onClick={() => setPanel('chapters')} aria-label={tr("Chapitres et signets")}><Icon name={chapters.length > 1 ? 'list' : 'bookmark'} size={24} /></button>}
             {!spoken(cur) && <button className={`pbtn ${eqOn ? 'on' : ''}`} onClick={() => setEqOpen(true)} aria-label={tr("Égaliseur")}><Icon name="sliders" size={22} /></button>}
             <button className={`pbtn ${sleepAt !== null ? 'on' : ''}`} onClick={() => setPanel('sleep')} aria-label={tr("Minuterie de sommeil")}><Icon name="moon" size={22} /></button>
             <button className="pbtn" onClick={() => setQueueOpen(true)} aria-label={tr("File d'attente")}><Icon name="queue" size={24} /></button>
           </div>
         </div>
+      )}
+
+      {cur && !hidden && karaoke && synced && (
+        <Karaoke lines={lyrics} time={posFn.current} title={cur.title} sub={sub} art={art} playing={st.playing} onSeek={seek} onToggle={toggle} onClose={() => setKaraoke(false)} />
       )}
 
       {panel === 'chapters' && (
