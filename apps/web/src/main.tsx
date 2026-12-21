@@ -7,6 +7,7 @@ import { initSpatialNav } from './lib/spatial';
 import { initProgressSync } from './direct/engine';
 import { initAutoPodcasts } from './lib/downloadActions';
 import { initReminders } from './lib/reminders';
+import { initUpdates } from './lib/updates';
 import './styles.css';
 
 initTheme();
@@ -14,6 +15,7 @@ initSpatialNav();
 initProgressSync();
 initAutoPodcasts();
 initReminders();
+initUpdates();
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

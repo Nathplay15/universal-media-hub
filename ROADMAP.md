@@ -86,6 +86,11 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [ ] Playlists: create and edit from the app
 - [ ] Polished remote control navigation on Android TV
 
+## 🔄 Updates
+
+- [x] In-app updates (OTA): the app checks GitHub releases once a day, downloads the new APK and opens the Android installer (Settings → About → Updates, optional beta channel)
+- [ ] Instant interface updates without reinstalling (web bundle hot update)
+
 ## 💡 Ideas
 
 - [ ] SyncPlay (watch together, synchronized, via Jellyfin)

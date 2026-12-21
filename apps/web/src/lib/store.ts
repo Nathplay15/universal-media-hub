@@ -102,6 +102,10 @@ export interface Settings {
   downloadWifiOnly: boolean;
   /** Débit des vidéos téléchargées (0 = fichier d'origine) */
   downloadQuality: number;
+  /** Recherche automatique des mises à jour de l'app (GitHub) */
+  autoUpdateCheck: boolean;
+  /** Proposer aussi les versions bêta */
+  betaUpdates: boolean;
   resumeMode: 'auto' | 'ask' | 'never';
   keepScreenOn: boolean;
   hiddenRows: string[];
@@ -161,6 +165,8 @@ export const DEFAULT_SETTINGS: Settings = {
   matchFrameRate: true,
   downloadWifiOnly: true,
   downloadQuality: 0,
+  autoUpdateCheck: true,
+  betaUpdates: false,
   resumeMode: 'auto',
   keepScreenOn: true,
   hiddenRows: [],

@@ -111,10 +111,12 @@ export interface DownloadStatus {
 }
 
 export interface DownloadsPlugin {
-  start(req: { url: string; fileName: string; title?: string; headers?: Record<string, string>; wifiOnly?: boolean }): Promise<{ id: number; path: string }>;
+  start(req: { url: string; fileName: string; title?: string; headers?: Record<string, string>; wifiOnly?: boolean; folder?: 'updates' }): Promise<{ id: number; path: string }>;
   status(req: { ids: number[] }): Promise<{ items: DownloadStatus[] }>;
   remove(req: { id?: number; path?: string }): Promise<void>;
   space(): Promise<{ free: number; used: number }>;
+  /** Ouvre l'installeur Android (mise à jour de l'app) */
+  install(req: { path: string }): Promise<{ needsPermission: boolean }>;
 }
 
 export const NativePlayer = registerPlugin<NativePlayerPlugin>('NativePlayer');

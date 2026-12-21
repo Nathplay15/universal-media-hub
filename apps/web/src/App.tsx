@@ -1,4 +1,5 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { UpdateSheet } from './ui/UpdateSheet';
 import type { Library } from '@umh/types';
 import { listLibraries, getSources, onSourcesChanged, providerErrors } from './direct/engine';
 import type { DirectSource } from './direct/vault';
@@ -145,6 +146,7 @@ function MainApp() {
       )}
       <AudioPlayer hidden={fullscreen} />
       <ItemActionsHost />
+      {!fullscreen && <UpdateSheet />}
       <Toasts />
     </AppCtx.Provider>
   );

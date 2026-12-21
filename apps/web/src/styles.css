@@ -989,3 +989,15 @@ body:has(.np) .sheet { z-index: 280; }
 .person-photo { width: 112px; height: 112px; border-radius: 50%; overflow: hidden; flex: none; background: var(--surface-3); display: grid; place-items: center; font-size: 2rem; font-weight: 800; color: var(--text-3); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
 .person-photo img { width: 100%; height: 100%; object-fit: cover; }
 .person-page .grid { padding: 0 var(--pad); }
+
+/* ---------------------------------------------------------------- Mise à jour de l'app */
+.upd-head { display: flex; align-items: center; gap: 14px; padding: 4px 20px 12px; }
+.upd-ico { width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: var(--accent-grad); color: #fff; flex: none; box-shadow: 0 10px 26px rgb(var(--accent-rgb) / .35); }
+.upd-notes { margin: 0 20px 14px; max-height: 38vh; overflow: auto; font-size: .86rem; line-height: 1.45; color: var(--text-2); }
+.upd-notes ul { margin: 4px 0 10px; padding-left: 18px; }
+.upd-notes li { margin: 3px 0; }
+.upd-notes p { margin: 4px 0; }
+.upd-notes strong { color: var(--text); }
+.upd-h { font-weight: 800; color: var(--text); margin: 10px 0 4px; }
+.upd-actions { display: flex; flex-direction: column; gap: 8px; padding: 4px 20px 10px; }
+.upd-actions .btn { width: 100%; justify-content: center; }

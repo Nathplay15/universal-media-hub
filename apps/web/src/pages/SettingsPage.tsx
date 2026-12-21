@@ -1,3 +1,6 @@
+import { canSelfUpdate, checkForUpdate, updatePrefs, type UpdateInfo } from '../lib/updates';
+import { UpdateSheet } from '../ui/UpdateSheet';
+import { APP_VERSION } from '../lib/version';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { ProviderStatus } from '@umh/types';
@@ -12,7 +15,7 @@ import { traktLogin, traktLogout } from '../lib/trakt';
 import { Dlna } from '../plugins';
 import { httpText } from '../direct/http';
 import { imgDiag, plainImageUrl, redactUrl } from '../lib/imgDiag';
-import { ACCENTS, BACKUP_KEYS, clearHistory, setSetting, useSettings, type Settings } from '../lib/store';
+import { ACCENTS, BACKUP_KEYS, clearHistory, setSetting, useSettings, useStore, type Settings } from '../lib/store';
 import { SOURCE_TYPES, sourceMeta, type Field, type SourceTypeMeta } from '../lib/sourceTypes';
 import { back, navigate, routes } from '../lib/router';
 import { haptic } from '../lib/theme';
@@ -23,14 +26,14 @@ import { TopBar } from '../ui/Layout';
 import { toast } from '../ui/toast';
 import { canUseDownloads } from '../lib/downloads';
 import { isLocked, relock, unlock } from '../lib/parental';
-import { tr, LANGUAGES } from '../i18n';
+import { tr, locale, LANGUAGES } from '../i18n';
 import { PinPad } from '../ui/PinPad';
 import { addProfile, currentProfile, currentProfileId, deleteProfile, listProfiles, MAIN, pkey, switchProfile, updateProfile, type Profile } from '../lib/profiles';
 import { ProfileAvatar } from '../ui/ProfilePicker';
 
 const currentProfileName = () => (listProfiles().length > 1 ? currentProfile().name || tr("Principal") : undefined);
 
-export const APP_VERSION: string = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? 'dev';
+export { APP_VERSION };
 
 /* --------------------------------------------------------------- Briques UI */
 
@@ -758,6 +761,34 @@ function SubPreview() {
   );
 }
 
+/* ---------------------------------------------------------------- Mises à jour */
+
+function UpdatesGroup() {
+  const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<UpdateInfo | null>(null);
+  const prefs = useStore(updatePrefs);
+  const check = async () => {
+    setBusy(true);
+    try {
+      const u = await checkForUpdate(true);
+      if (u) setFound(u);
+      else toast(tr("Media Hub est à jour (version {0})", [APP_VERSION]), 'ok');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Group title={tr("Mises à jour")}>
+      <Row icon="refresh" color="linear-gradient(135deg,#7c5cff,#5b7cff)" title={tr("Rechercher une mise à jour")} sub={prefs.lastCheck ? tr("Dernière vérification : {0}", [new Date(prefs.lastCheck).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })]) : undefined} value={busy ? '…' : undefined} onClick={() => void check()} />
+      <Toggle k="autoUpdateCheck" icon="bell" title={tr("Vérifier automatiquement")} sub={tr("Une fois par jour, depuis les versions publiées sur GitHub")} />
+      <Toggle k="betaUpdates" icon="sparkles" title={tr("Versions bêta")} sub={tr("Recevoir aussi les versions de test, plus tôt")} />
+      {found && <UpdateSheet info={found} onClose={() => setFound(null)} />}
+    </Group>
+  );
+}
+
 /* ---------------------------------------------------------------- Données */
 
 function DataSection() {
@@ -996,6 +1027,7 @@ function About() {
         <Row icon="github" color="#24292f" title={tr("Code source")} sub="github.com/nathplay15/universal-media-hub" onClick={() => window.open('https://github.com/nathplay15/universal-media-hub', '_blank')} />
         <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Dernière version (APK)")} onClick={() => window.open('https://github.com/nathplay15/universal-media-hub/releases/latest', '_blank')} />
       </Group>
+      {canSelfUpdate() && <UpdatesGroup />}
       <div style={{ height: 40 }} />
     </div>
   );

@@ -2,6 +2,11 @@ package app.universalmediahub.plugins;
 
 import android.app.DownloadManager;
 import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+import android.provider.Settings;
+
+import androidx.core.content.FileProvider;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Environment;
@@ -35,6 +40,13 @@ public class DownloadsPlugin extends Plugin {
         return d;
     }
 
+    /** Mises à jour de l'app (APK), à part des films téléchargés */
+    private File updatesDir() {
+        File d = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "updates");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
     @PluginMethod
     public void start(PluginCall call) {
         String url = call.getString("url");
@@ -58,7 +70,7 @@ public class DownloadsPlugin extends Plugin {
             r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             r.setAllowedOverMetered(!Boolean.TRUE.equals(call.getBoolean("wifiOnly", false)));
             r.setAllowedOverRoaming(false);
-            File target = new File(dir(), name);
+            File target = new File("updates".equals(call.getString("folder")) ? updatesDir() : dir(), name);
             if (target.exists()) target.delete();
             r.setDestinationUri(Uri.fromFile(target));
             long id = dm().enqueue(r);
@@ -118,7 +130,8 @@ public class DownloadsPlugin extends Plugin {
             if (path != null) {
                 File f = new File(path);
                 // Seulement dans le dossier de l'app
-                if (f.getCanonicalPath().startsWith(dir().getCanonicalPath()) && f.exists()) f.delete();
+                String c = f.getCanonicalPath();
+                if ((c.startsWith(dir().getCanonicalPath()) || c.startsWith(updatesDir().getCanonicalPath())) && f.exists()) f.delete();
             }
             call.resolve();
         } catch (Exception e) {
@@ -136,5 +149,38 @@ public class DownloadsPlugin extends Plugin {
         o.put("free", d.getUsableSpace());
         o.put("used", used);
         call.resolve(o);
+    }
+
+    /** Ouvre l'installeur Android sur un APK téléchargé dans le dossier des mises à jour. */
+    @PluginMethod
+    public void install(PluginCall call) {
+        String path = call.getString("path");
+        try {
+            File f = new File(path == null ? "" : path);
+            if (!f.exists() || !f.getCanonicalPath().startsWith(updatesDir().getCanonicalPath())) {
+                call.reject("Fichier de mise à jour introuvable");
+                return;
+            }
+            Context ctx = getContext();
+            JSObject o = new JSObject();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.getPackageManager().canRequestPackageInstalls()) {
+                // Première fois : Android demande d'autoriser l'app à installer des mises à jour
+                Intent s = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.getPackageName()));
+                s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(s);
+                o.put("needsPermission", true);
+                call.resolve(o);
+                return;
+            }
+            Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", f);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+            o.put("needsPermission", false);
+            call.resolve(o);
+        } catch (Exception e) {
+            call.reject("Installation impossible : " + e.getMessage());
+        }
     }
 }
