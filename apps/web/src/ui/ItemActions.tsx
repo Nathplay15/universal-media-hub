@@ -19,6 +19,7 @@ import { tr } from '../i18n';
 import { canAddToPlaylist, showAddToPlaylist } from './PlaylistSheet';
 import { canEditPlaylists, canInstantMix, instantMix } from '../direct/engine';
 import { playQueue } from '../player/audioStore';
+import { canShare, showShare } from './ShareSheet';
 
 const actionStore = createStore<MediaItem | null>('umh_action_tmp', null, false);
 actionStore.set(null);
@@ -121,6 +122,7 @@ export function ItemActionsHost() {
       ) : canDownload(it) || canDownloadAll(it) ? (
         <SheetItem icon={<Icon name="download" />} label={it.type === 'season' ? tr("Télécharger la saison") : canDownloadAll(it) ? tr("Tout télécharger") : tr("Télécharger")} onClick={run(() => downloadItem(it))} />
       ) : null}
+      {canShare(it) && <SheetItem icon={<Icon name="share" />} label={tr("Partager")} onClick={run(() => showShare(it))} />}
       {it.progress ? <SheetItem icon={<Icon name="x" />} label={tr("Retirer de « Reprendre »")} onClick={run(() => { removeHistory(it.id); toast(tr("Retiré"), 'ok'); })} /> : null}
     </Sheet>
   );

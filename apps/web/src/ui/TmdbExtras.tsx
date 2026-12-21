@@ -39,9 +39,9 @@ export function TmdbExtras({ item, hasCast, part }: { item: MediaItem; hasCast?:
     ) : null;
   return (
     <>
-      {(info.trailer || info.streaming.length > 0 || info.rentBuy.length > 0) && (
+      {((info.trailer && !item.extra?.trailerUrl) || info.streaming.length > 0 || info.rentBuy.length > 0) && (
         <div className="seerr-block" style={{ padding: '0 var(--pad)', marginTop: 22 }}>
-          {info.trailer && (
+          {info.trailer && !item.extra?.trailerUrl && (
             <button className="btn btn-soft" style={{ marginBottom: 14 }} onClick={() => openExternal(`https://www.youtube.com/watch?v=${info.trailer}`)}>
               <Icon name="play" size={18} /> {tr("Bande-annonce")}
             </button>

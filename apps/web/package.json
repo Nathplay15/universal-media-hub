@@ -21,6 +21,7 @@
     "@umh/types": "^0.1.0",
     "hls.js": "^1.5.0",
     "mpegts.js": "^1.8.2",
+    "qrcode-generator": "^2.0.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

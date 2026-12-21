@@ -42,6 +42,7 @@ interface JfMediaSource {
 }
 
 interface JfItem {
+  RemoteTrailers?: { Url?: string; Name?: string }[];
   Trickplay?: Record<string, Record<string, { Width: number; Height: number; TileWidth: number; TileHeight: number; ThumbnailCount: number; Interval: number }>>;
   Id: string;
   Name: string;
@@ -99,7 +100,7 @@ const FIELDS = [
   'RecursiveItemCount', 'PrimaryImageAspectRatio', 'MediaSourceCount', 'UserData', 'Path',
 ].join(',');
 
-const DETAIL_FIELDS = `${FIELDS},ProviderIds,People,Studios,Taglines,MediaSources,MediaStreams,Chapters,OriginalTitle,CriticRating,Trickplay`;
+const DETAIL_FIELDS = `${FIELDS},RemoteTrailers,ProviderIds,People,Studios,Taglines,MediaSources,MediaStreams,Chapters,OriginalTitle,CriticRating,Trickplay`;
 
 const TICKS = 10_000_000;
 
@@ -455,7 +456,7 @@ export class JellyfinDirect implements DirectProvider {
       mediaInfo: v || a
         ? { resolution: res, videoCodec: v?.Codec?.toUpperCase(), audioCodec: a?.Codec?.toUpperCase(), container: ms?.Container?.toUpperCase(), hdr: !!v?.VideoRange && v.VideoRange !== 'SDR', channels: a?.Channels }
         : undefined,
-      extra: { jfType: it.Type, playlistItemId: it.PlaylistItemId, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType, tmdbId: it.ProviderIds?.Tmdb, imdbId: it.ProviderIds?.Imdb, tvdbId: it.ProviderIds?.Tvdb },
+      extra: { jfType: it.Type, playlistItemId: it.PlaylistItemId, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType, tmdbId: it.ProviderIds?.Tmdb, imdbId: it.ProviderIds?.Imdb, tvdbId: it.ProviderIds?.Tvdb, trailerUrl: it.RemoteTrailers?.find((t) => t.Url)?.Url },
     };
   }
 

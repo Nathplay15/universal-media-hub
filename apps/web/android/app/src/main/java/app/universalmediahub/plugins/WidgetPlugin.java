@@ -65,6 +65,24 @@ public class WidgetPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** Feuille de partage Android (lien, texte) */
+    @PluginMethod
+    public void share(PluginCall call) {
+        android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(android.content.Intent.EXTRA_TEXT, call.getString("text", ""));
+        String subject = call.getString("title");
+        if (subject != null) send.putExtra(android.content.Intent.EXTRA_SUBJECT, subject);
+        android.content.Intent chooser = android.content.Intent.createChooser(send, subject);
+        chooser.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(chooser);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
     @PluginMethod
     public void consumeLaunch(PluginCall call) {
         JSObject r = new JSObject();

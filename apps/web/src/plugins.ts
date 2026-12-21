@@ -153,6 +153,8 @@ export interface HomeWidgetPlugin {
   consumeLaunch(): Promise<{ route?: string }>;
   /** Couleur Material You du fond d'écran (Android 12+), absente sinon */
   systemAccent(): Promise<{ color?: string }>;
+  /** Feuille de partage Android */
+  share(req: { text: string; title?: string }): Promise<void>;
   addListener(event: 'open', fn: (e: { route: string }) => void): Promise<{ remove: () => Promise<void> }>;
 }
 

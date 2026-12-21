@@ -9,6 +9,7 @@ import { audioStore } from './player/audioStore';
 import { Layout } from './ui/Layout';
 import { Toasts } from './ui/toast';
 import { ItemActionsHost } from './ui/ItemActions';
+import { ShareSheetHost } from './ui/ShareSheet';
 import { PlaylistSheetHost } from './ui/PlaylistSheet';
 import { AudioPlayer } from './player/AudioPlayer';
 import Home from './pages/Home';
@@ -147,6 +148,7 @@ function MainApp() {
       )}
       <AudioPlayer hidden={fullscreen} />
       <ItemActionsHost />
+      <ShareSheetHost />
       <PlaylistSheetHost />
       {!fullscreen && <UpdateSheet />}
       <Toasts />

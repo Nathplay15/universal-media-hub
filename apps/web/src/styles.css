@@ -1101,3 +1101,12 @@ body:has(.np) .sheet { z-index: 280; }
 .recap .line { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.12); font-size: .92rem; }
 .recap .line span { opacity: .75; }
 .recap .line b { text-align: right; }
+
+/* Partage */
+.share-qr { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 4px 20px 14px; }
+.share-qr .qr { width: 196px; height: 196px; padding: 10px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-lg); }
+.share-qr .qr svg { width: 100%; height: 100%; display: block; }
+.share-qr p { font-size: .82rem; }
+.share-text { margin: 0 20px 14px; padding: 12px 14px; border-radius: 14px; background: var(--surface-3); border: 1px solid var(--line); font-size: .86rem; white-space: pre-wrap; word-break: break-word; color: var(--text-2); user-select: text; -webkit-user-select: text; }
+.share-actions { display: flex; gap: 10px; margin: 0 20px 6px; }
+.share-actions .btn { flex: 1; }

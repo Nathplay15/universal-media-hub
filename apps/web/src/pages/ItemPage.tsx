@@ -1,3 +1,4 @@
+import { openExternal } from '../lib/external';
 import { useEffect, useMemo, useState } from 'react';
 import { Sheet, SheetItem } from '../ui/Sheet';
 import type { MediaItem } from '@umh/types';
@@ -317,6 +318,13 @@ export default function ItemPage({ refId }: { refId: string }) {
           {tr("Plus")}
         </div>
       </div>
+      {typeof it.extra?.trailerUrl === 'string' && (
+        <div style={{ padding: '14px var(--pad) 0' }}>
+          <button className="btn btn-soft" onClick={() => openExternal(it.extra!.trailerUrl as string)}>
+            <Icon name="play" size={18} /> {tr("Bande-annonce")}
+          </button>
+        </div>
+      )}
 
       {it.tagline && <p className="detail-tagline">« {it.tagline} »</p>}
       {it.overview && (
