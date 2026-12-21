@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { useStore } from '../lib/store';
-import { downloadUpdate, install, skipUpdate, updateStore, type UpdateInfo } from '../lib/updates';
+import { canLiveUpdate, downloadUpdate, install, installWeb, skipUpdate, updateStore, type UpdateInfo } from '../lib/updates';
 import { APP_VERSION } from '../lib/version';
 import { Sheet } from './Sheet';
 import { Icon } from './icons';
@@ -40,7 +40,10 @@ export function UpdateSheet({ info: forced, onClose }: { info?: UpdateInfo; onCl
     setHidden(true);
     onClose?.();
   };
+  // Mise à jour rapide (interface seule) d'abord ; après un échec, l'APK complet
+  const quick = !!info.web && canLiveUpdate() && st.phase !== 'error' && !(st.phase === 'downloading' && st.dmId >= 0) && st.phase !== 'ready';
   const go = async () => {
+    if (quick) return installWeb(info);
     if (st.phase === 'ready') {
       if (!(await install())) toast(tr("Autorise Media Hub à installer des applis, puis touche à nouveau « Installer »"), 'info', undefined, 6000);
       return;
@@ -53,7 +56,8 @@ export function UpdateSheet({ info: forced, onClose }: { info?: UpdateInfo; onCl
         <span className="upd-ico"><Icon name="download" size={24} /></span>
         <div>
           <div className="sheet-title" style={{ padding: 0 }}>{tr("Media Hub {0}", [info.version])}{info.prerelease ? ' · bêta' : ''}</div>
-          <div className="muted" style={{ fontSize: '.82rem' }}>{tr("Tu as la version {0}", [APP_VERSION])}{info.size ? ` · ${fmtBytes(info.size)}` : ''}</div>
+          <div className="muted" style={{ fontSize: '.82rem' }}>{tr("Tu as la version {0}", [APP_VERSION])}{quick && info.web?.size ? ` · ${fmtBytes(info.web.size)}` : info.size ? ` · ${fmtBytes(info.size)}` : ''}</div>
+          {quick && <div className="badge" style={{ marginTop: 6 }}><Icon name="zap" size={12} /> {tr("Mise à jour rapide, sans réinstaller")}</div>}
         </div>
       </div>
       {info.notes && <Notes text={info.notes} />}
@@ -65,7 +69,9 @@ export function UpdateSheet({ info: forced, onClose }: { info?: UpdateInfo; onCl
       )}
       {st.phase === 'error' && <p style={{ margin: '0 20px 10px', color: 'var(--danger, #ff5a5f)', fontSize: '.85rem' }}>{st.message}</p>}
       <div className="upd-actions">
-        {st.phase === 'downloading' ? (
+        {st.phase === 'downloading' && st.dmId < 0 ? (
+          <p className="muted" style={{ margin: 0, fontSize: '.82rem', textAlign: 'center', width: '100%' }}>{tr("L'app va redémarrer toute seule sur la nouvelle version.")}</p>
+        ) : st.phase === 'downloading' ? (
           <button className="btn btn-soft" onClick={close}>{tr("Continuer en arrière-plan")}</button>
         ) : (
           <>

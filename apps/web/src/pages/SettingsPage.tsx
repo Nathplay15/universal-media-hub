@@ -1,4 +1,4 @@
-import { canSelfUpdate, checkForUpdate, updatePrefs, type UpdateInfo } from '../lib/updates';
+import { canSelfUpdate, checkForUpdate, liveBundle, resetLiveBundle, updatePrefs, type UpdateInfo } from '../lib/updates';
 import { UpdateSheet } from '../ui/UpdateSheet';
 import { APP_VERSION } from '../lib/version';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -1011,6 +1011,8 @@ function Parental() {
 }
 
 function About() {
+  const [live, setLive] = useState('');
+  useEffect(() => { void liveBundle().then(setLive); }, []);
   const caps = useMemo(() => {
     const v = document.createElement('video');
     const t = (m: string) => (v.canPlayType(m) ? 'oui' : 'non');
@@ -1033,6 +1035,12 @@ function About() {
         <p className="page-sub">Version {APP_VERSION}</p>
         <p className="page-sub" style={{ maxWidth: 420, margin: '10px auto 0' }}>{tr("Un seul lecteur pour Jellyfin, Plex, Kodi, la TV, tes NAS et tes podcasts. Sans serveur intermédiaire, sans compte, sans pub.")}</p>
       </div>
+      {live && (
+        <Group title={tr("Mise à jour rapide")}>
+          <Row icon="zap" title={tr("Interface {0} installée sans réinstaller", [live])} sub={tr("En cas de souci, revenir à l'interface fournie avec l'APK.")} />
+          <Row icon="rotate-ccw" title={tr("Revenir à l'interface d'origine")} onClick={() => { if (window.confirm(tr("Revenir à l'interface d'origine ? L'app va redémarrer."))) void resetLiveBundle(); }} />
+        </Group>
+      )}
       <ImageDiag />
       <Group title={tr("Décodage sur cet appareil")}>
         {caps.map(([k, v]) => <Row key={k} title={k} value={v} />)}

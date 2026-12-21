@@ -151,3 +151,16 @@ export interface HomeWidgetPlugin {
 }
 
 export const HomeWidget = registerPlugin<HomeWidgetPlugin>('HomeWidget');
+
+export interface LiveUpdatePlugin {
+  info(): Promise<{ nativeApi: number; bundle: string }>;
+  /** Télécharge, vérifie et applique une nouvelle interface (la page se recharge) */
+  install(req: { url: string; version: string; sha256?: string }): Promise<void>;
+  /** L'interface a démarré correctement */
+  ready(): Promise<void>;
+  /** Revient à l'interface fournie avec l'APK */
+  reset(): Promise<void>;
+  addListener(event: 'progress', fn: (e: { progress: number }) => void): Promise<{ remove: () => Promise<void> }>;
+}
+
+export const LiveUpdate = registerPlugin<LiveUpdatePlugin>('LiveUpdate');

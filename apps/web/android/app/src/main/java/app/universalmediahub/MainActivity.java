@@ -8,6 +8,7 @@ import app.universalmediahub.plugins.CastPlugin;
 import app.universalmediahub.plugins.DlnaPlugin;
 import app.universalmediahub.plugins.DownloadsPlugin;
 import app.universalmediahub.plugins.LanFilesPlugin;
+import app.universalmediahub.plugins.LiveUpdatePlugin;
 import app.universalmediahub.plugins.NativePlayerPlugin;
 import app.universalmediahub.plugins.ResumeWidget;
 import app.universalmediahub.plugins.WidgetPlugin;
@@ -21,6 +22,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativePlayerPlugin.class);
         registerPlugin(DownloadsPlugin.class);
         registerPlugin(WidgetPlugin.class);
+        registerPlugin(LiveUpdatePlugin.class);
         super.onCreate(savedInstanceState);
         if (savedInstanceState == null) fromWidget(getIntent());
     }

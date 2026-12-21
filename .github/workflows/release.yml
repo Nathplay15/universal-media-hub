@@ -114,6 +114,15 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/out/MediaHub-${{ steps.v.outputs.tag }}.apk"
           (cd "$RUNNER_TEMP/out" && sha256sum *.apk > SHA256SUMS.txt)
 
+      - name: Web bundle (quick update without reinstalling)
+        run: |
+          MIN=$(grep -oP 'REQUIRED_NATIVE = \K[0-9]+' apps/web/src/lib/version.ts)
+          ZIP="$RUNNER_TEMP/out/MediaHub-web-${{ steps.v.outputs.tag }}.zip"
+          (cd apps/web/dist && zip -qr -X "$ZIP" .)
+          SHA=$(sha256sum "$ZIP" | cut -d' ' -f1)
+          printf '{"version":"%s","minNative":%s,"sha256":"%s"}\n' "${{ steps.v.outputs.version }}" "$MIN" "$SHA" > "$RUNNER_TEMP/out/web-bundle.json"
+          cat "$RUNNER_TEMP/out/web-bundle.json"
+
       - name: Release notes
         run: |
           if [ -f .github/release-notes.md ]; then
@@ -143,3 +152,5 @@ jobs:
           files: |
             ${{ runner.temp }}/out/MediaHub-${{ steps.v.outputs.tag }}.apk
             ${{ runner.temp }}/out/SHA256SUMS.txt
+            ${{ runner.temp }}/out/MediaHub-web-${{ steps.v.outputs.tag }}.zip
+            ${{ runner.temp }}/out/web-bundle.json
