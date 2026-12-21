@@ -65,6 +65,8 @@ export interface Settings {
   heroAutoplay: boolean;
   autoplayNext: boolean;
   autoplayCountdown: number;
+  /** « Tu regardes toujours ? » après N épisodes enchaînés sans toucher l'écran (0 = jamais) */
+  stillWatching: number;
   skipIntro: 'button' | 'auto' | 'off';
   seekStep: number;
   subLang: string;
@@ -110,6 +112,8 @@ export interface Settings {
   eqEnabled: boolean;
   /** Fondu enchaîné entre deux titres (secondes, 0 = désactivé) */
   crossfade: number;
+  /** Paroles cherchées sur LRCLIB quand le serveur n'en a pas */
+  onlineLyrics: boolean;
   eqPreset: string;
   eqGains: number[];
   eqPreamp: number;
@@ -148,6 +152,7 @@ export const DEFAULT_SETTINGS: Settings = {
   heroAutoplay: true,
   autoplayNext: true,
   autoplayCountdown: 10,
+  stillWatching: 3,
   skipIntro: 'button',
   seekStep: 10,
   subLang: langCode,
@@ -180,6 +185,7 @@ export const DEFAULT_SETTINGS: Settings = {
   downloadQuality: 0,
   eqEnabled: false,
   crossfade: 0,
+  onlineLyrics: true,
   eqPreset: 'flat',
   eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   eqPreamp: 0,

@@ -101,6 +101,10 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
   const [showLyrics, setShowLyrics] = useState(false);
   const [karaoke, setKaraoke] = useState(false);
+  // Minuterie annulée pendant la baisse du son : volume rétabli
+  useEffect(() => {
+    if (sleepAt === null && el.current && !fadingOut.current && el.current.volume < 1) el.current.volume = 1;
+  }, [sleepAt]);
   const posFn = useRef(() => (el.current ? timeOf(el.current) : 0));
   const [marks, setMarks] = useState<Bookmark[] | null>(null);
   const lyricsBox = useRef<HTMLDivElement>(null);
@@ -121,7 +125,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     if (!cur) return;
     let alive = true;
     if (cur.type === 'book') void canBookmark(cur.id).then((ok) => ok && listBookmarks(cur.id).then((b) => alive && setMarks(b))).catch(() => alive && setMarks([]));
-    else if (!spoken(cur)) void fetchLyrics(cur.id).then((l) => alive && setLyrics(l.filter((x) => x.text.trim() || x.start !== undefined))).catch(() => {});
+    else if (!spoken(cur)) void fetchLyrics(cur.id, cur).then((l) => alive && setLyrics(l.filter((x) => x.text.trim() || x.start !== undefined))).catch(() => {});
     return () => { alive = false; };
   }, [cur?.id]);
 
@@ -297,9 +301,13 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         const chs = chaptersRef.current;
         const nextCh = chs.find((c) => c.start > now + 0.5);
         const due = sl === 'chapter' ? !!nextCh && now >= nextCh.start - 0.4 : Date.now() >= sl;
+        // Les 15 dernières secondes : le son baisse doucement au lieu de couper d'un coup
+        const left = sl === 'chapter' ? (nextCh ? nextCh.start - 0.4 - now : Infinity) : (sl - Date.now()) / 1000;
+        if (!fadingOut.current && left < 15 && left > 0) a.volume = Math.max(0.05, left / 15);
         if (due) {
           setSleepAt(null);
           audioStore.set((x) => ({ ...x, playing: false }));
+          window.setTimeout(() => { if (!fadingOut.current) a.volume = 1; }, 400);
           toast(tr("Minuterie : lecture en pause"), 'info');
         }
       }

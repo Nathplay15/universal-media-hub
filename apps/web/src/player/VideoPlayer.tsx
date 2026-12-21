@@ -3,7 +3,7 @@ import Hls from 'hls.js';
 import { Capacitor } from '@capacitor/core';
 import type { MediaItem, StreamInfo } from '@umh/types';
 import { channelList, getChildren, getSources, getStream, nextUp, reportPlayback, sendToKodi, type StreamOpts } from '../direct/engine';
-import { recordPlayStart, recordProgress, setSetting, useSettings } from '../lib/store';
+import { recordPlayStart, recordProgress, setSetting, settingsStore, useSettings } from '../lib/store';
 import { endsAt, epCode, fmtClock } from '../lib/format';
 import { navigate, routes } from '../lib/router';
 import { Icon } from '../ui/icons';
@@ -40,6 +40,14 @@ interface Props {
   initial: Stream;
   startAt?: number;
   onExit: () => void;
+}
+
+/** Épisodes enchaînés automatiquement sans aucune action (remis à zéro au moindre geste) */
+let autoChain = 0;
+if (typeof window !== 'undefined') {
+  const reset = () => { autoChain = 0; };
+  window.addEventListener('pointerdown', reset, true);
+  window.addEventListener('keydown', reset, true);
 }
 
 export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
@@ -532,6 +540,20 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   const goNext = useCallback(() => {
     if (next) navigate(routes.play(next.id, '&start=0'), true);
   }, [next]);
+  const [still, setStill] = useState(false);
+  /** Passage automatique à l'épisode suivant, sauf après trop d'épisodes sans aucune action */
+  const autoNext = useCallback(() => {
+    const limit = settingsStore.get().stillWatching;
+    if (limit > 0 && autoChain >= limit) {
+      v()?.pause();
+      setCountdown(null);
+      setUpNextDismissed(true);
+      setStill(true);
+      return;
+    }
+    autoChain++;
+    goNext();
+  }, [goNext]);
 
   const zap = useCallback(
     (d: number) => {
@@ -559,12 +581,12 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   useEffect(() => {
     if (countdown === null || !playing) return;
     if (countdown <= 0) {
-      goNext();
+      autoNext();
       return;
     }
     const t = window.setTimeout(() => setCountdown((c) => (c === null ? null : c - 1)), 1000);
     return () => window.clearTimeout(t);
-  }, [countdown, playing, goNext]);
+  }, [countdown, playing, autoNext]);
 
   useEffect(() => {
     const el = v();
@@ -576,12 +598,12 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         onExit();
         return;
       }
-      if (next && s.autoplayNext) goNext();
+      if (next && s.autoplayNext) autoNext();
       else setUi(true);
     };
     el.addEventListener('ended', onEnded);
     return () => el.removeEventListener('ended', onEnded);
-  }, [dur, goNext, item, next, onExit, s.autoplayNext, sleepAt]);
+  }, [dur, autoNext, item, next, onExit, s.autoplayNext, sleepAt]);
 
   /* ------------------------------------------------------------- Intro skip */
   const activeSeg = stream.segments?.find((x) => (x.type === 'intro' || x.type === 'recap') && time >= x.start && time < x.end - 1);
@@ -1021,6 +1043,17 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         <button className="p-skip p-ui" onClick={() => seekTo(activeSeg.end)}>
           <Icon name="skip-intro" size={20} /> {activeSeg.type === 'intro' ? tr("Passer l'intro") : tr("Passer le résumé")}
         </button>
+      )}
+
+      {still && (
+        <div className="p-still" role="dialog" aria-label={tr("Tu regardes toujours ?")}>
+          <div className="t">{tr("Tu regardes toujours ?")}</div>
+          <div className="s">{next ? (next.type === 'episode' ? `${epCode(next)} · ${next.title}` : next.title) : item.title}</div>
+          <div className="a">
+            <button className="btn btn-primary" autoFocus onClick={() => { setStill(false); if (next) goNext(); else void v()?.play(); }}><Icon name="play" size={18} /> {tr("Continuer")}</button>
+            <button className="btn btn-glass" onClick={() => { setStill(false); onExit(); }}>{tr("Arrêter")}</button>
+          </div>
+        </div>
       )}
 
       {showUpNext && next && (

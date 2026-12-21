@@ -3,7 +3,8 @@ import type { Library, ListOpts, ListResult, MediaItem, ProviderStatus, StreamIn
 import { loadSourcesCached, saveSources, loadSources, type DirectSource } from './vault';
 import { makeProvider } from './providers';
 import type { Bookmark, DirectProvider, DownloadParts, GuideProgram, HomeRow, LyricLine, PlaybackState, PlaylistRef, ReaderInfo } from './types';
-import { withTimeout } from './http';
+import { httpText, withTimeout } from './http';
+import { parseLrc } from './util';
 import { createStore, favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
 import { localStream } from '../lib/downloads';
 import { clearProgress, notePage, offlineReader, pendingProgress as pendingPages, queueProgress } from '../lib/offlineBooks';
@@ -285,7 +286,31 @@ export async function canInstantMix(it: MediaItem): Promise<boolean> {
     return false;
   }
 }
-export const lyrics = (ref: string) => call<LyricLine[]>(ref, (p, id) => p.lyrics?.(id), []);
+/** Paroles du serveur, sinon (réglage activé) celles de LRCLIB, base libre et gratuite */
+export async function lyrics(ref: string, item?: MediaItem): Promise<LyricLine[]> {
+  const own = await call<LyricLine[]>(ref, (p, id) => p.lyrics?.(id), []).catch(() => [] as LyricLine[]);
+  if (own.length || !item || item.type !== 'track' || !settingsStore.get().onlineLyrics || !item.artist) return own;
+  return lrclib(item).catch(() => []);
+}
+
+async function lrclib(item: MediaItem): Promise<LyricLine[]> {
+  const q = new URLSearchParams({ artist_name: item.artist ?? '', track_name: item.title });
+  if (item.album) q.set('album_name', item.album);
+  if (item.duration) q.set('duration', String(Math.round(item.duration)));
+  let r = await httpText(`https://lrclib.net/api/get?${q}`, { timeoutMs: 8000, headers: { 'Lrclib-Client': 'MediaHub' } });
+  // Sans correspondance exacte (album ou durée différents) : recherche plus large
+  if (!r.ok) {
+    const s = await httpText(`https://lrclib.net/api/search?${new URLSearchParams({ artist_name: item.artist ?? '', track_name: item.title })}`, { timeoutMs: 8000 });
+    const list = s.ok ? (JSON.parse(s.text) as { syncedLyrics?: string; plainLyrics?: string; duration?: number }[]) : [];
+    const best = list.find((x) => x.syncedLyrics && (!item.duration || !x.duration || Math.abs(x.duration - item.duration) < 4)) ?? list.find((x) => x.plainLyrics);
+    if (!best) return [];
+    r = { ok: true, status: 200, text: JSON.stringify(best) } as typeof r;
+  }
+  const j = JSON.parse(r.text) as { syncedLyrics?: string | null; plainLyrics?: string | null; instrumental?: boolean };
+  if (j.syncedLyrics) return parseLrc(j.syncedLyrics);
+  if (j.plainLyrics) return j.plainLyrics.split('\n').map((text) => ({ text }));
+  return [];
+}
 export const downloadTranscoded = (ref: string, maxBitrate: number) => call<{ url: string; ext: string; size?: number; headers?: Record<string, string> } | null>(ref, (p, id) => p.downloadTranscoded?.(id, maxBitrate), null);
 export const downloadParts = (ref: string) => call<DownloadParts | null>(ref, (p, id) => p.downloadParts?.(id), null);
 export const lanDownload = (ref: string, fileName: string) => call<{ id: string; path: string } | null>(ref, (p, id) => p.lanDownload?.(id, fileName), null);

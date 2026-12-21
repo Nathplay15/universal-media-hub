@@ -708,6 +708,7 @@ function Playback() {
       <Group title={tr("Musique")}>
         <Row icon="sliders" color="linear-gradient(135deg,#f7971e,#ffd200)" title={tr("Égaliseur")} sub={s.eqEnabled ? tr("Activé · {0}", [s.eqPreset === 'custom' ? tr("Personnalisé") : EQ_PRESETS.find((p) => p.id === s.eqPreset)?.label() ?? '']) : tr("Désactivé")} onClick={() => setEq(true)} />
         <Select k="crossfade" icon="shuffle" color="linear-gradient(135deg,#ff6a88,#ff99ac)" title={tr("Fondu enchaîné")} sub={tr("La fin d'un titre se fond dans le début du suivant")} options={[[0, tr("Désactivé")], [2, '2 s'], [4, '4 s'], [6, '6 s'], [8, '8 s'], [12, '12 s']]} />
+        <Toggle k="onlineLyrics" icon="mic" title={tr("Paroles depuis LRCLIB")} sub={tr("Quand le serveur n'a pas les paroles, elles sont cherchées sur lrclib.net (seuls l'artiste et le titre sont envoyés)")} />
       </Group>
       {eq && <EqualizerSheet onClose={() => setEq(false)} />}
       <Group title={tr("Qualité")}>
@@ -738,6 +739,7 @@ function Playback() {
       <Group title={tr("Enchaînement")}>
         <Toggle k="autoplayNext" icon="skip-fwd" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Épisode suivant automatique")} />
         <Select k="autoplayCountdown" icon="timer" title={tr("Compte à rebours")} options={[[5, '5 s'], [10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s']]} />
+        <Select k="stillWatching" icon="eye" title={tr("Tu regardes toujours ?")} sub={tr("Mise en pause après plusieurs épisodes enchaînés sans toucher l'écran")} options={[[0, tr("Jamais")], [2, tr("Après {0} épisodes", [2])], [3, tr("Après {0} épisodes", [3])], [5, tr("Après {0} épisodes", [5])]]} />
         <Select k="skipIntro" icon="skip-intro" title={tr("Génériques d'ouverture")} sub={tr("Selon les marqueurs du serveur (Jellyfin 10.10+)")} options={[['button', tr("Bouton « Passer »")], ['auto', tr("Passer automatiquement")], ['off', tr("Ne rien faire")]]} />
         <Select k="seekStep" icon="forward" title={tr("Saut avant / arrière")} options={[[5, '5 s'], [10, '10 s'], [15, '15 s'], [30, '30 s']]} />
         <Select k="defaultSpeed" icon="gauge" title={tr("Vitesse par défaut")} options={[[0.75, '0,75×'], [1, tr("Normale")], [1.25, '1,25×'], [1.5, '1,5×'], [2, '2×']]} />
