@@ -27,6 +27,10 @@ export interface DownloadEntry {
   pagesDone?: number;
   /** Dernière page lue sur l'appareil */
   lastPage?: number;
+  /** Livre audio en plusieurs fichiers : une entrée Android par fichier, lus à la suite */
+  parts?: { dmId: number; path: string; duration: number; state?: DownloadEntry['state']; bytes?: number; total?: number }[];
+  /** Chapitres gardés pour la lecture hors ligne */
+  chapters?: { start: number; title: string }[];
 }
 
 export const downloadsStore = createStore<Record<string, DownloadEntry>>('umh_downloads', {}, false);
@@ -42,11 +46,27 @@ export async function refreshDownloads(): Promise<void> {
   const all = downloadsStore.get();
   const pending = Object.values(all).filter((d) => d.kind !== 'pages' && d.state !== 'done' && d.state !== 'failed');
   if (!pending.length || !canUseDownloads()) return;
-  const { items } = await Downloads.status({ ids: pending.map((d) => d.dmId) });
+  const ids = pending.flatMap((d) => (d.parts ? d.parts.map((p) => p.dmId) : [d.dmId]));
+  const { items } = await Downloads.status({ ids });
   const byId = new Map(items.map((s) => [s.id, s]));
   downloadsStore.set((cur) => {
     const next = { ...cur };
     for (const d of pending) {
+      if (d.parts) {
+        // Plusieurs fichiers : état d'ensemble (terminé quand tous le sont)
+        const parts = d.parts.map((p) => {
+          const st = byId.get(p.dmId);
+          return st ? { ...p, state: st.state, bytes: st.bytes, total: st.state === 'done' ? st.bytes : st.total } : { ...p, state: 'failed' as const };
+        });
+        const states = parts.map((p) => p.state);
+        const state: DownloadEntry['state'] = states.includes('failed') ? 'failed' : states.every((x) => x === 'done') ? 'done' : states.includes('running') ? 'running' : states.includes('paused') ? 'paused' : 'queued';
+        const bytes = parts.reduce((a, p) => a + (p.bytes ?? 0), 0);
+        const known = parts.filter((p) => (p.total ?? 0) > 0);
+        // Taille totale estimée d'après la durée tant que tous les fichiers ne l'annoncent pas
+        const total = state === 'done' ? bytes : known.length === parts.length ? known.reduce((a, p) => a + (p.total ?? 0), 0) : Math.max(d.total, bytes);
+        next[d.ref] = { ...d, parts, state, bytes, total };
+        continue;
+      }
       const s = byId.get(d.dmId);
       // Absent du gestionnaire : annulé depuis la notification
       next[d.ref] = s ? { ...d, state: s.state, bytes: s.bytes, total: s.state === 'done' ? s.bytes : s.total > 0 ? s.total : Math.max(d.total, s.bytes) } : { ...d, state: 'failed' };
@@ -59,6 +79,7 @@ export async function removeDownload(ref: string): Promise<void> {
   const d = downloadOf(ref);
   if (!d) return;
   if (d.kind === 'pages') void deletePages(ref);
+  else if (d.parts) for (const p of d.parts) await Downloads.remove({ id: p.dmId, path: p.path }).catch(() => {});
   else await Downloads.remove({ id: d.dmId, path: d.path }).catch(() => {});
   void deleteOfflineSubs(ref);
   downloadsStore.set((cur) => {
@@ -77,15 +98,25 @@ export async function localStream(ref: string, native?: boolean): Promise<Stream
     d = downloadOf(ref);
     if (d?.state !== 'done') return null;
   }
-  const file = `file://${encodeURI(d.path)}`;
+  const fileUrl = (path: string) => {
+    const f = `file://${encodeURI(path)}`;
+    return native ? f : Capacitor.convertFileSrc(f);
+  };
+  let start = 0;
+  const parts = d.parts?.map((p) => {
+    const part = { url: fileUrl(p.path), start, duration: p.duration };
+    start += p.duration;
+    return part;
+  });
   return {
     kind: 'direct',
-    url: native ? file : Capacitor.convertFileSrc(file),
-    duration: d.item.duration,
+    url: parts ? parts[0].url : fileUrl(d.path),
+    duration: parts ? start : d.item.duration,
+    chapters: d.chapters,
     subtitles: await offlineSubtitleTracks(ref).catch(() => []),
     audioTracks: [],
     qualities: [],
-    extra: { playMethod: d.quality ? tr("Hors ligne · {0}", [d.quality]) : tr("Hors ligne"), offline: true, isAudio: d.item.type === 'track' || d.item.type === 'book' },
+    extra: { playMethod: d.quality ? tr("Hors ligne · {0}", [d.quality]) : tr("Hors ligne"), offline: true, isAudio: d.item.type === 'track' || d.item.type === 'book', parts },
   };
 }
 

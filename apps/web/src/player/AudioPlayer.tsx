@@ -33,6 +33,41 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const eqOn = useSettings().eqEnabled;
   const loadedNonce = useRef(-1);
   const lastTick = useRef(0);
+  /** Livre en plusieurs fichiers (hors ligne) : fichiers lus à la suite, positions comptées sur la durée totale */
+  const parts = useRef<{ url: string; start: number; duration: number }[] | null>(null);
+  const part = useRef(0);
+  const switching = useRef(false);
+  const timeOf = (a: HTMLAudioElement) => (parts.current ? parts.current[part.current].start : 0) + a.currentTime;
+  const durationOf = (a: HTMLAudioElement) => {
+    const ps = parts.current;
+    return ps ? ps[ps.length - 1].start + ps[ps.length - 1].duration : a.duration;
+  };
+  const setTime = (t: number) => {
+    const a = el.current;
+    if (!a) return;
+    const ps = parts.current;
+    if (!ps) {
+      a.currentTime = Math.max(0, t);
+      return;
+    }
+    t = Math.max(0, Math.min(t, durationOf(a) - 0.5));
+    let i = ps.length - 1;
+    while (i > 0 && ps[i].start > t) i--;
+    const off = t - ps[i].start;
+    if (i === part.current) {
+      a.currentTime = off;
+      return;
+    }
+    part.current = i;
+    switching.current = true;
+    const wasPlaying = audioStore.get().playing;
+    a.src = ps[i].url;
+    a.addEventListener('loadedmetadata', () => {
+      a.currentTime = off;
+      switching.current = false;
+      if (wasPlaying) void a.play().catch(() => {});
+    }, { once: true });
+  };
   const [queueOpen, setQueueOpen] = useState(false);
   const [drag, setDrag] = useState<number | null>(null);
   const [chapters, setChapters] = useState<{ start: number; title: string }[]>([]);
@@ -95,6 +130,9 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         hls.current?.destroy();
         hls.current = null;
         setChapters(stream.chapters ?? []);
+        const ps = stream.extra?.parts as { url: string; start: number; duration: number }[] | undefined;
+        parts.current = ps && ps.length > 1 ? ps : null;
+        part.current = 0;
         if (viaMse) {
           const h = new Hls(Capacitor.isNativePlatform()
             ? { loader: nativeLoader(headers) as unknown as HlsConfig['loader'] }
@@ -115,7 +153,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         if (startAt > 0) {
           // La position n'est prise en compte qu'une fois les métadonnées chargées
           const go = () => {
-            if (a.currentTime < startAt - 2) a.currentTime = startAt;
+            if (timeOf(a) < startAt - 2) setTime(startAt);
           };
           if (a.readyState >= 1) go();
           else a.addEventListener('loadedmetadata', go, { once: true });
@@ -173,8 +211,8 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         const a = el.current;
         if (!a) return;
         if (c.type === 'toggle') audioStore.set((s) => ({ ...s, playing: !s.playing }));
-        else if (c.type === 'seek') a.currentTime = c.to;
-        else if (c.type === 'seekBy') a.currentTime = Math.max(0, a.currentTime + c.by);
+        else if (c.type === 'seek') setTime(c.to);
+        else if (c.type === 'seekBy') setTime(Math.max(0, timeOf(a) + c.by));
         else if (c.type === 'stop') {
           a.pause();
           a.removeAttribute('src');
@@ -195,42 +233,50 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     const onTime = () => {
       const s = audioStore.get();
       const item = s.queue[s.index];
-      audioStore.set((x) => ({ ...x, position: a.currentTime, duration: isFinite(a.duration) ? a.duration : x.duration }));
+      const now = timeOf(a);
+      const dur = durationOf(a);
+      audioStore.set((x) => ({ ...x, position: now, duration: isFinite(dur) ? dur : x.duration }));
       const sl = sleepRef.current;
       if (sl !== null && !a.paused) {
         const chs = chaptersRef.current;
-        const nextCh = chs.find((c) => c.start > a.currentTime + 0.5);
-        const due = sl === 'chapter' ? !!nextCh && a.currentTime >= nextCh.start - 0.4 : Date.now() >= sl;
+        const nextCh = chs.find((c) => c.start > now + 0.5);
+        const due = sl === 'chapter' ? !!nextCh && now >= nextCh.start - 0.4 : Date.now() >= sl;
         if (due) {
           setSleepAt(null);
           audioStore.set((x) => ({ ...x, playing: false }));
           toast(tr("Minuterie : lecture en pause"), 'info');
         }
       }
-      if (item && Date.now() - lastSave > 10000 && a.duration && isFinite(a.duration)) {
+      if (item && Date.now() - lastSave > 10000 && dur && isFinite(dur)) {
         lastSave = Date.now();
-        const delta = Math.max(0, Math.min(15, a.currentTime - lastTick.current));
-        lastTick.current = a.currentTime;
-        recordProgress(item, a.currentTime, a.duration, delta);
-        void reportPlayback(item.id, 'progress', a.currentTime, a.duration, { paused: a.paused });
+        const delta = Math.max(0, Math.min(15, now - lastTick.current));
+        lastTick.current = now;
+        recordProgress(item, now, dur, delta);
+        void reportPlayback(item.id, 'progress', now, dur, { paused: a.paused });
       }
     };
     const onEnded = () => {
+      const ps = parts.current;
+      if (ps && part.current < ps.length - 1) {
+        setTime(ps[part.current + 1].start);
+        return;
+      }
       const s = audioStore.get();
       const item = s.queue[s.index];
+      const dur = durationOf(a);
       if (item) {
-        recordProgress(item, a.duration, a.duration, 0);
-        void reportPlayback(item.id, 'stop', a.duration, a.duration);
+        recordProgress(item, dur, dur, 0);
+        void reportPlayback(item.id, 'stop', dur, dur);
       }
       if (s.repeat === 'one') {
-        a.currentTime = 0;
+        setTime(0);
         void a.play();
       } else skip(1);
     };
     const onPlaying = () => audioStore.set((s) => ({ ...s, buffering: false, playing: true }));
     const onWaiting = () => audioStore.set((s) => ({ ...s, buffering: true }));
     const onPause = () => {
-      if (!a.ended) audioStore.set((s) => ({ ...s, playing: false }));
+      if (!a.ended && !switching.current) audioStore.set((s) => ({ ...s, playing: false }));
     };
     const onError = () => {
       if (!a.getAttribute('src') && !hls.current) return;
@@ -266,10 +312,10 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     ms.setActionHandler('nexttrack', () => skip(1));
     ms.setActionHandler('previoustrack', () => skip(-1));
     ms.setActionHandler('seekto', (d) => {
-      if (el.current && d.seekTime !== undefined) el.current.currentTime = d.seekTime;
+      if (d.seekTime !== undefined) setTime(d.seekTime);
     });
-    ms.setActionHandler('seekbackward', () => el.current && (el.current.currentTime -= 15));
-    ms.setActionHandler('seekforward', () => el.current && (el.current.currentTime += 30));
+    ms.setActionHandler('seekbackward', () => el.current && setTime(timeOf(el.current) - 15));
+    ms.setActionHandler('seekforward', () => el.current && setTime(timeOf(el.current) + 30));
   }, [cur]);
 
   useEffect(() => {
@@ -283,7 +329,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const setExpanded = (v: boolean) => audioStore.set((s) => ({ ...s, expanded: v }));
   const isPodcast = spoken(cur);
   const chIndex = chapters.reduce((acc, c, i) => (c.start <= (drag ?? st.position) + 0.5 ? i : acc), -1);
-  const seek = (t: number) => el.current && (el.current.currentTime = t);
+  const seek = (t: number) => setTime(t);
   const synced = lyrics.some((l) => l.start !== undefined);
   const lyIndex = synced ? lyrics.reduce((acc, l, i) => (l.start !== undefined && l.start <= st.position + 0.3 ? i : acc), -1) : -1;
   useEffect(() => {
@@ -367,11 +413,11 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
                 value={pos}
                 onChange={(e) => setDrag(+e.target.value)}
                 onPointerUp={() => {
-                  if (drag !== null && el.current) el.current.currentTime = drag;
+                  if (drag !== null) setTime(drag);
                   setDrag(null);
                 }}
                 onKeyUp={() => {
-                  if (drag !== null && el.current) el.current.currentTime = drag;
+                  if (drag !== null) setTime(drag);
                   setDrag(null);
                 }}
                 style={{ width: '100%', ['--pct' as string]: `${pct}%` }}
@@ -384,7 +430,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
             </div>}
             <div className="np-ctrl">
               {isPodcast ? (
-                <button className="pbtn" onClick={() => el.current && (el.current.currentTime -= 15)} aria-label={tr("-15 s")}><Icon name="rotate-ccw" size={26} /></button>
+                <button className="pbtn" onClick={() => el.current && setTime(timeOf(el.current) - 15)} aria-label={tr("-15 s")}><Icon name="rotate-ccw" size={26} /></button>
               ) : (
                 <button className={`pbtn ${st.shuffle ? 'on' : ''}`} onClick={() => audioStore.set((s) => ({ ...s, shuffle: !s.shuffle }))} aria-label={tr("Aléatoire")}><Icon name="shuffle" size={22} /></button>
               )}
@@ -394,7 +440,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
               </button>
               <button className="pbtn" onClick={() => skip(1)} aria-label={tr("Suivant")}><Icon name="skip-fwd" size={30} /></button>
               {isPodcast ? (
-                <button className="pbtn" onClick={() => el.current && (el.current.currentTime += 30)} aria-label={tr("+30 s")}><Icon name="rotate-cw" size={26} /></button>
+                <button className="pbtn" onClick={() => el.current && setTime(timeOf(el.current) + 30)} aria-label={tr("+30 s")}><Icon name="rotate-cw" size={26} /></button>
               ) : (
                 <button className={`pbtn ${st.repeat !== 'off' ? 'on' : ''}`} onClick={() => audioStore.set((s) => ({ ...s, repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' }))} aria-label={tr("Répéter")}>
                   <Icon name={st.repeat === 'one' ? 'repeat-one' : 'repeat'} size={22} />

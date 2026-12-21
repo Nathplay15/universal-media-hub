@@ -96,6 +96,8 @@ export interface DirectProvider {
   cancelTimer?(id: string, series: boolean): Promise<void>;
   /** Vidéo transcodée par le serveur pour un téléchargement plus léger (MPEG-TS : lisible et navigable hors ligne) */
   downloadTranscoded?(localId: string, maxBitrate: number): Promise<{ url: string; ext: string; size?: number; headers?: Record<string, string> }>;
+  /** Livre audio en plusieurs fichiers : chaque fichier à télécharger (null = un seul fichier) */
+  downloadParts?(localId: string): Promise<DownloadParts | null>;
   /** Signets d'un livre audio */
   bookmarks?(localId: string): Promise<Bookmark[]>;
   saveBookmark?(localId: string, b: Bookmark, isNew: boolean): Promise<void>;
@@ -131,4 +133,9 @@ export interface PlaylistEntry {
   localId: string;
   index: number;
   entryId?: string;
+}
+
+export interface DownloadParts {
+  parts: { url: string; duration: number; ext: string }[];
+  chapters: { start: number; title: string }[];
 }

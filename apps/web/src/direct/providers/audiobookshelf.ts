@@ -2,7 +2,7 @@ import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/
 import type { DirectSource } from '../vault';
 import { fetchJson, httpText } from '../http';
 import { deviceId, normalizeBaseUrl } from '../caps';
-import type { Bookmark, DirectProvider, HomeRow, PlaybackState } from '../types';
+import type { Bookmark, DirectProvider, HomeRow, PlaybackState, DownloadParts } from '../types';
 import { tr } from '../../i18n';
 
 /**
@@ -348,6 +348,23 @@ export class AudiobookshelfDirect implements DirectProvider {
       // Les segments HLS n'ont pas le jeton dans leur adresse : il passe par l'en-tête
       extra: { isAudio: true, headers: hls ? { Authorization: `Bearer ${this.token}` } : undefined },
     };
+  }
+
+  async downloadParts(localId: string): Promise<DownloadParts | null> {
+    await this.init();
+    const ep = localId.startsWith('ep-');
+    const [id, epId] = localId.slice(3).split('~');
+    const path = ep ? `/api/items/${id}/play/${epId}` : `/api/items/${id}/play`;
+    const s = await this.send<AbsSession>('POST', path, { deviceInfo: { clientName: 'MediaHub', deviceId: deviceId() }, mediaPlayer: 'html5', forceDirectPlay: true, forceTranscode: false });
+    void this.send('POST', `/api/session/${s.id}/close`).catch(() => {});
+    const tracks = s.audioTracks ?? [];
+    if (tracks.length < 2) return null;
+    const parts = tracks.map((t) => ({
+      url: this.withToken(t.contentUrl),
+      duration: t.duration ?? 0,
+      ext: t.contentUrl.split('?')[0].match(/\.([a-z0-9]{2,4})$/i)?.[1]?.toLowerCase() ?? (t.mimeType?.includes('mpeg') ? 'mp3' : 'm4a'),
+    }));
+    return { parts, chapters: (s.chapters ?? []).map((c) => ({ start: c.start, title: c.title })) };
   }
 
   async reportPlayback(localId: string, state: PlaybackState, position: number, duration: number): Promise<void> {

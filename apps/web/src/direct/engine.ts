@@ -2,7 +2,7 @@ import { splitRef } from '@umh/types';
 import type { Library, ListOpts, ListResult, MediaItem, ProviderStatus, StreamInfo } from '@umh/types';
 import { loadSourcesCached, saveSources, loadSources, type DirectSource } from './vault';
 import { makeProvider } from './providers';
-import type { Bookmark, DirectProvider, GuideProgram, HomeRow, LyricLine, PlaybackState, PlaylistRef, ReaderInfo } from './types';
+import type { Bookmark, DirectProvider, DownloadParts, GuideProgram, HomeRow, LyricLine, PlaybackState, PlaylistRef, ReaderInfo } from './types';
 import { withTimeout } from './http';
 import { createStore, favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
 import { localStream } from '../lib/downloads';
@@ -275,6 +275,7 @@ async function call<T>(ref: string, fn: (p: DirectProvider, id: string) => Promi
 }
 export const lyrics = (ref: string) => call<LyricLine[]>(ref, (p, id) => p.lyrics?.(id), []);
 export const downloadTranscoded = (ref: string, maxBitrate: number) => call<{ url: string; ext: string; size?: number; headers?: Record<string, string> } | null>(ref, (p, id) => p.downloadTranscoded?.(id, maxBitrate), null);
+export const downloadParts = (ref: string) => call<DownloadParts | null>(ref, (p, id) => p.downloadParts?.(id), null);
 export const canBookmark = async (ref: string) => { try { return !!(await providerFor(splitRef(ref).instanceId)).bookmarks; } catch { return false; } };
 export const bookmarks = (ref: string) => call<Bookmark[]>(ref, (p, id) => p.bookmarks?.(id), []);
 export const saveBookmark = (ref: string, b: Bookmark, isNew: boolean) => call<void>(ref, (p, id) => p.saveBookmark?.(id, b, isNew), undefined);

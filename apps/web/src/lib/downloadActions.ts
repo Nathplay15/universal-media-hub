@@ -1,10 +1,10 @@
 import type { MediaItem, StreamInfo } from '@umh/types';
-import { downloadTranscoded, getChildren, getPages, getStream } from '../direct/engine';
+import { downloadParts, downloadTranscoded, getChildren, getPages, getStream } from '../direct/engine';
 import { downloadPages, unfinishedPageDownloads } from './offlineBooks';
 import { httpText } from '../direct/http';
 import { saveOfflineSubs, type OfflineSub } from './offlineSubs';
 import { Downloads } from '../plugins';
-import { canUseDownloads, downloadOf, downloadsStore, refreshDownloads, removeDownload } from './downloads';
+import { canUseDownloads, downloadOf, downloadsStore, refreshDownloads, removeDownload, type DownloadEntry } from './downloads';
 import { createStore, settingsStore } from './store';
 import { toast } from '../ui/toast';
 import { navigate } from './router';
@@ -61,6 +61,21 @@ async function startOne(it: MediaItem): Promise<void> {
     void downloadPages(it, info);
     return;
   }
+  // Livre audio en plusieurs fichiers : chacun téléchargé, lus à la suite hors ligne
+  if (AUDIO.has(it.type)) {
+    const multi = await downloadParts(it.id).catch(() => null);
+    if (multi && multi.parts.length > 1) {
+      const base = it.title.replace(/[#%?/\\]/g, ' ').slice(0, 60);
+      const tag = it.id.replace(/[^a-z0-9]/gi, '').slice(-8);
+      const parts: NonNullable<DownloadEntry['parts']> = [];
+      for (const [i, p] of multi.parts.entries()) {
+        const r = await Downloads.start({ url: p.url, fileName: `${base} [${tag}] ${String(i + 1).padStart(3, '0')}.${p.ext}`, title: `${it.title} · ${i + 1}/${multi.parts.length}`, wifiOnly: settingsStore.get().downloadWifiOnly });
+        parts.push({ dmId: r.id, path: r.path, duration: p.duration });
+      }
+      downloadsStore.set((cur) => ({ ...cur, [it.id]: { ref: it.id, item: { ...it, progress: undefined }, dmId: parts[0].dmId, path: parts[0].path, state: 'queued', bytes: 0, total: it.size ?? 0, addedAt: new Date().toISOString(), parts, chapters: multi.chapters.length ? multi.chapters : undefined } }));
+      return;
+    }
+  }
   const st = await getStream(it.id, { native: true });
   const video = VIDEO.has(it.type) && !st.extra?.isAudio;
   const original = !!st.url && st.kind === 'direct' && /^https?:/i.test(st.url) && !st.isLive;
@@ -85,7 +100,7 @@ async function startOne(it: MediaItem): Promise<void> {
   const base = [it.seriesTitle, it.seasonNumber !== undefined && it.episodeNumber !== undefined ? `S${String(it.seasonNumber).padStart(2, '0')}E${String(it.episodeNumber).padStart(2, '0')}` : '', it.title].filter(Boolean).join(' - ');
   const fileName = `${base.replace(/[#%?]/g, ' ').slice(0, 80)} [${it.id.replace(/[^a-z0-9]/gi, '').slice(-8)}].${ext || extFor(it, url, st.extra?.container)}`;
   const r = await Downloads.start({ url, fileName, title: quality ? `${base || it.title} · ${quality}` : base || it.title, headers, wifiOnly: settingsStore.get().downloadWifiOnly });
-  downloadsStore.set((cur) => ({ ...cur, [it.id]: { ref: it.id, item: { ...it, progress: undefined }, dmId: r.id, path: r.path, state: 'queued', bytes: 0, total: size, addedAt: new Date().toISOString(), quality, estimated: !!quality } }));
+  downloadsStore.set((cur) => ({ ...cur, [it.id]: { ref: it.id, item: { ...it, progress: undefined }, dmId: r.id, path: r.path, state: 'queued', bytes: 0, total: size, addedAt: new Date().toISOString(), quality, estimated: !!quality, chapters: st.chapters?.length ? st.chapters.map((c) => ({ start: c.start, title: c.title })) : undefined } }));
   if (video) void saveSubtitles(it.id, st, !quality).catch(() => {});
 }
 
