@@ -835,6 +835,9 @@ function Playback() {
           <Toggle k="dialogBoost" icon="mic" title={tr("Voix plus claires")} sub={tr("Renforce les fréquences de la voix et atténue les basses")} />
         </Group>
       )}
+      <Group title={tr("Notifications")}>
+        <Toggle k="newEpisodeAlerts" icon="bell" title={tr("Nouveaux épisodes")} sub={tr("Préviens-moi quand un nouvel épisode d'une série que je regarde arrive sur mes serveurs (vérifié à l'ouverture de l'app puis toutes les 3 heures)")} />
+      </Group>
       <OpenSubtitlesBlock />
       <SubPreview />
       <div style={{ height: 40 }} />

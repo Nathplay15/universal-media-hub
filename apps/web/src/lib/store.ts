@@ -98,6 +98,8 @@ export interface Settings {
   osPass: string;
   /** Lecteur natif : mode nuit (écarts de volume réduits) et voix plus claires */
   nightMode: boolean;
+  /** Notification quand un nouvel épisode d'une série suivie arrive sur un serveur */
+  newEpisodeAlerts: boolean;
   dialogBoost: boolean;
   traktUser: string;
   traktScrobble: boolean;
@@ -192,6 +194,7 @@ export const DEFAULT_SETTINGS: Settings = {
   osUser: '',
   osPass: '',
   nightMode: false,
+  newEpisodeAlerts: true,
   dialogBoost: false,
   traktUser: '',
   traktScrobble: true,

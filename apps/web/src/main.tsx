@@ -7,6 +7,7 @@ import { initSpatialNav } from './lib/spatial';
 import { initProgressSync } from './direct/engine';
 import { initAutoPodcasts } from './lib/downloadActions';
 import { initReminders } from './lib/reminders';
+import { initNewEpisodes } from './lib/newEpisodes';
 import { initUpdates } from './lib/updates';
 import { flushOfflineProgress } from './direct/engine';
 import { resumeLanDownloads, resumePageDownloads } from './lib/downloadActions';
@@ -34,6 +35,7 @@ initSpatialNav();
 initProgressSync();
 initAutoPodcasts();
 initReminders();
+initNewEpisodes();
 initUpdates();
 listenWidget();
 // BD lues hors ligne : progression renvoyée, téléchargements interrompus repris
