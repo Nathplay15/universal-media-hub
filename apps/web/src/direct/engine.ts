@@ -2,7 +2,7 @@ import { splitRef } from '@umh/types';
 import type { Library, ListOpts, ListResult, MediaItem, ProviderStatus, StreamInfo } from '@umh/types';
 import { loadSourcesCached, saveSources, loadSources, type DirectSource } from './vault';
 import { makeProvider } from './providers';
-import type { Bookmark, DirectProvider, HomeRow, LyricLine, PlaybackState, ReaderInfo } from './types';
+import type { Bookmark, DirectProvider, GuideProgram, HomeRow, LyricLine, PlaybackState, ReaderInfo } from './types';
 import { withTimeout } from './http';
 import { createStore, favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
 import { localStream } from '../lib/downloads';
@@ -459,6 +459,31 @@ export async function channelList(ref: string): Promise<MediaItem[]> {
   const { instanceId } = splitRef(ref);
   const p = (await providerFor(instanceId)) as DirectProvider & { channelList?: () => Promise<MediaItem[]> };
   return p.channelList ? p.channelList() : [];
+}
+
+/* ------------------------------------------------------------ Guide TV et enregistreur */
+
+/** Programmes des chaînes (références) entre deux instants, par référence de chaîne. */
+export async function tvGuide(providerId: string, channelRefs: string[], from: number, to: number): Promise<Record<string, GuideProgram[]>> {
+  const p = await providerFor(providerId);
+  if (!p.guide) return {};
+  const local = channelRefs.map((r) => splitRef(r).localId);
+  const res = await p.guide(local, from, to);
+  const out: Record<string, GuideProgram[]> = {};
+  channelRefs.forEach((r, i) => {
+    if (res[local[i]]) out[r] = res[local[i]];
+  });
+  return out;
+}
+
+export async function dvr(providerId: string): Promise<DirectProvider | null> {
+  const p = await providerFor(providerId).catch(() => null);
+  return p?.record && p.timers ? p : null;
+}
+
+export async function listRecordings(providerId: string): Promise<MediaItem[]> {
+  const p = await providerFor(providerId);
+  return p.recordings ? remember(await p.recordings()) : [];
 }
 
 export type { HomeRow };

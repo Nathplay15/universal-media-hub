@@ -3,7 +3,7 @@ import type { DirectSource } from '../vault';
 import { fetchJson, fetchText } from '../http';
 import { normalizeBaseUrl } from '../caps';
 import { AUDIO_EXTS, extOf, hashStr, mimeFor, pageLocal, parseM3u, parseRss, parseXmltv, type EpgProgram, type M3uEntry, type RssFeed } from '../util';
-import type { DirectProvider, HomeRow } from '../types';
+import type { DirectProvider, GuideProgram, HomeRow } from '../types';
 import { tr, locale } from '../../i18n';
 
 /* ================================================================= IPTV ==== */
@@ -88,6 +88,21 @@ export class IptvDirect implements DirectProvider {
     const now = Date.now();
     const i = progs.findIndex((p) => p.start <= now && p.stop > now);
     return { now: i >= 0 ? progs[i] : undefined, next: i >= 0 ? progs[i + 1] : progs.find((p) => p.start > now), all: progs };
+  }
+
+  async guide(channels: string[], from: number, to: number): Promise<Record<string, GuideProgram[]>> {
+    await this.loadEpg();
+    const all = await this.load();
+    const out: Record<string, GuideProgram[]> = {};
+    for (const id of channels) {
+      const idx = parseInt(id, 10);
+      const e = all[idx];
+      if (!e) continue;
+      out[id] = this.nowNext(e)
+        .all.filter((p) => p.stop > from && p.start < to)
+        .map((p) => ({ id: `${id}@${p.start}`, channel: id, title: p.title, start: p.start, stop: p.stop, desc: p.desc, category: p.category }));
+    }
+    return out;
   }
 
   private kindOf(e: M3uEntry): 'live' | 'movie' | 'series' {

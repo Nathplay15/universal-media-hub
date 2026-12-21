@@ -17,6 +17,34 @@ export interface HealthResult {
   detail?: string;
 }
 
+/** Programme du guide TV (heures en millisecondes) */
+export interface GuideProgram {
+  id: string;
+  /** Identifiant local de la chaîne */
+  channel: string;
+  title: string;
+  start: number;
+  stop: number;
+  desc?: string;
+  episodeTitle?: string;
+  category?: string;
+  isSeries?: boolean;
+  /** Enregistrement programmé (DVR) */
+  timerId?: string;
+  seriesTimerId?: string;
+}
+
+/** Enregistrement programmé sur le serveur */
+export interface LiveTimer {
+  id: string;
+  title: string;
+  channelName?: string;
+  start: number;
+  stop: number;
+  series?: boolean;
+  status?: string;
+}
+
 export type PlaybackState = 'start' | 'progress' | 'pause' | 'stop';
 
 export interface DirectProvider {
@@ -43,6 +71,13 @@ export interface DirectProvider {
   reportPage?(localId: string, page: number, count: number): Promise<void>;
   /** Paroles d'une piste (start en secondes si synchronisées) */
   lyrics?(localId: string): Promise<LyricLine[]>;
+  /** Guide TV : programmes des chaînes entre deux instants */
+  guide?(channels: string[], from: number, to: number): Promise<Record<string, GuideProgram[]>>;
+  /** Enregistreur (DVR) : enregistrements, programmation, annulation */
+  recordings?(): Promise<MediaItem[]>;
+  timers?(): Promise<LiveTimer[]>;
+  record?(programId: string, series: boolean): Promise<void>;
+  cancelTimer?(id: string, series: boolean): Promise<void>;
   /** Vidéo transcodée par le serveur pour un téléchargement plus léger (MPEG-TS : lisible et navigable hors ligne) */
   downloadTranscoded?(localId: string, maxBitrate: number): Promise<{ url: string; ext: string; size?: number; headers?: Record<string, string> }>;
   /** Signets d'un livre audio */

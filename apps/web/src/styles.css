@@ -955,3 +955,31 @@ body:has(.np) .sheet { z-index: 280; }
 .rd-chapter article p { margin: 0 0 .9em; text-align: justify; hyphens: auto; }
 .rd-chapter article img { max-width: 100%; height: auto; display: block; margin: 14px auto; border-radius: 6px; }
 .rd-chapter + .rd-chapter { border-top: 1px solid var(--border, rgba(255,255,255,.08)); }
+
+/* ---------------------------------------------------------------- Guide TV en grille */
+.live-tabs { display: flex; width: 100%; }
+.live-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.epg { overflow: auto; max-height: calc(100vh - 230px); max-height: calc(100dvh - 230px); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); overscroll-behavior: contain; scrollbar-width: thin; }
+.epg-inner { position: relative; }
+.epg-head { position: sticky; top: 0; z-index: 3; display: flex; height: 34px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.epg-corner { position: sticky; left: 0; z-index: 4; width: 92px; flex: none; background: var(--bg); display: flex; align-items: center; padding-left: 10px; font-size: .72rem; font-weight: 750; color: var(--text-2); text-transform: capitalize; border-right: 1px solid var(--line); }
+.epg-times { position: relative; flex: none; }
+.epg-slot { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding-left: 8px; font-size: .74rem; font-weight: 700; color: var(--text-3); border-left: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.epg-slot b { color: var(--accent-2); margin-right: 4px; text-transform: capitalize; }
+.epg-body { position: relative; }
+.epg-now { position: absolute; top: 0; width: 2px; background: var(--danger, #ff5a5f); z-index: 2; pointer-events: none; box-shadow: 0 0 8px rgba(255, 90, 95, .6); }
+.epg-row { display: flex; border-bottom: 1px solid var(--line); }
+.epg-ch { position: sticky; left: 0; z-index: 2; width: 92px; flex: none; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-right: 1px solid var(--line); padding: 4px; }
+.epg-ch .tv-logo { width: 54px; height: 32px; border-radius: 8px; }
+.epg-chname { font-size: .62rem; color: var(--text-3); max-width: 84px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.epg-progs { position: relative; flex: none; }
+.epg-prog { position: absolute; top: 4px; bottom: 4px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); padding: 6px 9px; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; transition: background .15s; cursor: pointer; }
+.epg-prog:hover, .epg-prog:focus-visible { background: var(--surface-3); }
+.epg-prog.live { background: color-mix(in srgb, var(--accent) 22%, var(--surface-2)); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.epg-prog.past { opacity: .5; }
+.epg-prog .t, .epg-prog .s { position: sticky; left: 100px; max-width: 100%; align-self: flex-start; }
+.epg-prog .t { font-size: .8rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
+.epg-prog .s { font-size: .7rem; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.epg-prog .pb { position: absolute; left: 0; bottom: -1px; height: 3px; background: var(--accent); border-radius: 0 0 0 10px; }
+.rec-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ff3b47; flex: none; box-shadow: 0 0 0 2px rgba(255, 59, 71, .25); }
+.rec-dot.big { width: 14px; height: 14px; }

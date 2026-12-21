@@ -107,6 +107,7 @@ const P: Record<string, ReactNode> = {
   back: <><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></>,
   menu: <><path d="M4 6h16M4 12h16M4 18h16" /></>,
   'skip-intro': <><path d="m4 5 7 7-7 7" /><path d="m13 5 7 7-7 7" /></>,
+  bell: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>,
   timer: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2" /><path d="M9 2h6" /></>,
   bug: <><rect x="8" y="6" width="8" height="14" rx="4" /><path d="m19 7-3 2M5 7l3 2M19 19l-3-2M5 19l3-2M20 13h-4M4 13h4M10 4l1 2M14 4l-1 2" /></>,
 };

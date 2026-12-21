@@ -6,12 +6,14 @@ import { initTheme } from './lib/theme';
 import { initSpatialNav } from './lib/spatial';
 import { initProgressSync } from './direct/engine';
 import { initAutoPodcasts } from './lib/downloadActions';
+import { initReminders } from './lib/reminders';
 import './styles.css';
 
 initTheme();
 initSpatialNav();
 initProgressSync();
 initAutoPodcasts();
+initReminders();
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

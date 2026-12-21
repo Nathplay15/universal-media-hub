@@ -80,8 +80,8 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 
 ## 📺 v1.4: TV and music
 
-- [ ] Grid TV guide, program reminders
-- [ ] Recordings via Jellyfin Live TV / DVR
+- [x] Grid TV guide (IPTV and Jellyfin), program reminders (notification 5 min before)
+- [x] Recordings via Jellyfin Live TV / DVR: record a program or a whole series, scheduled and recorded lists
 - [ ] Lyrics for Navidrome/Subsonic and Plex, equalizer
 - [ ] Playlists: create and edit from the app
 - [ ] Polished remote control navigation on Android TV

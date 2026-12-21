@@ -4,7 +4,7 @@ import type { DirectSource } from '../vault';
 import { fetchJson, httpText, shortUrl } from '../http';
 import { hashStr } from '../util';
 import { deviceId, deviceName, jellyfinDeviceProfile, normalizeBaseUrl } from '../caps';
-import type { DirectProvider, HomeRow, LyricLine, PlaybackState } from '../types';
+import type { DirectProvider, GuideProgram, HomeRow, LiveTimer, LyricLine, PlaybackState } from '../types';
 import { tr } from '../../i18n';
 
 interface JfStream {
@@ -160,6 +160,29 @@ export async function jellyfinQuickConnect(
     }
   }
   throw new Error(tr("Code expiré : recommence"));
+}
+
+interface JfProgram {
+  Id: string;
+  ChannelId?: string;
+  Name?: string;
+  EpisodeTitle?: string;
+  StartDate?: string;
+  EndDate?: string;
+  Overview?: string;
+  Genres?: string[];
+  IsSeries?: boolean;
+  TimerId?: string;
+  SeriesTimerId?: string;
+}
+
+interface JfTimer {
+  Id: string;
+  Name?: string;
+  ChannelName?: string;
+  StartDate?: string;
+  EndDate?: string;
+  Status?: string;
 }
 
 export class JellyfinDirect implements DirectProvider {
@@ -769,6 +792,66 @@ export class JellyfinDirect implements DirectProvider {
       trickplay: this.trickplay(item, localId, ms.Id, key),
       extra: { playMethod: method, container: ms.Container },
     };
+  }
+
+  async guide(channels: string[], from: number, to: number): Promise<Record<string, GuideProgram[]>> {
+    await this.init();
+    const out: Record<string, GuideProgram[]> = {};
+    for (let i = 0; i < channels.length; i += 60) {
+      const ids = channels.slice(i, i + 60);
+      const q = new URLSearchParams({ UserId: this.userId, ChannelIds: ids.join(','), MinEndDate: new Date(from).toISOString(), MaxStartDate: new Date(to).toISOString(), Fields: 'Overview', EnableImages: 'false', EnableUserData: 'false', SortBy: 'StartDate' });
+      const r = (await this.get(`/LiveTv/Programs?${q}`)) as { Items?: JfProgram[] };
+      for (const p of r.Items ?? []) {
+        if (!p.ChannelId || !p.StartDate || !p.EndDate) continue;
+        (out[p.ChannelId] ??= []).push({
+          id: p.Id,
+          channel: p.ChannelId,
+          title: p.Name ?? '',
+          episodeTitle: p.EpisodeTitle,
+          start: Date.parse(p.StartDate),
+          stop: Date.parse(p.EndDate),
+          desc: p.Overview,
+          category: p.Genres?.[0],
+          isSeries: p.IsSeries,
+          timerId: p.TimerId,
+          seriesTimerId: p.SeriesTimerId,
+        });
+      }
+    }
+    return out;
+  }
+
+  async recordings(): Promise<MediaItem[]> {
+    await this.init();
+    const r = (await this.get(`/LiveTv/Recordings?${this.uq()}&Fields=${FIELDS}&EnableImages=true&Limit=200`)) as { Items?: JfItem[] };
+    return (r.Items ?? []).map((i) => this.toItem(i));
+  }
+
+  async timers(): Promise<LiveTimer[]> {
+    await this.init();
+    const [t, st] = await Promise.all([
+      this.get('/LiveTv/Timers') as Promise<{ Items?: JfTimer[] }>,
+      (this.get('/LiveTv/SeriesTimers') as Promise<{ Items?: JfTimer[] }>).catch(() => ({ Items: [] as JfTimer[] })),
+    ]);
+    const now = Date.now();
+    return [
+      ...(st.Items ?? []).map((x) => ({ id: x.Id, title: x.Name ?? '', channelName: x.ChannelName, start: x.StartDate ? Date.parse(x.StartDate) : 0, stop: x.EndDate ? Date.parse(x.EndDate) : 0, series: true })),
+      ...(t.Items ?? [])
+        .map((x) => ({ id: x.Id, title: x.Name ?? '', channelName: x.ChannelName, start: Date.parse(x.StartDate ?? ''), stop: Date.parse(x.EndDate ?? ''), status: x.Status }))
+        .filter((x) => !x.stop || x.stop > now)
+        .sort((a, b) => a.start - b.start),
+    ];
+  }
+
+  async record(programId: string, series: boolean): Promise<void> {
+    await this.init();
+    const defaults = await this.get(`/LiveTv/Timers/Defaults?programId=${encodeURIComponent(programId)}`);
+    await this.post(series ? '/LiveTv/SeriesTimers' : '/LiveTv/Timers', defaults);
+  }
+
+  async cancelTimer(id: string, series: boolean): Promise<void> {
+    await this.init();
+    await this.post(`/LiveTv/${series ? 'SeriesTimers' : 'Timers'}/${id}`, undefined, 'DELETE');
   }
 
   async downloadTranscoded(localId: string, maxBitrate: number): Promise<{ url: string; ext: string; size?: number }> {
