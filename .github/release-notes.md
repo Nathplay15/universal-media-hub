@@ -2,32 +2,25 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
-## What's new in 1.8: TV remote, family and discovery
+## What's new in 1.9: TV setup, movie sound and family
 
-**Fire TV, Android TV and remote control**
-- The **Back** button now goes back in the app instead of closing it (phone and TV remotes)
-- The **video player** works with the remote: OK shows the controls, arrows move between the buttons and the seek bar, left / right seek when the controls are hidden, media keys work
-- Every button can be reached with the arrows; drop-down lists no longer change value by accident; hold OK on a track for its actions
+**Fixes**
+- Seeking and resuming a video no longer go back to the start (Android player)
+- **Skip intro** works again, and the remote's OK button triggers it
+- **Chromecast** no longer closes the app, and you pick the device inside the app
+- Remote: the music / radio player, karaoke and reader keep the focus; lighter, smoother navigation on Fire TV and Android TV
+- Radios that would not start: the other addresses of the station are tried automatically
 
-**Easier setup**
-- Jellyfin / Emby servers found on your Wi-Fi are shown first: one tap and the address is filled in
-- Typing just the IP address is enough: http:// and the usual port are added for you
-- Enter jumps to the next field and connects from the last one
-
-**Discovery**
-- **"Because you watched…"** row on Home
-- **Sagas**: collections in release order with "2 of 4 watched" and "Continue the saga"
-- **Your mixes**: most played, recently played and forgotten favorites
-- Search can be **filtered by source**
-- **Trailer** button on movie pages, from your server
-- **Share** a movie or show as a public link or a QR code (never your server's address)
-
-**Family and data**
-- **Kids profile**: big posters, only the libraries you allow, an age limit and no settings (Settings → Profiles)
-- **Encrypted backups** with a password, to a file or a WebDAV / Nextcloud folder, automatically once a week (Settings → Data)
-
-**Player**
-- Double tap skip can be set to 5, 10, 15 or 30 seconds
+**New**
+- **Radios played with ExoPlayer** on Android: old SHOUTcast servers now work
+- **Set up your TV from your phone**: scan the QR code shown on the TV and type the address and password on the phone (stays on your Wi-Fi)
+- **Plex and Kodi servers found on your Wi-Fi**, like Jellyfin and Emby
+- **OpenSubtitles**: find subtitles when your server has none (your own free API key, Settings → Playback)
+- **Night mode** and **clearer voices** for movies (Android player)
+- **New mixes**: added this month, never played, by decade, by genre
+- **"Now playing" widget** with play / pause / previous / next
+- **New episode notifications** for the shows you watch
+- **Kids profile**: daily watch time and bedtime, a parent's code grants 30 more minutes
 
 This update is a full APK (it adds native code): install it once, quick updates come back with the next version.
 
