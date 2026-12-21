@@ -89,26 +89,41 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] Android TV remote: focus stays aligned in rows, lands on the Play button or first poster, comes back where you left it after Back, hold OK for the actions menu
 - [x] 10-band music equalizer with presets and preamp (player → sliders icon, or Settings → Playback)
 
-## 📥 v1.5: offline everywhere (planned)
+## 📥 v1.5: offline everywhere (ready, not released yet)
 
-- [x] Fix: Favorites / Unwatched filters no longer flash on Kavita and Audiobookshelf (already on main)
-- [ ] Download comics, manga and EPUB books (Kavita, Komga) to read offline, with progress synced when back online
-- [ ] Download audiobooks split into several files (Audiobookshelf), with chapters and bookmarks offline
-- [ ] Download a whole album, playlist or show in one tap (today: tracks one by one, seasons)
-- [ ] Lower-quality downloads for Plex and Emby, and titles that Plex can only send transcoded
-- [ ] Downloads from network shares (SMB, FTP, SFTP) and DLNA
-- [ ] Offline music: downloaded tracks and playlists in a dedicated "On this phone" section
-- [ ] Reorder items inside a playlist (drag and drop)
+- [x] Fix: Favorites / Unwatched filters no longer flash on Kavita and Audiobookshelf
+- [x] Download comics, manga and EPUB books (Kavita, Komga) to read offline, with progress sent back when the server is reachable again
+- [x] Download audiobooks split into several files (Audiobookshelf), played as one book with chapters
+- [x] Download a whole album, playlist, season or show in one tap ("Download all")
+- [x] Lower-quality downloads for Plex (and Emby), so titles Plex can only send transcoded can be downloaded too
+- [x] Downloads from network shares (SMB, FTP, SFTP, WebDAV) and DLNA, resumed after an interruption
+- [x] Downloads page by category (movies & shows, music, audiobooks & podcasts, comics & books), offline music grouped by album with Play all / Shuffle, Retry on failures
+- [x] "No connection" banner on Home that leads to your downloads
+- [x] Reorder items inside a playlist (drag the handle, or arrows with a remote) on Jellyfin, Plex and Navidrome
+- [x] Lyrics in full-screen karaoke mode (the current line fills up with the song, screen kept on)
+- [x] Android home screen widget "Continue": up to 3 items in progress (then Next Up), one tap opens the item
+- [x] Quick updates: new versions of the interface install in seconds without reinstalling the APK (falls back to the full APK when native code changed, automatic rollback if the new interface doesn't start, Settings → About to go back)
 
 ## 🔄 Updates
 
 - [x] In-app updates (OTA): the app checks GitHub releases once a day, downloads the new APK and opens the Android installer (Settings → About → Updates, optional beta channel)
-- [ ] Instant interface updates without reinstalling (web bundle hot update)
+- [x] Instant interface updates without reinstalling (web bundle hot update, from v1.5 on)
+
+## 🧪 To check on a real phone before releasing 1.5
+
+- Copy from network shares (SMB / FTP / SFTP) and resume after cutting the Wi-Fi
+- Plex lower-quality download, Plex and Navidrome playlist reordering
+- Widget on the home screen (images, tap opens the item)
+- Quick update: will only be testable from 1.5 to the next version (1.4 has no quick update code)
 
 ## 💡 Ideas
 
-- [ ] SyncPlay (watch together, synchronized, via Jellyfin)
-- [ ] Android widgets (Continue Watching, Next Up)
-- [ ] Lyrics in fullscreen karaoke mode
-- [ ] Android Auto for music and podcasts
-- [ ] iOS version (Capacitor iOS; the code is already compatible)
+- [ ] SyncPlay (watch together, synchronized, via Jellyfin): needs the Jellyfin websocket, clock sync and hooks in both players; to build and test against a real Jellyfin server
+- [ ] Android Auto for music and podcasts: music plays in the web view today, Android Auto needs a native media library service that can browse sources without the app open (big native rewrite of the audio player)
+- [ ] iOS version (Capacitor iOS; the code is mostly compatible, but building and signing needs a Mac and a paid Apple account, impossible from this repo's CI for free)
+- [ ] Downloads: storage choice (SD card), auto-delete watched movies after N days
+- [ ] Music: crossfade between tracks, gapless playback, "radio" from a track (Jellyfin instant mix)
+- [ ] Sleep timer for videos, and "skip intro / credits" from Jellyfin media segments in the native player
+- [ ] Home screen: per-profile row layout and a "Recently added in music" row
+- [ ] Watch statistics (time watched per week, top shows), on the phone only
+- [ ] Chromecast queue for music (several tracks in a row)
