@@ -82,6 +82,11 @@ export interface DirectProvider {
   lyrics?(localId: string): Promise<LyricLine[]>;
   /** Films et séries d'une personne (acteur, réalisateur…) dans cette source */
   personWorks?(person: { name: string; id?: string }): Promise<PersonInfo | null>;
+  /** Playlists modifiables : liste, ajout (création si playlistId est null), retrait, suppression */
+  playlists?(): Promise<PlaylistRef[]>;
+  addToPlaylist?(playlistId: string | null, itemIds: string[], name?: string, kind?: 'audio' | 'video'): Promise<string>;
+  removeFromPlaylist?(playlistId: string, entries: PlaylistEntry[]): Promise<void>;
+  deletePlaylist?(playlistId: string): Promise<void>;
   /** Guide TV : programmes des chaînes entre deux instants */
   guide?(channels: string[], from: number, to: number): Promise<Record<string, GuideProgram[]>>;
   /** Enregistreur (DVR) : enregistrements, programmation, annulation */
@@ -112,4 +117,18 @@ export interface ReaderInfo {
   resolveUrl?: (i: number) => Promise<string>;
   /** Livre (EPUB texte) : chaque « page » est un chapitre en HTML, adresses relatives à `base` */
   book?: (i: number) => Promise<{ html: string; base: string }>;
+}
+
+export interface PlaylistRef {
+  id: string;
+  title: string;
+  count?: number;
+  kind?: 'audio' | 'video';
+}
+
+/** Élément d'une playlist : identifiant local, position et identifiant d'entrée propre au serveur */
+export interface PlaylistEntry {
+  localId: string;
+  index: number;
+  entryId?: string;
 }

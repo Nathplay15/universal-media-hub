@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Sheet, SheetItem } from '../ui/Sheet';
 import type { MediaItem } from '@umh/types';
-import { cachedItem, getChildren, getItem, related, setFavorite, setWatched } from '../direct/engine';
+import { cachedItem, canEditPlaylists, getChildren, getItem, related, setFavorite, setWatched } from '../direct/engine';
+import { PlaylistEditor } from '../ui/PlaylistEditor';
 import { favoritesStore, useStore, watchedStore } from '../lib/store';
 import { endsAt, epCode, fmtDuration, fmtRemaining, initials, typeLabel } from '../lib/format';
 import { navigate, routes } from '../lib/router';
@@ -79,6 +80,8 @@ export default function ItemPage({ refId }: { refId: string }) {
   const autoDl = useStore(autoPodcastsStore, (d) => !!d[refId]);
   const autoSeries = useStore(autoSeriesStore, (d) => d[refId]?.count ?? 0);
   const [autoSheet, setAutoSheet] = useState(false);
+  const [plEditable, setPlEditable] = useState(false);
+  const [editing, setEditing] = useState(false);
   const dlActive = !!dl && dl.state !== 'done' && dl.state !== 'failed';
   useEffect(() => {
     if (!dlActive) return;
@@ -100,6 +103,12 @@ export default function ItemPage({ refId }: { refId: string }) {
   }, [refId]);
 
   const kind = item?.type;
+  useEffect(() => {
+    setEditing(false);
+    setPlEditable(false);
+    if (kind === 'playlist') void canEditPlaylists(item!.provider).then(setPlEditable);
+  }, [refId, kind]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!kind || ['movie', 'episode', 'track', 'channel', 'video'].includes(kind)) return;
     getChildren(refId)
@@ -215,7 +224,7 @@ export default function ItemPage({ refId }: { refId: string }) {
             {it.mediaInfo?.resolution ? <span className="tag solid">{it.mediaInfo.resolution}</span> : null}
             {it.mediaInfo?.hdr ? <span className="tag">HDR</span> : null}
             {it.mediaInfo?.channels && it.mediaInfo.channels > 2 ? <span className="tag">{it.mediaInfo.channels === 6 ? '5.1' : it.mediaInfo.channels === 8 ? '7.1' : `${it.mediaInfo.channels}ch`}</span> : null}
-            {it.childCount && isContainer ? <span>{it.childCount} {it.type === 'show' ? tr("épisodes") : it.type === 'album' || it.type === 'playlist' ? 'titres' : tr("éléments")}</span> : null}
+            {it.childCount && isContainer ? <span>{it.childCount} {it.type === 'show' ? tr("épisodes") : it.type === 'album' || (it.type === 'playlist' && trackLike) ? tr("titres") : tr("éléments")}</span> : null}
             {it.duration && !isContainer && it.type !== 'track' ? <span className="muted">{tr("Fin à")} {endsAt(it.duration - (it.progress ?? 0) * it.duration)}</span> : null}
           </div>
         </div>
@@ -251,6 +260,12 @@ export default function ItemPage({ refId }: { refId: string }) {
           <div className="action-col">
             <button className="icon-btn" onClick={() => playQueue([...children].sort(() => Math.random() - 0.5), 0)} aria-label={tr("Aléatoire")}><Icon name="shuffle" size={20} /></button>
             {tr("Aléatoire")}
+          </div>
+        )}
+        {plEditable && children && (
+          <div className={`action-col ${editing ? 'on' : ''}`}>
+            <button className="icon-btn" onClick={() => setEditing((v) => !v)} aria-label={tr("Modifier")}><Icon name="list" size={20} /></button>
+            {tr("Modifier")}
           </div>
         )}
         {(dl || canDownload(it)) && it.type !== 'season' && (
@@ -332,13 +347,19 @@ export default function ItemPage({ refId }: { refId: string }) {
         </div>
       )}
 
-      {trackLike && children && (
+      {editing && children && (
+        <Section title={tr("Modifier la playlist")} sub={`${children.length}`}>
+          <PlaylistEditor playlist={it} items={children} onChange={setChildren} onDone={() => setEditing(false)} onDeleted={() => history.back()} />
+        </Section>
+      )}
+
+      {!editing && trackLike && children && (
         <Section title={it.type === 'podcast' ? tr("Épisodes") : tr("Titres")} sub={`${children.length}`}>
           <Tracks items={children} parent={it} />
         </Section>
       )}
 
-      {!trackLike && children && children.length > 0 && ['artist', 'collection', 'playlist', 'folder', 'podcast', 'album'].includes(it.type) && (
+      {!editing && !trackLike && children && children.length > 0 && ['artist', 'collection', 'playlist', 'folder', 'podcast', 'album'].includes(it.type) && (
         <Section title={it.type === 'artist' ? tr("Albums") : tr("Contenu")}>
           <div className={`grid ${shapeFor(children[0]) === 'square' ? 'square' : shapeFor(children[0]) === 'landscape' ? 'wide' : ''}`}>
             {children.map((c) => <Card key={c.id} it={c} />)}

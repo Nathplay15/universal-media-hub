@@ -1001,3 +1001,7 @@ body:has(.np) .sheet { z-index: 280; }
 .upd-h { font-weight: 800; color: var(--text); margin: 10px 0 4px; }
 .upd-actions { display: flex; flex-direction: column; gap: 8px; padding: 4px 20px 10px; }
 .upd-actions .btn { width: 100%; justify-content: center; }
+
+/* Édition de playlist */
+.pl-thumb { width: 44px; height: 44px; border-radius: 8px; overflow: hidden; flex: none; background: var(--surface-3); }
+.pl-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }

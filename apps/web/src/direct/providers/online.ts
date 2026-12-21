@@ -3,7 +3,7 @@ import type { DirectSource } from '../vault';
 import { fetchJson, fetchText } from '../http';
 import { normalizeBaseUrl } from '../caps';
 import { AUDIO_EXTS, extOf, hashStr, mimeFor, pageLocal, parseLrc, parseM3u, parseRss, parseXmltv, type EpgProgram, type M3uEntry, type RssFeed } from '../util';
-import type { DirectProvider, GuideProgram, HomeRow, LyricLine } from '../types';
+import type { DirectProvider, GuideProgram, HomeRow, LyricLine, PlaylistEntry, PlaylistRef } from '../types';
 import { tr, locale } from '../../i18n';
 
 /* ================================================================= IPTV ==== */
@@ -427,6 +427,33 @@ export class SubsonicDirect implements DirectProvider {
       return null;
     }
     return null;
+  }
+
+  async playlists(): Promise<PlaylistRef[]> {
+    const r = await this.call<{ playlists?: { playlist?: { id: string; name: string; songCount?: number }[] } }>('getPlaylists');
+    return (r.playlists?.playlist ?? []).map((p) => ({ id: `pl-${p.id}`, title: p.name, count: p.songCount, kind: 'audio' }));
+  }
+
+  async addToPlaylist(playlistId: string | null, itemIds: string[], name?: string): Promise<string> {
+    const songs = itemIds.filter((i) => i.startsWith('so-')).map((i) => `songId=${encodeURIComponent(i.slice(3))}`);
+    if (!playlistId) {
+      const title = name || tr("Nouvelle playlist");
+      const r = await this.call<{ playlist?: { id: string } }>('createPlaylist', [`name=${encodeURIComponent(title)}`, ...songs].join('&'));
+      if (r.playlist?.id) return `pl-${r.playlist.id}`;
+      // Anciens serveurs Subsonic : la réponse ne contient pas la playlist créée
+      const found = (await this.playlists()).filter((p) => p.title === title).pop();
+      return found?.id ?? '';
+    }
+    await this.call('updatePlaylist', [`playlistId=${encodeURIComponent(playlistId.slice(3))}`, ...songs.map((s) => s.replace('songId=', 'songIdToAdd='))].join('&'));
+    return playlistId;
+  }
+
+  async removeFromPlaylist(playlistId: string, entries: PlaylistEntry[]): Promise<void> {
+    await this.call('updatePlaylist', [`playlistId=${encodeURIComponent(playlistId.slice(3))}`, ...entries.map((e) => `songIndexToRemove=${e.index}`)].join('&'));
+  }
+
+  async deletePlaylist(playlistId: string): Promise<void> {
+    await this.call('deletePlaylist', `id=${encodeURIComponent(playlistId.slice(3))}`);
   }
 
   async getChildren(localId: string): Promise<MediaItem[]> {

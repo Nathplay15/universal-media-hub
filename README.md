@@ -19,12 +19,12 @@ audiobooks and comics behind one interface and one player. No middle server, no 
 
 | Source | What works |
 | --- | --- |
-| **Jellyfin / Emby** | Libraries, direct play or automatic transcoding, synced resume, Next Up, synced favorites and watched state, intro skipping (server markers), chapters, trickplay thumbnails on the seek bar, song lyrics (synced when available), audio and subtitle tracks, quality selection, live TV |
-| **Plex** | Sign in with a code (plex.tv/link), server found automatically, libraries, On Deck, HLS transcoding, synced resume and scrobbling, subtitles |
+| **Jellyfin / Emby** | Libraries, direct play or automatic transcoding, synced resume, Next Up, synced favorites and watched state, intro skipping (server markers), chapters, trickplay thumbnails on the seek bar, song lyrics (synced when available), editable playlists, audio and subtitle tracks, quality selection, live TV with guide and recordings |
+| **Plex** | Sign in with a code (plex.tv/link), server found automatically, libraries, On Deck, HLS transcoding, synced resume and scrobbling, subtitles, lyrics, editable playlists |
 | **Kodi** | Movie and TV library, playback on the phone, **full remote control** (D-pad, volume, tracks), send a video to the TV |
 | **Live TV / IPTV** | M3U/M3U8 playlists and Xtream Codes accounts, XMLTV guide (`.gz` too), channel zapping, `.ts` streams via mpegts.js; free and legal channel lists (iptv-org) in one tap |
 | **Radio** | 40,000+ stations worldwide (Radio Browser directory), no account: stations from your country and the most popular ones |
-| **Navidrome / Subsonic** | Artists, albums, tracks, audio player with a queue |
+| **Navidrome / Subsonic** | Artists, albums, tracks, audio player with a queue, synced lyrics, editable playlists |
 | **Audiobookshelf** | Audiobooks and podcasts: progress synced across devices, chapters, bookmarks, speed, sleep timer (including "end of chapter"), automatic download of new podcast episodes |
 | **Kavita / Komga** | Comics, manga and BD: page-by-page reader (manga right-to-left mode) or continuous scroll (webtoon), double tap to zoom, synced progress, next volume |
 | **Podcasts** | RSS feeds, one-tap search and subscribe (iTunes directory), per-episode resume |
@@ -56,7 +56,7 @@ These services offer **no public API** that would let another app play their con
 - **Parental controls**: maximum age (FR, US, UK… ratings), option to hide unrated titles, 4-digit PIN to lock the settings.
 - Interface in English, French, Spanish, Portuguese, German, Italian and Chinese (Simplified and Traditional), following the phone's language or chosen in the settings.
 - Dark, OLED, light or automatic themes, custom accent color, three poster sizes.
-- Built for phones: tab bar, swipeable sheets, long press for actions, haptic feedback. Also works on tablets and Android TV (remote control navigation).
+- Built for phones: tab bar, swipeable sheets, long press for actions, haptic feedback. Also works on tablets and Android TV: remote control navigation that keeps focus aligned in rows, remembers where you were after Back, and opens the actions menu when you hold OK.
 
 ### Player
 

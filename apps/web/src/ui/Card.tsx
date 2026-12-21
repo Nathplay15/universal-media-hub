@@ -26,6 +26,7 @@ export function shapeFor(it: MediaItem): CardShape {
 export function usePress(it: MediaItem, onPress?: () => void) {
   const timer = useRef<number | undefined>(undefined);
   const long = useRef(false);
+  const keyHeld = useRef(false);
   const startPos = useRef<{ x: number; y: number } | null>(null);
   return {
     onPointerDown: (e: React.PointerEvent) => {
@@ -56,7 +57,26 @@ export function usePress(it: MediaItem, onPress?: () => void) {
       if (e.key === 'ContextMenu' || (e.key === 'Enter' && e.shiftKey) || e.key === 'Menu') {
         e.preventDefault();
         showActions(it);
+        return;
       }
+      // Télécommande : OK court = ouvrir, OK maintenu = menu d'actions
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (e.repeat || keyHeld.current) return;
+        keyHeld.current = true;
+        long.current = false;
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => {
+          long.current = true;
+          showActions(it);
+        }, 550);
+      }
+    },
+    onKeyUp: (e: React.KeyboardEvent) => {
+      if (e.key !== 'Enter' || !keyHeld.current) return;
+      keyHeld.current = false;
+      window.clearTimeout(timer.current);
+      if (!long.current) (onPress ?? (() => openItem(it)))();
     },
   };
 }

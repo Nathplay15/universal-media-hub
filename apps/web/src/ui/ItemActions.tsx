@@ -16,6 +16,8 @@ import type { DirectSource } from '../direct/vault';
 import { canDownload, downloadItem } from '../lib/downloadActions';
 import { downloadOf, removeDownload } from '../lib/downloads';
 import { tr } from '../i18n';
+import { canAddToPlaylist, showAddToPlaylist } from './PlaylistSheet';
+import { canEditPlaylists } from '../direct/engine';
 
 const actionStore = createStore<MediaItem | null>('umh_action_tmp', null, false);
 actionStore.set(null);
@@ -45,7 +47,10 @@ export function ItemActionsHost() {
   const it = useStore(actionStore);
   const favs = useStore(favoritesStore);
   const [kodis, setKodis] = useState<DirectSource[]>([]);
+  const [plEdit, setPlEdit] = useState(false);
   useEffect(() => {
+    setPlEdit(false);
+    if (it && canAddToPlaylist(it)) void canEditPlaylists(it.provider).then(setPlEdit);
     if (it) getSources().then((s) => setKodis(s.filter((x) => x.type === 'kodi' && x.enabled))).catch(() => {});
   }, [it]);
   if (!it) return null;
@@ -73,6 +78,7 @@ export function ItemActionsHost() {
       {playable && it.progress ? <SheetItem icon={<Icon name="replay" />} label={tr("Lire depuis le début")} onClick={run(() => playFromStart(it))} /> : null}
       {isAudio(it) && <SheetItem icon={<Icon name="queue" />} label={tr("Lire ensuite")} onClick={run(() => { enqueue([it], true); toast(tr("Ajouté juste après"), 'ok'); })} />}
       {isAudio(it) && <SheetItem icon={<Icon name="plus" />} label={tr("Ajouter à la file d'attente")} onClick={run(() => { enqueue([it]); toast(tr("Ajouté à la file"), 'ok'); })} />}
+      {plEdit && <SheetItem icon={<Icon name="queue" />} label={tr("Ajouter à une playlist")} onClick={run(() => showAddToPlaylist(it))} />}
       {it.type !== 'folder' && <SheetItem icon={<Icon name="info" />} label={tr("Voir la fiche")} onClick={run(() => navigate(routes.item(it.id)))} />}
       {it.seriesId && <SheetItem icon={<Icon name="tv" />} label={tr("Aller à la série")} onClick={run(() => navigate(routes.item(it.seriesId!)))} />}
       {it.albumId && <SheetItem icon={<Icon name="disc" />} label={tr("Aller à l'album")} onClick={run(() => navigate(routes.item(it.albumId!)))} />}

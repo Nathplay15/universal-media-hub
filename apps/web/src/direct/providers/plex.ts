@@ -2,7 +2,7 @@ import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/
 import type { DirectSource } from '../vault';
 import { fetchJson, httpText } from '../http';
 import { deviceId, deviceName, normalizeBaseUrl } from '../caps';
-import type { DirectProvider, HomeRow, LyricLine, PersonInfo, PlaybackState } from '../types';
+import type { DirectProvider, HomeRow, LyricLine, PersonInfo, PlaybackState, PlaylistEntry, PlaylistRef } from '../types';
 import { parseLrc } from '../util';
 import { tr } from '../../i18n';
 
@@ -47,6 +47,8 @@ interface PlexMeta {
   index?: number;
   duration?: number;
   viewOffset?: number;
+  playlistItemID?: number;
+  playlistType?: string;
   viewCount?: number;
   leafCount?: number;
   viewedLeafCount?: number;
@@ -230,7 +232,7 @@ export class PlexDirect implements DirectProvider {
       isFolder: type === 'collection' || type === 'playlist' || type === 'artist',
       size: media?.Part?.[0]?.size,
       mediaInfo: media ? { resolution: res, videoCodec: media.videoCodec?.toUpperCase(), audioCodec: media.audioCodec?.toUpperCase(), container: media.container?.toUpperCase(), channels: media.audioChannels } : undefined,
-      extra: { ratingKey: m.ratingKey, viewOffset: m.viewOffset, tmdbId: m.Guid?.find((g) => g.id.startsWith('tmdb://'))?.id.slice(7), imdbId: m.Guid?.find((g) => g.id.startsWith('imdb://'))?.id.slice(7), tvdbId: m.Guid?.find((g) => g.id.startsWith('tvdb://'))?.id.slice(7) },
+      extra: { ratingKey: m.ratingKey, playlistItemId: m.playlistItemID, viewOffset: m.viewOffset, tmdbId: m.Guid?.find((g) => g.id.startsWith('tmdb://'))?.id.slice(7), imdbId: m.Guid?.find((g) => g.id.startsWith('imdb://'))?.id.slice(7), tvdbId: m.Guid?.find((g) => g.id.startsWith('tvdb://'))?.id.slice(7) },
     };
   }
 
@@ -289,6 +291,47 @@ export class PlexDirect implements DirectProvider {
     const path = m?.type === 'playlist' ? `/playlists/${localId}/items` : m?.type === 'collection' ? `/library/collections/${localId}/children` : `/library/metadata/${localId}/children`;
     const res = await this.get(`${path}?X-Plex-Container-Size=1000`);
     return (res.MediaContainer?.Metadata ?? []).map((x) => this.toItem(x));
+  }
+
+  private machineId = '';
+
+  private async send(method: string, path: string): Promise<string> {
+    const sep = path.includes('?') ? '&' : '?';
+    const r = await httpText(`${this.base}${path}${sep}X-Plex-Token=${this.token}`, { method, headers: this.headers() });
+    if (!r.ok) throw new Error(tr("Plex : erreur HTTP {0}", [r.status]));
+    return r.text;
+  }
+
+  private async itemsUri(ids: string[]): Promise<string> {
+    if (!this.machineId) this.machineId = (await this.get<{ MediaContainer: { machineIdentifier: string } }>('/identity')).MediaContainer.machineIdentifier;
+    return encodeURIComponent(`server://${this.machineId}/com.plexapp.plugins.library/library/metadata/${ids.join(',')}`);
+  }
+
+  async playlists(): Promise<PlaylistRef[]> {
+    await this.init();
+    const res = await this.get('/playlists?smart=0');
+    return (res.MediaContainer?.Metadata ?? []).map((m) => ({ id: m.ratingKey, title: m.title, count: m.leafCount, kind: m.playlistType === 'audio' ? 'audio' : m.playlistType === 'video' ? 'video' : undefined }));
+  }
+
+  async addToPlaylist(playlistId: string | null, itemIds: string[], name?: string, kind?: 'audio' | 'video'): Promise<string> {
+    await this.init();
+    const uri = await this.itemsUri(itemIds);
+    if (!playlistId) {
+      const t = await this.send('POST', `/playlists?type=${kind ?? 'video'}&title=${encodeURIComponent(name || tr("Nouvelle playlist"))}&smart=0&uri=${uri}`);
+      return (JSON.parse(t) as PlexContainer).MediaContainer?.Metadata?.[0]?.ratingKey ?? '';
+    }
+    await this.send('PUT', `/playlists/${playlistId}/items?uri=${uri}`);
+    return playlistId;
+  }
+
+  async removeFromPlaylist(playlistId: string, entries: PlaylistEntry[]): Promise<void> {
+    await this.init();
+    for (const e of entries) await this.send('DELETE', `/playlists/${playlistId}/items/${e.entryId ?? e.localId}`);
+  }
+
+  async deletePlaylist(playlistId: string): Promise<void> {
+    await this.init();
+    await this.send('DELETE', `/playlists/${playlistId}`);
   }
 
   async personWorks(person: { name: string; id?: string }): Promise<PersonInfo | null> {

@@ -4,7 +4,7 @@ import type { DirectSource } from '../vault';
 import { fetchJson, httpText, shortUrl } from '../http';
 import { hashStr } from '../util';
 import { deviceId, deviceName, jellyfinDeviceProfile, normalizeBaseUrl } from '../caps';
-import type { DirectProvider, GuideProgram, PersonInfo, HomeRow, LiveTimer, LyricLine, PlaybackState } from '../types';
+import type { DirectProvider, GuideProgram, PersonInfo, HomeRow, LiveTimer, LyricLine, PlaybackState, PlaylistEntry, PlaylistRef } from '../types';
 import { tr } from '../../i18n';
 
 interface JfStream {
@@ -89,6 +89,7 @@ interface JfItem {
   SeriesPrimaryImageTag?: string;
   AlbumPrimaryImageTag?: string;
   Chapters?: { StartPositionTicks: number; Name?: string }[];
+  PlaylistItemId?: string;
   UserData?: { Played?: boolean; IsFavorite?: boolean; PlaybackPositionTicks?: number; PlayedPercentage?: number; UnplayedItemCount?: number };
 }
 
@@ -454,7 +455,7 @@ export class JellyfinDirect implements DirectProvider {
       mediaInfo: v || a
         ? { resolution: res, videoCodec: v?.Codec?.toUpperCase(), audioCodec: a?.Codec?.toUpperCase(), container: ms?.Container?.toUpperCase(), hdr: !!v?.VideoRange && v.VideoRange !== 'SDR', channels: a?.Channels }
         : undefined,
-      extra: { jfType: it.Type, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType, tmdbId: it.ProviderIds?.Tmdb, imdbId: it.ProviderIds?.Imdb, tvdbId: it.ProviderIds?.Tvdb },
+      extra: { jfType: it.Type, playlistItemId: it.PlaylistItemId, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType, tmdbId: it.ProviderIds?.Tmdb, imdbId: it.ProviderIds?.Imdb, tvdbId: it.ProviderIds?.Tvdb },
     };
   }
 
@@ -581,6 +582,33 @@ export class JellyfinDirect implements DirectProvider {
     }
     const res = (await this.get(url)) as { Items?: JfItem[] };
     return (res.Items ?? []).map((i) => this.toItem(i));
+  }
+
+  async playlists(): Promise<PlaylistRef[]> {
+    await this.init();
+    const res = (await this.get(`${this.items()}?IncludeItemTypes=Playlist&Recursive=true&SortBy=SortName&Fields=ChildCount,MediaType`)) as { Items?: JfItem[] };
+    return (res.Items ?? []).map((i) => ({ id: i.Id, title: i.Name, count: i.ChildCount, kind: i.MediaType === 'Audio' ? 'audio' : i.MediaType === 'Video' ? 'video' : undefined }));
+  }
+
+  async addToPlaylist(playlistId: string | null, itemIds: string[], name?: string, kind?: 'audio' | 'video'): Promise<string> {
+    await this.init();
+    if (!playlistId) {
+      const t = await this.call('/Playlists', { method: 'POST', body: { Name: name || tr("Nouvelle playlist"), Ids: itemIds, UserId: this.userId, MediaType: kind === 'audio' ? 'Audio' : kind === 'video' ? 'Video' : undefined } });
+      return (JSON.parse(t) as { Id: string }).Id;
+    }
+    await this.post(`/Playlists/${playlistId}/Items?Ids=${itemIds.join(',')}&UserId=${this.userId}`);
+    return playlistId;
+  }
+
+  async removeFromPlaylist(playlistId: string, entries: PlaylistEntry[]): Promise<void> {
+    await this.init();
+    const ids = entries.map((e) => e.entryId ?? e.localId).join(',');
+    await this.post(`/Playlists/${playlistId}/Items?EntryIds=${ids}`, undefined, 'DELETE');
+  }
+
+  async deletePlaylist(playlistId: string): Promise<void> {
+    await this.init();
+    await this.post(`/Items/${playlistId}`, undefined, 'DELETE');
   }
 
   async search(q: string, limit = 40): Promise<MediaItem[]> {

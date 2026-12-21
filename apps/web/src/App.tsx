@@ -9,6 +9,7 @@ import { audioStore } from './player/audioStore';
 import { Layout } from './ui/Layout';
 import { Toasts } from './ui/toast';
 import { ItemActionsHost } from './ui/ItemActions';
+import { PlaylistSheetHost } from './ui/PlaylistSheet';
 import { AudioPlayer } from './player/AudioPlayer';
 import Home from './pages/Home';
 import { needsPicker } from './lib/profiles';
@@ -146,6 +147,7 @@ function MainApp() {
       )}
       <AudioPlayer hidden={fullscreen} />
       <ItemActionsHost />
+      <PlaylistSheetHost />
       {!fullscreen && <UpdateSheet />}
       <Toasts />
     </AppCtx.Provider>

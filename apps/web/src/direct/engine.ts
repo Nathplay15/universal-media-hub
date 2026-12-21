@@ -2,7 +2,7 @@ import { splitRef } from '@umh/types';
 import type { Library, ListOpts, ListResult, MediaItem, ProviderStatus, StreamInfo } from '@umh/types';
 import { loadSourcesCached, saveSources, loadSources, type DirectSource } from './vault';
 import { makeProvider } from './providers';
-import type { Bookmark, DirectProvider, GuideProgram, HomeRow, LyricLine, PlaybackState, ReaderInfo } from './types';
+import type { Bookmark, DirectProvider, GuideProgram, HomeRow, LyricLine, PlaybackState, PlaylistRef, ReaderInfo } from './types';
 import { withTimeout } from './http';
 import { createStore, favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
 import { localStream } from '../lib/downloads';
@@ -277,6 +277,50 @@ export const canBookmark = async (ref: string) => { try { return !!(await provid
 export const bookmarks = (ref: string) => call<Bookmark[]>(ref, (p, id) => p.bookmarks?.(id), []);
 export const saveBookmark = (ref: string, b: Bookmark, isNew: boolean) => call<void>(ref, (p, id) => p.saveBookmark?.(id, b, isNew), undefined);
 export const deleteBookmark = (ref: string, time: number) => call<void>(ref, (p, id) => p.deleteBookmark?.(id, time), undefined);
+
+/* ------------------------------------------------------------ Playlists */
+
+export async function canEditPlaylists(sourceId: string): Promise<boolean> {
+  try {
+    return !!(await providerFor(sourceId)).addToPlaylist;
+  } catch {
+    return false;
+  }
+}
+
+/** Playlists modifiables d'une source (références complètes source:id) */
+export async function editablePlaylists(sourceId: string): Promise<PlaylistRef[]> {
+  const p = await providerFor(sourceId);
+  return ((await p.playlists?.()) ?? []).map((pl) => ({ ...pl, id: `${sourceId}:${pl.id}` }));
+}
+
+/** Ajoute des éléments (même source) à une playlist ; playlistRef null = nouvelle playlist. Renvoie la référence de la playlist. */
+export async function addToPlaylist(playlistRef: string | null, itemRefs: string[], name?: string, kind?: 'audio' | 'video'): Promise<string> {
+  const sourceId = splitRef(playlistRef ?? itemRefs[0]).instanceId;
+  const p = await providerFor(sourceId);
+  if (!p.addToPlaylist) throw new Error(tr("Cette source ne permet pas de modifier les playlists"));
+  const ids = itemRefs.map((r) => splitRef(r).localId);
+  const id = await p.addToPlaylist(playlistRef ? splitRef(playlistRef).localId : null, ids, name, kind);
+  return `${sourceId}:${id}`;
+}
+
+/** Retire des éléments d'une playlist ; children = contenu actuel de la playlist, dans l'ordre */
+export async function removeFromPlaylist(playlistRef: string, children: MediaItem[], remove: Set<number>): Promise<void> {
+  const { instanceId, localId } = splitRef(playlistRef);
+  const p = await providerFor(instanceId);
+  if (!p.removeFromPlaylist) throw new Error(tr("Cette source ne permet pas de modifier les playlists"));
+  const entries = children
+    .map((c, index) => ({ localId: splitRef(c.id).localId, index, entryId: (c.extra as { playlistItemId?: string | number } | undefined)?.playlistItemId?.toString() }))
+    .filter((e) => remove.has(e.index));
+  if (entries.length) await p.removeFromPlaylist(localId, entries);
+}
+
+export async function deletePlaylist(playlistRef: string): Promise<void> {
+  const { instanceId, localId } = splitRef(playlistRef);
+  const p = await providerFor(instanceId);
+  if (!p.deletePlaylist) throw new Error(tr("Cette source ne permet pas de modifier les playlists"));
+  await p.deletePlaylist(localId);
+}
 
 /* ------------------------------------------------------------ Lecteur de BD */
 

@@ -85,9 +85,11 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] Podcasts page: top charts by category, search, paste an RSS link, manage subscriptions (Explore → Podcasts)
 - [x] Actor and director pages: photo, biography, their movies and shows in your libraries, TMDB filmography
 - [x] Seerr everywhere: requestable rows on Home, "To request" results in the global search
-- [ ] Lyrics for Navidrome/Subsonic and Plex, equalizer
-- [ ] Playlists: create and edit from the app
-- [ ] Polished remote control navigation on Android TV
+- [x] Lyrics for Navidrome/Subsonic (OpenSubsonic synced lyrics) and Plex
+- [x] Playlists (Jellyfin, Plex, Navidrome): add from any menu, create, remove items, delete
+- [x] Android TV remote: focus stays aligned in rows, lands on the Play button or first poster, comes back where you left it after Back, hold OK for the actions menu
+- [ ] Audio equalizer
+- [ ] Reorder items inside a playlist (drag and drop)
 
 ## 🔄 Updates
 
