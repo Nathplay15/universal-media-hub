@@ -11,39 +11,7 @@ import { Empty } from '../ui/Empty';
 import { Icon } from '../ui/icons';
 import { toast } from '../ui/toast';
 import { tr } from '../i18n';
-
-function Stats() {
-  const history = useStore(historyStore);
-  const s = useMemo(() => {
-    const entries = Object.values(history);
-    const secs = entries.reduce((a, e) => a + (e.watchedSeconds || 0), 0);
-    const movies = entries.filter((e) => e.item.type === 'movie' && e.watched).length;
-    const eps = entries.filter((e) => e.item.type === 'episode' && e.watched).length;
-    const tracks = entries.filter((e) => e.item.type === 'track').reduce((a, e) => a + e.plays, 0);
-    const shows = new Set(entries.filter((e) => e.item.type === 'episode').map((e) => e.item.seriesTitle)).size;
-    const days = new Set(entries.map((e) => e.updatedAt.slice(0, 10)));
-    let streak = 0;
-    const d = new Date();
-    while (days.has(d.toISOString().slice(0, 10))) {
-      streak++;
-      d.setDate(d.getDate() - 1);
-    }
-    const genres = new Map<string, number>();
-    for (const e of entries) for (const g of e.item.genres ?? []) genres.set(g, (genres.get(g) ?? 0) + (e.watchedSeconds || 1));
-    const topGenre = [...genres.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-    return { secs, movies, eps, tracks, shows, streak, topGenre };
-  }, [history]);
-  return (
-    <div className="stats" style={{ marginTop: 18 }}>
-      <div className="stat"><div className="v">{s.secs >= 3600 ? `${Math.round(s.secs / 3600)} h` : fmtDuration(s.secs) || '0 min'}</div><div className="k">{tr("Temps de visionnage")}</div></div>
-      <div className="stat"><div className="v">{s.movies}</div><div className="k">{tr("Films terminés")}</div></div>
-      <div className="stat"><div className="v">{s.eps}</div><div className="k">{tr("Épisodes vus ·")} {s.shows} {tr("séries")}</div></div>
-      <div className="stat"><div className="v">{s.tracks}</div><div className="k">{tr("Écoutes musicales")}</div></div>
-      <div className="stat"><div className="v">{s.streak} j</div><div className="k">{tr("Série en cours")}</div></div>
-      {s.topGenre && <div className="stat"><div className="v" style={{ fontSize: '1.15rem', paddingTop: 6 }}>{s.topGenre}</div><div className="k">{tr("Genre favori")}</div></div>}
-    </div>
-  );
-}
+import { StatsView } from '../ui/StatsView';
 
 function TraktList() {
   const [l, setL] = useState<TraktEntry[] | null>(null);
@@ -122,7 +90,7 @@ export default function MyListPage({ tab }: { tab: string }) {
         )
       )}
 
-      {tab === 'stats' && <Stats />}
+      {tab === 'stats' && <StatsView />}
       {tab === 'trakt' && trakt && <TraktList />}
     </div>
   );

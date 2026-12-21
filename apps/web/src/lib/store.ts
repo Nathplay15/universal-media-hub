@@ -289,7 +289,36 @@ try {
   /* rien à migrer */
 }
 
+/** Temps passé par jour (secondes) : vidéo, musique, livres audio / podcasts. Statistiques locales. */
+export type StatKind = 'video' | 'music' | 'spoken';
+export const dailyStore = createStore<Record<string, Partial<Record<StatKind, number>>>>('umh_daily', {}, false);
+
+export function statKind(it: MediaItem): StatKind {
+  if (it.type === 'track') return 'music';
+  if (it.type === 'book' || it.type === 'podcast' || !!it.extra?.podcast) return 'spoken';
+  return 'video';
+}
+
+/** Jour local au format AAAA-MM-JJ */
+export function dayKey(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function addDaily(item: MediaItem, secs: number): void {
+  if (secs <= 0 || item.type === 'channel') return;
+  const day = dayKey();
+  const k = statKind(item);
+  dailyStore.set((d) => {
+    const next = { ...d, [day]: { ...d[day], [k]: (d[day]?.[k] ?? 0) + secs } };
+    // On garde un an
+    const keys = Object.keys(next);
+    if (keys.length > 400) for (const old of keys.sort().slice(0, keys.length - 400)) delete next[old];
+    return next;
+  });
+}
+
 export function recordProgress(item: MediaItem, position: number, duration: number, deltaWatched = 0): void {
+  addDaily(item, Math.max(0, deltaWatched));
   historyStore.set((h) => {
     const prev = h[item.id];
     const watched = duration > 0 && position / duration > 0.92;

@@ -92,6 +92,21 @@ export default function Home() {
       .map((e) => decorate({ ...e.item, progress: e.position / e.duration }));
   }, [history, rows]);
 
+  // Écouté récemment : albums (ou titres seuls) de l'historique de musique, du plus récent au plus ancien
+  const recentMusic = useMemo(() => {
+    const seen = new Set<string>();
+    const out: MediaItem[] = [];
+    for (const e of Object.values(history).filter((x) => x.item.type === 'track').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
+      const t = e.item;
+      const key = t.albumId ?? t.id;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(t.albumId ? { id: t.albumId, provider: t.provider, type: 'album', title: t.album ?? t.title, artist: t.artist, poster: t.poster ?? t.thumb, isFolder: true } : t);
+      if (out.length >= 16) break;
+    }
+    return out.map(decorate);
+  }, [history]);
+
   const myList = useMemo(() => Object.values(favs).sort((a, b) => b.addedAt.localeCompare(a.addedAt)).map((f) => decorate(f.item)), [favs]);
 
   const heroItems = useMemo(() => {
@@ -130,6 +145,7 @@ export default function Home() {
   const blocks: HomeBlock[] = [
     { key: 'continue', title: tr("Reprendre la lecture"), el: <Row title={tr("Reprendre la lecture")} items={continueAll} shape="landscape" />, empty: !continueAll.length },
     ...otherRows.filter((r) => r.id.endsWith(':nextup')).map((r) => ({ key: 'nextup', title: r.title, el: <Row title={r.title} items={r.items} shape={r.shape} /> })),
+    { key: 'recentmusic', title: tr("Écouté récemment"), el: <Row title={tr("Écouté récemment")} items={recentMusic} shape="square" />, empty: recentMusic.length < 2 },
     { key: 'mylist', title: tr("Ma liste"), el: <Row title={tr("Ma liste")} items={myList} more={{ onClick: () => navigate('/mylist') }} />, empty: !myList.length },
     {
       key: 'libraries',
