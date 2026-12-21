@@ -10,6 +10,11 @@ Download **MediaHub-vX.apk** below on your Android phone, open it and allow the 
 - **EPUB books** on Kavita and Komga: vertical reading, adjustable text size, position remembered
 - **Trakt**: sign in with a code, watched movies and episodes sent to your history, Trakt watchlist in My List, your shows in the Calendar
 
+**Offline**
+- **Lower-quality downloads** with Jellyfin (1080p, 720p, 480p, 360p: Settings → Playback → Download quality) to save space
+- **Subtitles kept offline** with downloaded movies and episodes
+- **Smart downloads**: on a show, "Offline" keeps the next 2 to 10 unwatched episodes downloaded and deletes the ones you've watched
+
 **Also in 1.1**
 - Profiles with optional code, Plex sign-in by code, native ExoPlayer player on by default with Picture-in-Picture, media notification and background playback
 
