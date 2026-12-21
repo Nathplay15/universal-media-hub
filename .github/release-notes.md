@@ -2,21 +2,19 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
-## What's new in 1.2
+## What's new in 1.3
 
 **New**
-- **Sonarr / Radarr**: a "Calendar" page with upcoming episodes and movies for the next 30 days, add a show or a movie in one tap
-- **TMDB** (free key, Settings → Services): trailer, "Where to watch", cast and recommendations on every movie and show page, even without Seerr
-- **EPUB books** on Kavita and Komga: vertical reading, adjustable text size, position remembered
-- **Trakt**: sign in with a code, watched movies and episodes sent to your history, Trakt watchlist in My List, your shows in the Calendar
+- **In-app updates**: Media Hub checks for new versions once a day, shows what's new and installs the update in one tap (Settings → About → Updates, optional beta channel). Install this version manually once; the next ones come through the app
+- **Grid TV guide** for IPTV and Jellyfin Live TV, with **reminders** (a notification 5 minutes before a program starts)
+- **Recordings** with the Jellyfin DVR: record a program or a whole series from the guide, see scheduled and recorded programs
+- **Podcasts page** (Explore → Podcasts): top podcasts by category, search, paste an RSS link, manage your subscriptions
+- **Actor pages**: tap a name in the cast to see their photo, biography, the movies and shows you have, and their filmography (with a TMDB key)
+- **Seerr everywhere**: "Trending to request" rows on Home and "To request" results in the global search, open a title to request it in one tap
 
-**Offline**
-- **Lower-quality downloads** with Jellyfin (1080p, 720p, 480p, 360p: Settings → Playback → Download quality) to save space
-- **Subtitles kept offline** with downloaded movies and episodes
-- **Smart downloads**: on a show, "Offline" keeps the next 2 to 10 unwatched episodes downloaded and deletes the ones you've watched
-
-**Also in 1.1**
-- Profiles with optional code, Plex sign-in by code, native ExoPlayer player on by default with Picture-in-Picture, media notification and background playback
+**Also in 1.2**
+- Sonarr / Radarr calendar, TMDB trailers and "Where to watch", EPUB books, Trakt
+- Lower-quality downloads, subtitles kept offline, smart episode downloads
 
 ## Highlights
 
