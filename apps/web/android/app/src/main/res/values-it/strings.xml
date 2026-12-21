@@ -7,4 +7,10 @@
     <string name="shortcut_search">Cerca</string>
     <string name="shortcut_downloads">Download</string>
     <string name="shortcut_live">TV in diretta</string>
+    <string name="widget_now_name">In riproduzione</string>
+    <string name="widget_now_desc">Musica, radio o podcast in corso, con i comandi</string>
+    <string name="widget_now_empty">Niente in riproduzione</string>
+    <string name="widget_now_prev">Precedente</string>
+    <string name="widget_now_play">Riproduci o pausa</string>
+    <string name="widget_now_next">Successivo</string>
 </resources>

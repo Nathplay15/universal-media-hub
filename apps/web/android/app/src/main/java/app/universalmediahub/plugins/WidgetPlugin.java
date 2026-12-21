@@ -126,6 +126,42 @@ public class WidgetPlugin extends Plugin {
         }).start();
     }
 
+    /** Commande d'un bouton du widget « En cours » vers le lecteur audio de l'app */
+    void notifyNow(JSObject o) {
+        notifyListeners("command", o, true);
+    }
+
+    /** État du lecteur audio pour le widget « En cours » (image téléchargée seulement quand elle change) */
+    @PluginMethod
+    public void nowPlaying(PluginCall call) {
+        final String title = call.getString("title", "");
+        final String sub = call.getString("sub", "");
+        final boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", false));
+        final String image = call.getString("image", "");
+        final Context ctx = getContext();
+        new Thread(() -> {
+            try {
+                SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                SharedPreferences.Editor e = prefs.edit();
+                e.putString("now_title", title);
+                e.putString("now_sub", sub);
+                e.putBoolean("now_playing", playing);
+                if (!image.equals(prefs.getString("now_image", ""))) {
+                    File f = new File(dir(ctx), "now.jpg");
+                    f.delete();
+                    boolean ok = image.matches("(?i)^https?://.*") && fetchThumb(image, f);
+                    e.putString("now_image", image);
+                    e.putString("now_file", ok ? f.getAbsolutePath() : "");
+                }
+                e.apply();
+                NowPlayingWidget.refresh(ctx);
+                call.resolve();
+            } catch (Exception ex) {
+                call.reject(ex.getMessage());
+            }
+        }).start();
+    }
+
     /** Télécharge et réduit l'image (~320 px de large) pour rester sous la limite des widgets */
     private static boolean fetchThumb(String url, File f) {
         HttpURLConnection c = null;

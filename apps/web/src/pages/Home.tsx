@@ -16,7 +16,7 @@ import { LibTile } from './Libraries';
 import { tr } from '../i18n';
 import { downloadsStore } from '../lib/downloads';
 import { syncWidget } from '../lib/widget';
-import { MIX_KINDS, mixTracks } from '../lib/mixes';
+import { favoriteDecadesAndGenres, MIX_KINDS, mixTracks, type MixKind } from '../lib/mixes';
 import { MixTile } from '../ui/MixTile';
 import { isKids } from '../lib/profiles';
 
@@ -147,7 +147,15 @@ export default function Home() {
   }, [seedKey]);
 
   // Mix : playlists intelligentes locales (plus écoutés, récents, favoris oubliés)
-  const mixes = useMemo(() => MIX_KINDS.map((k) => ({ kind: k, count: mixTracks(k).length })).filter((m) => m.count >= 3), [history, favs]);
+  const hasMusic = libraries.some((l) => l.type === 'album');
+  const mixes = useMemo(() => {
+    const local: { kind: MixKind; count?: number }[] = MIX_KINDS.map((k) => ({ kind: k, count: mixTracks(k).length })).filter((m) => (m.count ?? 0) >= 3);
+    if (!hasMusic) return local;
+    // Mix des serveurs : ajouts du mois, jamais écoutés, puis tes décennies et genres préférés
+    const { decades, genres } = favoriteDecadesAndGenres();
+    const server: { kind: MixKind; count?: number }[] = [{ kind: 'new' }, { kind: 'unheard' }, ...decades.map((d) => ({ kind: `decade-${d}` as MixKind })), ...genres.map((g) => ({ kind: `genre-${g}` as MixKind }))];
+    return [...local, ...server];
+  }, [history, favs, hasMusic]);
 
   const myList = useMemo(() => Object.values(favs).sort((a, b) => b.addedAt.localeCompare(a.addedAt)).map((f) => decorate(f.item)), [favs]);
 

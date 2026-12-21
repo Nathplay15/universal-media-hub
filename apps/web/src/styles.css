@@ -1168,3 +1168,8 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .pair-row.ok svg { color: #22c55e; } .pair-row.err svg { color: #ef4444; }
 .pair-row span { color: var(--text-2); font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .os-lang { width: 30px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: .72rem; font-weight: 800; background: var(--surface-3); color: var(--text); flex-shrink: 0; }
+.mix-new { background: linear-gradient(135deg, #22c55e, #0ea5e9); }
+.mix-unheard { background: linear-gradient(135deg, #64748b, #8b5cf6); }
+.mix-decade, .mix-genre { background: linear-gradient(135deg, hsl(var(--h) 75% 52%), hsl(calc(var(--h) + 50) 70% 38%)); position: relative; }
+.mix-art-label { position: absolute; left: 10px; right: 10px; bottom: 9px; font-weight: 850; font-size: .9rem; line-height: 1.1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 6px rgba(0,0,0,.35); }
+.mix-head .mix-art-label { font-size: 1rem; }

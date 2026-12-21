@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import type { MediaItem } from '@umh/types';
 import { HomeWidget, type WidgetItem } from '../plugins';
 import { navigate, routes } from './router';
+import { audioCmd, audioStore, skip } from '../player/audioStore';
 import { tr } from '../i18n';
 
 const KEY = 'umh_widget_sig';
@@ -40,10 +41,42 @@ export function syncWidget(resume: MediaItem[], next: MediaItem[] = []): void {
   }, 1500);
 }
 
-/** Ouverture de l'app depuis le widget : va directement sur la fiche */
+/** Widget « En cours » : suit le lecteur audio et reçoit ses commandes */
+function listenNowPlaying(): void {
+  let last = '';
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const push = () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const s = audioStore.get();
+      const cur = s.queue[s.index];
+      const req = { title: cur?.title ?? '', sub: cur ? cur.artist ?? cur.album ?? cur.seriesTitle ?? '' : '', playing: !!cur && s.playing, image: cur ? cur.poster ?? cur.thumb ?? '' : '' };
+      const sig = JSON.stringify(req);
+      if (sig === last) return;
+      last = sig;
+      void HomeWidget.nowPlaying(req).catch(() => {});
+    }, 400);
+  };
+  audioStore.subscribe(push);
+  push();
+  void HomeWidget.addListener('command', (e) => {
+    if (e.cmd === 'toggle') audioCmd({ type: 'toggle' });
+    else if (e.cmd === 'next') skip(1);
+    else if (e.cmd === 'prev') skip(-1);
+  }).catch(() => {});
+}
+
+/** Ouverture de l'app depuis le widget : va directement sur la fiche (ou ouvre le lecteur audio) */
 export function listenWidget(): void {
   if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return;
-  const go = (route?: string) => { if (route && route.startsWith('/')) navigate(route); };
+  listenNowPlaying();
+  const go = (route?: string) => {
+    if (route === '/?player=1') {
+      if (audioStore.get().queue.length) audioStore.set((s) => ({ ...s, expanded: true }));
+      return;
+    }
+    if (route && route.startsWith('/')) navigate(route);
+  };
   void HomeWidget.addListener('open', (e) => go(e.route)).catch(() => {});
   void HomeWidget.consumeLaunch().then((r) => go(r.route)).catch(() => {});
 }

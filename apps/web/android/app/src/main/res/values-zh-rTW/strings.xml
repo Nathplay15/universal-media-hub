@@ -7,4 +7,10 @@
     <string name="shortcut_search">搜尋</string>
     <string name="shortcut_downloads">下載</string>
     <string name="shortcut_live">直播電視</string>
+    <string name="widget_now_name">正在播放</string>
+    <string name="widget_now_desc">正在播放的音樂、電台或 Podcast，附控制按鈕</string>
+    <string name="widget_now_empty">沒有正在播放的內容</string>
+    <string name="widget_now_prev">上一首</string>
+    <string name="widget_now_play">播放或暫停</string>
+    <string name="widget_now_next">下一首</string>
 </resources>

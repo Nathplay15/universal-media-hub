@@ -173,6 +173,9 @@ export interface HomeWidgetPlugin {
   /** Feuille de partage Android */
   share(req: { text: string; title?: string }): Promise<void>;
   addListener(event: 'open', fn: (e: { route: string }) => void): Promise<{ remove: () => Promise<void> }>;
+  /** Widget « En cours » : titre, artiste, état et pochette du lecteur audio */
+  nowPlaying(req: { title: string; sub: string; playing: boolean; image?: string }): Promise<void>;
+  addListener(event: 'command', fn: (e: { cmd: 'toggle' | 'prev' | 'next' }) => void): Promise<{ remove: () => Promise<void> }>;
 }
 
 export const HomeWidget = registerPlugin<HomeWidgetPlugin>('HomeWidget');
