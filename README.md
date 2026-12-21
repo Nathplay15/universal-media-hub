@@ -47,13 +47,16 @@ These services offer **no public API** that would let another app play their con
 
 - Moonfin-style home: a large hero banner with backdrop and logo, then Continue Watching, Next Up, Recently Added and Favorites rows from every source.
 - **Customizable home**: hide or reorder rows, turn the banner off, choose the page the app opens on.
-- Global search across all sources at once, with search history.
+- Global search across all sources at once, filtered by type or source, with search history.
+- Discovery: "Because you watched…" row, sagas (collections in release order with "3 of 8 watched" and "Continue the saga"), and local mixes: most played, recently played and forgotten favorites.
+- **Share** a movie or show as a public TMDB / IMDb link or a QR code (never your server's address). Trailer button on movie pages.
 - Rich detail pages: overview, cast, seasons and episodes, similar titles, technical info (4K, HDR, codecs).
 - My List, watch history and statistics, stored locally and synced with Jellyfin and Plex.
 - TV guide with what's on now and next.
 - Comics, manga and **EPUB books** (Kavita, Komga): page or webtoon mode for images, vertical reading with adjustable text size for books.
 - **Profiles**: several people on one device, each with their own accounts (Jellyfin, Plex…), history, My List and settings. "Who's watching?" screen at startup, optional 4-digit code per profile (Settings → Profiles).
 - **Parental controls**: maximum age (FR, US, UK… ratings), option to hide unrated titles, 4-digit PIN to lock the settings.
+- **Kids profile**: big posters, only the libraries a parent allows, an age limit, no access to settings (Settings → Profiles → Add a kids profile).
 - Interface in English, French, Spanish, Portuguese, German, Italian and Chinese (Simplified and Traditional), following the phone's language or chosen in the settings.
 - Dark, OLED, light or automatic themes, custom accent color or the wallpaper's color (Material You, Android 12+), three poster sizes.
 - **Surprise me** in every library: a random pick that follows the current filter and genre.
@@ -63,7 +66,7 @@ These services offer **no public API** that would let another app play their con
 
 - Direct play, HLS or MPEG-TS. If the device can't play a file, the app switches to transcoding on its own, at the same position.
 - **Native ExoPlayer player (Android app, on by default)**: can be turned off in Settings → Playback. Picture-in-Picture when you leave the app, media notification and lock screen controls, optional background playback. ExoPlayer (Media3) with the FFmpeg audio decoders published by Jellyfin plays the original file without transcoding: MKV, EAC3, DTS, TrueHD, PGS subtitles, HDR10 and Dolby Vision when the device supports them, Dolby/DTS passthrough to your receiver. On Android TV, the display refresh rate can match the movie (24p, 25p…). The video sits under the usual interface, so gestures, menus, intro skipping and next episode stay the same. Files that can't be seeked fall back to a seekable stream automatically; on any failure the app returns to the classic player.
-- Gestures: double tap to skip forward or back (stacking), swipe left side for brightness, right side for volume, horizontally to seek, long press for 2× speed.
+- Gestures: double tap to skip forward or back (stacking, 5 to 30 s), swipe left side for brightness, right side for volume, horizontally to seek, long press for 2× speed.
 - SRT, VTT and ASS subtitles with adjustable size, color, background, position and delay. Load a file from the phone; image subtitles (PGS) are burned in by the server.
 - Audio tracks, quality, speed, aspect ratio, chapters, trickplay thumbnails while seeking.
 - "Skip intro" button and "Next episode" card with a countdown.
@@ -90,7 +93,7 @@ Watched progress recorded without a connection is kept on the phone and sent to 
 
 ### Privacy
 
-The app talks **directly** to your servers. Credentials are encrypted (AES-GCM) on the phone and go nowhere else. An exportable backup lets you move to a new phone.
+The app talks **directly** to your servers. Credentials are encrypted (AES-GCM) on the phone and go nowhere else. Backups (settings, history, My List, sources) can be encrypted with a password and saved to a file or a WebDAV / Nextcloud folder, by hand or automatically once a week (Settings → Data).
 
 ---
 

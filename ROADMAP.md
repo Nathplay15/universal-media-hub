@@ -140,36 +140,47 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] Android Back button closes the open sheet or the full-screen player before leaving the page
 - [x] Interface polish: library grids keep equal columns, posters already in cache always show, ratings stay visible on cards, shows display their number of seasons, page titles no longer appear twice, readable light theme on banners and logos, API key login tucked away for Jellyfin / Emby
 
+## 🍿 v1.8: discovery, family and backups
+
+- [x] Trailer button on movie pages from the server's own trailer links (Jellyfin / Emby), TMDB as a fallback
+- [x] Double tap left / right in the video player with a configurable skip (5, 10, 15 or 30 s)
+- [x] Share a movie or show: public TMDB / IMDb link, QR code to scan, Android share sheet (never your server's address)
+- [x] "Because you watched…" row on Home, from your last movies and shows and the server's similar titles
+- [x] Sagas: collections (Jellyfin box sets) in release order with "3 of 8 watched", a progress bar and "Continue the saga"
+- [x] Global search: filter by source as well as by type
+- [x] "Your mixes" on Home: most played, recently played and forgotten favorites (stored on the phone, play or shuffle)
+- [x] Kids profile: big posters, only the libraries a parent allows, age limit, no settings, a "Profiles" tab to switch back (the parent profile is protected by a PIN)
+- [x] Encrypted backups (password, AES-GCM): to a file, or to a WebDAV / Nextcloud folder, by hand or automatically once a week; restore from either
+- Kids profile limits: search still shows titles from every library (the age limit still applies); per-library filtering of search results is still to do
+
 ## 💡 Ideas
 
 **Watching**
 - [ ] SyncPlay (watch together, synchronized, via Jellyfin): needs the Jellyfin websocket, clock sync and hooks in both players; to build and test against a real Jellyfin server
-- [ ] Trailers on movie pages (TMDB / YouTube) and an autoplay muted preview in the Home hero
+- [ ] Autoplay muted trailer preview in the Home hero
 - [ ] Subtitle search and download from OpenSubtitles when the server has none
 - [ ] Audio night mode (dynamic range compression) and dialogue boost for movies
-- [ ] Brightness and volume gestures memorized per app session; double tap left/right with a configurable skip (5 to 30 s)
+- [ ] Brightness and volume gestures memorized per app session
 - [ ] Chapters thumbnails on the seek bar for Plex (Jellyfin already has trickplay)
 
 **Music**
 - [ ] True gapless playback for live albums (two audio players overlapping)
-- [ ] Smart playlists stored on the phone (most played, never played, added this month)
+- [ ] More smart mixes: never played, added this month, by decade or genre
 - [ ] Android Auto for music and podcasts: needs a native media library service that can browse sources without the app open (big native rewrite of the audio player)
 
 **Home and discovery**
-- [ ] "Because you watched…" rows from your history and TMDB recommendations
-- [ ] Collections / sagas view (Jellyfin box sets) with progress ("3 of 8 watched")
-- [ ] Global search: filters by type and source (recent searches are already there)
+- [ ] "Because you watched…" from TMDB recommendations when the server has no similar titles (Kodi, files)
+- [ ] Sagas for Plex collections and Kodi movie sets, plus TMDB collections for missing parts ("2 movies of this saga are not on your server")
 
 **Phone and Android**
 - [ ] More widgets: "Now playing" with controls, "Next up" grid, "Upcoming episodes"
 - [ ] Notifications when a new episode of a followed show lands on the server
 - [ ] Tablet and foldable layout (two panes: list + details)
-- [ ] Share a movie or show to a friend as a link (TMDB page) or a QR code
 
 **Privacy, accounts and data**
-- [ ] Encrypted backup to a file or a WebDAV / Nextcloud folder, automatic once a week
+- [ ] Background backups with Android WorkManager (today the weekly backup runs when the app is opened)
 - [ ] Trakt: two-way sync of watched history and ratings, not only scrobbling
-- [ ] Kids profile with a simplified interface (big posters, only allowed libraries)
+- [ ] Kids profile: daily screen time limit and bedtime
 
 **Platforms**
 - Not planned: iOS (no Apple developer account)
