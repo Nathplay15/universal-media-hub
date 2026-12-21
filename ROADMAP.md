@@ -82,6 +82,9 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 
 - [x] Grid TV guide (IPTV and Jellyfin), program reminders (notification 5 min before)
 - [x] Recordings via Jellyfin Live TV / DVR: record a program or a whole series, scheduled and recorded lists
+- [x] Podcasts page: top charts by category, search, paste an RSS link, manage subscriptions (Explore → Podcasts)
+- [x] Actor and director pages: photo, biography, their movies and shows in your libraries, TMDB filmography
+- [x] Seerr everywhere: requestable rows on Home, "To request" results in the global search
 - [ ] Lyrics for Navidrome/Subsonic and Plex, equalizer
 - [ ] Playlists: create and edit from the app
 - [ ] Polished remote control navigation on Android TV
