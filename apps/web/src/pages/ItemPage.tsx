@@ -17,6 +17,7 @@ import { showActions } from '../ui/ItemActions';
 import { toast } from '../ui/toast';
 import { Notice } from '../ui/Empty';
 import { SkeletonList } from '../ui/Skeleton';
+import { Tracks } from '../ui/Tracks';
 import { playQueue, audioStore } from '../player/audioStore';
 import { downloadsStore, refreshDownloads } from '../lib/downloads';
 import { autoPodcastsStore, autoSeriesStore, canDownload, canDownloadAll, downloadItem, setAutoSeries, toggleAutoPodcast } from '../lib/downloadActions';
@@ -44,29 +45,6 @@ function Episode({ ep, onPlay }: { ep: MediaItem; onPlay: () => void }) {
         {ep.overview && <div className="episode-ov">{ep.overview}</div>}
       </div>
     </button>
-  );
-}
-
-function Tracks({ items, parent }: { items: MediaItem[]; parent: MediaItem }) {
-  const current = useStore(audioStore, (s) => s.queue[s.index]?.id);
-  const discs = new Set(items.map((t) => t.seasonNumber ?? 1));
-  return (
-    <div className="tracks">
-      {items.map((t, i) => (
-        <div key={t.id}>
-          {discs.size > 1 && (i === 0 || items[i - 1].seasonNumber !== t.seasonNumber) && <div className="section-sub" style={{ padding: '14px 0 4px' }}>{tr("Disque")} {t.seasonNumber ?? 1}</div>}
-          <button className={`track ${current === t.id ? 'playing' : ''}`} onClick={() => playQueue(items, i)} onContextMenu={(e) => { e.preventDefault(); showActions(t); }}>
-            <span className="n">{current === t.id ? <Icon name="volume" size={16} /> : t.episodeNumber ?? i + 1}</span>
-            <span className="b">
-              <div className="t">{t.title}</div>
-              {(t.artist && t.artist !== parent.artist) || parent.type !== 'album' ? <div className="a">{[t.artist, parent.type === 'podcast' && t.dateAdded ? new Date(t.dateAdded).toLocaleDateString(locale) : ''].filter(Boolean).join(' · ')}</div> : null}
-            </span>
-            <span className="d">{t.duration ? fmtDuration(t.duration) : ''}</span>
-            <span className="icon-btn" style={{ width: 34, height: 34 }} onClick={(e) => { e.stopPropagation(); showActions(t); }}><Icon name="more-v" size={18} /></span>
-          </button>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -115,6 +93,8 @@ export default function ItemPage({ refId }: { refId: string }) {
     if (!kind || ['movie', 'episode', 'track', 'channel', 'video'].includes(kind)) return;
     getChildren(refId)
       .then((c) => {
+        // Collections : ordre chronologique (sagas)
+        if (kind === 'collection' && c.every((x) => x.type !== 'folder')) c = [...c].sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999));
         setChildren(c);
         if (kind === 'show' && c.length) {
           const firstUnwatched = c.find((s) => !s.watched && (s.seasonNumber ?? 1) > 0) ?? c.find((s) => (s.seasonNumber ?? 0) > 0) ?? c[0];
@@ -196,6 +176,17 @@ export default function ItemPage({ refId }: { refId: string }) {
       toast(tr("Enregistré localement ({0})", [(e as Error).message]), 'info');
     }
   };
+
+  // Sagas : films et séries d'une collection dans l'ordre de sortie, avec progression
+  const saga = (() => {
+    if (it.type !== 'collection' || !children) return null;
+    const vids = children.filter((c) => c.type === 'movie' || c.type === 'show' || c.type === 'video');
+    if (vids.length < 2) return null;
+    const isSeen = (c: MediaItem) => watchedMap[c.id] ?? c.watched ?? false;
+    const seen = vids.filter(isSeen).length;
+    const next = vids.find((c) => !isSeen(c));
+    return { seen, total: vids.length, next };
+  })();
 
   const showPlay = comics || (!['artist', 'collection', 'folder'].includes(it.type) && !(isContainer && !trackLike && it.type !== 'show' && it.type !== 'season'));
 
@@ -380,6 +371,21 @@ export default function ItemPage({ refId }: { refId: string }) {
         <Section title={it.type === 'podcast' ? tr("Épisodes") : tr("Titres")} sub={`${children.length}`}>
           <Tracks items={children} parent={it} />
         </Section>
+      )}
+
+      {saga && (
+        <div className="saga">
+          <div className="saga-head">
+            <b>{tr("{0} sur {1} vus", [saga.seen, saga.total])}</b>
+            {saga.next && (
+              <button className="btn btn-sm btn-accent" onClick={() => navigate(routes.item(saga.next!.id))}>
+                <Icon name="play" size={16} /> {saga.seen ? tr("Continuer la saga") : tr("Commencer la saga")}
+              </button>
+            )}
+          </div>
+          <div className="saga-bar"><div style={{ width: `${(saga.seen / saga.total) * 100}%` }} /></div>
+          {saga.next && <div className="saga-next">{tr("Ensuite : {0}", [saga.next.title + (saga.next.year ? ` (${saga.next.year})` : '')])}</div>}
+        </div>
       )}
 
       {!editing && !trackLike && children && children.length > 0 && ['artist', 'collection', 'playlist', 'folder', 'podcast', 'album'].includes(it.type) && (

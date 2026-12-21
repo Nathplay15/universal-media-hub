@@ -2,7 +2,7 @@ import { SeerrRow } from '../ui/SeerrRow';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Library, MediaItem } from '@umh/types';
 import { useApp } from '../App';
-import { homeRows, homeErrors, listItems, decorate, type HomeRow } from '../direct/engine';
+import { homeRows, homeErrors, listItems, decorate, related, type HomeRow } from '../direct/engine';
 import { continueEntries, favoritesStore, historyStore, setSetting, useSettings, useStore } from '../lib/store';
 import { navigate, routes, useRoute } from '../lib/router';
 import { TopBar } from '../ui/Layout';
@@ -16,6 +16,8 @@ import { LibTile } from './Libraries';
 import { tr } from '../i18n';
 import { downloadsStore } from '../lib/downloads';
 import { syncWidget } from '../lib/widget';
+import { MIX_KINDS, mixTracks } from '../lib/mixes';
+import { MixTile } from '../ui/MixTile';
 
 interface LibRow {
   lib: Library;
@@ -24,6 +26,7 @@ interface LibRow {
 
 /** Cache mémoire : retour instantané sur l'accueil (après le lecteur, par ex.). */
 let memo: { rows: HomeRow[]; libRows: LibRow[]; at: number } | null = null;
+let becauseMemo: { key: string; title: string; items: MediaItem[] } | null = null;
 
 function useOnline(): boolean {
   const [on, setOn] = useState(() => navigator.onLine);
@@ -107,6 +110,44 @@ export default function Home() {
     return out.map(decorate);
   }, [history]);
 
+  // « Parce que tu as regardé… » : titres proches du dernier film ou de la dernière série vus
+  const seeds = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { ref: string; title: string }[] = [];
+    for (const e of Object.values(history).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
+      const it = e.item;
+      const ref = it.type === 'movie' ? it.id : it.type === 'episode' ? it.seriesId : it.type === 'show' ? it.id : undefined;
+      if (!ref || seen.has(ref)) continue;
+      seen.add(ref);
+      out.push({ ref, title: it.type === 'episode' ? it.seriesTitle ?? it.title : it.title });
+      if (out.length >= 3) break;
+    }
+    return out;
+  }, [history]);
+  const seedKey = seeds.map((x) => x.ref).join('|');
+  const [because, setBecause] = useState<{ title: string; items: MediaItem[] } | null>(becauseMemo);
+  useEffect(() => {
+    if (!seeds.length) return;
+    if (becauseMemo && becauseMemo.key === seedKey) return;
+    let cancelled = false;
+    (async () => {
+      for (const seed of seeds) {
+        const items = (await related(seed.ref).catch(() => [] as MediaItem[])).filter((i) => i.id !== seed.ref);
+        if (items.length >= 3) {
+          becauseMemo = { key: seedKey, title: seed.title, items };
+          if (!cancelled) setBecause(becauseMemo);
+          return;
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [seedKey]);
+
+  // Mix : playlists intelligentes locales (plus écoutés, récents, favoris oubliés)
+  const mixes = useMemo(() => MIX_KINDS.map((k) => ({ kind: k, count: mixTracks(k).length })).filter((m) => m.count >= 3), [history, favs]);
+
   const myList = useMemo(() => Object.values(favs).sort((a, b) => b.addedAt.localeCompare(a.addedAt)).map((f) => decorate(f.item)), [favs]);
 
   const heroItems = useMemo(() => {
@@ -146,6 +187,19 @@ export default function Home() {
     { key: 'continue', title: tr("Reprendre la lecture"), el: <Row title={tr("Reprendre la lecture")} items={continueAll} shape="landscape" />, empty: !continueAll.length },
     ...otherRows.filter((r) => r.id.endsWith(':nextup')).map((r) => ({ key: 'nextup', title: r.title, el: <Row title={r.title} items={r.items} shape={r.shape} /> })),
     { key: 'recentmusic', title: tr("Écouté récemment"), el: <Row title={tr("Écouté récemment")} items={recentMusic} shape="square" />, empty: recentMusic.length < 2 },
+    { key: 'because', title: tr("Parce que tu as regardé…"), el: because ? <Row title={tr("Parce que tu as regardé {0}", [because.title])} items={because.items} /> : null, empty: !because },
+    {
+      key: 'mixes',
+      title: tr("Tes mix"),
+      empty: !mixes.length,
+      el: (
+        <Section title={tr("Tes mix")}>
+          <div className="row-scroll">
+            {mixes.map((m) => <MixTile key={m.kind} kind={m.kind} count={m.count} />)}
+          </div>
+        </Section>
+      ),
+    },
     { key: 'mylist', title: tr("Ma liste"), el: <Row title={tr("Ma liste")} items={myList} more={{ onClick: () => navigate('/mylist') }} />, empty: !myList.length },
     {
       key: 'libraries',

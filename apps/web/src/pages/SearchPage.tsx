@@ -32,6 +32,7 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
   const [results, setResults] = useState<MediaItem[] | null>(null);
   const [pending, setPending] = useState(0);
   const [filter, setFilter] = useState<string>('all');
+  const [src, setSrc] = useState<string>('all');
   const [seerrQ, setSeerrQ] = useState('');
   const recent = useStore(recentSearchStore);
   const { libraries, sources } = useApp();
@@ -70,12 +71,21 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
     return () => window.clearTimeout(t);
   }, [q]);
 
+  // Sources présentes dans les résultats (filtre par serveur)
+  const srcCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of results ?? []) m.set(r.provider, (m.get(r.provider) ?? 0) + 1);
+    return [...m].map(([id, n]) => ({ id, n, name: sources.find((x) => x.id === id)?.name ?? id }));
+  }, [results, sources]);
+  const srcOn = src !== 'all' && srcCounts.some((x) => x.id === src);
+
   const grouped = useMemo(() => {
     if (!results) return [];
+    const list = srcOn ? results.filter((r) => r.provider === src) : results;
     const ql = q.trim().toLowerCase();
     const score = (i: MediaItem) => (i.title.toLowerCase() === ql ? 0 : i.title.toLowerCase().startsWith(ql) ? 1 : 2);
-    return GROUPS.map((g) => ({ ...g, items: results.filter((r) => g.types.includes(r.type)).sort((a, b) => score(a) - score(b)) })).filter((g) => g.items.length);
-  }, [results, q]);
+    return GROUPS.map((g) => ({ ...g, items: list.filter((r) => g.types.includes(r.type)).sort((a, b) => score(a) - score(b)) })).filter((g) => g.items.length);
+  }, [results, q, src, srcOn]);
 
   const shown = filter === 'all' ? grouped : grouped.filter((g) => g.key === filter);
 
@@ -100,9 +110,17 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
         {q && <button className="icon-btn" style={{ width: 34, height: 34 }} onClick={() => { setQ(''); input.current?.focus(); }} aria-label={tr("Effacer")}><Icon name="x" size={18} /></button>}
       </div>
 
-      {grouped.length > 1 && (
+      {srcCounts.length > 1 && (
         <div className="chip-row" style={{ marginTop: 14 }}>
-          <button className={`chip ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>{tr("Tout ·")} {results?.length}</button>
+          <button className={`chip ${!srcOn ? 'active' : ''}`} onClick={() => setSrc('all')}><Icon name="server" size={14} /> {tr("Toutes les sources")}</button>
+          {srcCounts.map((x) => (
+            <button key={x.id} className={`chip ${src === x.id ? 'active' : ''}`} onClick={() => setSrc(src === x.id ? 'all' : x.id)}>{x.name} · {x.n}</button>
+          ))}
+        </div>
+      )}
+      {grouped.length > 1 && (
+        <div className="chip-row" style={{ marginTop: srcCounts.length > 1 ? 8 : 14 }}>
+          <button className={`chip ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>{tr("Tout ·")} {grouped.reduce((n, g) => n + g.items.length, 0)}</button>
           {grouped.map((g) => (
             <button key={g.key} className={`chip ${filter === g.key ? 'active' : ''}`} onClick={() => setFilter(g.key)}>{g.label} · {g.items.length}</button>
           ))}
