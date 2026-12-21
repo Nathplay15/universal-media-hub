@@ -1,6 +1,6 @@
 import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/types';
 import type { DirectSource } from '../vault';
-import { fetchJson } from '../http';
+import { fetchJson, fetchText } from '../http';
 import { pageLocal } from '../util';
 import type { DirectProvider, HomeRow } from '../types';
 import { tr } from '../../i18n';
@@ -40,7 +40,7 @@ export class RadioDirect implements DirectProvider {
       artist: [s.tags?.split(',').slice(0, 2).join(', '), s.countrycode].filter(Boolean).join(' · ') || tr("Radio"),
       poster: s.favicon || undefined,
       mediaInfo: { audioCodec: s.codec ? `${s.codec}${s.bitrate ? ` ${s.bitrate} kb/s` : ''}` : undefined },
-      extra: { radio: true, url: s.url_resolved || s.url, hls: !!s.hls },
+      extra: { radio: true, url: s.url_resolved || s.url, url2: s.url, hls: !!s.hls },
     };
   }
 
@@ -99,10 +99,31 @@ export class RadioDirect implements DirectProvider {
 
   async getStreamInfo(localId: string): Promise<StreamInfo> {
     const it = (await this.getItem(localId)) ?? undefined;
-    const url = (it?.extra?.url as string) ?? '';
-    if (!url) throw new Error(tr("Station introuvable"));
+    const first = (it?.extra?.url as string) ?? '';
+    if (!first) throw new Error(tr("Station introuvable"));
     // Compteur de popularité de l'annuaire (recommandé par Radio Browser)
     void fetchJson(`${API}/url/${localId}`).catch(() => {});
-    return { kind: it?.extra?.hls || /\.m3u8/i.test(url) ? 'hls' : 'direct', url, isLive: true, subtitles: [], audioTracks: [], qualities: [], extra: { isAudio: true } };
+    // Adresses de secours : beaucoup de stations n'ont qu'une des deux qui marche (ou seulement en https / http),
+    // et certaines donnent une liste .pls / .m3u au lieu du flux
+    const cands: string[] = [];
+    for (const u of [first, it?.extra?.url2 as string | undefined]) {
+      if (!u) continue;
+      for (const x of await expandPlaylist(u)) cands.push(x, x.replace(/^http:/i, 'https:'), x.replace(/^https:/i, 'http:'));
+    }
+    const alts = [...new Set(cands)];
+    const url = alts[0] ?? first;
+    return { kind: it?.extra?.hls || /\.m3u8/i.test(url) ? 'hls' : 'direct', url, isLive: true, subtitles: [], audioTracks: [], qualities: [], extra: { isAudio: true, alts: alts.slice(1) } };
+  }
+}
+
+/** Liste de lecture (.pls, .m3u, .asx) : on en extrait les adresses de flux */
+async function expandPlaylist(url: string): Promise<string[]> {
+  if (!/\.(pls|m3u|asx|xspf)(\?|$)/i.test(url)) return [url];
+  try {
+    const txt = await fetchText(url, { timeoutMs: 8000 });
+    const found = Array.from(txt.matchAll(/(?:^|[=">\s])(https?:\/\/[^\s"<]+)/gim), (m) => m[1].trim()).filter((u) => !/\.(pls|m3u|asx|xspf)(\?|$)/i.test(u));
+    return found.length ? [...new Set(found)] : [url];
+  } catch {
+    return [url];
   }
 }

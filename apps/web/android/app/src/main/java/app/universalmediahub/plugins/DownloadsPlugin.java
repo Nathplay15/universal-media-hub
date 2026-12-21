@@ -130,10 +130,10 @@ public class DownloadsPlugin extends Plugin {
 
     @PluginMethod
     public void remove(PluginCall call) {
-        Long id = call.getLong("id");
+        long id = call.getData().optLong("id", 0);
         String path = call.getString("path");
         try {
-            if (id != null && id > 0) dm().remove(id);
+            if (id > 0) dm().remove(id);
             if (path != null) {
                 File f = new File(path);
                 // Seulement dans le dossier de l'app

@@ -118,7 +118,8 @@ public class NativePlayerPlugin extends Plugin {
             call.reject("Adresse du flux manquante");
             return;
         }
-        long startMs = call.getLong("startMs", 0L);
+        // getLong de Capacitor renvoie la valeur par défaut pour un entier JSON (toujours le cas ici)
+        long startMs = Math.round(call.getData().optDouble("startMs", 0));
         String kind = call.getString("kind", "direct");
         JSObject headers = call.getObject("headers", new JSObject());
         pendingAudio = call.getInt("audioOrdinal", -2);
@@ -182,7 +183,7 @@ public class NativePlayerPlugin extends Plugin {
 
     @PluginMethod
     public void seek(PluginCall call) {
-        long ms = call.getLong("ms", 0L);
+        long ms = Math.round(call.getData().optDouble("ms", 0));
         ui(call, () -> {
             player.seekTo(Math.max(0, ms));
             emitTime();

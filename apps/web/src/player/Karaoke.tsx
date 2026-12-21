@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { LyricLine } from '../direct/types';
 import { Icon } from '../ui/icons';
 import { tr } from '../i18n';
+import { useBackClose } from '../lib/backClose';
 
 /**
  * Paroles en plein écran façon karaoké : grande typo, la ligne en cours se
@@ -34,7 +35,8 @@ export function Karaoke({ lines, time, title, sub, art, playing, onSeek, onToggl
     return () => { document.removeEventListener('visibilitychange', vis); void lock?.release().catch(() => {}); };
   }, []);
 
-  // Retour / Échap ferme
+  // Retour / Échap ferme (Retour d'Android passe par l'historique)
+  useBackClose(true, onClose);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack') { e.preventDefault(); onClose(); } };
     window.addEventListener('keydown', k);

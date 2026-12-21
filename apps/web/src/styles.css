@@ -1141,3 +1141,11 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .found-row.muted { color: var(--text-2); font-size: .9rem; }
 .found-row .b { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .found-row .b span { font-size: .82rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Box TV : le flou d'arrière-plan et les défilements animés font ramer les petites box (Fire TV Stick) */
+:root.tv { --glass: rgba(14, 14, 22, 0.96); }
+:root.tv[data-theme='light'] { --glass: rgba(250, 250, 252, 0.97); }
+:root.tv *, :root.tv *::before, :root.tv *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+:root.tv .main, :root.tv .row-scroll { scroll-behavior: auto; }
+:root.tv .scrim { background: rgba(0, 0, 0, 0.72); }
+:root.tv .card:focus-visible .card-media { transition-duration: .12s; }

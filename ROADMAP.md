@@ -162,6 +162,13 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] Chromecast no longer closes the app: the Cast framework is now always called on Android's main thread, errors are caught
 - [x] Chromecast device picker inside the app (no need to go through Android's Cast menu first), the video or music starts once connected
 - [ ] To check on a real phone with a Chromecast
+- [x] Android player (ExoPlayer): seeking and resuming always went back to the start (position read as 0 on the native side), the seek bar also clamped to 0 while the duration was still unknown
+- [x] "Skip intro" works again (same cause) and the remote's OK button triggers it directly when it shows
+- [x] Remote: the full-screen music / radio player, karaoke, reader and profile picker keep the focus (it used to go to the page hidden behind), Back closes karaoke
+- [x] TV boxes (Fire TV, Android TV): lighter mode without background blur and with instant scrolling, faster arrow navigation (no style computation for every element on every key press)
+- [x] Radios: if a stream does not start, the other addresses are tried in turn (original address, http/https, content of .pls/.m3u playlists)
+- [ ] Radios that still fail: play them through ExoPlayer (it accepts old SHOUTcast servers the WebView refuses)
+- [x] Downloads: removing a download now also cancels it in Android's download manager (the id was read as empty)
 
 ## 💡 Ideas
 

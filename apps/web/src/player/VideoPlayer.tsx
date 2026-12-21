@@ -645,10 +645,12 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     (t: number) => {
       const el = v();
       if (!el || isLive) return;
-      el.currentTime = Math.max(0, Math.min(t, (el.duration || dur) - 0.5));
+      // Durée encore inconnue (NaN côté lecteur natif au démarrage) : on ne borne pas, sinon la cible devient 0
+      const d = [el.duration, dur, stream.duration, item.duration].find((x): x is number => !!x && Number.isFinite(x) && x > 0);
+      el.currentTime = Math.max(0, d ? Math.min(t, d - 0.5) : t);
       setTime(el.currentTime);
     },
-    [dur, isLive],
+    [dur, isLive, stream.duration, item.duration],
   );
 
   const tapAcc = useRef<{ side: 'l' | 'r'; total: number; at: number } | null>(null);
@@ -803,8 +805,14 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
           break;
         case 'Enter':
           if (!ui || !inPlayer()) {
-            // Commandes cachées : OK les affiche et place le focus sur Lecture / Pause
             e.preventDefault();
+            // « Passer l'intro » affiché : OK le déclenche directement, comme sur les lecteurs de salon
+            const skip = document.querySelector<HTMLButtonElement>('.player .p-skip');
+            if (skip && !ui) {
+              skip.click();
+              return;
+            }
+            // Commandes cachées : OK les affiche et place le focus sur Lecture / Pause
             poke();
             focusMain();
             return;

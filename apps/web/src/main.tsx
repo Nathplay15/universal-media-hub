@@ -12,6 +12,22 @@ import { flushOfflineProgress } from './direct/engine';
 import { resumeLanDownloads, resumePageDownloads } from './lib/downloadActions';
 import { listenWidget } from './lib/widget';
 import './styles.css';
+import { Capacitor } from '@capacitor/core';
+import { NativePlayer } from './plugins';
+
+// Box TV (Fire TV, Android TV) : mode allégé (pas de flou ni de défilement animé), mémorisé pour le prochain démarrage
+const TV_UA = /\bAFT[A-Z0-9]|Android TV|GoogleTV|BRAVIA|SmartTV|\bTV\b.*Android/i;
+const setTv = (on: boolean) => document.documentElement.classList.toggle('tv', on);
+setTv(localStorage.getItem('umh_is_tv') === '1' || TV_UA.test(navigator.userAgent));
+if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('NativePlayer')) {
+  void NativePlayer.isAvailable()
+    .then((r) => {
+      const tv = !!r.tv || TV_UA.test(navigator.userAgent);
+      localStorage.setItem('umh_is_tv', tv ? '1' : '0');
+      setTv(tv);
+    })
+    .catch(() => {});
+}
 
 initTheme();
 initSpatialNav();

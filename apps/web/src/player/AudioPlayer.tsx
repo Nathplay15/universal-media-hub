@@ -31,6 +31,15 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const st = useStore(audioStore);
   const el = useRef<HTMLAudioElement>(null);
   const hls = useRef<Hls | null>(null);
+  /** Adresses de secours du flux en cours (radios) : essayées tour à tour si le flux ne démarre pas */
+  const alts = useRef<string[]>([]);
+  const nextAlt = (a: HTMLAudioElement): boolean => {
+    const n = alts.current.shift();
+    if (!n) return false;
+    a.src = n;
+    if (audioStore.get().playing) void a.play().catch(() => {});
+    return true;
+  };
   /** Clé de l'élément <audio> : changée pour repartir d'un élément neuf, non branché sur l'égaliseur */
   const [elKey, setElKey] = useState(0);
   const [eqOpen, setEqOpen] = useState(false);
@@ -183,6 +192,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
           h.attachMedia(a);
           hls.current = h;
         } else a.src = stream.url;
+        alts.current = viaMse ? [] : ((stream.extra?.alts as string[] | undefined) ?? []).filter((u) => u !== stream.url);
         a.playbackRate = audioStore.get().rate;
         const resume = audioStore.get().position;
         const startAt = resume > 3 ? resume : stream.startPosition && spoken(cur) ? stream.startPosition : 0;
@@ -194,13 +204,20 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
           if (a.readyState >= 1) go();
           else a.addEventListener('loadedmetadata', go, { once: true });
         }
-        // Rien après 30 s : message clair plutôt qu'un chargement sans fin
-        const t0 = setTimeout(() => {
-          if (alive && a.readyState < 2 && audioStore.get().playing) {
-            audioStore.set((s) => ({ ...s, buffering: false, playing: false, error: tr("Le serveur ne répond pas") }));
-            toast(tr("Le flux audio ne démarre pas"), 'err', { label: tr("Réessayer"), run: () => audioStore.set((s) => ({ ...s, playing: true, nonce: s.nonce + 1 })) });
-          }
-        }, 30000);
+        // Rien après 30 s (12 s s'il reste une adresse de secours) : adresse suivante, sinon message clair
+        let t0 = 0;
+        const arm = () => {
+          t0 = window.setTimeout(() => {
+            if (!alive || a.readyState >= 2 || !audioStore.get().playing) return;
+            if (nextAlt(a)) return arm();
+            stalled();
+          }, alts.current.length ? 12000 : 30000);
+        };
+        const stalled = () => {
+          audioStore.set((s) => ({ ...s, buffering: false, playing: false, error: tr("Le serveur ne répond pas") }));
+          toast(tr("Le flux audio ne démarre pas"), 'err', { label: tr("Réessayer"), run: () => audioStore.set((s) => ({ ...s, playing: true, nonce: s.nonce + 1 })) });
+        };
+        arm();
         a.addEventListener('canplay', () => clearTimeout(t0), { once: true });
         recordPlayStart(cur);
         void reportPlayback(cur.id, 'start', 0, stream.duration ?? cur.duration ?? 0);
@@ -362,6 +379,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     };
     const onError = () => {
       if (!a.getAttribute('src') && !hls.current) return;
+      if (nextAlt(a)) return;
       audioStore.set((s) => ({ ...s, buffering: false, playing: false, error: tr("Format audio non pris en charge") }));
       toast(tr("Impossible de lire ce morceau"), 'err', { label: tr("Suivant"), run: () => skip(1) });
     };
@@ -435,6 +453,12 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const setExpanded = (v: boolean) => audioStore.set((s) => ({ ...s, expanded: v }));
   // Retour ferme le lecteur plein écran ; ouvrir une autre page (raccourci, widget, lien) le réduit
   useBackClose(!!cur && st.expanded, () => setExpanded(false));
+  // Télécommande : à l'ouverture du plein écran, le focus va sur Lecture / Pause (sinon il reste sur la page derrière)
+  useEffect(() => {
+    if (!st.expanded || !document.body.classList.contains('tv-nav')) return;
+    const t = window.setTimeout(() => document.querySelector<HTMLElement>('.np .play')?.focus({ preventScroll: true }), 80);
+    return () => window.clearTimeout(t);
+  }, [st.expanded]);
   useEffect(() => {
     const collapse = () => audioStore.set((s) => (s.expanded ? { ...s, expanded: false } : s));
     window.addEventListener('hashchange', collapse);
