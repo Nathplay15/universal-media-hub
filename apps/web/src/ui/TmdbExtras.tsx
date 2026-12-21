@@ -5,6 +5,7 @@ import { openExternal } from '../lib/external';
 import { initials } from '../lib/format';
 import { navigate, routes } from '../lib/router';
 import { Section } from './Row';
+import { openSeerr, seerrClient } from './SeerrRow';
 import { Img } from './Img';
 import { Icon } from './icons';
 import { ProviderList } from './ProviderList';
@@ -27,7 +28,7 @@ export function TmdbExtras({ item, hasCast, part }: { item: MediaItem; hasCast?:
       <Section title={tr("Recommandations")} sub="TMDB">
         <div className="row-scroll">
           {info.recommendations.map((r) => (
-            <button key={`${r.type}${r.id}`} className="card" onClick={() => navigate(routes.search(r.title))} aria-label={r.title}>
+            <button key={`${r.type}${r.id}`} className="card" onClick={() => void seerrClient().then((c) => (c ? openSeerr({ mediaType: r.type, id: r.id }) : navigate(routes.search(r.title))))} aria-label={r.title}>
               <div className="card-media"><Img src={r.poster} alt="" fallback={<div className="card-fallback"><Icon name={r.type === 'tv' ? 'tv' : 'film'} size={30} /><span>{r.title}</span></div>} /></div>
               <div className="card-title">{r.title}</div>
               {r.year && <div className="card-sub">{r.year}</div>}

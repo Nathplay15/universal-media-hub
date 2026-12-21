@@ -1032,5 +1032,8 @@ const d: Record<string, string> = {
   "Une fois par jour, depuis les versions publiées sur GitHub": "每天一次，根据 GitHub 上发布的版本",
   "Versions bêta": "测试版",
   "Recevoir aussi les versions de test, plus tôt": "也接收更早发布的测试版",
+  "Tendances à demander": "可请求的热门内容",
+  "Films populaires à demander": "可请求的热门电影",
+  "À demander": "可请求",
 };
 export default d;

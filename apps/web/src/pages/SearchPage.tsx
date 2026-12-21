@@ -1,3 +1,4 @@
+import { SeerrRow } from '../ui/SeerrRow';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MediaItem } from '@umh/types';
 import { search } from '../direct/engine';
@@ -31,6 +32,7 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
   const [results, setResults] = useState<MediaItem[] | null>(null);
   const [pending, setPending] = useState(0);
   const [filter, setFilter] = useState<string>('all');
+  const [seerrQ, setSeerrQ] = useState('');
   const recent = useStore(recentSearchStore);
   const { libraries, sources } = useApp();
   const hasSeerr = sources.some((x) => x.type === 'jellyseerr' && x.enabled);
@@ -50,6 +52,7 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
     }
     const my = ++gen.current;
     const t = window.setTimeout(() => {
+      setSeerrQ(query);
       setResults(null);
       setPending(1);
       void search(query, 40, (partial, left) => {
@@ -133,6 +136,9 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
       )}
 
       {q.trim().length >= 2 && !results && <><SkeletonRow /><SkeletonRow shape="landscape" count={4} /></>}
+      {hasSeerr && q.trim().length >= 2 && seerrQ && (filter === 'all' || filter === 'seerr') && (
+        <SeerrRow key={seerrQ} title={tr("À demander")} sub="Seerr" load={(c) => c.search(seerrQ)} deps={[seerrQ]} />
+      )}
       {results && results.length === 0 && pending === 0 && (
         <Empty icon="search" title={tr("Aucun résultat")} text={tr("Rien trouvé pour « {0} » dans tes sources. Vérifie l'orthographe ou essaie un autre mot.", [q.trim()])}>
           {hasSeerr && (

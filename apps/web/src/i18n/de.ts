@@ -982,5 +982,8 @@ const d: Record<string, string> = {
   "Une fois par jour, depuis les versions publiées sur GitHub": "Einmal täglich, anhand der auf GitHub veröffentlichten Versionen",
   "Versions bêta": "Beta-Versionen",
   "Recevoir aussi les versions de test, plus tôt": "Auch Testversionen erhalten, früher",
+  "Tendances à demander": "Trends zum Anfragen",
+  "Films populaires à demander": "Beliebte Filme zum Anfragen",
+  "À demander": "Zum Anfragen",
 };
 export default d;

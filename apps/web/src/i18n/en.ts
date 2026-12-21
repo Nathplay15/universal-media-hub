@@ -1026,4 +1026,7 @@ export const en: Record<string, string> = {
   "Une fois par jour, depuis les versions publiées sur GitHub": "Once a day, from the versions published on GitHub",
   "Versions bêta": "Beta versions",
   "Recevoir aussi les versions de test, plus tôt": "Also get test versions, earlier",
+  "Tendances à demander": "Trending to request",
+  "Films populaires à demander": "Popular movies to request",
+  "À demander": "To request",
 };

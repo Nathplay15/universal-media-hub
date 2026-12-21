@@ -9,6 +9,7 @@ import { Icon } from '../ui/icons';
 import { Img } from '../ui/Img';
 import { Card } from '../ui/Card';
 import { Section } from '../ui/Row';
+import { openSeerr } from '../ui/SeerrRow';
 import { Empty } from '../ui/Empty';
 import { SkeletonRow } from '../ui/Skeleton';
 import { tr, locale } from '../i18n';
@@ -87,7 +88,7 @@ export default function PersonPage({ name, src, id, img }: { name: string; src?:
         <Section title={tr("Filmographie")} sub="TMDB">
           <div className="row-scroll">
             {elsewhere.map((r) => (
-              <button key={`${r.type}${r.id}`} className="card" disabled={!hasSeerr} onClick={() => hasSeerr && navigate(`/requests?tab=search&q=${encodeURIComponent(r.title)}`)} aria-label={r.title}>
+              <button key={`${r.type}${r.id}`} className="card" disabled={!hasSeerr} onClick={() => hasSeerr && openSeerr({ mediaType: r.type, id: r.id })} aria-label={r.title}>
                 <div className="card-media"><Img src={r.poster} alt="" fallback={<div className="card-fallback"><Icon name={r.type === 'tv' ? 'tv' : 'film'} size={30} /><span>{r.title}</span></div>} /></div>
                 <div className="card-title">{r.title}</div>
                 {r.year && <div className="card-sub">{r.year}</div>}

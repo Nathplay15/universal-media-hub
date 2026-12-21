@@ -1,3 +1,4 @@
+import { SeerrCard } from '../ui/SeerrRow';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../App';
 import { getSources } from '../direct/engine';
@@ -35,11 +36,15 @@ const ROWS: { kind: Parameters<SeerrClient['discover']>[0]; title: string }[] = 
   { kind: 'upcoming-tv', title: tr("Séries à venir") },
 ];
 
-export default function RequestsPage({ tab: initialTab, q: initialQ }: { tab?: string; q?: string }) {
+export default function RequestsPage({ tab: initialTab, q: initialQ, open: openParam }: { tab?: string; q?: string; open?: string }) {
   const { sources } = useApp();
   const [all, setAll] = useState<DirectSource[] | null>(null);
   const [tab, setTab] = useState<Tab>((initialTab as Tab) || 'discover');
-  const [open, setOpen] = useState<{ type: SeerrMediaType; id: number; preview?: SeerrResult } | null>(null);
+  // « movie:603 » : fiche ouverte directement (depuis la recherche, l'accueil, une fiche acteur…)
+  const [open, setOpen] = useState<{ type: SeerrMediaType; id: number; preview?: SeerrResult } | null>(() => {
+    const m = /^(movie|tv):(\d+)$/.exec(openParam ?? '');
+    return m ? { type: m[1] as SeerrMediaType, id: parseInt(m[2], 10) } : null;
+  });
 
   useEffect(() => {
     getSources().then(setAll).catch(() => setAll([]));
@@ -84,27 +89,6 @@ export default function RequestsPage({ tab: initialTab, q: initialQ }: { tab?: s
       {open && <DetailSheet client={client} target={open} onClose={() => setOpen(null)} />}
       <div style={{ height: 30 }} />
     </div>
-  );
-}
-
-function SeerrCard({ r, onOpen, grid }: { r: SeerrResult; onOpen: (r: SeerrResult) => void; grid?: boolean }) {
-  const st = statusLabel(r.status);
-  return (
-    <button className="card" style={grid ? { width: 'auto' } : undefined} onClick={() => onOpen(r)} aria-label={r.title}>
-      <div className="card-media">
-        <Img src={r.poster} alt="" fallback={<div className="card-fallback"><Icon name={r.mediaType === 'tv' ? 'tv' : 'film'} size={30} /><span>{r.title}</span></div>} />
-        <div className="card-badge-tl"><span className="badge">{r.mediaType === 'tv' ? tr("SÉRIE") : 'FILM'}</span></div>
-        {st.tone !== 'none' && (
-          <div className="card-badge-tr">
-            <span className={`badge ${st.tone === 'ok' ? 'ok' : st.tone === 'accent' ? 'accent' : 'warn'}`} title={st.text}>
-              <Icon name={st.tone === 'ok' ? 'check' : 'clock'} size={12} strokeWidth={3} />
-            </span>
-          </div>
-        )}
-      </div>
-      <div className="card-title">{r.title}</div>
-      <div className="card-sub">{[r.year, r.rating ? `★ ${r.rating.toFixed(1)}` : null].filter(Boolean).join(' · ')}</div>
-    </button>
   );
 }
 

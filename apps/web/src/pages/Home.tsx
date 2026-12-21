@@ -1,3 +1,4 @@
+import { SeerrRow } from '../ui/SeerrRow';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Library, MediaItem } from '@umh/types';
 import { useApp } from '../App';
@@ -92,6 +93,7 @@ export default function Home() {
   if (sourcesLoaded && sources.length === 0) return <Welcome />;
 
   const hidden = new Set(s.hiddenRows);
+  const hasSeerr = sources.some((x) => x.type === 'jellyseerr' && x.enabled);
   const resumeRows = rows.filter((r) => /resume|ondeck|inprogress/.test(r.id));
   const otherRows = rows.filter((r) => !/resume|ondeck|inprogress/.test(r.id));
   const continueAll = [...resumeRows.flatMap((r) => r.items), ...localContinue];
@@ -125,6 +127,14 @@ export default function Home() {
       title: tr("Ajouts récents · {0}", [lib.name]),
       el: <Row title={tr("Ajouts récents · {0}", [lib.name])} items={items} more={{ onClick: () => navigate(routes.library(lib.provider, lib.id)) }} />,
     })),
+    // Seerr : ce qui n'est pas (encore) sur les serveurs, à demander en un geste
+    ...(hasSeerr
+      ? [
+          { key: 'seerr:trending', title: tr("Tendances à demander"), el: <SeerrRow title={tr("Tendances à demander")} sub="Seerr" load={(c) => c.discover('trending')} /> },
+          { key: 'seerr:movies', title: tr("Films populaires à demander"), el: <SeerrRow title={tr("Films populaires à demander")} sub="Seerr" load={(c) => c.discover('movies')} /> },
+          { key: 'seerr:upcoming', title: tr("Films à venir"), el: <SeerrRow title={tr("Films à venir")} sub="Seerr" load={(c) => c.discover('upcoming-movies')} /> },
+        ]
+      : []),
   ].filter((b, i, all) => all.findIndex((x) => x.key === b.key) === i);
   const ordered = orderBlocks(blocks, s.homeOrder);
 

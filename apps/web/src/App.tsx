@@ -123,7 +123,7 @@ function MainApp() {
   else if (p === '/search') page = <SearchPage initial={route.params.get('q') ?? ''} genre={route.params.get('genre') ?? undefined} />;
   else if (p === '/mylist') page = <MyListPage tab={route.params.get('tab') ?? 'list'} />;
   else if (p === '/downloads') page = <DownloadsPage />;
-  else if (p === '/requests') page = <RequestsPage key={key} tab={route.params.get('tab') ?? undefined} q={route.params.get('q') ?? undefined} />;
+  else if (p === '/requests') page = <RequestsPage key={key} tab={route.params.get('tab') ?? undefined} q={route.params.get('q') ?? undefined} open={route.params.get('open') ?? undefined} />;
   else if (p === '/calendar') page = <CalendarPage />;
   else if (p === '/person') page = <PersonPage name={route.params.get('name') ?? ''} src={route.params.get('src') ?? undefined} id={route.params.get('id') ?? undefined} img={route.params.get('img') ?? undefined} />;
   else if (p === '/podcasts') page = <PodcastsPage initial={route.params.get('q') ?? ''} />;
