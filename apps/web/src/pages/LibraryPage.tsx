@@ -58,19 +58,33 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
   const busy = useRef(false);
   const gen = useRef(0);
 
+  /** Position côté serveur : différente du nombre affiché quand le filtre est appliqué dans l'app (Kavita, Audiobookshelf…) */
+  const scanned = useRef(0);
+  const [localFilter, setLocalFilter] = useState(false);
+
   const load = useCallback(
     async (reset: boolean) => {
       if (busy.current && !reset) return;
       busy.current = true;
       const my = reset ? ++gen.current : gen.current;
       setLoading(true);
-      if (reset) setError(null);
+      if (reset) {
+        setError(null);
+        scanned.current = 0;
+        setLocalFilter(false);
+      }
       try {
-        const offset = reset ? 0 : items.length;
-        const r = await listItems(provider, libId, { offset, limit: PAGE, sort: prefs.sort, order: prefs.order, filter, genre });
-        if (my !== gen.current) return;
-        setItems((prev) => (reset ? r.items : [...prev, ...r.items.filter((x) => !prev.some((p) => p.id === x.id))]));
-        setTotal(r.total);
+        // Filtre local : on enchaîne les pages tant qu'aucune ne donne de résultat, sans boucler sur la même
+        for (let pages = 0; pages < 25; pages++) {
+          const r = await listItems(provider, libId, { offset: scanned.current, limit: PAGE, sort: prefs.sort, order: prefs.order, filter, genre });
+          if (my !== gen.current) return;
+          scanned.current += r.scanned;
+          if (r.filteredLocally) setLocalFilter(true);
+          setTotal(r.total);
+          const first = reset && pages === 0;
+          setItems((prev) => (first ? r.items : [...prev, ...r.items.filter((x) => !prev.some((p) => p.id === x.id))]));
+          if (r.items.length > 0 || r.scanned === 0 || scanned.current >= r.total) break;
+        }
       } catch (e) {
         if (my === gen.current) setError((e as Error).message);
       } finally {
@@ -78,7 +92,7 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
         busy.current = false;
       }
     },
-    [provider, libId, prefs.sort, prefs.order, filter, genre, items.length],
+    [provider, libId, prefs.sort, prefs.order, filter, genre],
   );
 
   useEffect(() => {
@@ -91,7 +105,8 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
     loadGenres(provider, libId).then(setGenreList).catch(() => {});
   }, [provider, libId]);
 
-  const hasMore = items.length < total;
+  const hasMore = scanned.current < total;
+  const shown = localFilter ? (hasMore ? null : items.length) : total || null;
   useEffect(() => {
     const el = sentinel.current;
     if (!el || !hasMore) return;
@@ -100,7 +115,7 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
     }, { rootMargin: '900px' });
     io.observe(el);
     return () => io.disconnect();
-  }, [hasMore, load]);
+  }, [hasMore, load, items.length]);
 
   const shape = items[0] ? shapeFor(items[0]) : lib?.type === 'album' ? 'square' : 'poster';
   const gridCls = shape === 'landscape' ? 'wide' : shape === 'square' || shape === 'circle' ? 'square' : '';
@@ -114,7 +129,7 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
         </button>
       } />
       <h1 className="page-title">{lib?.name ?? tr("Bibliothèque")}</h1>
-      <p className="page-sub">{total ? tr("{0} élément{1}", [total.toLocaleString(locale), total > 1 ? 's' : '']) : loading ? tr("Chargement…") : ''}{lib?.sourceName ? ` · ${lib.sourceName}` : ''}</p>
+      <p className="page-sub">{shown !== null ? tr("{0} élément{1}", [shown.toLocaleString(locale), shown > 1 ? 's' : '']) : loading ? tr("Chargement…") : ''}{lib?.sourceName ? ` · ${lib.sourceName}` : ''}</p>
 
       <div className="chip-row" style={{ marginTop: 14, marginBottom: 14 }}>
         <button className="chip" onClick={() => setSheet('sort')}>

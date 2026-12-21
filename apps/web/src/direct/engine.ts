@@ -179,13 +179,14 @@ export function invalidateLibraries(): void {
   libCache = null;
 }
 
-export async function listItems(providerId: string, libraryId: string, opts: ListOpts = {}): Promise<ListResult> {
+/** scanned = éléments lus côté serveur (sert d'offset pour la page suivante), filteredLocally = le filtre a retiré des éléments ici */
+export async function listItems(providerId: string, libraryId: string, opts: ListOpts = {}): Promise<ListResult & { scanned: number; filteredLocally: boolean }> {
   const r = await (await providerFor(providerId)).listItems(libraryId, opts);
   let items = remember(r.items);
   // Filtres locaux pour les sources qui ne gèrent pas l'état vu/favori
   if (opts.filter === 'unwatched') items = items.filter((i) => !i.watched);
   if (opts.filter === 'favorites') items = items.filter((i) => i.favorite);
-  return { items, total: r.total };
+  return { items, total: r.total, scanned: r.items.length, filteredLocally: items.length < r.items.length };
 }
 
 export async function genres(providerId: string, libraryId: string): Promise<string[]> {
