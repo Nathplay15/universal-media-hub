@@ -1,5 +1,6 @@
 import type { MediaItem, StreamInfo } from '@umh/types';
-import { downloadTranscoded, getChildren, getStream } from '../direct/engine';
+import { downloadTranscoded, getChildren, getPages, getStream } from '../direct/engine';
+import { downloadPages, unfinishedPageDownloads } from './offlineBooks';
 import { httpText } from '../direct/http';
 import { saveOfflineSubs, type OfflineSub } from './offlineSubs';
 import { Downloads } from '../plugins';
@@ -13,7 +14,17 @@ const VIDEO = new Set(['movie', 'episode', 'video']);
 const AUDIO = new Set(['track', 'book']);
 
 export function canDownload(it: MediaItem): boolean {
+  // BD et livres : copiés page par page dans l'app (aucun fichier Android nécessaire)
+  if (it.type === 'comic') return typeof indexedDB !== 'undefined';
   return canUseDownloads() && (VIDEO.has(it.type) || AUDIO.has(it.type) || it.type === 'season') && !it.isFolder;
+}
+
+/** Reprend les BD dont le téléchargement a été interrompu (appli fermée, réseau coupé) */
+export async function resumePageDownloads(): Promise<void> {
+  for (const d of unfinishedPageDownloads()) {
+    const info = await getPages(d.ref, { online: true }).catch(() => null);
+    if (info) void downloadPages(d.item, info);
+  }
 }
 
 function extFor(it: MediaItem, url: string, container?: unknown): string {
@@ -44,6 +55,12 @@ async function saveSubtitles(ref: string, st: StreamInfo, original: boolean): Pr
 
 async function startOne(it: MediaItem): Promise<void> {
   if (downloadOf(it.id)) return;
+  if (it.type === 'comic') {
+    const info = await getPages(it.id, { online: true });
+    if (!info.count) throw new Error(tr("Aucune page dans ce tome"));
+    void downloadPages(it, info);
+    return;
+  }
   const st = await getStream(it.id, { native: true });
   const video = VIDEO.has(it.type) && !st.extra?.isAudio;
   const original = !!st.url && st.kind === 'direct' && /^https?:/i.test(st.url) && !st.isLive;

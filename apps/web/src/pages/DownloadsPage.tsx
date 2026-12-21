@@ -39,7 +39,7 @@ export default function DownloadsPage() {
       <TopBar back title={tr("Téléchargements")} />
       <h1 className="page-title">{tr("Téléchargements")}</h1>
       <p className="page-sub">
-        {space ? tr("{0} utilisés · {1} libres", [fmtBytes(space.used), fmtBytes(space.free)]) : tr("Films, épisodes et livres audio disponibles sans connexion.")}
+        {space ? tr("{0} utilisés · {1} libres", [fmtBytes(space.used), fmtBytes(space.free)]) : tr("Films, séries, musique, livres audio et BD disponibles sans connexion.")}
       </p>
       {!list.length ? (
         <Empty icon="download" title={tr("Aucun téléchargement")} text={tr("Dans le menu « … » d'un film, d'un épisode, d'une saison ou d'un livre audio, choisis « Télécharger ».")} />

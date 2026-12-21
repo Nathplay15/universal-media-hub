@@ -6,6 +6,7 @@ import type { Bookmark, DirectProvider, GuideProgram, HomeRow, LyricLine, Playba
 import { withTimeout } from './http';
 import { createStore, favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
 import { localStream } from '../lib/downloads';
+import { clearProgress, notePage, offlineReader, pendingProgress as pendingPages, queueProgress } from '../lib/offlineBooks';
 import { allowedByParental } from '../lib/parental';
 import { tr } from '../i18n';
 
@@ -325,17 +326,49 @@ export async function deletePlaylist(playlistRef: string): Promise<void> {
 
 /* ------------------------------------------------------------ Lecteur de BD */
 
-export async function getPages(ref: string): Promise<ReaderInfo> {
+export async function getPages(ref: string, opts: { online?: boolean } = {}): Promise<ReaderInfo> {
   const { instanceId, localId } = splitRef(ref);
+  const off = opts.online ? null : offlineReader(ref);
+  if (off) {
+    // Téléchargé : pages locales, et position du serveur si on la connaît (lecture sur un autre appareil)
+    if (!pendingPages.get()[ref]) {
+      const on = await providerFor(instanceId)
+        .then((p) => withTimeout(p.getPages!(localId), 5000))
+        .catch(() => null);
+      if (on && on.count === off.count && on.start > 0) off.start = on.start;
+    }
+    return off;
+  }
   const p = await providerFor(instanceId);
   if (!p.getPages) throw new Error(tr("Cette source ne propose pas de lecteur"));
   return p.getPages(localId);
 }
 
 export async function reportPage(ref: string, page: number, count: number): Promise<void> {
-  const { instanceId, localId } = splitRef(ref);
-  const p = await providerFor(instanceId);
-  await p.reportPage?.(localId, page, count);
+  notePage(ref, page);
+  try {
+    const { instanceId, localId } = splitRef(ref);
+    const p = await providerFor(instanceId);
+    await p.reportPage?.(localId, page, count);
+    clearProgress(ref);
+  } catch (e) {
+    // Hors ligne : renvoyée au serveur au retour du réseau
+    queueProgress(ref, page, count);
+    throw e;
+  }
+}
+
+/** Progression lue hors ligne → serveur (au démarrage et au retour du réseau) */
+export async function flushOfflineProgress(): Promise<void> {
+  for (const [ref, v] of Object.entries(pendingPages.get())) {
+    try {
+      const { instanceId, localId } = splitRef(ref);
+      await (await providerFor(instanceId)).reportPage?.(localId, v.page, v.count);
+      clearProgress(ref);
+    } catch {
+      /* toujours hors ligne */
+    }
+  }
 }
 
 /* ----------------------------------------------------------------- Lecture */

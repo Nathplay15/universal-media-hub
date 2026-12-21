@@ -8,6 +8,8 @@ import { initProgressSync } from './direct/engine';
 import { initAutoPodcasts } from './lib/downloadActions';
 import { initReminders } from './lib/reminders';
 import { initUpdates } from './lib/updates';
+import { flushOfflineProgress } from './direct/engine';
+import { resumePageDownloads } from './lib/downloadActions';
 import './styles.css';
 
 initTheme();
@@ -16,6 +18,13 @@ initProgressSync();
 initAutoPodcasts();
 initReminders();
 initUpdates();
+// BD lues hors ligne : progression renvoyée, téléchargements interrompus repris
+const syncOffline = () => {
+  void flushOfflineProgress();
+  void resumePageDownloads();
+};
+window.setTimeout(syncOffline, 4000);
+window.addEventListener('online', syncOffline);
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

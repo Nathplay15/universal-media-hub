@@ -4,6 +4,7 @@ import { Downloads } from '../plugins';
 import { createStore } from './store';
 import { tr } from '../i18n';
 import { deleteOfflineSubs, offlineSubtitleTracks } from './offlineSubs';
+import { deletePages } from './bookPages';
 
 /** Téléchargements hors ligne (fichiers dans le dossier de l'app, gérés par Android). */
 export interface DownloadEntry {
@@ -19,6 +20,13 @@ export interface DownloadEntry {
   quality?: string;
   /** Taille estimée (téléchargement transcodé : le serveur ne l'annonce pas) */
   estimated?: boolean;
+  /** « pages » : BD ou livre enregistré page par page dans l'app (pas de fichier Android) */
+  kind?: 'file' | 'pages';
+  mode?: 'images' | 'book';
+  pages?: number;
+  pagesDone?: number;
+  /** Dernière page lue sur l'appareil */
+  lastPage?: number;
 }
 
 export const downloadsStore = createStore<Record<string, DownloadEntry>>('umh_downloads', {}, false);
@@ -32,7 +40,7 @@ export function downloadOf(ref: string): DownloadEntry | undefined {
 /** Met à jour l'état des téléchargements en cours auprès d'Android. */
 export async function refreshDownloads(): Promise<void> {
   const all = downloadsStore.get();
-  const pending = Object.values(all).filter((d) => d.state !== 'done' && d.state !== 'failed');
+  const pending = Object.values(all).filter((d) => d.kind !== 'pages' && d.state !== 'done' && d.state !== 'failed');
   if (!pending.length || !canUseDownloads()) return;
   const { items } = await Downloads.status({ ids: pending.map((d) => d.dmId) });
   const byId = new Map(items.map((s) => [s.id, s]));
@@ -50,7 +58,8 @@ export async function refreshDownloads(): Promise<void> {
 export async function removeDownload(ref: string): Promise<void> {
   const d = downloadOf(ref);
   if (!d) return;
-  await Downloads.remove({ id: d.dmId, path: d.path }).catch(() => {});
+  if (d.kind === 'pages') void deletePages(ref);
+  else await Downloads.remove({ id: d.dmId, path: d.path }).catch(() => {});
   void deleteOfflineSubs(ref);
   downloadsStore.set((cur) => {
     const next = { ...cur };

@@ -87,6 +87,24 @@ export async function httpText(url: string, opts: HttpOpts = {}): Promise<HttpRe
   }
 }
 
+/** Fichier binaire (image, livre…) : pile native sur Android (pas de CORS, http en clair), sinon fetch */
+export async function httpBlob(url: string, opts: { headers?: Record<string, string>; timeoutMs?: number } = {}): Promise<Blob> {
+  const timeout = opts.timeoutMs ?? 30000;
+  if (Capacitor.isNativePlatform()) {
+    const r = await CapacitorHttp.request({ url, method: 'GET', headers: opts.headers ?? {}, responseType: 'blob', connectTimeout: timeout, readTimeout: timeout });
+    if (r.status < 200 || r.status >= 300) throw new Error(`HTTP ${r.status}`);
+    if (typeof r.data !== 'string') throw new Error(tr("réponse vide"));
+    const type = String(r.headers?.['Content-Type'] ?? r.headers?.['content-type'] ?? 'application/octet-stream');
+    const bin = atob(r.data.replace(/^data:[^,]*,/, ''));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type });
+  }
+  const res = await fetch(url, { headers: opts.headers, signal: timeoutSignal(timeout) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.blob();
+}
+
 export async function fetchText(url: string, opts: HttpOpts = {}): Promise<string> {
   const r = await httpText(url, opts);
   if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? tr("Accès refusé (HTTP {0}) — {1}", [r.status, shortUrl(url)]) : tr("Erreur HTTP {0} — {1}", [r.status, shortUrl(url)]));
