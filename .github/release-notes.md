@@ -2,28 +2,26 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
-## What's new in 1.5: offline everywhere
+## What's new in 1.6: music, stats and storage
 
-**Offline**
-- **Comics, manga and EPUB books** (Kavita, Komga) download to read without a connection; your reading progress is sent back when the server is reachable again
-- **Audiobooks split into several files** (Audiobookshelf) download and play as one book, with chapters
-- **Download all** on an album, a playlist, a season or a show
-- **Plex** downloads in a lower quality, so titles Plex can only send converted can be downloaded too
-- **Network shares** (SMB, FTP, SFTP, WebDAV, DLNA): copy files to the phone, resumed after an interruption
-- **Downloads page** sorted by category, offline music grouped by album with Play all / Shuffle, Retry on failures
-- **No connection?** Home shows a banner that leads to your downloads
+**Music**
+- **Crossfade** between tracks, from 2 to 12 seconds (Settings → Playback), and the next track is prepared in advance for faster transitions
+- **Start a radio** from a track, an album or an artist (Jellyfin, Navidrome) in the "…" menu
+- **Chromecast**: send the whole music queue to your TV from the player, with title, artist and cover
 
-**New**
-- **Karaoke lyrics**: full-screen lyrics, the current line fills up with the song, the screen stays on
-- **Home screen widget "Continue"**: what you were watching or listening to, one tap away
-- **Reorder playlists** by dragging (or with the arrows of a TV remote) on Jellyfin, Plex and Navidrome
-- **Quick updates**: from now on, most updates install in a few seconds without reinstalling the APK (Settings → About to go back if needed)
+**Downloads**
+- Save downloads to the **SD card** (Settings → Playback → Download location, shown when a card is inserted)
+- **Delete watched videos** automatically 1 to 30 days after watching them
 
-**Fixed**
-- Favorites / Unwatched filters no longer flash on Kavita and Audiobookshelf
+**Stats** (My list → Stats)
+- Time spent per day over 7 days, 30 days or 12 weeks, split by video, music and audiobooks, compared with the period before
+- Your most watched shows and most played artists, kept on your phone only
 
-**Also in 1.4**
-- Equalizer, playlists, lyrics for Navidrome and Plex, Android TV remote improvements, backup export to Downloads › MediaHub
+**Home**
+- New **Recently played** row with the albums you listened to
+
+**Also in 1.5**
+- Offline comics, manga and books, multi-file audiobooks, Download all, network share downloads, karaoke lyrics, home screen widget, playlist reordering
 
 ## Highlights
 

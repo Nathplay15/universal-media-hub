@@ -114,7 +114,7 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - 1.5: copy from network shares (SMB / FTP / SFTP) and resume after cutting the Wi-Fi; Plex lower-quality download; Plex and Navidrome playlist reordering; home screen widget
 - 1.6: downloads to an SD card; Chromecast music queue; crossfade with the screen off; 1.6 comes as a full APK (it adds native code), quick updates start with the version after
 
-## 🎧 v1.6: music, stats and storage (ready, not released yet)
+## 🎧 v1.6: music, stats and storage
 
 - [x] Crossfade between tracks (2 to 12 s, Settings → Playback) and the next track prepared 30 s in advance for faster transitions
 - [x] "Start a radio" from a track, an album or an artist (Jellyfin instant mix, Navidrome similar songs)
@@ -165,5 +165,5 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [ ] Kids profile with a simplified interface (big posters, only allowed libraries)
 
 **Platforms**
-- [ ] iOS version (Capacitor iOS; the code is mostly compatible, but building and signing needs a Mac and a paid Apple account, impossible from this repo's CI for free)
+- Not planned: iOS (no Apple developer account)
 - [ ] Wear OS remote (play / pause / next from the watch)
