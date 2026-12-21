@@ -157,32 +157,44 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] Easier source setup: Jellyfin / Emby servers found on the Wi-Fi shown first (one tap), the 4 most used servers at the top, an IP address alone is enough (http:// and the usual port are added), Enter jumps to the next field and connects from the last one
 - Kids profile limits: search still shows titles from every library (the age limit still applies); per-library filtering of search results is still to do
 
-## 🔜 Next version
+## 🌙 v1.9: TV setup, sound, family
 
+Fixes
 - [x] Chromecast no longer closes the app: the Cast framework is now always called on Android's main thread, errors are caught
 - [x] Chromecast device picker inside the app (no need to go through Android's Cast menu first), the video or music starts once connected
-- [ ] To check on a real phone with a Chromecast
 - [x] Android player (ExoPlayer): seeking and resuming always went back to the start (position read as 0 on the native side), the seek bar also clamped to 0 while the duration was still unknown
 - [x] "Skip intro" works again (same cause) and the remote's OK button triggers it directly when it shows
 - [x] Remote: the full-screen music / radio player, karaoke, reader and profile picker keep the focus (it used to go to the page hidden behind), Back closes karaoke
-- [x] TV boxes (Fire TV, Android TV): lighter mode without background blur and with instant scrolling, faster arrow navigation (no style computation for every element on every key press)
+- [x] TV boxes (Fire TV, Android TV): lighter mode without background blur and with instant scrolling, faster arrow navigation
 - [x] Radios: if a stream does not start, the other addresses are tried in turn (original address, http/https, content of .pls/.m3u playlists)
-- [ ] Radios that still fail: play them through ExoPlayer (it accepts old SHOUTcast servers the WebView refuses)
-- [x] Downloads: removing a download now also cancels it in Android's download manager (the id was read as empty)
+- [x] Downloads: removing a download now also cancels it in Android's download manager
+
+New
+- [x] Radios played through ExoPlayer on Android (accepts old SHOUTcast / ICY servers the WebView refuses), with fallback addresses and the sleep timer
+- [x] Set up a source on the TV from the phone: the TV shows a QR code, the phone opens a form served by the TV on the Wi-Fi (random key in the address, nothing leaves the local network)
+- [x] Plex (GDM) and Kodi (Zeroconf) servers detected on the Wi-Fi, like Jellyfin / Emby
+- [x] Subtitles from OpenSubtitles.com when the server has none (needs the user's own free API key, account optional)
+- [x] Movie sound: night mode (compressor + limiter) and clearer voices (voice EQ), Android player only
+- [x] New mixes: added this month, never played, by decade, by favorite genre
+- [x] "Now playing" home screen widget with play / pause / previous / next
+- [x] Notifications when a new episode of a show you watch lands on your servers
+- [x] Kids profile: daily watch time limit and bedtime, a parent's code grants 30 more minutes
+
+Limits
+- New episodes are only checked while the app is running (at launch, when it comes back, every 30 min, at most every 3 h); no background job yet
+- Only playback time counts toward the kids' limit, not browsing
+- [ ] To check on real devices: Chromecast, ExoPlayer radios, TV setup by QR, Plex / Kodi discovery, night mode, the "Now playing" widget, notifications
 
 ## 💡 Ideas
 
 **Watching**
 - [ ] SyncPlay (watch together, synchronized, via Jellyfin): needs the Jellyfin websocket, clock sync and hooks in both players; to build and test against a real Jellyfin server
 - [ ] Autoplay muted trailer preview in the Home hero
-- [ ] Subtitle search and download from OpenSubtitles when the server has none
-- [ ] Audio night mode (dynamic range compression) and dialogue boost for movies
 - [ ] Brightness and volume gestures memorized per app session
 - [ ] Chapters thumbnails on the seek bar for Plex (Jellyfin already has trickplay)
 
 **Music**
 - [ ] True gapless playback for live albums (two audio players overlapping)
-- [ ] More smart mixes: never played, added this month, by decade or genre
 - [ ] Android Auto for music and podcasts: needs a native media library service that can browse sources without the app open (big native rewrite of the audio player)
 
 **Home and discovery**
@@ -190,16 +202,13 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [ ] Sagas for Plex collections and Kodi movie sets, plus TMDB collections for missing parts ("2 movies of this saga are not on your server")
 
 **Phone and Android**
-- [ ] Set up a source on the TV from the phone (scan a QR code shown on the TV, type the address on the phone)
-- [ ] Plex and Kodi servers detected on the Wi-Fi like Jellyfin / Emby (GDM, Zeroconf)
-- [ ] More widgets: "Now playing" with controls, "Next up" grid, "Upcoming episodes"
-- [ ] Notifications when a new episode of a followed show lands on the server
+- [ ] More widgets: "Next up" grid, "Upcoming episodes"
+- [ ] New episode checks in the background with Android WorkManager (today only while the app runs)
 - [ ] Tablet and foldable layout (two panes: list + details)
 
 **Privacy, accounts and data**
 - [ ] Background backups with Android WorkManager (today the weekly backup runs when the app is opened)
 - [ ] Trakt: two-way sync of watched history and ratings, not only scrobbling
-- [ ] Kids profile: daily screen time limit and bedtime
 
 **Platforms**
 - Not planned: iOS (no Apple developer account)

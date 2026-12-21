@@ -56,7 +56,7 @@ These services offer **no public API** that would let another app play their con
 - Comics, manga and **EPUB books** (Kavita, Komga): page or webtoon mode for images, vertical reading with adjustable text size for books.
 - **Profiles**: several people on one device, each with their own accounts (Jellyfin, Plex…), history, My List and settings. "Who's watching?" screen at startup, optional 4-digit code per profile (Settings → Profiles).
 - **Parental controls**: maximum age (FR, US, UK… ratings), option to hide unrated titles, 4-digit PIN to lock the settings.
-- **Kids profile**: big posters, only the libraries a parent allows, an age limit, no access to settings (Settings → Profiles → Add a kids profile).
+- **Kids profile**: big posters, only the libraries a parent allows, an age limit, no access to settings, and optionally a daily watch time and a bedtime after which a parent's code is needed (Settings → Profiles → Add a kids profile).
 - Interface in English, French, Spanish, Portuguese, German, Italian and Chinese (Simplified and Traditional), following the phone's language or chosen in the settings.
 - Dark, OLED, light or automatic themes, custom accent color or the wallpaper's color (Material You, Android 12+), three poster sizes.
 - **Surprise me** in every library: a random pick that follows the current filter and genre.
@@ -80,7 +80,10 @@ These services offer **no public API** that would let another app play their con
 - Audiobooks: chapter list, bookmarks, playback speed, sleep timer until the end of the chapter, progress sent to the server while listening.
 - Music: synced lyrics with a full-screen karaoke mode (fetched from LRCLIB when the server has none), a sleep timer that fades out, 10-band equalizer, crossfade, "Start a radio" from any track, album or artist (Jellyfin, Navidrome), the whole queue sent to a Chromecast, playlists you can edit and reorder (Jellyfin, Plex, Navidrome).
 - Stats on the phone only: time spent per day by video / music / audiobooks, most watched shows, most played artists, CSV export and a yearly "My recap" (My list → Stats).
-- Android home screen widget **Continue**: what you were watching or listening to, one tap away. Long press the app icon for shortcuts to Continue, Search, Downloads and Live TV.
+- Subtitles from OpenSubtitles.com when your server has none (bring your own free API key, Settings → Playback), plus a night mode and a "clearer voices" setting for movies in the Android player.
+- Notifications when a new episode of a show you watch arrives on your servers. New mixes: added this month, never played, by decade, by genre.
+- On a TV, add a source from your phone: scan the QR code shown by the TV and fill in the address and password on the phone. Plex and Kodi servers on the Wi-Fi are found automatically, like Jellyfin and Emby.
+- Android home screen widget **Continue**: what you were watching or listening to, one tap away. A second widget, **Now playing**, shows the current track with play / pause / previous / next. Long press the app icon for shortcuts to Continue, Search, Downloads and Live TV.
 - Comic reader: left-to-right, right-to-left (manga) or vertical scroll, tap zones to turn pages, double tap to zoom, "Continue · Volume N" button on series.
 
 ### Offline
