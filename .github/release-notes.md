@@ -2,19 +2,19 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
-## What's new in 1.3
+## What's new in 1.4
 
 **New**
-- **In-app updates**: Media Hub checks for new versions once a day, shows what's new and installs the update in one tap (Settings → About → Updates, optional beta channel). Install this version manually once; the next ones come through the app
-- **Grid TV guide** for IPTV and Jellyfin Live TV, with **reminders** (a notification 5 minutes before a program starts)
-- **Recordings** with the Jellyfin DVR: record a program or a whole series from the guide, see scheduled and recorded programs
-- **Podcasts page** (Explore → Podcasts): top podcasts by category, search, paste an RSS link, manage your subscriptions
-- **Actor pages**: tap a name in the cast to see their photo, biography, the movies and shows you have, and their filmography (with a TMDB key)
-- **Seerr everywhere**: "Trending to request" rows on Home and "To request" results in the global search, open a title to request it in one tap
+- **Equalizer** for music: 10 bands, presets (Bass boost, Vocal, Rock, Pop, Electronic, Jazz, Classical…), preamp and a live response curve. Open it from the sliders icon in the full-screen player or in Settings → Playback
+- **Playlists** for Jellyfin, Plex and Navidrome: "Add to playlist" from any item menu (albums and seasons add all their tracks or episodes), create a new playlist, and "Edit" on a playlist page to remove items or delete it
+- **Lyrics** for Navidrome / Subsonic (synced when the server has them) and Plex
+- **Android TV remote**: focus stays aligned in rows and no longer jumps to the side menu, lands on Play or the first poster when a page opens, comes back where you were after Back; hold OK on a poster for the actions menu
 
-**Also in 1.2**
-- Sonarr / Radarr calendar, TMDB trailers and "Where to watch", EPUB books, Trakt
-- Lower-quality downloads, subtitles kept offline, smart episode downloads
+**Fixed**
+- Backup export now really saves the file: it goes to **Downloads › MediaHub** (visible in the Files app), with a Share button
+
+**Also in 1.3**
+- In-app updates, TV guide with reminders, Jellyfin recordings, Podcasts page, actor pages, Seerr rows on Home and in search
 
 ## Highlights
 
