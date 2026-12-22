@@ -155,6 +155,13 @@ export default function Libraries() {
           <span className="ico" style={{ background: 'linear-gradient(135deg,#8e2de2,#c86dd7)' }}><Icon name="podcast" size={20} /></span>
           <div><div className="n">{tr("Podcasts")}</div><div className="c">{tr("Découvrir et s'abonner")}</div></div>
         </button>
+        {libraries.some((l) => l.type === 'show' || l.type === 'movie') && (
+          <button className="lib-tile" onClick={() => navigate('/home-tv')}>
+            <div className="glow" style={{ background: 'linear-gradient(135deg,#ff512f,#dd2476)' }} />
+            <span className="ico" style={{ background: 'linear-gradient(135deg,#ff512f,#dd2476)' }}><Icon name="tv" size={20} /></span>
+            <div><div className="n">{tr("Mes chaînes")}</div><div className="c">{tr("Tes séries comme à la télé")}</div></div>
+          </button>
+        )}
         <button className="lib-tile" onClick={() => navigate('/sleep')}>
           <div className="glow" style={{ background: 'linear-gradient(135deg,#373b88,#0f1b4c)' }} />
           <span className="ico" style={{ background: 'linear-gradient(135deg,#373b88,#0f1b4c)' }}><Icon name="moon" size={20} /></span>

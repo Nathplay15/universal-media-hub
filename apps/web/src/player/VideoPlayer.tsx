@@ -13,6 +13,7 @@ import { attachSync, syncStore } from '../lib/syncplay';
 import { isKids } from '../lib/profiles';
 import { Icon } from '../ui/icons';
 import { Img } from '../ui/Img';
+import { afterSlot } from '../lib/homeTv';
 import { RecordSheet, useRecordsHere } from '../ui/Recordings';
 import { Sheet, SheetItem } from '../ui/Sheet';
 import { toast, Toasts } from '../ui/toast';
@@ -978,16 +979,25 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   }, [recap]);
 
   /* ---------------------------------------------- Épisode suivant / chaînes */
+  /** Chaîne maison : on enchaîne sur la grille, pas sur l'épisode suivant */
+  const homeTv = item.extra?.homeTv as { id: string; n: number } | undefined;
+  const homeNext = useRef('');
   useEffect(() => {
     if (isLive) {
       channelList(item.id).then((l) => setChannels(visibleChannels(l, settingsStore.get().groupChannels))).catch(() => {});
       return;
     }
-    if (!item.extra?.trailer) nextUp(item).then(setNext).catch(() => {});
+    if (homeTv) void afterSlot(homeTv.id, homeTv.n).then((x) => {
+      if (!x) return;
+      homeNext.current = x.path;
+      setNext(x.item);
+    }).catch(() => {});
+    else if (!item.extra?.trailer) nextUp(item).then(setNext).catch(() => {});
   }, [item, isLive]);
 
   const goNext = useCallback(() => {
-    if (next) navigate(routes.play(next.id, '&start=0'), true);
+    if (next) navigate(homeTv ? homeNext.current : routes.play(next.id, '&start=0'), true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [next]);
   const [still, setStill] = useState(false);
   /** Passage automatique à l'épisode suivant, sauf après trop d'épisodes sans aucune action */
@@ -1052,7 +1062,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   const upNextWindow = upNextAt(time);
   quiet.current = !ui && !sheet && !showStats && !loading;
   markAt.current = (t) => `${stream.segments?.map((x) => +(t >= x.start && t < x.end - 1)).join('') ?? ''}|${+upNextAt(t)}`;
-  const showUpNext = !!next && !isLive && dur > 60 && upNextWindow && !upNextDismissed && sleepAt !== 'end';
+  const showUpNext = !!next && !homeTv && !isLive && dur > 60 && upNextWindow && !upNextDismissed && sleepAt !== 'end';
 
   useEffect(() => {
     if (!showUpNext || !s.autoplayNext) {
@@ -1091,7 +1101,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         onExit();
         return;
       }
-      if (next && s.autoplayNext) autoNext();
+      if (next && (homeTv || s.autoplayNext)) autoNext();
       else setUi(true);
     };
     el.addEventListener('ended', onEnded);
@@ -1118,10 +1128,11 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   const creditsDone = useRef(false);
   const inCredits = !!outro && time >= outro.start && time < outro.end - 1;
   useEffect(() => {
-    if (!inCredits || !showPrefs.skipCredits || !next || creditsDone.current || isLive) return;
+    if (!inCredits || !showPrefs.skipCredits || !next || homeTv || creditsDone.current || isLive) return;
     creditsDone.current = true;
     toast(tr("Générique passé"), 'info');
     goNext();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inCredits, showPrefs.skipCredits, next, goNext, isLive]);
 
   /* ------------------------------------------------------- Minuterie sommeil */

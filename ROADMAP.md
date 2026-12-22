@@ -365,12 +365,12 @@ Limits
 ## 🚧 v2.3 (being built)
 
 **Player and live TV**
-- [ ] Record an IPTV channel on the device, now or scheduled from the guide, without a server
+- [x] Record an IPTV channel on the device, now or scheduled from the guide, without a server
 - [x] Cinema mode: trailers from your library before the movie
 - [x] Connection test per server, with the quality to pick
 - [x] Search in the dialogue: type a line, jump to it
 - [x] "Who's that?": the cast while paused, with their other titles in your libraries
-- [ ] Private listening: picture on the TV, sound on the phone
+- [x] Private listening: picture on the TV, sound on the phone
 
 **Music and podcasts**
 - [x] Podcasts: silences shortened
@@ -390,5 +390,5 @@ Limits
 - [x] Automatic sync between devices through Nextcloud / WebDAV
 
 **Family**
-- [ ] Home TV channels made of your own shows and movies
+- [x] Home TV channels made of your own shows and movies
 - [x] Bedtime story: one episode or audiobook, then everything fades out

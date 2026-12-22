@@ -43,7 +43,7 @@ export function DeviceRecordings() {
       <h2 className="section-title" style={{ padding: '0 var(--pad)' }}>{tr("Enregistrements TV")}</h2>
       {[...list].sort((a, b) => a.start - b.start).map((r) => (
         <div key={r.id} className="list-item">
-          {r.state === 'failed' ? <Icon name="alert" size={22} /> : <span className={r.state === 'running' ? 'rec-dot big' : 'rec-dot big idle'} style={{ flex: 'none', margin: '0 4px' }} />}
+          {r.state === 'failed' ? <span style={{ marginLeft: 'calc(var(--pad) - 4px)' }}><Icon name="alert" size={22} /></span> : <span className={r.state === 'running' ? 'rec-dot big' : 'rec-dot big idle'} style={{ flex: 'none', margin: '0 4px 0 var(--pad)' }} />}
           <div className="list-body">
             <div className="list-title">{r.title}</div>
             <div className="list-sub">{r.channel} · {day(r.from)} · {clock(r.start)} – {clock(r.stop)}</div>

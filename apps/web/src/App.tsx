@@ -1,3 +1,4 @@
+import { cachedItem } from './direct/engine';
 import { syncRemoteServer } from './lib/tvRemote';
 import { startScrobbler } from './lib/scrobble';
 import { OpenLinkPage } from './pages/OpenLinkPage';
@@ -49,6 +50,7 @@ const BigTitlesPage = lazy(() => import('./pages/BigTitlesPage'));
 const SleepPage = lazy(() => import('./pages/SleepPage'));
 const NightPage = lazy(() => import('./pages/SleepPage').then((m) => ({ default: m.NightPage })));
 const QuizPage = lazy(() => import('./pages/QuizPage'));
+const HomeTvPage = lazy(() => import('./pages/HomeTvPage'));
 const BooksPage = lazy(() => import('./pages/BooksPage'));
 const ImportPlaylistPage = lazy(() => import('./pages/ImportPlaylistPage'));
 const ChoosePage = lazy(() => import('./pages/ChoosePage'));
@@ -137,7 +139,7 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
     page = <ReaderPage key={key} refId={route.params.get('ref') ?? ''} />;
   } else if (p === '/play') {
     fullscreen = true;
-    page = <PlayerPage key={key} refId={route.params.get('ref') ?? ''} start={route.params.get('start')} trailer={route.params.get('trailer') === '1'} />;
+    page = <PlayerPage key={key} refId={route.params.get('ref') ?? ''} start={route.params.get('start')} trailer={route.params.get('trailer') === '1'} tv={route.params.get('tv') ? { id: route.params.get('tv')!, n: Number(route.params.get('n')) || 0 } : undefined} />;
   } else if (p === '/photo') {
     fullscreen = true;
     page = <PhotoPage key={key} refId={route.params.get('ref') ?? ''} show={route.params.get('show') === '1'} />;
@@ -171,6 +173,7 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   else if (p === '/alarms' && !isKids) page = <AlarmsPage withRef={route.params.get('with') ?? undefined} />;
   else if (p === '/sleep') page = <SleepPage key={key} refId={route.params.get('ref') ?? undefined} />;
   else if (p === '/books') page = <BooksPage />;
+  else if (p === '/home-tv') page = <HomeTvPage key={key} id={route.params.get('id') ?? undefined} add={cachedItem(route.params.get('add') ?? '') ?? undefined} />;
   else if (p === '/quiz') page = <QuizPage />;
   else if (p === '/import-playlist' && !isKids) page = <ImportPlaylistPage />;
   else if (p === '/choose') page = <ChoosePage />;
