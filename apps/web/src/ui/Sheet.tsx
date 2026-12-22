@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackClose } from '../lib/backClose';
 
-export function Sheet({ onClose, children, wide, label, container }: { onClose: () => void; children: ReactNode; wide?: boolean; label?: string; container?: HTMLElement | null }) {
+export function Sheet({ onClose, children, wide, label, container, over }: { onClose: () => void; children: ReactNode; wide?: boolean; label?: string; container?: HTMLElement | null; /** Par-dessus la liseuse et les lecteurs plein écran */ over?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const start = useRef<{ y: number; t: number } | null>(null);
   useBackClose(true, onClose);
@@ -21,10 +21,10 @@ export function Sheet({ onClose, children, wide, label, container }: { onClose: 
   }, [onClose]);
   return createPortal(
     <>
-      <div className="scrim" onClick={onClose} />
+      <div className={`scrim ${over ? 'over' : ''}`} onClick={onClose} />
       <div
         ref={ref}
-        className={`sheet ${wide ? 'wide' : ''}`}
+        className={`sheet ${wide ? 'wide' : ''} ${over ? 'over' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={label}

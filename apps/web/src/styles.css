@@ -1316,3 +1316,5 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .cast-panel .keys { display: flex; align-items: center; gap: 14px; }
 .cast-panel .keys .big { width: 68px; height: 68px; border-radius: 50%; background: var(--accent-grad); color: #fff; }
 .cast-panel .vol { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
+.scrim.over { z-index: 330; }
+.sheet.over { z-index: 340; }

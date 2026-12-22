@@ -74,7 +74,7 @@ function Picker({ req }: { req: CastRequest }) {
   const it = req.item;
   const video = !!it && !['track', 'book', 'podcast', 'station', 'comic'].includes(it.type) && !it.extra?.podcast;
   return (
-    <Sheet container={req.container} onClose={close} label={tr("Lire sur…")}>
+    <Sheet over container={req.container} onClose={close} label={tr("Lire sur…")}>
       <div className="sheet-title cast-head">
         {tr("Lire sur un autre appareil")}
         {searching ? <div className="spinner sm" /> : <button className="icon-btn" onClick={() => setRound((n) => n + 1)} aria-label={tr("Chercher à nouveau")}><Icon name="refresh" size={19} /></button>}

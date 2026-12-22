@@ -155,7 +155,7 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] Remote control in the video player: OK shows the controls, arrows move between the buttons and the seek bar, left / right seek while the controls are hidden; play / pause / rewind / fast-forward media keys
 - [x] Remote control everywhere: drop-down lists no longer change value with the arrows, small buttons under wide fields (color swatches, lists) are reachable, holding OK on a track opens its actions, calendar entries and "Restore a backup" can be focused
 - [x] Easier source setup: Jellyfin / Emby servers found on the Wi-Fi shown first (one tap), the 4 most used servers at the top, an IP address alone is enough (http:// and the usual port are added), Enter jumps to the next field and connects from the last one
-- Kids profile limits: search still shows titles from every library (the age limit still applies); per-library filtering of search results is still to do
+- [x] Kids profile: search only shows titles from the allowed libraries (done in 2.2)
 
 ## 🌙 v1.9: TV setup, sound, family
 
@@ -288,7 +288,30 @@ Limits
 
 ## 💡 Ideas
 
-- Nothing left from the previous list; new ideas go here
+**Casting and TV**
+- [ ] Play on several TVs or speakers at the same time (music in the whole home)
+- [ ] Move playback from one device to another (TV to phone and back) at the same position
+- [ ] "Remote" tile in Android's quick settings
+
+**Live TV**
+- [ ] Pause and rewind live channels
+- [ ] Catch-up TV when the IPTV subscription offers it
+- [ ] Multiview: 2 or 4 channels on screen
+- [ ] Channel check: find and hide the channels that no longer work
+
+**Movies and shows**
+- [ ] Duplicates grouped: a movie present on several servers shows once, with a choice of version
+- [ ] "What do we watch?" for two: each person swipes posters on their phone, the app keeps the matches
+- [ ] Personal notes and a viewing diary
+
+**Music, books and comics**
+- [ ] Books read aloud with the phone's voice
+- [ ] Comics: double page on tablets, white borders cropped automatically
+- [ ] Dictionary and highlights in books
+
+**Comfort**
+- [ ] Diagnostics page: speed of each server, formats the device can play, report to share when something fails
+- [ ] Themes to share, colors taken from the movie poster
 
 **Platforms**
 - Not planned: iOS (no Apple developer account)
