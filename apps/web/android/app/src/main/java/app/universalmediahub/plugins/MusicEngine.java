@@ -156,7 +156,7 @@ final class MusicEngine {
         headers.clear();
         stopFade();
         MediaItem it = item(o);
-        player.setRepeatMode(Player.REPEAT_MODE_OFF);
+        player.setRepeatMode(o.optBoolean("loop") ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
         player.setShuffleModeEnabled(false);
         player.setPlayWhenReady(play);
         player.setMediaItem(it, Math.max(0, startMs));

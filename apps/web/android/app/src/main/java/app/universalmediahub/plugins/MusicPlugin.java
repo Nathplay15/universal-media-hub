@@ -111,6 +111,37 @@ public class MusicPlugin extends Plugin {
         });
     }
 
+    /** Podcasts : ExoPlayer saute l'essentiel des blancs */
+    @PluginMethod
+    public void setSkipSilence(PluginCall call) {
+        ui(call, (e) -> {
+            e.player.setSkipSilenceEnabled(Boolean.TRUE.equals(call.getBoolean("on", false)));
+            call.resolve();
+        });
+    }
+
+    /** Son d'ambiance fabriqué par l'app, gardé en cache pour être lu en boucle */
+    @PluginMethod
+    public void saveSound(PluginCall call) {
+        String name = call.getString("name", "son").replaceAll("[^a-z0-9-]", "");
+        String data = call.getString("data", "");
+        new Thread(() -> {
+            try {
+                java.io.File d = new java.io.File(getContext().getCacheDir(), "sounds");
+                if (!d.isDirectory() && !d.mkdirs()) throw new java.io.IOException("cache");
+                java.io.File f = new java.io.File(d, name + ".wav");
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) {
+                    o.write(android.util.Base64.decode(data, android.util.Base64.DEFAULT));
+                }
+                JSObject r = new JSObject();
+                r.put("url", android.net.Uri.fromFile(f).toString());
+                call.resolve(r);
+            } catch (Exception e) {
+                call.reject("Son : " + e.getMessage());
+            }
+        }).start();
+    }
+
     @PluginMethod
     public void stop(PluginCall call) {
         ui(call, (e) -> {

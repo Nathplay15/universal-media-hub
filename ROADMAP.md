@@ -373,10 +373,10 @@ Limits
 - [ ] Private listening: picture on the TV, sound on the phone
 
 **Music and podcasts**
-- [ ] Podcasts: silences shortened
-- [ ] Import playlists from a file, matched with your servers
-- [ ] Ambient sounds to fall asleep, with the sleep timer
-- [ ] Music quiz with your own tracks
+- [x] Podcasts: silences shortened
+- [x] Import playlists from a file, matched with your servers
+- [x] Ambient sounds to fall asleep, with the sleep timer
+- [x] Music quiz with your own tracks
 
 **Books and comics**
 - [ ] OPDS catalogs (Calibre-Web and others)
@@ -390,4 +390,4 @@ Limits
 
 **Family**
 - [ ] Home TV channels made of your own shows and movies
-- [ ] Bedtime story: one episode or audiobook, then everything fades out
+- [x] Bedtime story: one episode or audiobook, then everything fades out

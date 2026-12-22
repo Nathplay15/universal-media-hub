@@ -27,6 +27,7 @@ import { applyCues, loadCues, parseSubtitles, type Cue } from './subs';
 import { NativePlayer, type NativeTrack } from '../plugins';
 import { NativeVideo, disableNativeFor, nativeCanPlay, nativePlayerEnabled } from './nativeVideo';
 import { noteHlsHost } from '../direct/util';
+import { bedtimeStore, endStory } from '../lib/bedtime';
 import { CastSheet, DialogueSheet } from './InfoSheets';
 import { TrickThumb } from './TrickThumb';
 import { osDownload, osSearch, type OsResult } from '../lib/opensubtitles';
@@ -1083,6 +1084,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     const onEnded = () => {
       if (before) return before.skip();
       recordProgress(item, el.duration || dur, el.duration || dur, 0);
+      if (endStory(item.id)) return;
       if (sleepAt === 'end') {
         setSleepAt(null);
         onExit();
@@ -1752,6 +1754,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         </button>
       )}
 
+      {bedtimeStore.get()?.ref === item.id && dur > 0 && dur - time < 180 && <div className="p-dusk" style={{ opacity: Math.min(0.6, ((180 - (dur - time)) / 180) * 0.6) }} />}
       {before && !locked && (
         <div className="p-before p-ui">
           {before.movie && <button className="btn btn-glass btn-sm" onClick={before.movie}>{tr("Passer au film")}</button>}

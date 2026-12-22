@@ -19,6 +19,8 @@ export class AdvancedEvent extends Event {
 }
 
 export class NativeAudio extends EventTarget {
+  /** La boucle est faite par ExoPlayer (`meta.loop`), sans blanc */
+  loop = false;
   private seq = 0;
   private token = '';
   private _src = '';

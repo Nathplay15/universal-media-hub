@@ -29,6 +29,9 @@ export const audioStore = createStore<AudioState>(
 // Au démarrage : on restaure la file mais sans relancer la lecture
 audioStore.set((s) => ({ ...s, playing: false, buffering: false, expanded: false, error: undefined }));
 
+/** Minuterie de sommeil : heure d'arrêt (ms), ou fin du chapitre en cours */
+export const sleepStore = createStore<number | 'chapter' | null>('', null, false);
+
 type Cmd = { type: 'toggle' } | { type: 'seek'; to: number } | { type: 'seekBy'; by: number } | { type: 'stop' };
 const cmdSubs = new Set<(c: Cmd) => void>();
 export function audioCmd(c: Cmd): void {

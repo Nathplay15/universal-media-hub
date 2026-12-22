@@ -42,6 +42,12 @@ export async function providerFor(id: string): Promise<DirectProvider> {
   if (cached) return cached;
   // Liens ouverts depuis une autre app (« Ouvrir avec Media Hub ») : relu à chaque fois
   if (id === 'shared') return makeProvider({ id: 'shared', type: 'links', name: tr("Liens partagés"), enabled: true, urls: sharedLinksStore.get() });
+  if (id === 'sound') {
+    const { SoundsDirect } = await import('../lib/sounds');
+    const p = new SoundsDirect({ id: 'sound', type: 'device', name: tr("Sons pour dormir"), enabled: true });
+    cache.set(id, p);
+    return p;
+  }
   if (id === 'device') {
     const p = makeProvider({ id: 'device', type: 'device', name: tr("Fichiers du téléphone"), enabled: true });
     cache.set(id, p);
@@ -85,7 +91,7 @@ export async function getSources(): Promise<DirectSource[]> {
 }
 
 export async function sourceType(id: string): Promise<DirectSource['type'] | undefined> {
-  if (id === 'device') return 'device';
+  if (id === 'device' || id === 'sound') return 'device';
   return (await loadSourcesCached()).find((s) => s.id === id)?.type;
 }
 

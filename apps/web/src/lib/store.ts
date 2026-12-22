@@ -74,6 +74,8 @@ export interface Settings {
   carLibrary: boolean;
   /** Aperçu muet de la bande-annonce dans la bannière (Wi-Fi) */
   heroTrailer: boolean;
+  /** Podcasts et livres audio : silences raccourcis */
+  skipSilence: boolean;
   /** Mode cinéma : bandes-annonces de la bibliothèque avant un film (0 = aucune) */
   cinemaTrailers: number;
   autoplayNext: boolean;
@@ -277,6 +279,7 @@ export const DEFAULT_SETTINGS: Settings = {
   twoPanes: true,
   carLibrary: true,
   heroTrailer: true,
+  skipSilence: false,
   cinemaTrailers: 0,
   autoplayNext: true,
   autoplayCountdown: 10,

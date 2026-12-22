@@ -1525,3 +1525,29 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .who-works button > :first-child:not(span):not(svg) { width: 84px; height: 126px; object-fit: cover; border-radius: 10px; background: var(--surface-3); }
 .who-works button > svg { width: 84px; height: 126px; padding: 30px; border-radius: 10px; background: var(--surface-3); }
 .who-works button span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 5px; }
+
+/* ------------------------------------------------ Pour dormir */
+.lib-tile.on { outline: 2px solid var(--accent-2); outline-offset: -2px; }
+.p-dusk { position: absolute; inset: 0; z-index: 3; background: #000; pointer-events: none; transition: opacity 1s linear; }
+.night { position: fixed; inset: 0; background: #000; color: #4a4a55; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-weight: 600; animation: night 8s 6s forwards; }
+@keyframes night { to { color: #0b0b0d; } }
+
+/* ------------------------------------------------ Quiz musical */
+.quiz-name { display: flex; align-items: center; gap: 12px; }
+.quiz-name > span { width: 22px; height: 22px; flex: none; border-radius: 50%; }
+.quiz-name > input { flex: 1; min-width: 0; }
+.quiz-game { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 10px var(--pad) 30px; max-width: 720px; margin: 0 auto; }
+.quiz-top { display: flex; align-items: center; gap: 14px; width: 100%; }
+.quiz-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.quiz-bar > div { height: 100%; background: var(--accent-2); }
+.quiz-disc { width: 150px; height: 150px; border-radius: 22px; overflow: hidden; display: grid; place-items: center; background: var(--surface-2); }
+.quiz-disc img { width: 100%; height: 100%; object-fit: cover; }
+.quiz-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; width: 100%; }
+.quiz-choices .btn { white-space: normal; min-height: 56px; height: auto; padding-block: 8px; }
+.quiz-buzz { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; width: 100%; }
+.quiz-buzz button { min-height: 104px; border-radius: 22px; color: #fff; font-weight: 800; font-size: 1.1rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow-wrap: anywhere; }
+.quiz-buzz button:active { transform: scale(.96); }
+.quiz-buzz button:disabled { opacity: .3; }
+.quiz-buzz small { opacity: .8; }
+.form.stack { display: grid; gap: 12px; margin-top: 16px; }
+.form.stack > .btn { justify-self: start; }

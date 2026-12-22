@@ -311,7 +311,7 @@ export interface AudioDevicesPlugin {
 }
 export const AudioDevices = registerPlugin<AudioDevicesPlugin>('AudioDevices');
 
-export interface MusicItem { token: string; url: string; title: string; artist?: string; album?: string; artwork?: string; hls?: boolean; headers?: Record<string, string>; gain?: number }
+export interface MusicItem { token: string; url: string; title: string; artist?: string; album?: string; artwork?: string; hls?: boolean; headers?: Record<string, string>; gain?: number; loop?: boolean }
 export interface MusicEvent {
   type: 'ready' | 'time' | 'playing' | 'waiting' | 'play' | 'pause' | 'ended' | 'error' | 'item' | 'next' | 'prev' | 'car';
   token: string;
@@ -336,6 +336,9 @@ export interface MusicPlugin {
   setRate(o: { rate: number }): Promise<void>;
   setVolume(o: { volume: number; fadeMs?: number }): Promise<void>;
   setEq(o: { on: boolean; gains: number[]; preamp: number }): Promise<void>;
+  setSkipSilence(o: { on: boolean }): Promise<void>;
+  /** Range un son fabriqué par l'app (WAV en base64) dans son cache ; rend une adresse file:// */
+  saveSound(o: { name: string; data: string }): Promise<{ url: string }>;
   stop(): Promise<void>;
   state(): Promise<{ mode: '' | 'app' | 'car'; playing: boolean; position: number; index: number; items?: { token: string; ref?: string; title?: string; artist?: string; album?: string; art?: string; kind?: string }[] }>;
   setLibrary(o: { tree: Record<string, CarNode[]> | null }): Promise<void>;

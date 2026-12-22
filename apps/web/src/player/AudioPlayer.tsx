@@ -6,7 +6,7 @@ import { Capacitor } from '@capacitor/core';
 import { nativeLoader } from '../lib/nativeHlsLoader';
 import { bookmarks as listBookmarks, canBookmark, deleteBookmark, getStream, lyrics as fetchLyrics, reportPlayback, saveBookmark } from '../direct/engine';
 import type { Bookmark, LyricLine } from '../direct/types';
-import { recordPlayStart, recordProgress, settingsStore, useSettings, useStore } from '../lib/store';
+import { recordPlayStart, recordProgress, setSetting, settingsStore, useSettings, useStore } from '../lib/store';
 import { corsOk, isRouted, resumeEq, routeThroughEq } from '../lib/equalizer';
 import { trackGain } from '../lib/replayGain';
 import { EqualizerSheet } from '../ui/Equalizer';
@@ -18,13 +18,14 @@ import { Sheet, SheetItem } from '../ui/Sheet';
 import { toast } from '../ui/toast';
 import { nativeAudio, nativeMusicAvailable, type AdvancedEvent, type TrackMeta, type Upcoming } from './nativeAudio';
 import { nativeCanPlay } from './nativeVideo';
-import { audioStore, closeAudio, jumpTo, nextIndexes, onAudioCmd, peekNext, removeFromQueue, skip } from './audioStore';
+import { audioStore, closeAudio, jumpTo, nextIndexes, onAudioCmd, peekNext, removeFromQueue, skip, sleepStore } from './audioStore';
 type StreamInfo = Awaited<ReturnType<typeof getStream>>;
 import { useImageSrc } from '../lib/nativeImage';
 import { tr } from '../i18n';
 import { Cast, castCancelled, Music } from '../plugins';
 import { castAvailable, castItem, endCurrentCast } from '../lib/cast';
 import { showCastPicker } from '../ui/CastUi';
+import { endStory } from '../lib/bedtime';
 import { Karaoke } from './Karaoke';
 import { isSong, noteSong } from '../lib/heard';
 import { navigate } from '../lib/router';
@@ -37,7 +38,7 @@ const SLEEP = [15, 30, 45, 60, 90];
 const spoken = (it?: { type: string; extra?: Record<string, unknown> }) => !!it && (it.type === 'book' || it.type === 'podcast' || it.type === 'episode' || !!it.extra?.podcast);
 
 /** Ce qu'affichent la notification, la montre et la voiture */
-const metaOf = (it: MediaItem, hls: boolean, headers?: Record<string, string>): TrackMeta => ({ title: it.title, artist: it.artist ?? it.seriesTitle ?? '', album: it.album ?? '', artwork: it.poster ?? it.thumb, hls, headers, gain: trackGain(it) });
+const metaOf = (it: MediaItem, hls: boolean, headers?: Record<string, string>): TrackMeta => ({ title: it.title, artist: it.artist ?? it.seriesTitle ?? '', album: it.album ?? '', artwork: it.poster ?? it.thumb, hls, headers, gain: trackGain(it), loop: !!it.extra?.ambient });
 
 export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const st = useStore(audioStore);
@@ -105,6 +106,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   };
   const [eqOpen, setEqOpen] = useState(false);
   const eqOn = useSettings().eqEnabled;
+  const skipSilence = useSettings().skipSilence;
   const loadedNonce = useRef(-1);
   const engineRef = useRef(engine);
   engineRef.current = engine;
@@ -175,7 +177,8 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const [chapters, setChapters] = useState<{ start: number; title: string }[]>([]);
   const [panel, setPanel] = useState<'chapters' | 'sleep' | null>(null);
   /** Minuterie : heure d'arrêt (ms) ou fin du chapitre en cours */
-  const [sleepAt, setSleepAt] = useState<number | 'chapter' | null>(null);
+  const sleepAt = useStore(sleepStore);
+  const setSleepAt = sleepStore.set;
   const sleepRef = useRef(sleepAt);
   sleepRef.current = sleepAt;
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
@@ -294,6 +297,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
           }
           a.src = stream.url;
         }
+        a.loop = !!cur.extra?.ambient;
         alts.current = viaMse ? [] : ((stream.extra?.alts as string[] | undefined) ?? []).filter((u) => u !== stream.url);
         a.playbackRate = audioStore.get().rate;
         if (startAt > 0) {
@@ -459,6 +463,12 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     if (el.current) el.current.playbackRate = st.rate;
   }, [st.rate]);
 
+  // Podcasts et livres audio : blancs entre les phrases raccourcis par ExoPlayer
+  useEffect(() => {
+    if (engine === 'native' && cur) void Music.setSkipSilence({ on: skipSilence && spoken(cur) }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engine, cur?.id, skipSilence]);
+
   // Commandes externes
   useEffect(
     () =>
@@ -530,7 +540,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
           setSleepAt(null);
           audioStore.set((x) => ({ ...x, playing: false }));
           window.setTimeout(() => { if (!fadingOut.current) a.volume = gain.current; }, 400);
-          toast(tr("Minuterie : lecture en pause"), 'info');
+          if (!(item && endStory(item.id)) && !item?.extra?.ambient) toast(tr("Minuterie : lecture en pause"), 'info');
         }
       }
       if (item && Date.now() - lastSave > 10000 && dur && isFinite(dur)) {
@@ -559,7 +569,9 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         recordProgress(item, dur, dur, 0);
         void reportPlayback(item.id, 'stop', dur, dur);
       }
-      if (s.repeat === 'one') {
+      if (item && endStory(item.id)) {
+        if (audioStore.get().index === s.index && audioStore.get().nonce === s.nonce) audioStore.set((x) => ({ ...x, playing: false }));
+      } else if (s.repeat === 'one') {
         setTime(0);
         void a.play();
       } else skip(1);
@@ -760,7 +772,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
             </div>
             {!isFinite(st.duration) || (!st.duration && !!cur?.extra?.radio) ? (
               <div className="np-time" style={{ justifyContent: 'center' }}><span className="badge">{tr("● En direct")}</span></div>
-            ) : <div>
+            ) : cur.extra?.ambient ? null : <div>
               <input
                 type="range"
                 className="np-range"
@@ -812,6 +824,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
             {lyrics.length > 0 && <button className={`pbtn ${showLyrics ? 'on' : ''}`} onClick={() => setShowLyrics((v) => !v)} aria-label={tr("Paroles")}><Icon name="mic" size={22} /></button>}
             {showLyrics && synced && <button className="pbtn" onClick={() => setKaraoke(true)} aria-label={tr("Paroles en plein écran")}><Icon name="maximize" size={22} /></button>}
             {(chapters.length > 1 || marks) && <button className="pbtn" onClick={() => setPanel('chapters')} aria-label={tr("Chapitres et signets")}><Icon name={chapters.length > 1 ? 'list' : 'bookmark'} size={24} /></button>}
+            {spoken(cur) && engine === 'native' && <button className={`pbtn ${skipSilence ? 'on' : ''}`} onClick={() => { setSetting('skipSilence', !skipSilence); toast(skipSilence ? tr("Silences gardés") : tr("Silences raccourcis"), 'ok'); }} aria-pressed={skipSilence} aria-label={tr("Raccourcir les silences")}><Icon name="zap" size={22} /></button>}
             {!spoken(cur) && <button className={`pbtn ${eqOn ? 'on' : ''}`} onClick={() => setEqOpen(true)} aria-label={tr("Égaliseur")}><Icon name="sliders" size={22} /></button>}
             <button className={`pbtn ${sleepAt !== null ? 'on' : ''}`} onClick={() => setPanel('sleep')} aria-label={tr("Minuterie de sommeil")}><Icon name="moon" size={22} /></button>
             {!!cur.extra?.radio && <button className="pbtn" onClick={() => navigate('/heard')} aria-label={tr("Entendu à la radio")}><Icon name="history" size={22} /></button>}

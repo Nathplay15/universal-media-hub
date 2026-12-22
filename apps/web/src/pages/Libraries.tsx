@@ -155,6 +155,27 @@ export default function Libraries() {
           <span className="ico" style={{ background: 'linear-gradient(135deg,#8e2de2,#c86dd7)' }}><Icon name="podcast" size={20} /></span>
           <div><div className="n">{tr("Podcasts")}</div><div className="c">{tr("Découvrir et s'abonner")}</div></div>
         </button>
+        <button className="lib-tile" onClick={() => navigate('/sleep')}>
+          <div className="glow" style={{ background: 'linear-gradient(135deg,#373b88,#0f1b4c)' }} />
+          <span className="ico" style={{ background: 'linear-gradient(135deg,#373b88,#0f1b4c)' }}><Icon name="moon" size={20} /></span>
+          <div><div className="n">{tr("Pour dormir")}</div><div className="c">{tr("Pluie, vagues, histoire du soir")}</div></div>
+        </button>
+        {libraries.some((l) => l.type === 'album') && (
+          <>
+        <button className="lib-tile" onClick={() => navigate('/quiz')}>
+          <div className="glow" style={{ background: 'linear-gradient(135deg,#f953c6,#b91d73)' }} />
+          <span className="ico" style={{ background: 'linear-gradient(135deg,#f953c6,#b91d73)' }}><Icon name="disc" size={20} /></span>
+          <div><div className="n">{tr("Quiz musical")}</div><div className="c">{tr("Avec tes titres, à plusieurs")}</div></div>
+        </button>
+            {!isKids && (
+        <button className="lib-tile" onClick={() => navigate('/import-playlist')}>
+          <div className="glow" style={{ background: 'linear-gradient(135deg,#02aab0,#00cdac)' }} />
+          <span className="ico" style={{ background: 'linear-gradient(135deg,#02aab0,#00cdac)' }}><Icon name="upload" size={20} /></span>
+          <div><div className="n">{tr("Importer une playlist")}</div><div className="c">{tr("Depuis un fichier")}</div></div>
+        </button>
+            )}
+          </>
+        )}
         {!isKids && (
           <button className="lib-tile" onClick={() => navigate('/youtube')}>
             <div className="glow" style={{ background: 'linear-gradient(135deg,#ff4e45,#c3002f)' }} />

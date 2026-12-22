@@ -44,6 +44,10 @@ import { ProfilePicker } from './ui/ProfilePicker';
 
 import Libraries from './pages/Libraries';
 const BigTitlesPage = lazy(() => import('./pages/BigTitlesPage'));
+const SleepPage = lazy(() => import('./pages/SleepPage'));
+const NightPage = lazy(() => import('./pages/SleepPage').then((m) => ({ default: m.NightPage })));
+const QuizPage = lazy(() => import('./pages/QuizPage'));
+const ImportPlaylistPage = lazy(() => import('./pages/ImportPlaylistPage'));
 const ChoosePage = lazy(() => import('./pages/ChoosePage'));
 const WeekPage = lazy(() => import('./pages/WeekPage'));
 const ChallengesPage = lazy(() => import('./pages/ChallengesPage'));
@@ -140,6 +144,9 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   } else if (p === '/remote') {
     fullscreen = true;
     page = <RemotePage sourceId={route.params.get('source') ?? ''} refId={route.params.get('ref') ?? undefined} />;
+  } else if (p === '/night') {
+    fullscreen = true;
+    page = <NightPage />;
   } else if (p === '/libraries') page = <Libraries />;
   else if (p.startsWith('/library/')) page = <LibraryPage key={key} provider={route.parts[1] ?? ''} libId={route.parts.slice(2).join('/')} />;
   else if (p === '/item') page = <ItemPage key={key} refId={route.params.get('ref') ?? ''} />;
@@ -159,6 +166,9 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   else if (p === '/remotes') page = <RemotesPage />;
   else if (p === '/heard') page = <HeardPage />;
   else if (p === '/alarms' && !isKids) page = <AlarmsPage withRef={route.params.get('with') ?? undefined} />;
+  else if (p === '/sleep') page = <SleepPage key={key} refId={route.params.get('ref') ?? undefined} />;
+  else if (p === '/quiz') page = <QuizPage />;
+  else if (p === '/import-playlist' && !isKids) page = <ImportPlaylistPage />;
   else if (p === '/choose') page = <ChoosePage />;
   else if (p === '/week') page = <WeekPage />;
   else if (p === '/challenges' && !isKids) page = <ChallengesPage />;
