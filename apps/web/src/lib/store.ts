@@ -114,6 +114,10 @@ export interface Settings {
   recapPrevious: boolean;
   traktUser: string;
   traktScrobble: boolean;
+  /** Trakt dans les deux sens : « vu » et notes faits ailleurs repris ici, et inversement */
+  traktTwoWay: boolean;
+  /** « Ma liste » et liste de suivi Plex tenues ensemble */
+  plexWatchlist: boolean;
   /** Livres (EPUB) : taille du texte en % */
   bookFont: number;
   /** Clé API TMDB personnelle (fiches enrichies) */
@@ -159,6 +163,8 @@ export interface Settings {
   weatherCity: string;
   /** Téléphone : adresse de la TV pour « Lire sur la TV » (http://ip:port/?k=code) */
   tvAddress: string;
+  /** Téléphone : historique et Ma liste synchronisés avec la TV au lancement */
+  tvSync: boolean;
   /** Normalisation du volume entre les titres (ReplayGain / LUFS du serveur) */
   normalizeVolume: boolean;
   /** Paroles cherchées sur LRCLIB quand le serveur n'en a pas */
@@ -258,6 +264,8 @@ export const DEFAULT_SETTINGS: Settings = {
   recapPrevious: true,
   traktUser: '',
   traktScrobble: true,
+  traktTwoWay: false,
+  plexWatchlist: false,
   matchFrameRate: true,
   downloadWifiOnly: true,
   downloadVolume: 0,
@@ -274,6 +282,7 @@ export const DEFAULT_SETTINGS: Settings = {
   screensaverMin: 10,
   weatherCity: '',
   tvAddress: '',
+  tvSync: false,
   normalizeVolume: true,
   onlineLyrics: true,
   eqPreset: 'flat',
@@ -540,4 +549,4 @@ export function pushRecentSearch(q: string): void {
 
 /* ---------------------------------------------- Sauvegarde / restauration */
 
-export const BACKUP_KEYS = ['umh_settings', 'umh_history', 'umh_watched', 'umh_favorites', 'umh_recent_searches', 'umh_show_prefs', 'umh_moments', 'umh_bookmarks'];
+export const BACKUP_KEYS = ['umh_settings', 'umh_history', 'umh_watched', 'umh_favorites', 'umh_recent_searches', 'umh_show_prefs', 'umh_moments', 'umh_bookmarks', 'umh_ratings'];

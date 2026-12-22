@@ -15,6 +15,7 @@ import { navigate, routes } from './router';
 import { historyStore, settingsStore } from './store';
 import { audioCmd, audioStore } from '../player/audioStore';
 import { remotePageHtml } from './remotePage';
+import { handleSyncCommand, initTvLink, tvLinkInfo } from './deviceLink';
 import { toast } from '../ui/toast';
 import { tr } from '../i18n';
 
@@ -96,6 +97,7 @@ export async function syncRemoteServer(): Promise<RemoteState | null> {
   starting = (async () => {
     try {
       ensureListener();
+      await initTvLink(() => void pushInfo());
       const code = remoteCode();
       const r = await Pair.start({ id: 'remote', page: remotePageHtml(tr("ta TV")), done: 'OK', token: code, info: infoJson() });
       running = { url: r.url, ip: r.ip, port: r.port, code: r.token };
@@ -141,7 +143,7 @@ function infoJson(): string {
       sub = cur.artist ?? cur.album ?? '';
     }
   }
-  return JSON.stringify({ app: 'mediahub', v: 1, name: tr("Media Hub TV"), title, sub });
+  return JSON.stringify({ app: 'mediahub', v: 1, name: tr("Media Hub TV"), title, sub, ...tvLinkInfo() });
 }
 let lastInfo = '';
 async function pushInfo(): Promise<void> {
@@ -215,6 +217,9 @@ export function handleCommand(f: Record<string, string>): void {
       typeInto(el, v);
       return;
     }
+    case 'sync':
+      void handleSyncCommand(f);
+      return;
     case 'open':
       void openFromPhone(f);
       return;

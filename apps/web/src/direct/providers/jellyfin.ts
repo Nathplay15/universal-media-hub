@@ -100,10 +100,10 @@ interface JfItem {
 const FIELDS = [
   'Overview', 'Genres', 'CommunityRating', 'OfficialRating', 'ProductionYear', 'PremiereDate', 'RunTimeTicks', 'DateCreated',
   'SeriesName', 'ParentIndexNumber', 'IndexNumber', 'ImageTags', 'BackdropImageTags', 'ParentBackdropImageTags', 'ChildCount',
-  'RecursiveItemCount', 'PrimaryImageAspectRatio', 'MediaSourceCount', 'UserData', 'Path',
+  'RecursiveItemCount', 'PrimaryImageAspectRatio', 'MediaSourceCount', 'UserData', 'Path', 'ProviderIds',
 ].join(',');
 
-const DETAIL_FIELDS = `${FIELDS},RemoteTrailers,ProviderIds,People,Studios,Taglines,MediaSources,MediaStreams,Chapters,OriginalTitle,CriticRating,Trickplay`;
+const DETAIL_FIELDS = `${FIELDS},RemoteTrailers,People,Studios,Taglines,MediaSources,MediaStreams,Chapters,OriginalTitle,CriticRating,Trickplay`;
 
 const TICKS = 10_000_000;
 
@@ -459,7 +459,7 @@ export class JellyfinDirect implements DirectProvider {
       mediaInfo: v || a
         ? { resolution: res, videoCodec: v?.Codec?.toUpperCase(), audioCodec: a?.Codec?.toUpperCase(), container: ms?.Container?.toUpperCase(), hdr: !!v?.VideoRange && v.VideoRange !== 'SDR', channels: a?.Channels }
         : undefined,
-      extra: { jfType: it.Type, playlistItemId: it.PlaylistItemId, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType, tmdbId: it.ProviderIds?.Tmdb, imdbId: it.ProviderIds?.Imdb, tvdbId: it.ProviderIds?.Tvdb, trailerUrl: it.RemoteTrailers?.find((t) => t.Url)?.Url, localTrailers: it.LocalTrailerCount || undefined, normGain: typeof it.NormalizationGain === 'number' ? it.NormalizationGain : undefined },
+      extra: { jfType: it.Type, episodeCount: it.Type === 'Series' ? it.RecursiveItemCount : undefined, playlistItemId: it.PlaylistItemId, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType, tmdbId: it.ProviderIds?.Tmdb, imdbId: it.ProviderIds?.Imdb, tvdbId: it.ProviderIds?.Tvdb, trailerUrl: it.RemoteTrailers?.find((t) => t.Url)?.Url, localTrailers: it.LocalTrailerCount || undefined, normGain: typeof it.NormalizationGain === 'number' ? it.NormalizationGain : undefined },
     };
   }
 

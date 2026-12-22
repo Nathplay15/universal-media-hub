@@ -25,6 +25,7 @@ import { canUseDownloads } from '../lib/downloads';
 import { TmdbExtras } from '../ui/TmdbExtras';
 import { tr, locale } from '../i18n';
 import { MomentsRow } from '../ui/MomentsRow';
+import { MyRating } from '../ui/MyRating';
 import { SagaMissing } from '../ui/SagaMissing';
 import { omdbRatings, type OmdbRatings } from '../lib/omdb';
 
@@ -322,6 +323,7 @@ export default function ItemPage({ refId }: { refId: string }) {
             {tr("Auto")}
           </div>
         )}
+        {(it.type === 'movie' || it.type === 'show') && <MyRating it={it} />}
         <div className="action-col">
           <button className="icon-btn" onClick={() => showActions(it)} aria-label={tr("Plus")}><Icon name="more" size={20} /></button>
           {tr("Plus")}

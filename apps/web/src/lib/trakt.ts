@@ -1,6 +1,8 @@
 import type { MediaItem } from '@umh/types';
-import { httpText } from '../direct/http';
-import { setSetting, settingsStore } from './store';
+import { httpText, type HttpResult } from '../direct/http';
+import { createStore, historyStore, setSetting, settingsStore } from './store';
+import { itemKeys, showEpisodes, titleKeys, sameTitle, WatchIndex, type Collected } from './watchSync';
+import { applyRatings } from './ratings';
 import { tr } from '../i18n';
 
 /**
@@ -24,16 +26,33 @@ export interface TraktEntry {
 const cfg = () => settingsStore.get();
 export const traktConnected = () => !!(cfg().traktClientId && cfg().traktToken);
 
-async function call<T>(path: string, method = 'GET', body?: unknown, auth = true): Promise<T> {
+async function request(path: string, method: string, body: unknown, auth: boolean): Promise<HttpResult> {
   const s = cfg();
   if (auth && s.traktExpires && Date.now() > s.traktExpires - 86400000) await refresh();
   const headers: Record<string, string> = { 'Content-Type': 'application/json', 'trakt-api-version': '2', 'trakt-api-key': s.traktClientId };
   if (auth) headers.Authorization = `Bearer ${cfg().traktToken}`;
-  const r = await httpText(`${API}${path}`, { method, body, headers, timeoutMs: 15000 });
+  const r = await httpText(`${API}${path}`, { method, body, headers, timeoutMs: 30000 });
   if (r.status === 401 && auth) throw new Error(tr("Trakt : connexion expirée, reconnecte-toi"));
   if (!r.ok && r.status !== 400 && r.status !== 429) throw new Error(tr("Trakt : erreur HTTP {0}", [r.status]));
   if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status });
+  return r;
+}
+
+async function call<T>(path: string, method = 'GET', body?: unknown, auth = true): Promise<T> {
+  const r = await request(path, method, body, auth);
   return (r.text ? JSON.parse(r.text) : {}) as T;
+}
+
+/** Liste complète, page par page quand Trakt découpe la réponse (en-tête X-Pagination-Page-Count) */
+async function callAll<T>(path: string): Promise<T[]> {
+  const out: T[] = [];
+  for (let page = 1; page <= 200; page++) {
+    const r = await request(`${path}${path.includes('?') ? '&' : '?'}page=${page}&limit=250`, 'GET', undefined, true);
+    out.push(...(JSON.parse(r.text || '[]') as T[]));
+    const h = Object.entries(r.headers).find(([k]) => k.toLowerCase() === 'x-pagination-page-count')?.[1];
+    if (!h || page >= Number(h)) break;
+  }
+  return out;
 }
 
 function saveTokens(t: { access_token: string; refresh_token: string; created_at: number; expires_in: number }) {
@@ -130,4 +149,160 @@ export async function traktCalendar(): Promise<TraktEntry[]> {
     date: e.first_aired,
     sub: `S${String(e.episode.season).padStart(2, '0')}E${String(e.episode.number).padStart(2, '0')}${e.episode.title ? ` · ${e.episode.title}` : ''}`,
   }));
+}
+
+/* ------------------------------------------------- Synchronisation dans les deux sens */
+
+interface TIds { trakt?: number; tmdb?: number; imdb?: string; tvdb?: number }
+interface TTitle { title: string; year?: number; ids?: TIds }
+interface TEpisode { season: number; number: number; ids?: TIds }
+
+const keysFrom = (t: TTitle) => titleKeys({ title: t.title, year: t.year, ...t.ids });
+/** Titre envoyé à Trakt : identifiants si on les a, sinon titre et année */
+const titleFor = (it: MediaItem) => {
+  const i = ids(it);
+  return i ? { ids: i } : { title: it.title, year: it.year };
+};
+
+/** Tout ce qui est vu sur Trakt */
+export async function traktWatchedIndex(): Promise<WatchIndex> {
+  const x = new WatchIndex();
+  for (const m of await callAll<{ movie: TTitle }>('/sync/watched/movies')) x.addMovie(keysFrom(m.movie));
+  for (const s of await callAll<{ show: TTitle; seasons?: { number: number; episodes: { number: number }[] }[] }>('/sync/watched/shows')) {
+    const k = keysFrom(s.show);
+    for (const se of s.seasons ?? []) for (const e of se.episodes) x.addEpisode(k, se.number, e.number);
+  }
+  return x;
+}
+
+/** Date de visionnage connue sur ce téléphone, sinon la date de sortie (« released » est une valeur prévue par Trakt) */
+const watchedAt = (it: MediaItem) => {
+  const h = historyStore.get()[it.id];
+  return h?.watched ? h.updatedAt : 'released';
+};
+
+/** Envoie à Trakt ce qui est vu sur les serveurs et que Trakt ne connaît pas encore */
+export async function traktPush(c: Collected, known: WatchIndex): Promise<{ movies: number; episodes: number }> {
+  const done = new WatchIndex();
+  const movies = c.movies.filter((m) => {
+    if (!m.keys.length || known.hasMovie(m.keys) || done.hasMovie(m.keys)) return false;
+    done.addMovie(m.keys);
+    return true;
+  });
+  for (let i = 0; i < movies.length; i += 100) {
+    await call('/sync/history', 'POST', { movies: movies.slice(i, i + 100).map((m) => ({ ...titleFor(m.item), watched_at: watchedAt(m.item) })) });
+  }
+  // Épisodes regroupés par série et saison : l'identifiant de la série suffit
+  const shows = new Map<string, { show: MediaItem; eps: { s: number; e: number; at: string }[] }>();
+  let episodes = 0;
+  for (const e of c.episodes) {
+    const s = e.item.seasonNumber!;
+    const n = e.item.episodeNumber!;
+    const k = `${s}:${n}`;
+    if (!e.showKeys.length || known.episodes(e.showKeys)?.has(k) || done.episodes(e.showKeys)?.has(k)) continue;
+    done.addEpisode(e.showKeys, s, n);
+    const g = shows.get(e.show.id) ?? { show: e.show, eps: [] };
+    g.eps.push({ s, e: n, at: watchedAt(e.item) });
+    shows.set(e.show.id, g);
+    episodes++;
+  }
+  const list = [...shows.values()];
+  for (let i = 0; i < list.length; i += 20) {
+    await call('/sync/history', 'POST', {
+      shows: list.slice(i, i + 20).map((g) => ({
+        ...titleFor(g.show),
+        seasons: [...new Set(g.eps.map((x) => x.s))].map((s) => ({ number: s, episodes: g.eps.filter((x) => x.s === s).map((x) => ({ number: x.e, watched_at: x.at })) })),
+      })),
+    });
+  }
+  return { movies: movies.length, episodes };
+}
+
+/** « Vu / non vu » fait à la main dans l'app, reporté sur Trakt */
+export async function traktSetWatched(it: MediaItem, v: boolean): Promise<void> {
+  if (!traktConnected()) return;
+  const path = v ? '/sync/history' : '/sync/history/remove';
+  if (it.type === 'movie') await call(path, 'POST', { movies: [titleFor(it)] });
+  else if (it.type === 'show') await call(path, 'POST', { shows: [titleFor(it)] });
+  else if ((it.type === 'episode' || it.type === 'season') && it.seasonNumber !== undefined) {
+    const { getItem } = await import('../direct/engine');
+    const show = it.seriesId ? await getItem(it.seriesId).catch(() => null) : null;
+    const base = show ? titleFor(show) : it.seriesTitle ? { title: it.seriesTitle } : null;
+    if (!base) return;
+    if (it.type === 'episode' && it.episodeNumber === undefined) return;
+    await call(path, 'POST', { shows: [{ ...base, seasons: [{ number: it.seasonNumber, ...(it.type === 'episode' ? { episodes: [{ number: it.episodeNumber }] } : {}) }] }] });
+  }
+}
+
+const syncState = createStore<{ since: string; at: number }>('umh_trakt_sync', { since: '', at: 0 });
+
+/** Films et épisodes vus ailleurs depuis la dernière fois (petite liste : chaque titre est cherché sur les serveurs) */
+async function pullRecent(): Promise<number> {
+  const started = new Date().toISOString();
+  // 3 jours de recouvrement : un serveur éteint la dernière fois est rattrapé (ce qui est déjà vu est ignoré)
+  const last = syncState.get().since;
+  const since = new Date(last ? Date.parse(last) - 3 * 86400_000 : Date.now() - 7 * 86400_000).toISOString();
+  const l = await callAll<{ type: string; movie?: TTitle; show?: TTitle; episode?: TEpisode }>(`/sync/history?start_at=${encodeURIComponent(since)}`);
+  const { search, setWatched } = await import('../direct/engine');
+  let n = 0;
+  const groups = new Map<string, { t: TTitle; eps: Set<string> | null }>();
+  for (const h of l) {
+    const t = h.movie ?? h.show;
+    if (!t) continue;
+    const k = `${h.movie ? 'm' : 's'}${t.ids?.trakt ?? t.title}`;
+    const g = groups.get(k) ?? { t, eps: h.movie ? null : new Set<string>() };
+    if (h.episode) g.eps?.add(`${h.episode.season}:${h.episode.number}`);
+    groups.set(k, g);
+  }
+  for (const g of groups.values()) {
+    const keys = keysFrom(g.t);
+    const found = (await search(g.t.title, 30).catch(() => [])).filter((x) => x.type === (g.eps ? 'show' : 'movie') && sameTitle(itemKeys(x), keys));
+    for (const x of found) {
+      if (!g.eps) {
+        if (x.watched) continue;
+        await setWatched(x, true, { fromSync: true }).catch(() => {});
+        n++;
+        continue;
+      }
+      for (const e of await showEpisodes(x).catch(() => [])) {
+        if (e.watched || !g.eps.has(`${e.seasonNumber}:${e.episodeNumber}`)) continue;
+        await setWatched(e, true, { fromSync: true }).catch(() => {});
+        n++;
+      }
+    }
+  }
+  syncState.set((s) => ({ ...s, since: started }));
+  return n;
+}
+
+/* ---- Notes ---- */
+
+type TRating = { rating: number; rated_at: string; type: string; movie?: TTitle; show?: TTitle };
+
+export async function traktPullRatings(): Promise<void> {
+  const l = [...(await callAll<TRating>('/sync/ratings/movies')), ...(await callAll<TRating>('/sync/ratings/shows'))];
+  applyRatings(l.filter((r) => r.movie || r.show).map((r) => ({ type: r.movie ? ('movie' as const) : ('show' as const), keys: keysFrom((r.movie ?? r.show)!), n: r.rating, at: Date.parse(r.rated_at) || 0 })));
+}
+
+export async function traktSendRating(it: MediaItem, n: number): Promise<void> {
+  if (!traktConnected() || !cfg().traktTwoWay || (it.type !== 'movie' && it.type !== 'show')) return;
+  const t = { ...titleFor(it), ...(n ? { rating: n } : {}) };
+  await call(n ? '/sync/ratings' : '/sync/ratings/remove', 'POST', it.type === 'movie' ? { movies: [t] } : { shows: [t] });
+}
+
+/** Au lancement : reprend ce qui a été vu et noté ailleurs, au plus toutes les 3 h */
+export function maybeTraktSync(): void {
+  if (!traktConnected() || !cfg().traktTwoWay || Date.now() - syncState.get().at < 3 * 3600_000) return;
+  window.setTimeout(() => {
+    void (async () => {
+      await pullRecent();
+      await traktPullRatings();
+      syncState.set((s) => ({ ...s, at: Date.now() }));
+    })().catch(() => {});
+  }, 12_000);
+}
+
+/** Après une synchronisation complète, l'automatique repart de maintenant */
+export function traktSyncDone(): void {
+  syncState.set({ since: new Date().toISOString(), at: Date.now() });
 }

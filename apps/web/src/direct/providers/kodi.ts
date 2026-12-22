@@ -32,6 +32,8 @@ interface KVideo {
   art?: KArt;
   file?: string;
   playcount?: number;
+  /** Identifiant du scraper : IMDb (« tt… ») ou numéro TMDB / TVDB sans précision */
+  imdbnumber?: string;
   dateadded?: string;
   resume?: { position: number; total: number };
   season?: number;
@@ -46,8 +48,8 @@ interface KVideo {
   streamdetails?: { video?: { height?: number; codec?: string; hdrtype?: string }[]; audio?: { codec?: string; channels?: number }[] };
 }
 
-const MOVIE_PROPS = ['title', 'year', 'plot', 'rating', 'runtime', 'genre', 'art', 'file', 'playcount', 'dateadded', 'resume', 'tagline', 'mpaa', 'studio', 'streamdetails'];
-const SHOW_PROPS = ['title', 'year', 'plot', 'rating', 'genre', 'art', 'playcount', 'dateadded', 'episode', 'watchedepisodes', 'season', 'mpaa', 'studio'];
+const MOVIE_PROPS = ['title', 'year', 'plot', 'rating', 'runtime', 'genre', 'art', 'file', 'playcount', 'dateadded', 'resume', 'tagline', 'mpaa', 'studio', 'streamdetails', 'imdbnumber'];
+const SHOW_PROPS = ['title', 'year', 'plot', 'rating', 'genre', 'art', 'playcount', 'dateadded', 'episode', 'watchedepisodes', 'season', 'mpaa', 'studio', 'imdbnumber'];
 const EP_PROPS = ['title', 'plot', 'rating', 'runtime', 'art', 'file', 'playcount', 'dateadded', 'resume', 'season', 'episode', 'showtitle', 'tvshowid', 'streamdetails'];
 
 export class KodiDirect implements DirectProvider {
@@ -129,7 +131,7 @@ export class KodiDirect implements DirectProvider {
       dateAdded: m.dateadded?.replace(' ', 'T'),
       people: m.cast?.slice(0, 25).map((c) => ({ name: c.name, role: c.role, image: this.img(c.thumbnail) })),
       mediaInfo: this.mediaInfo(m),
-      extra: { file: m.file, resume: m.resume?.position },
+      extra: { file: m.file, resume: m.resume?.position, imdbId: m.imdbnumber?.startsWith('tt') ? m.imdbnumber : undefined },
     };
   }
 
@@ -153,7 +155,7 @@ export class KodiDirect implements DirectProvider {
       unplayedCount: s.episode !== undefined ? s.episode - (s.watchedepisodes ?? 0) : undefined,
       childCount: s.season,
       dateAdded: s.dateadded?.replace(' ', 'T'),
-      extra: { tvshowid: s.tvshowid },
+      extra: { tvshowid: s.tvshowid, episodeCount: s.episode, imdbId: s.imdbnumber?.startsWith('tt') ? s.imdbnumber : undefined },
     };
   }
 

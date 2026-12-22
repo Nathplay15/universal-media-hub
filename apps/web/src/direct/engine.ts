@@ -393,7 +393,7 @@ export const downloadTranscoded = (ref: string, maxBitrate: number) => call<{ ur
 export const downloadParts = (ref: string) => call<DownloadParts | null>(ref, (p, id) => p.downloadParts?.(id), null);
 export const lanDownload = (ref: string, fileName: string) => call<{ id: string; path: string } | null>(ref, (p, id) => p.lanDownload?.(id, fileName), null);
 /** Signets gardés sur l'appareil, pour les sources sans signets côté serveur (tout sauf Audiobookshelf) */
-const localMarks = createStore<Record<string, Bookmark[]>>('umh_bookmarks', {}, false);
+export const localMarks = createStore<Record<string, Bookmark[]>>('umh_bookmarks', {}, false);
 async function serverMarks(ref: string): Promise<boolean> {
   try {
     return !!(await providerFor(splitRef(ref).instanceId)).bookmarks;
@@ -644,7 +644,9 @@ export function initProgressSync(): void {
   setTimeout(() => void flushPendingProgress(), 5000);
 }
 
-export async function setWatched(item: MediaItem, v: boolean): Promise<void> {
+/** `fromSync` : changement venu d'une synchronisation, à ne pas renvoyer à Trakt */
+export async function setWatched(item: MediaItem, v: boolean, opts: { fromSync?: boolean } = {}): Promise<void> {
+  if (!opts.fromSync && settingsStore.get().traktTwoWay) void import('../lib/trakt').then((t) => t.traktSetWatched(item, v)).catch(() => {});
   setLocalWatched(item.id, v);
   const cur = itemCache.get(item.id);
   if (cur) itemCache.set(item.id, { ...cur, watched: v, progress: v ? undefined : cur.progress });
@@ -663,7 +665,8 @@ export async function setWatched(item: MediaItem, v: boolean): Promise<void> {
 /** « Vu / non vu » marqués hors ligne, renvoyés au retour du réseau */
 const pendingWatched = createStore<Record<string, { v: boolean; at: number }>>('umh_pending_watched', {}, false);
 
-export async function setFavorite(item: MediaItem, v: boolean): Promise<void> {
+export async function setFavorite(item: MediaItem, v: boolean, opts: { fromSync?: boolean } = {}): Promise<void> {
+  if (!opts.fromSync && settingsStore.get().plexWatchlist) void import('../lib/plexWatchlist').then((p) => p.plexWatchlistSet(item, v)).catch(() => {});
   setLocalFavorite(item, v);
   const { instanceId, localId } = splitRef(item.id);
   const p = await providerFor(instanceId);

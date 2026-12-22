@@ -24,6 +24,8 @@ interface PlexStream {
 
 interface PlexMeta {
   ratingKey: string;
+  /** Identifiant universel Plex (« plex://movie/5d77… ») */
+  guid?: string;
   /** Bande-annonce principale (« /library/metadata/1234 ») */
   primaryExtraKey?: string;
   key?: string;
@@ -234,7 +236,7 @@ export class PlexDirect implements DirectProvider {
       isFolder: type === 'collection' || type === 'playlist' || type === 'artist',
       size: media?.Part?.[0]?.size,
       mediaInfo: media ? { resolution: res, videoCodec: media.videoCodec?.toUpperCase(), audioCodec: media.audioCodec?.toUpperCase(), container: media.container?.toUpperCase(), channels: media.audioChannels } : undefined,
-      extra: { ratingKey: m.ratingKey, playlistItemId: m.playlistItemID, viewOffset: m.viewOffset, tmdbId: m.Guid?.find((g) => g.id.startsWith('tmdb://'))?.id.slice(7), imdbId: m.Guid?.find((g) => g.id.startsWith('imdb://'))?.id.slice(7), tvdbId: m.Guid?.find((g) => g.id.startsWith('tvdb://'))?.id.slice(7), localTrailers: m.primaryExtraKey ? 1 : undefined },
+      extra: { ratingKey: m.ratingKey, episodeCount: type === 'show' ? m.leafCount : undefined, plexGuid: m.guid?.startsWith('plex://') ? m.guid : undefined, playlistItemId: m.playlistItemID, viewOffset: m.viewOffset, tmdbId: m.Guid?.find((g) => g.id.startsWith('tmdb://'))?.id.slice(7), imdbId: m.Guid?.find((g) => g.id.startsWith('imdb://'))?.id.slice(7), tvdbId: m.Guid?.find((g) => g.id.startsWith('tvdb://'))?.id.slice(7), localTrailers: m.primaryExtraKey ? 1 : undefined },
     };
   }
 

@@ -84,9 +84,9 @@ interface StoredSource {
   secrets: Record<string, string>;
 }
 
-export async function loadSources(): Promise<DirectSource[]> {
+export async function loadSources(key = SRC_KEY): Promise<DirectSource[]> {
   try {
-    const raw = localStorage.getItem(SRC_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return [];
     const arr = JSON.parse(raw) as StoredSource[];
     const out: DirectSource[] = [];
@@ -107,7 +107,8 @@ export async function loadSources(): Promise<DirectSource[]> {
   }
 }
 
-export async function saveSources(list: DirectSource[]): Promise<void> {
+/** Sources prêtes à ranger (secrets chiffrés avec la clé de cet appareil) */
+export async function packSources(list: DirectSource[]): Promise<string> {
   const stored: StoredSource[] = [];
   for (const s of list) {
     const secrets: Record<string, string> = {};
@@ -121,7 +122,11 @@ export async function saveSources(list: DirectSource[]): Promise<void> {
     }
     stored.push({ config: copy, secrets });
   }
-  localStorage.setItem(SRC_KEY, JSON.stringify(stored));
+  return JSON.stringify(stored);
+}
+
+export async function saveSources(list: DirectSource[]): Promise<void> {
+  localStorage.setItem(SRC_KEY, await packSources(list));
   cachedSources = null;
 }
 

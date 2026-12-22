@@ -1244,3 +1244,19 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .karaoke-lines .k-tr { display: block; margin-top: 6px; font-size: .48em; font-weight: 650; letter-spacing: 0; line-height: 1.3; color: rgba(255,255,255,.55); }
 .karaoke-lines p.on .k-tr { color: rgba(255,255,255,.85); }
 .karaoke-top .pbtn.on { color: var(--accent); }
+
+/* Ma note (1 à 10) et copie de l'historique */
+.rate-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 6px 16px 16px; }
+.rate-grid button { height: 52px; border-radius: 14px; background: var(--surface-3); color: var(--text); font-weight: 800; font-size: 1.05rem; }
+.rate-grid button.on { background: var(--accent-grad); color: #fff; }
+.hc-prog { display: grid; gap: 8px; margin: 6px 0; }
+.hc-line { display: flex; justify-content: space-between; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hc-bar { height: 6px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
+.hc-bar i { display: block; height: 100%; border-radius: 6px; background: var(--accent-grad); transition: width .3s; }
+.hc-title { color: var(--text-3); font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Envoi des profils du téléphone à la TV */
+.sync-ask { padding: 4px 20px 20px; text-align: center; }
+.sync-ask p { color: var(--text-2); line-height: 1.5; max-width: 52ch; margin: 0 auto 18px; }
+.sync-code { font-size: 2.6rem; font-weight: 850; letter-spacing: .08em; font-variant-numeric: tabular-nums; margin: 10px 0 14px; }
+.sync-btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }

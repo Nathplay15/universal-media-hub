@@ -21,6 +21,7 @@ import { mobileDataStore, monthKey } from '../lib/travel';
 import { biometricAvailable } from '../lib/biometric';
 import { weekOf } from '../lib/screenTime';
 import { AdminPage } from './AdminPage';
+import HistoryCopyPage from './HistoryCopyPage';
 import { dismissAsk, kidAsksStore } from '../lib/kidAsks';
 import { KNOWN_PLAYERS, listExternalPlayers, RETURNS_POSITION } from '../player/external';
 import { weatherFor, weatherIcon } from '../lib/weather';
@@ -148,6 +149,7 @@ export default function SettingsPage({ section, params }: { section?: string; pa
   if (section === 'appearance') return <Appearance />;
   if (section === 'playback') return <Playback />;
   if (section === 'data') return <DataSection />;
+  if (section === 'watched') return <HistoryCopyPage />;
   if (section === 'podcasts') return <PodcastsPage />;
   if (section === 'about') return <About />;
   return <Overview />;
@@ -280,6 +282,8 @@ function TraktBlock() {
         <>
           <Row icon="check-circle" color="linear-gradient(135deg,#ed1c24,#9f0f14)" title={tr("Connecté à Trakt")} sub={s.traktUser || undefined} />
           <Toggle k="traktScrobble" icon="check" title={tr("Envoyer les films et épisodes vus")} sub={tr("Ajoutés à ton historique Trakt à la fin de la lecture")} />
+          <Toggle k="traktTwoWay" icon="refresh" title={tr("Synchroniser dans les deux sens")} sub={tr("Ce que tu vois ou notes ailleurs arrive ici, et ce que tu marques vu, non vu ou notes ici part sur Trakt")} />
+          <Row icon="history" title={tr("Copier tout l'historique")} sub={tr("Trakt vers un serveur, ou un serveur vers Trakt")} onClick={() => navigate(routes.settings('watched'))} />
           <Row icon="x" title={tr("Se déconnecter de Trakt")} onClick={() => { traktLogout(); toast(tr("Déconnecté de Trakt"), 'info'); }} />
         </>
       ) : (
@@ -1119,6 +1123,9 @@ function DataSection() {
         </label>
       </Group>
       <WebdavBlock />
+      <Group title={tr("Historique")}>
+        <Row icon="history" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("Copier l'historique")} sub={tr("D'un serveur à un autre, ou avec Trakt : films et épisodes déjà vus")} onClick={() => navigate(routes.settings('watched'))} />
+      </Group>
       <Group title={tr("Nettoyage")}>
         <Row icon="refresh" title={tr("Vider le cache des bibliothèques")} onClick={clearCache} />
         <Row icon="history" title={tr("Effacer l'historique local")} onClick={purge} />

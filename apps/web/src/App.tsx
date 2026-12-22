@@ -24,6 +24,10 @@ import { isKids, needsPicker } from './lib/profiles';
 import { isVideoPlaying, startScreenTime, type LockReason } from './lib/screenTime';
 import { ScreenLock } from './ui/ScreenLock';
 import { maybeAutoBackup } from './lib/backup';
+import { maybeTvSync } from './lib/deviceLink';
+import { SyncAskHost } from './ui/SyncAskHost';
+import { maybeTraktSync } from './lib/trakt';
+import { maybePlexWatchlist } from './lib/plexWatchlist';
 if (isKids) document.documentElement.classList.add('kids');
 import { ProfilePicker } from './ui/ProfilePicker';
 
@@ -107,7 +111,11 @@ function MainApp() {
   }, []);
 
   useEffect(() => {
-    if (!isKids) maybeAutoBackup();
+    if (isKids) return;
+    maybeAutoBackup();
+    maybeTraktSync();
+    maybePlexWatchlist();
+    maybeTvSync();
   }, []);
 
   useEffect(() => {
@@ -195,6 +203,7 @@ function MainApp() {
       <AudioPlayer hidden={fullscreen} />
       <ItemActionsHost />
       <ScreensaverHost />
+      <SyncAskHost />
       <ShareSheetHost />
       <PlaylistSheetHost />
       {!fullscreen && <UpdateSheet />}

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { onRemoteState, pingTv, remoteAvailable, remoteState, syncRemoteServer, tvUrl, type RemoteState } from '../lib/tvRemote';
-import { setSetting, useSettings } from '../lib/store';
+import { setSetting, useSettings, useStore } from '../lib/store';
+import { linkStore, sendEverything, syncWithTv } from '../lib/deviceLink';
 import { TopBar } from '../ui/Layout';
 import { Icon } from '../ui/icons';
 import { toast } from '../ui/toast';
@@ -132,7 +133,63 @@ function PhoneSide() {
             </button>
           )}
         </div>
+        {s.tvAddress && <SendToTv />}
       </div>
     </div>
+  );
+}
+
+/** Profils, serveurs, réglages et historique envoyés à la TV, puis synchronisation de l'historique */
+function SendToTv() {
+  const s = useSettings();
+  const link = useStore(linkStore);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState<'' | 'send' | 'sync'>('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const ctrl = useRef<AbortController | null>(null);
+  useEffect(() => () => ctrl.current?.abort(), []);
+  const run = async (what: 'send' | 'sync') => {
+    setBusy(what);
+    setMsg(null);
+    ctrl.current = new AbortController();
+    try {
+      if (what === 'send') await sendEverything(setCode, ctrl.current.signal);
+      else await syncWithTv();
+      setMsg({ ok: true, text: what === 'send' ? tr("Tout est sur la TV : elle redémarre avec tes profils") : tr("Historique et Ma liste à jour sur les deux appareils") });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy('');
+      setCode('');
+    }
+  };
+  return (
+    <section style={{ marginTop: 34 }}>
+      <h2 style={{ fontSize: '1.15rem', fontWeight: 800, margin: '0 0 6px' }}>{tr("Mêmes profils sur la TV")}</h2>
+      <p className="page-sub" style={{ padding: 0, margin: '0 0 14px' }}>{tr("Envoie tes profils, tes serveurs avec leurs comptes, tes réglages et ton historique à la TV. Tout est chiffré et reste sur ton Wi-Fi.")}</p>
+      {code ? (
+        <div className="qc-box" ref={(el) => el?.scrollIntoView({ block: 'center' })}>
+          <div className="qc-label">{tr("Le même code est affiché sur la TV")}</div>
+          <div className="qc-code">{code}</div>
+          <div className="hint">{tr("Vérifie que les deux codes sont identiques, puis choisis Accepter sur la TV.")}</div>
+          <button className="btn btn-soft btn-sm" onClick={() => ctrl.current?.abort()}>{tr("Annuler")}</button>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button className="btn btn-accent" disabled={!!busy} onClick={() => void run('send')}>{busy === 'send' ? <div className="spinner sm" /> : <Icon name="upload" size={18} />} {tr("Envoyer à la TV")}</button>
+          {link.key && <button className="btn btn-soft" disabled={!!busy} onClick={() => void run('sync')}>{busy === 'sync' ? <div className="spinner sm" /> : <Icon name="refresh" size={18} />} {tr("Synchroniser l'historique")}</button>}
+        </div>
+      )}
+      {msg && <p className={`form-msg ${msg.ok ? 'ok' : 'err'}`} role="status" style={{ margin: '12px 0 0' }}>{msg.text}</p>}
+      {link.key && (
+        <div className="settings-card" style={{ marginTop: 16 }}>
+          <button className="setting" role="switch" aria-checked={s.tvSync} onClick={() => setSetting('tvSync', !s.tvSync)}>
+            <div className="ico" style={{ background: 'var(--surface-4)' }}><Icon name="refresh" size={19} /></div>
+            <div className="b"><div className="t">{tr("Synchroniser au lancement")}</div><div className="s">{tr("Historique, Ma liste, notes et moments, quand la TV est allumée sur le même Wi-Fi")}</div></div>
+            <span className={`switch ${s.tvSync ? 'on' : ''}`} />
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
