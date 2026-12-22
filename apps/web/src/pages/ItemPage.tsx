@@ -25,6 +25,8 @@ import { canUseDownloads } from '../lib/downloads';
 import { TmdbExtras } from '../ui/TmdbExtras';
 import { tr, locale } from '../i18n';
 import { MomentsRow } from '../ui/MomentsRow';
+import { SagaMissing } from '../ui/SagaMissing';
+import { omdbRatings, type OmdbRatings } from '../lib/omdb';
 
 function Episode({ ep, onPlay }: { ep: MediaItem; onPlay: () => void }) {
   const press = usePress(ep, onPlay);
@@ -70,6 +72,18 @@ export default function ItemPage({ refId }: { refId: string }) {
     return () => window.clearInterval(id);
   }, [dlActive]);
   const [expanded, setExpanded] = useState(false);
+  const [omdb, setOmdb] = useState<OmdbRatings | null>(null);
+  // Notes IMDb / Rotten Tomatoes (clé OMDb personnelle), dès que l'identifiant IMDb est connu
+  const omdbKey = item ? `${item.id}|${String(item.extra?.imdbId ?? '')}` : '';
+  useEffect(() => {
+    setOmdb(null);
+    if (!item) return;
+    let off = false;
+    void omdbRatings(item).then((r) => !off && setOmdb(r));
+    return () => {
+      off = true;
+    };
+  }, [omdbKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const favs = useStore(favoritesStore);
   const watchedMap = useStore(watchedStore);
 
@@ -213,6 +227,9 @@ export default function ItemPage({ refId }: { refId: string }) {
           {it.originalTitle && <div className="detail-orig">{it.originalTitle}</div>}
           <div className="meta-line">
             {it.rating ? <span className="star"><Icon name="star" size={14} />{it.rating.toFixed(1)}</span> : null}
+            {omdb?.imdb && <span className="ext-rating imdb" title={omdb.imdbVotes ? tr("{0} votes", [omdb.imdbVotes]) : undefined}><b>IMDb</b> {omdb.imdb}</span>}
+            {omdb?.rt && <span className="ext-rating rt"><b>🍅</b> {omdb.rt}</span>}
+            {omdb?.meta && <span className="ext-rating meta"><b>MC</b> {omdb.meta}</span>}
             {it.year ? <span>{it.year}</span> : null}
             {it.duration ? <span>{fmtDuration(it.duration)}</span> : null}
             {it.officialRating ? <span className="tag">{it.officialRating}</span> : null}
@@ -407,6 +424,8 @@ export default function ItemPage({ refId }: { refId: string }) {
           </div>
         </Section>
       )}
+
+      {it.type === 'collection' && saga && children && <SagaMissing children={children} />}
 
       {(it.type === 'movie' || it.type === 'show') && <TmdbExtras item={it} hasCast={cast.length > 0} part="top" />}
 

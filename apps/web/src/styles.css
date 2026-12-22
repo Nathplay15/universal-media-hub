@@ -1216,3 +1216,8 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .saver-title span { opacity: .75; font-size: 1.1rem; }
 .saver-song { position: absolute; right: 5vw; bottom: 7vh; z-index: 1; color: #fff; opacity: .9; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .saver-img { animation: none; } }
+.ext-rating { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
+.ext-rating b { font-size: .72rem; font-weight: 900; padding: 1px 5px; border-radius: 5px; }
+.ext-rating.imdb b { background: #f5c518; color: #000; }
+.ext-rating.rt b { background: none; font-size: .95rem; padding: 0; }
+.ext-rating.meta b { background: #66cc33; color: #000; }

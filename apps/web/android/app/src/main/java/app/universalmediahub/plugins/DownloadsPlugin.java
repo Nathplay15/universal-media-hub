@@ -258,6 +258,28 @@ public class DownloadsPlugin extends Plugin {
         }
     }
 
+    /** Ouvre un fichier enregistré par saveFile avec l'app qui sait le lire (agenda pour un .ics…) */
+    @PluginMethod
+    public void openFile(PluginCall call) {
+        String uri = call.getString("uri");
+        String mime = call.getString("mime", "*/*");
+        if (uri == null || !uri.startsWith("content://")) {
+            call.reject("Fichier introuvable");
+            return;
+        }
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(Uri.parse(uri), mime);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent chooser = Intent.createChooser(i, call.getString("title", "MediaHub"));
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getContext().startActivity(chooser);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Aucune app pour ouvrir ce fichier");
+        }
+    }
+
     /** Ouvre le menu de partage Android pour un fichier enregistré par saveFile */
     @PluginMethod
     public void shareFile(PluginCall call) {

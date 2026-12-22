@@ -116,6 +116,8 @@ export interface Settings {
   bookFont: number;
   /** Clé API TMDB personnelle (fiches enrichies) */
   tmdbKey: string;
+  /** Clé OMDb (notes IMDb, Rotten Tomatoes, Metacritic) */
+  omdbKey: string;
   /** Version des réglages (migrations) */
   settingsRev: number;
   /** Android TV : caler la fréquence de l'écran sur celle du film */
@@ -154,6 +156,8 @@ export interface Settings {
   hiddenRows: string[];
   /** Ordre des rangées de l'accueil (clés) ; les rangées absentes suivent dans l'ordre par défaut */
   homeOrder: string[];
+  /** Rangées de l'accueil créées depuis une bibliothèque filtrée (« Comédies non vues »…) */
+  pinnedRows: PinnedRow[];
   homeHero: boolean;
   /** Lecteur de BD : gauche → droite, manga (droite → gauche) ou défilement vertical (webtoon) */
   readerMode: 'ltr' | 'rtl' | 'vertical';
@@ -206,6 +210,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoPip: true,
   settingsRev: 2,
   tmdbKey: '',
+  omdbKey: '',
   bookFont: 100,
   traktClientId: '',
   traktSecret: '',
@@ -244,6 +249,7 @@ export const DEFAULT_SETTINGS: Settings = {
   keepScreenOn: true,
   hiddenRows: [],
   homeOrder: [],
+  pinnedRows: [],
   homeHero: true,
   readerMode: 'ltr',
   parentalMaxAge: 0,
@@ -319,6 +325,17 @@ export function snapshot(it: MediaItem): MediaItem {
 }
 
 /* -------------------------------------------------------------- Historique */
+
+export interface PinnedRow {
+  id: string;
+  title: string;
+  provider: string;
+  libId: string;
+  sort: 'title' | 'dateAdded' | 'rating' | 'duration' | 'year' | 'random';
+  order: 'asc' | 'desc';
+  filter: 'all' | 'unwatched' | 'watched' | 'favorites';
+  genre?: string;
+}
 
 export interface HistoryEntry {
   ref: string;

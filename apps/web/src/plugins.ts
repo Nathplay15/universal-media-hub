@@ -140,6 +140,8 @@ export interface DownloadsPlugin {
   saveFile(req: { name: string; text: string; mime?: string }): Promise<{ uri: string; location: string; public: boolean }>;
   /** Menu de partage Android pour un fichier enregistré par saveFile */
   shareFile(req: { uri: string; mime?: string; title?: string }): Promise<void>;
+  /** Ouvre le fichier avec l'app qui sait le lire (agenda pour un .ics…) */
+  openFile(req: { uri: string; mime?: string; title?: string }): Promise<void>;
 }
 
 export interface PairPlugin {

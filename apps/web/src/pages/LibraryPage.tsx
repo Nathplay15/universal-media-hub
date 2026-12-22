@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ListOpts, MediaItem } from '@umh/types';
 import { useApp } from '../App';
 import { genres as loadGenres, listItems } from '../direct/engine';
-import { createStore, useStore } from '../lib/store';
+import { createStore, setSetting, useSettings, useStore } from '../lib/store';
 import { TopBar } from '../ui/Layout';
 import { Card, shapeFor } from '../ui/Card';
 import { Icon } from '../ui/icons';
@@ -73,6 +73,21 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
     } catch (e) {
       toast((e as Error).message, 'err');
     }
+  };
+  // Rangée d'accueil avec ces filtres (bibliothèque + tri + filtre + genre)
+  const pins = useSettings().pinnedRows;
+  const pinId = `${provider}:${libId}|${prefs.sort}|${prefs.order}|${filter}|${genre ?? ''}`;
+  const pinned = pins.some((p) => p.id === pinId);
+  const togglePin = () => {
+    if (pinned) {
+      setSetting('pinnedRows', pins.filter((p) => p.id !== pinId));
+      toast(tr("Retirée de l'accueil"), 'ok');
+      return;
+    }
+    const parts = [genre, filter === 'unwatched' ? tr("non vus") : filter === 'favorites' ? tr("favoris") : '', prefs.sort === 'dateAdded' ? tr("récents") : prefs.sort === 'rating' ? tr("les mieux notés") : ''].filter(Boolean);
+    const title = parts.length ? `${lib?.name ?? ''} · ${parts.join(', ')}` : (lib?.name ?? tr("Bibliothèque"));
+    setSetting('pinnedRows', [...pins, { id: pinId, title, provider, libId, sort: prefs.sort, order: prefs.order, filter: filter ?? 'all', genre }].slice(-12));
+    toast(tr("Ajoutée à l'accueil : {0}", [title]), 'ok');
   };
   const sentinel = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
@@ -167,6 +182,7 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
         )}
         {genre && <button className="chip" onClick={() => setGenre(undefined)}><Icon name="x" size={14} /></button>}
         <button className="chip" onClick={() => void surprise()}><Icon name="shuffle" size={15} /> {tr("Surprends-moi")}</button>
+        <button className={`chip ${pinned ? 'active' : ''}`} onClick={togglePin} aria-pressed={pinned}><Icon name="home" size={15} /> {pinned ? tr("Sur l'accueil") : tr("Épingler à l'accueil")}</button>
       </div>
       {pick && (
         <Sheet onClose={() => setPick(null)} label={tr("Surprends-moi")}>

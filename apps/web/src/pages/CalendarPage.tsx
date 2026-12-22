@@ -12,6 +12,9 @@ import { Icon } from '../ui/icons';
 import { toast } from '../ui/toast';
 import { tr, locale } from '../i18n';
 import { traktCalendar, traktConnected } from '../lib/trakt';
+import { buildIcs } from '../lib/ics';
+import { Capacitor } from '@capacitor/core';
+import { Downloads } from '../plugins';
 
 type Tab = 'upcoming' | 'add';
 
@@ -71,6 +74,26 @@ function dayLabel(d: Date): string {
   return d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
+/** Prochaines sorties → fichier .ics ouvert dans l'agenda du téléphone (ou téléchargé dans le navigateur) */
+async function exportIcs(list: ArrEntry[]): Promise<void> {
+  const text = buildIcs(list.map((e) => ({ uid: `${e.key}-${e.date.slice(0, 10)}`, date: e.date, title: e.title, desc: e.sub })));
+  const name = 'mediahub-agenda.ics';
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const r = await Downloads.saveFile({ name, text, mime: 'text/calendar' });
+      await Downloads.openFile({ uri: r.uri, mime: 'text/calendar', title: tr("Ajouter à mon agenda") }).catch(() => Downloads.shareFile({ uri: r.uri, mime: 'text/calendar', title: name }));
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    }
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
+  a.download = name;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
 function Upcoming({ clients, trakt, media }: { clients: ArrClient[]; trakt: boolean; media: boolean }) {
   const [list, setList] = useState<ArrEntry[] | null>(null);
   const [errs, setErrs] = useState<string[]>([]);
@@ -128,6 +151,11 @@ function Upcoming({ clients, trakt, media }: { clients: ArrClient[]; trakt: bool
   return (
     <div>
       {errs.map((e) => <Notice key={e}>{e}</Notice>)}
+      {list.length > 0 && (
+        <div style={{ padding: '12px var(--pad) 0' }}>
+          <button className="btn btn-soft btn-sm" onClick={() => void exportIcs(list)}><Icon name="clock" size={16} /> {tr("Ajouter à mon agenda")}</button>
+        </div>
+      )}
       {!list.length && !errs.length && <Empty icon="clock" title={tr("Rien de prévu")} text={tr("Aucune sortie dans les 30 prochains jours.")} />}
       {groups.map((g) => (
         <div key={g.label} className="cal-day">

@@ -15,6 +15,7 @@ import { jellyfinQuickConnect } from '../direct/providers/jellyfin';
 import { plexLinkCode } from '../direct/providers/plex';
 import { openExternal } from '../lib/external';
 import { testTmdbKey } from '../lib/tmdb';
+import { testOmdbKey } from '../lib/omdb';
 import { KNOWN_PLAYERS, listExternalPlayers, RETURNS_POSITION } from '../player/external';
 import { traktLogin, traktLogout } from '../lib/trakt';
 import { osSaveAccount } from '../lib/opensubtitles';
@@ -235,7 +236,7 @@ function Overview() {
       </Group>
 
       <Group title={tr("Données")}>
-        <Row icon="link" color="linear-gradient(135deg,#01b4e4,#90cea1)" title={tr("Services")} sub={tr("TMDB et Trakt")} value={[s.tmdbKey && 'TMDB', s.traktToken && 'Trakt'].filter(Boolean).join(' · ') || undefined} onClick={() => navigate(routes.settings('services'))} />
+        <Row icon="link" color="linear-gradient(135deg,#01b4e4,#90cea1)" title={tr("Services")} sub={tr("TMDB, OMDb et Trakt")} value={[s.tmdbKey && 'TMDB', s.omdbKey && 'OMDb', s.traktToken && 'Trakt'].filter(Boolean).join(' · ') || undefined} onClick={() => navigate(routes.settings('services'))} />
         <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Sauvegarde et restauration")} sub={tr("Exporter réglages, historique, Ma liste et sources")} onClick={() => navigate(routes.settings('data'))} />
         <Row icon="info" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("À propos")} value={`v${APP_VERSION}`} onClick={() => navigate(routes.settings('about'))} />
       </Group>
@@ -1527,6 +1528,42 @@ function ProfilesSection() {
 
 /* --------------------------------------------------------------- Services */
 
+function OmdbBlock() {
+  const s = useSettings();
+  const [key, setKey] = useState(s.omdbKey);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setSetting('omdbKey', key.trim());
+    if (!key.trim()) return toast(tr("OMDb désactivé"), 'info');
+    setBusy(true);
+    try {
+      await testOmdbKey();
+      toast(tr("Clé OMDb valide : notes IMDb et Rotten Tomatoes affichées sur les fiches"), 'ok');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Group title="OMDb">
+      <div className="setting" style={{ display: 'block' }}>
+        <p className="page-sub" style={{ margin: '0 0 12px' }}>{tr("Ajoute les notes IMDb, Rotten Tomatoes et Metacritic sur les fiches des films et séries. Clé gratuite (1 000 fiches par jour) sur omdbapi.com.")}</p>
+        <form className="form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+          <div className="field">
+            <label htmlFor="f-omdb">{tr("Clé API OMDb")}</label>
+            <input id="f-omdb" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn btn-accent" type="submit" disabled={busy}>{busy ? <div className="spinner sm" /> : <Icon name="check" size={18} />} {tr("Enregistrer")}</button>
+            <button className="btn btn-soft" type="button" onClick={() => openExternal('https://www.omdbapi.com/apikey.aspx')}><Icon name="link" size={16} /> omdbapi.com</button>
+          </div>
+        </form>
+      </div>
+    </Group>
+  );
+}
+
 function ServicesSection() {
   const s = useSettings();
   const [key, setKey] = useState(s.tmdbKey);
@@ -1568,6 +1605,7 @@ function ServicesSection() {
           </form>
         </div>
       </Group>
+      <OmdbBlock />
       <TraktBlock />
       <div style={{ height: 40 }} />
     </div>

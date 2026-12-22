@@ -1,9 +1,13 @@
+import { TimeBox } from '../ui/TimeBox';
+import { PinnedRowView } from '../ui/PinnedRowView';
+import { TonightRow } from '../ui/TonightRow';
 import { syncWatchNext } from '../lib/watchNext';
 import { SeerrRow } from '../ui/SeerrRow';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Library, MediaItem } from '@umh/types';
 import { useApp } from '../App';
-import { homeRows, homeErrors, listItems, decorate, related, type HomeRow } from '../direct/engine';
+import { homeRows, homeErrors, listItems, decorate, related, search, type HomeRow } from '../direct/engine';
+import { tmdbEnabled, tmdbInfo } from '../lib/tmdb';
 import { continueEntries, favoritesStore, historyStore, setSetting, useSettings, useStore } from '../lib/store';
 import { navigate, routes, useRoute } from '../lib/router';
 import { TopBar } from '../ui/Layout';
@@ -141,6 +145,26 @@ export default function Home() {
           return;
         }
       }
+      // Le serveur n'a pas de titres similaires (Kodi, fichiers…) : recommandations TMDB retrouvées dans tes sources
+      if (!tmdbEnabled()) return;
+      const seed = seeds[0];
+      const seedItem = Object.values(historyStore.get()).find((e) => e.item.id === seed.ref || e.item.seriesId === seed.ref)?.item;
+      const base = seedItem?.type === 'episode' ? { ...seedItem, id: seed.ref, type: 'show' as const, title: seed.title, extra: {} } : seedItem;
+      if (!base) return;
+      const info = await tmdbInfo(base).catch(() => null);
+      if (!info?.recommendations.length) return;
+      const found = await Promise.all(
+        info.recommendations.slice(0, 8).map((r) =>
+          search(r.title, 6)
+            .then((hits) => hits.find((h) => (h.type === 'movie' || h.type === 'show') && h.title.toLowerCase() === r.title.toLowerCase() && (!r.year || !h.year || Math.abs(h.year - r.year) <= 1)))
+            .catch(() => undefined),
+        ),
+      );
+      const items = found.filter((x): x is MediaItem => !!x && x.id !== seed.ref);
+      if (items.length >= 3) {
+        becauseMemo = { key: seedKey, title: seed.title, items };
+        if (!cancelled) setBecause(becauseMemo);
+      }
     })();
     return () => {
       cancelled = true;
@@ -199,6 +223,9 @@ export default function Home() {
     ...otherRows.filter((r) => r.id.endsWith(':nextup')).map((r) => ({ key: 'nextup', title: r.title, el: <Row title={r.title} items={r.items} shape={r.shape} /> })),
     { key: 'recentmusic', title: tr("Écouté récemment"), el: <Row title={tr("Écouté récemment")} items={recentMusic} shape="square" />, empty: recentMusic.length < 2 },
     { key: 'because', title: tr("Parce que tu as regardé…"), el: because ? <Row title={tr("Parce que tu as regardé {0}", [because.title])} items={because.items} /> : null, empty: !because },
+    ...s.pinnedRows.map((p) => ({ key: `pin:${p.id}`, title: p.title, el: <PinnedRowView row={p} /> })),
+    { key: 'time', title: tr("Tu as combien de temps ?"), el: <TimeBox libraries={libraries} nextUp={otherRows.filter((r) => r.id.endsWith(':nextup')).flatMap((r) => r.items)} />, empty: !libraries.some((l) => l.type === 'movie') },
+    { key: 'tonight', title: tr("Ce soir à la télé"), el: <TonightRow libraries={libraries} />, empty: !libraries.some((l) => l.type === 'channel') },
     {
       key: 'mixes',
       title: tr("Tes mix"),

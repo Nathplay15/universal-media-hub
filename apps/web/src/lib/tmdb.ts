@@ -107,6 +107,44 @@ export function tmdbInfo(it: MediaItem): Promise<TmdbInfo | null> {
   return p;
 }
 
+/* ------------------------------------------------------------ Sagas */
+
+export interface TmdbSaga {
+  name: string;
+  parts: TmdbReco[];
+}
+const sagaCache = new Map<string, Promise<TmdbSaga | null>>();
+
+/** Saga TMDB d'un film (tous les volets, dans l'ordre de sortie), pour repérer ceux qui manquent sur le serveur */
+export function tmdbSaga(movie: MediaItem): Promise<TmdbSaga | null> {
+  if (!tmdbEnabled() || movie.type !== 'movie') return Promise.resolve(null);
+  const k = `${movie.id}:${String(movie.extra?.tmdbId ?? '')}`;
+  let p = sagaCache.get(k);
+  if (!p) {
+    p = (async () => {
+      const id = await findId(movie, 'movie');
+      if (!id) return null;
+      const d = await api<{ belongs_to_collection?: { id: number } | null }>(`/movie/${id}`);
+      const cid = d.belongs_to_collection?.id;
+      if (!cid) return null;
+      const c = await api<{ name: string; parts?: { id: number; title?: string; release_date?: string; poster_path?: string | null }[] }>(`/collection/${cid}`);
+      const parts = (c.parts ?? [])
+        .map((x) => ({ id: x.id, type: 'movie' as const, title: x.title ?? '', year: Number((x.release_date ?? '').slice(0, 4)) || undefined, poster: x.poster_path ? `${IMG}w342${x.poster_path}` : undefined, released: !!x.release_date && Date.parse(x.release_date) <= Date.now() }))
+        .sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999));
+      return { name: c.name, parts };
+    })().catch(() => null);
+    sagaCache.set(k, p);
+  }
+  return p;
+}
+
+/** Volets de la saga absents des titres du serveur (par identifiant TMDB, sinon titre + année) */
+export function missingParts(saga: TmdbSaga, have: MediaItem[]): TmdbReco[] {
+  const ids = new Set(have.map((h) => String(h.extra?.tmdbId ?? '')).filter(Boolean));
+  const names = new Set(have.map((h) => `${h.title.toLowerCase()}|${h.year ?? ''}`));
+  return saga.parts.filter((p) => !ids.has(String(p.id)) && !names.has(`${p.title.toLowerCase()}|${p.year ?? ''}`) && (p as { released?: boolean }).released !== false);
+}
+
 /* ------------------------------------------------------------ Personnes */
 
 export interface TmdbPerson {
