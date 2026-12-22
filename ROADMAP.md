@@ -185,30 +185,66 @@ Limits
 - Only playback time counts toward the kids' limit, not browsing
 - [ ] To check on real devices: Chromecast, ExoPlayer radios, TV setup by QR, Plex / Kodi discovery, night mode, the "Now playing" widget, notifications
 
+## 🔜 Next version
+
+- [x] Player: automatic resume after a network hiccup or a slow transcode (ExoPlayer and web player), error messages in plain language instead of raw English codes
+- [ ] Red English message when the intro is not skipped (video keeps playing): waiting for a screenshot to find where it comes from
+
 ## 💡 Ideas
 
 **Watching**
 - [ ] SyncPlay (watch together, synchronized, via Jellyfin): needs the Jellyfin websocket, clock sync and hooks in both players; to build and test against a real Jellyfin server
+- [ ] Per-show choice to always skip intros and credits automatically
+- [ ] Remember audio and subtitle language per show (not only globally)
+- [ ] Dual subtitles (two languages at once), handy to learn a language
+- [ ] Chapters thumbnails on the seek bar for Plex (Jellyfin already has trickplay)
 - [ ] Autoplay muted trailer preview in the Home hero
 - [ ] Brightness and volume gestures memorized per app session
-- [ ] Chapters thumbnails on the seek bar for Plex (Jellyfin already has trickplay)
+- [ ] Live TV recordings: schedule a recording from the guide (Jellyfin DVR)
 
-**Music**
-- [ ] True gapless playback for live albums (two audio players overlapping)
-- [ ] Android Auto for music and podcasts: needs a native media library service that can browse sources without the app open (big native rewrite of the audio player)
+**TV and remote**
+- [ ] The phone as a remote for the app on the TV (D-pad, keyboard, play / pause over the Wi-Fi)
+- [ ] Send a video from the phone to the app on the Fire TV without Chromecast
+- [ ] Screensaver on TV with posters and backdrops from your libraries
+- [ ] Voice search with the remote's microphone (Android speech recognition)
+- [ ] "Continue watching" row on the Android TV / Google TV home screen (Watch Next channel)
+- [ ] Number keys on the remote jump to 10 %, 20 %… of the video
 
 **Home and discovery**
 - [ ] "Because you watched…" from TMDB recommendations when the server has no similar titles (Kodi, files)
-- [ ] Sagas for Plex collections and Kodi movie sets, plus TMDB collections for missing parts ("2 movies of this saga are not on your server")
+- [ ] Sagas for Plex collections and Kodi movie sets, plus TMDB collections for missing parts ("2 movies of this saga are not on your server"), with a link to request them in Jellyseerr
+- [ ] "Tonight" row on Home with what is on live TV now and next
+- [ ] Sync My List with the Plex watchlist
+- [ ] Custom Home rows from saved filters (e.g. "80s comedies not watched")
+
+**Music, podcasts and books**
+- [ ] Translated lyrics in karaoke mode
+- [ ] True gapless playback for live albums (two audio players overlapping)
+- [ ] Android Auto for music and podcasts: needs a native media library service that can browse sources without the app open (big native rewrite of the audio player)
+- [ ] Podcasts: download new episodes automatically on Wi-Fi
+- [ ] Audiobooks: bookmarks with a note, sleep timer "at the end of the chapter"
+
+**Offline**
+- [ ] Smart downloads: keep the next 2 episodes of the shows you watch downloaded, on Wi-Fi only
+- [ ] Watched status and progress made offline sent back to the server when it is reachable again (all sources, not only Jellyfin)
 
 **Phone and Android**
 - [ ] More widgets: "Next up" grid, "Upcoming episodes"
-- [ ] New episode checks in the background with Android WorkManager (today only while the app runs)
+- [ ] Background jobs with Android WorkManager: new episode checks and weekly backups even when the app is closed
 - [ ] Tablet and foldable layout (two panes: list + details)
+- [ ] Quiet hours for notifications
+- [ ] Unlock a profile with the fingerprint instead of the code
 
-**Privacy, accounts and data**
-- [ ] Background backups with Android WorkManager (today the weekly backup runs when the app is opened)
+**Family, privacy and data**
+- [ ] Weekly summary of the kids' screen time for the parent
+- [ ] Sync profiles and settings between the phone and the TV (through the encrypted backup)
 - [ ] Trakt: two-way sync of watched history and ratings, not only scrobbling
+
+**Server tools**
+- [ ] Jellyfin admin shortcuts: scan a library, see who is watching, stop a stream
+
+**Accessibility**
+- [ ] Larger text and high-contrast option, screen reader labels checked on every screen
 
 **Platforms**
 - Not planned: iOS (no Apple developer account)
