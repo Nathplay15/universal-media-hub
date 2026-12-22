@@ -284,34 +284,76 @@ Limits
 
 ## 🔜 Next version
 
-- [ ] Red English message when the intro is not skipped (video keeps playing): probably the subtitle timeout fixed in 1.9.x, to confirm
+- [x] Cast movies, live TV and comics (not only podcasts) to Chromecast, DLNA TVs and FCast, from one picker, with a remote control bar; Kodi and the TV app are in the same list
+- [x] The phone relays what the TV cannot open by itself: IPTV channels, phone files, servers behind a VPN or with a private certificate
+- [x] Live TV: sound no longer lost after a network cut, audio tracks of a channel can be chosen, the playlist's User-Agent and Referer are sent
+- [x] Volume gesture sets the device's volume (a video could stay muted by an old gesture)
+- [x] Lighter video player on tablets: no blur over the picture, nothing redrawn while the controls are hidden, buffer sized for the device's memory
+- [x] Transparency effects off on modest devices (Settings → Appearance)
+- [x] System errors in English ("timeout"…) shown in the app's language, and clearly tied to the subtitles when only they fail
+- [x] Crash on Android 12 and older when browsing DLNA or WebDAV shares
+- Not possible: AirPlay (encrypted pairing reserved to Apple devices); Miracast is opened through Android's own screen mirroring settings
+- [ ] To check on real devices: Chromecast with a movie and a channel, DLNA on several TV brands, FCast
 
-## 💡 Ideas
+## 💡 Everything planned after casting (being built)
 
 **Casting and TV**
-- [ ] Play on several TVs or speakers at the same time (music in the whole home)
+- [ ] Play on several TVs or speakers at the same time
 - [ ] Move playback from one device to another (TV to phone and back) at the same position
 - [ ] "Remote" tile in Android's quick settings
+- [ ] Guest mode: a guest scans a QR code and sends a title to the TV, without access to the settings
+- [ ] Home Assistant: run a scene when a movie starts, pauses or stops
 
 **Live TV**
 - [ ] Pause and rewind live channels
 - [ ] Catch-up TV when the IPTV subscription offers it
 - [ ] Multiview: 2 or 4 channels on screen
 - [ ] Channel check: find and hide the channels that no longer work
+- [ ] Versions of the same channel grouped (SD, HD, 4K), automatic switch when one fails
+- [ ] Previous channel in one key, channel numbers on the remote
+- [ ] Favorite teams: a reminder before the match, with the channel
+
+**Player**
+- [ ] Picture of the current frame, short clip to share
+- [ ] Subtitles translated when your language is missing
+- [ ] Subtitles resynchronized by tapping when someone speaks
+- [ ] Zoom that removes black bars
+- [ ] A-B loop
+- [ ] Custom gestures
+- [ ] Skip the ads of TV recordings (when the server found them)
 
 **Movies and shows**
-- [ ] Duplicates grouped: a movie present on several servers shows once, with a choice of version
-- [ ] "What do we watch?" for two: each person swipes posters on their phone, the app keeps the matches
+- [ ] Duplicates grouped: one card per title, with a choice of version
+- [ ] "What do we watch?" for two, by swiping posters
 - [ ] Personal notes and a viewing diary
+- [ ] Content warnings (Does the Dog Die)
+- [ ] Recap of the previous seasons before a new one
+- [ ] Anime: AniList / MyAnimeList sync, filler episodes marked
+- [ ] Search in plain words ("action movie under 2 h from the 90s")
+- [ ] Weekly digest of what's new
+- [ ] Links map: actor → movies → director
+- [ ] Challenges: finish a saga, 10 movies from one country
 
-**Music, books and comics**
+**Music, books, comics and photos**
 - [ ] Books read aloud with the phone's voice
-- [ ] Comics: double page on tablets, white borders cropped automatically
+- [ ] Comics: double page on tablets, white borders cropped
 - [ ] Dictionary and highlights in books
+- [ ] Offline playlists kept up to date
+- [ ] Alarm clock with a radio or a playlist
+- [ ] Songs heard on the radio saved to a list
+- [ ] Family photos (Immich, Nextcloud), also on the screensaver
 
-**Comfort**
-- [ ] Diagnostics page: speed of each server, formats the device can play, report to share when something fails
-- [ ] Themes to share, colors taken from the movie poster
+**Comfort, servers and family**
+- [ ] First-start assistant
+- [ ] What's new after each update
+- [ ] Search in the settings
+- [ ] Diagnostics page with a report to share
+- [ ] Themes to share, colors taken from the poster
+- [ ] Alert when a server is down or its disk is almost full
+- [ ] Fix a Jellyfin title from the app (poster, title, identification)
+- [ ] Biggest titles never watched, to free space
+- [ ] Kids profile: titles picked one by one
+- [ ] Extra screen time granted remotely by the parent
 
 **Platforms**
 - Not planned: iOS (no Apple developer account)

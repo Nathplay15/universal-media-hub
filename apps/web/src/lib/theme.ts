@@ -1,7 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { setSetting, settingsStore, type Settings } from './store';
 import { HomeWidget } from '../plugins';
-import { tr } from '../i18n';
 
 function hexToRgb(hex: string): string {
   const m = hex.replace('#', '').match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);

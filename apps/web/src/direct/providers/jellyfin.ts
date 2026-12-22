@@ -3,7 +3,7 @@ import type { SyncApi } from '../../lib/syncplay';
 import type { EpisodeProbe } from '../../plugins';
 import type { Library, ListOpts, ListResult, MediaItem, Person, StreamInfo, SubtitleTrack } from '@umh/types';
 import type { DirectSource } from '../vault';
-import { fetchJson, httpText, shortUrl } from '../http';
+import { httpText, shortUrl } from '../http';
 import { hashStr } from '../util';
 import { chromecastProfile, deviceId, deviceName, jellyfinDeviceProfile, normalizeBaseUrl } from '../caps';
 import type { AdminSession, CastTarget, DirectProvider, GuideProgram, PersonInfo, HomeRow, LiveTimer, LyricLine, PlaybackState, PlaylistEntry, PlaylistRef } from '../types';

@@ -3,7 +3,7 @@ import { decorate } from '../direct/engine';
 import { clearHistory, favoritesStore, historyStore, settingsStore, useStore } from '../lib/store';
 import { navigate, routes } from '../lib/router';
 import { traktWatchlist, type TraktEntry } from '../lib/trakt';
-import { fmtDuration, relDate } from '../lib/format';
+import { relDate } from '../lib/format';
 import { TopBar } from '../ui/Layout';
 import { Card, shapeFor } from '../ui/Card';
 import { ListRow } from '../ui/ListRow';

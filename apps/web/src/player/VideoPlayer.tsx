@@ -437,7 +437,13 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         if (!item.extra?.trailer) void reportPlayback(item.id, 'start', el.currentTime, el.duration || dur);
       }
       if (s.keepScreenOn) {
-        (navigator as unknown as { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen').then((w) => (wakeLock.current = w)).catch(() => {});
+        (navigator as unknown as { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen').then((w) => {
+          // Pause ou nouvelle demande entre-temps : ne jamais laisser l'écran allumé pour rien
+          void wakeLock.current?.release().catch(() => {});
+          wakeLock.current = null;
+          if (el.paused) void w.release().catch(() => {});
+          else wakeLock.current = w;
+        }).catch(() => {});
       }
     };
     const onPause = () => {
@@ -457,6 +463,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     const onError = () => {
       const err = el.error;
       if (!err) return;
+      // « Réessayer » repart d'ici, même si les commandes étaient cachées
+      if (el.currentTime > 0) setTime(el.currentTime);
       if (nativeEl && err.code === 2 && (!stream.fallback || usedFallback.current || isLive)) {
         // Coupure réseau : le lecteur classique n'y ferait rien, et il ne sait pas lire le son de beaucoup de chaînes
         setError((err as { message?: string }).message || tr("Erreur réseau pendant la lecture"));

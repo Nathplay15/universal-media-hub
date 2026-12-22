@@ -14,7 +14,6 @@ import {
   type SeerrResult,
 } from '../direct/providers/seerr';
 import { navigate, routes } from '../lib/router';
-import { openExternal, serviceSearchUrl } from '../lib/external';
 import { haptic } from '../lib/theme';
 import { Empty, Notice } from '../ui/Empty';
 import { Img } from '../ui/Img';
