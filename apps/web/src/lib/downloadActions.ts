@@ -62,7 +62,9 @@ async function saveSubtitles(ref: string, st: StreamInfo, original: boolean): Pr
   if (out.length) await saveOfflineSubs(ref, out);
 }
 
-async function startOne(it: MediaItem): Promise<void> {
+/** Téléchargements automatiques (podcasts, séries suivies) : toujours en Wi-Fi, pour ne pas manger le forfait */
+async function startOne(it: MediaItem, auto = false): Promise<void> {
+  const wifiOnly = () => auto || settingsStore.get().downloadWifiOnly;
   if (downloadOf(it.id)) return;
   if (it.type === 'comic') {
     const info = await getPages(it.id, { online: true });
@@ -86,7 +88,7 @@ async function startOne(it: MediaItem): Promise<void> {
       const tag = it.id.replace(/[^a-z0-9]/gi, '').slice(-8);
       const parts: NonNullable<DownloadEntry['parts']> = [];
       for (const [i, p] of multi.parts.entries()) {
-        const r = await Downloads.start({ url: p.url, fileName: `${base} [${tag}] ${String(i + 1).padStart(3, '0')}.${p.ext}`, title: `${it.title} · ${i + 1}/${multi.parts.length}`, wifiOnly: settingsStore.get().downloadWifiOnly, volume: settingsStore.get().downloadVolume });
+        const r = await Downloads.start({ url: p.url, fileName: `${base} [${tag}] ${String(i + 1).padStart(3, '0')}.${p.ext}`, title: `${it.title} · ${i + 1}/${multi.parts.length}`, wifiOnly: wifiOnly(), volume: settingsStore.get().downloadVolume });
         parts.push({ dmId: r.id, path: r.path, duration: p.duration });
       }
       downloadsStore.set((cur) => ({ ...cur, [it.id]: { ref: it.id, item: { ...it, progress: undefined }, dmId: parts[0].dmId, path: parts[0].path, state: 'queued', bytes: 0, total: it.size ?? 0, addedAt: new Date().toISOString(), parts, chapters: multi.chapters.length ? multi.chapters : undefined } }));
@@ -116,7 +118,7 @@ async function startOne(it: MediaItem): Promise<void> {
   } else if (!original) throw new Error(tr("ce titre n'est disponible qu'en flux transcodé"));
   const base = [it.seriesTitle, it.seasonNumber !== undefined && it.episodeNumber !== undefined ? `S${String(it.seasonNumber).padStart(2, '0')}E${String(it.episodeNumber).padStart(2, '0')}` : '', it.title].filter(Boolean).join(' - ');
   const fileName = `${base.replace(/[#%?]/g, ' ').slice(0, 80)} [${it.id.replace(/[^a-z0-9]/gi, '').slice(-8)}].${ext || extFor(it, url, st.extra?.container)}`;
-  const r = await Downloads.start({ url, fileName, title: quality ? `${base || it.title} · ${quality}` : base || it.title, headers, wifiOnly: settingsStore.get().downloadWifiOnly, volume: settingsStore.get().downloadVolume });
+  const r = await Downloads.start({ url, fileName, title: quality ? `${base || it.title} · ${quality}` : base || it.title, headers, wifiOnly: wifiOnly(), volume: settingsStore.get().downloadVolume });
   downloadsStore.set((cur) => ({ ...cur, [it.id]: { ref: it.id, item: { ...it, progress: undefined }, dmId: r.id, path: r.path, state: 'queued', bytes: 0, total: size, addedAt: new Date().toISOString(), quality, estimated: !!quality, chapters: st.chapters?.length ? st.chapters.map((c) => ({ start: c.start, title: c.title })) : undefined } }));
   if (video) void saveSubtitles(it.id, st, !quality).catch(() => {});
 }
@@ -193,7 +195,7 @@ export async function checkAutoPodcasts(): Promise<void> {
       try {
         const eps = await getChildren(ref);
         const fresh = eps.filter((e) => !sub.seen.includes(e.id)).slice(0, 3);
-        for (const e of fresh) await startOne(e).then(() => count++).catch(() => {});
+        for (const e of fresh) await startOne(e, true).then(() => count++).catch(() => {});
         const seen = Array.from(new Set([...sub.seen, ...eps.map((e) => e.id)])).slice(-500);
         autoPodcastsStore.set((s) => (s[ref] ? { ...s, [ref]: { ...s[ref], seen } } : s));
       } catch {
@@ -250,7 +252,7 @@ export async function checkAutoSeries(only?: string): Promise<void> {
         }
         for (const e of next) {
           if (downloadOf(e.id)) continue;
-          await startOne(e).then(() => started++).catch(() => {});
+          await startOne(e, true).then(() => started++).catch(() => {});
         }
       } catch {
         /* source injoignable : on réessaiera */

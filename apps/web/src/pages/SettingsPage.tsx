@@ -16,6 +16,7 @@ import { plexLinkCode } from '../direct/providers/plex';
 import { openExternal } from '../lib/external';
 import { testTmdbKey } from '../lib/tmdb';
 import { testOmdbKey } from '../lib/omdb';
+import { lastfmLogin, testListenbrainz } from '../lib/scrobble';
 import { KNOWN_PLAYERS, listExternalPlayers, RETURNS_POSITION } from '../player/external';
 import { traktLogin, traktLogout } from '../lib/trakt';
 import { osSaveAccount } from '../lib/opensubtitles';
@@ -236,7 +237,7 @@ function Overview() {
       </Group>
 
       <Group title={tr("Données")}>
-        <Row icon="link" color="linear-gradient(135deg,#01b4e4,#90cea1)" title={tr("Services")} sub={tr("TMDB, OMDb et Trakt")} value={[s.tmdbKey && 'TMDB', s.omdbKey && 'OMDb', s.traktToken && 'Trakt'].filter(Boolean).join(' · ') || undefined} onClick={() => navigate(routes.settings('services'))} />
+        <Row icon="link" color="linear-gradient(135deg,#01b4e4,#90cea1)" title={tr("Services")} sub={tr("TMDB, OMDb, Trakt, Last.fm, ListenBrainz")} value={[s.tmdbKey && 'TMDB', s.omdbKey && 'OMDb', s.traktToken && 'Trakt', s.lastfmSession && 'Last.fm', s.listenbrainzToken && 'ListenBrainz'].filter(Boolean).join(' · ') || undefined} onClick={() => navigate(routes.settings('services'))} />
         <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Sauvegarde et restauration")} sub={tr("Exporter réglages, historique, Ma liste et sources")} onClick={() => navigate(routes.settings('data'))} />
         <Row icon="info" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("À propos")} value={`v${APP_VERSION}`} onClick={() => navigate(routes.settings('about'))} />
       </Group>
@@ -826,6 +827,8 @@ function Playback() {
       <Group title={tr("Musique")}>
         <Row icon="sliders" color="linear-gradient(135deg,#f7971e,#ffd200)" title={tr("Égaliseur")} sub={s.eqEnabled ? tr("Activé · {0}", [s.eqPreset === 'custom' ? tr("Personnalisé") : EQ_PRESETS.find((p) => p.id === s.eqPreset)?.label() ?? '']) : tr("Désactivé")} onClick={() => setEq(true)} />
         <Select k="crossfade" icon="shuffle" color="linear-gradient(135deg,#ff6a88,#ff99ac)" title={tr("Fondu enchaîné")} sub={tr("La fin d'un titre se fond dans le début du suivant")} options={[[0, tr("Désactivé")], [2, '2 s'], [4, '4 s'], [6, '6 s'], [8, '8 s'], [12, '12 s']]} />
+        {Capacitor.isNativePlatform() && <Toggle k="resumeOnHeadset" icon="headphones" color="linear-gradient(135deg,#2193b0,#6dd5ed)" title={tr("Reprendre au branchement du casque")} sub={tr("La musique coupée il y a moins d'une heure repart quand le casque Bluetooth ou la voiture se reconnecte")} />}
+        {Capacitor.isNativePlatform() && <Toggle k="eqPerDevice" icon="sliders" color="linear-gradient(135deg,#f7971e,#ffd200)" title={tr("Égaliseur par appareil")} sub={tr("Chaque casque ou enceinte garde son propre réglage d'égaliseur")} />}
         <Toggle k="normalizeVolume" icon="volume" color="linear-gradient(135deg,#43cea2,#185a9d)" title={tr("Volume égal entre les titres")} sub={tr("Baisse les morceaux trop forts grâce à l'analyse du serveur (Jellyfin 10.9 et plus)")} />
         <Toggle k="onlineLyrics" icon="mic" title={tr("Paroles depuis LRCLIB")} sub={tr("Quand le serveur n'a pas les paroles, elles sont cherchées sur lrclib.net (seuls l'artiste et le titre sont envoyés)")} />
       </Group>
@@ -1528,6 +1531,78 @@ function ProfilesSection() {
 
 /* --------------------------------------------------------------- Services */
 
+function ScrobbleBlock() {
+  const s = useSettings();
+  const [lb, setLb] = useState(s.listenbrainzToken);
+  const [key, setKey] = useState(s.lastfmKey);
+  const [secret, setSecret] = useState(s.lastfmSecret);
+  const [user, setUser] = useState('');
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState<'lb' | 'lfm' | null>(null);
+  const saveLb = async () => {
+    setSetting('listenbrainzToken', lb.trim());
+    if (!lb.trim()) return toast(tr("ListenBrainz désactivé"), 'info');
+    setBusy('lb');
+    try {
+      const name = await testListenbrainz(lb);
+      toast(tr("ListenBrainz connecté{0}", [name ? ` : ${name}` : '']), 'ok');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    } finally {
+      setBusy(null);
+    }
+  };
+  const loginLfm = async () => {
+    setSetting('lastfmKey', key.trim());
+    setSetting('lastfmSecret', secret.trim());
+    setBusy('lfm');
+    try {
+      const name = await lastfmLogin(user.trim(), pw);
+      setPw('');
+      toast(tr("Last.fm connecté : {0}", [name]), 'ok');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <Group title={tr("Scrobbling")}>
+      <div className="setting" style={{ display: 'block' }}>
+        <p className="page-sub" style={{ margin: '0 0 12px' }}>{tr("Les morceaux écoutés sont ajoutés à ton historique Last.fm ou ListenBrainz (après la moitié du morceau ou 4 minutes). Les radios, podcasts et livres audio ne sont pas envoyés.")}</p>
+        <form className="form" onSubmit={(e) => { e.preventDefault(); void saveLb(); }}>
+          <div className="field">
+            <label htmlFor="f-lb">{tr("Jeton ListenBrainz")}</label>
+            <input id="f-lb" value={lb} onChange={(e) => setLb(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={tr("listenbrainz.org → Paramètres → Jeton utilisateur")} />
+          </div>
+          <button className="btn btn-accent" type="submit" disabled={busy === 'lb'}>{busy === 'lb' ? <div className="spinner sm" /> : <Icon name="check" size={18} />} {tr("Enregistrer")}</button>
+        </form>
+      </div>
+      <div className="setting" style={{ display: 'block' }}>
+        {s.lastfmSession ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'space-between' }}>
+            <div><b>Last.fm</b><div className="muted" style={{ fontSize: '.85rem' }}>{tr("Connecté : {0}", [s.lastfmUser])}</div></div>
+            <button className="btn btn-soft btn-sm" onClick={() => { setSetting('lastfmSession', ''); setSetting('lastfmUser', ''); }}>{tr("Déconnecter")}</button>
+          </div>
+        ) : (
+          <form className="form" onSubmit={(e) => { e.preventDefault(); void loginLfm(); }}>
+            <p className="page-sub" style={{ margin: '0 0 10px' }}>{tr("Last.fm demande à chacun de créer sa propre clé (gratuite) : last.fm/api/account/create, puis copie la clé API et le secret ici.")}</p>
+            <div className="field"><label htmlFor="f-lfk">{tr("Clé API Last.fm")}</label><input id="f-lfk" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} /></div>
+            <div className="field"><label htmlFor="f-lfs">{tr("Secret partagé")}</label><input id="f-lfs" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" /></div>
+            <div className="field"><label htmlFor="f-lfu">{tr("Utilisateur Last.fm")}</label><input id="f-lfu" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" autoCapitalize="off" /></div>
+            <div className="field"><label htmlFor="f-lfp">{tr("Mot de passe")}</label><input id="f-lfp" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="off" /></div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn btn-accent" type="submit" disabled={busy === 'lfm' || !key.trim() || !secret.trim() || !user.trim() || !pw}>{busy === 'lfm' ? <div className="spinner sm" /> : <Icon name="check" size={18} />} {tr("Se connecter")}</button>
+              <button className="btn btn-soft" type="button" onClick={() => openExternal('https://www.last.fm/api/account/create')}><Icon name="link" size={16} /> last.fm</button>
+            </div>
+            <div className="hint">{tr("Le mot de passe sert une seule fois à ouvrir la session : il n'est pas gardé.")}</div>
+          </form>
+        )}
+      </div>
+    </Group>
+  );
+}
+
 function OmdbBlock() {
   const s = useSettings();
   const [key, setKey] = useState(s.omdbKey);
@@ -1606,6 +1681,7 @@ function ServicesSection() {
         </div>
       </Group>
       <OmdbBlock />
+      <ScrobbleBlock />
       <TraktBlock />
       <div style={{ height: 40 }} />
     </div>

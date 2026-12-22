@@ -1,4 +1,6 @@
 import { syncRemoteServer } from './lib/tvRemote';
+import { startScrobbler } from './lib/scrobble';
+import { startAudioDevices } from './lib/audioDevices';
 import { isMixKind, type MixKind } from './lib/mixes';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { UpdateSheet } from './ui/UpdateSheet';
@@ -105,6 +107,11 @@ function MainApp() {
 
   useEffect(() => {
     if (!isKids) maybeAutoBackup();
+  }, []);
+
+  useEffect(() => {
+    startScrobbler();
+    startAudioDevices();
   }, []);
 
   // Serveur en veille réveillé par Wake-on-LAN

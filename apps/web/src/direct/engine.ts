@@ -367,10 +367,29 @@ async function lrclib(item: MediaItem): Promise<LyricLine[]> {
 export const downloadTranscoded = (ref: string, maxBitrate: number) => call<{ url: string; ext: string; size?: number; headers?: Record<string, string> } | null>(ref, (p, id) => p.downloadTranscoded?.(id, maxBitrate), null);
 export const downloadParts = (ref: string) => call<DownloadParts | null>(ref, (p, id) => p.downloadParts?.(id), null);
 export const lanDownload = (ref: string, fileName: string) => call<{ id: string; path: string } | null>(ref, (p, id) => p.lanDownload?.(id, fileName), null);
-export const canBookmark = async (ref: string) => { try { return !!(await providerFor(splitRef(ref).instanceId)).bookmarks; } catch { return false; } };
-export const bookmarks = (ref: string) => call<Bookmark[]>(ref, (p, id) => p.bookmarks?.(id), []);
-export const saveBookmark = (ref: string, b: Bookmark, isNew: boolean) => call<void>(ref, (p, id) => p.saveBookmark?.(id, b, isNew), undefined);
-export const deleteBookmark = (ref: string, time: number) => call<void>(ref, (p, id) => p.deleteBookmark?.(id, time), undefined);
+/** Signets gardés sur l'appareil, pour les sources sans signets côté serveur (tout sauf Audiobookshelf) */
+const localMarks = createStore<Record<string, Bookmark[]>>('umh_bookmarks', {}, false);
+async function serverMarks(ref: string): Promise<boolean> {
+  try {
+    return !!(await providerFor(splitRef(ref).instanceId)).bookmarks;
+  } catch {
+    return false;
+  }
+}
+export const canBookmark = async (_ref: string) => true;
+export const bookmarks = async (ref: string): Promise<Bookmark[]> =>
+  (await serverMarks(ref)) ? call<Bookmark[]>(ref, (p, id) => p.bookmarks?.(id), []) : [...(localMarks.get()[ref] ?? [])].sort((a, b) => a.time - b.time);
+export const saveBookmark = async (ref: string, b: Bookmark, isNew: boolean): Promise<void> => {
+  if (await serverMarks(ref)) return call<void>(ref, (p, id) => p.saveBookmark?.(id, b, isNew), undefined);
+  localMarks.set((all) => {
+    const list = (all[ref] ?? []).filter((x) => Math.abs(x.time - b.time) > 0.5);
+    return { ...all, [ref]: [...list, b] };
+  });
+};
+export const deleteBookmark = async (ref: string, time: number): Promise<void> => {
+  if (await serverMarks(ref)) return call<void>(ref, (p, id) => p.deleteBookmark?.(id, time), undefined);
+  localMarks.set((all) => ({ ...all, [ref]: (all[ref] ?? []).filter((x) => Math.abs(x.time - time) > 0.5) }));
+};
 
 /* ------------------------------------------------------------ Playlists */
 

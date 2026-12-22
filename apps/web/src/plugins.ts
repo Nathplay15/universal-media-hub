@@ -230,3 +230,10 @@ export interface WakePlugin {
   wake(o: { mac: string; broadcast?: string }): Promise<{ sent: number }>;
 }
 export const Wake = registerPlugin<WakePlugin>('Wake');
+
+export interface AudioDevice { name: string; bluetooth: boolean }
+export interface AudioDevicesPlugin {
+  current(): Promise<{ devices: AudioDevice[] }>;
+  addListener(event: 'change', fn: (e: { added?: AudioDevice[]; removed?: AudioDevice[] }) => void): Promise<{ remove: () => Promise<void> }>;
+}
+export const AudioDevices = registerPlugin<AudioDevicesPlugin>('AudioDevices');

@@ -161,7 +161,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     setMarks(null);
     if (!cur) return;
     let alive = true;
-    if (cur.type === 'book') void canBookmark(cur.id).then((ok) => ok && listBookmarks(cur.id).then((b) => alive && setMarks(b))).catch(() => alive && setMarks([]));
+    if (spoken(cur)) void canBookmark(cur.id).then((ok) => ok && listBookmarks(cur.id).then((b) => alive && setMarks(b))).catch(() => alive && setMarks([]));
     else if (!spoken(cur)) void fetchLyrics(cur.id, cur).then((l) => alive && setLyrics(l.filter((x) => x.text.trim() || x.start !== undefined))).catch(() => {});
     return () => { alive = false; };
   }, [cur?.id]);

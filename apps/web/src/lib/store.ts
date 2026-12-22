@@ -118,6 +118,13 @@ export interface Settings {
   tmdbKey: string;
   /** Clé OMDb (notes IMDb, Rotten Tomatoes, Metacritic) */
   omdbKey: string;
+  /** Scrobbling Last.fm (clé et secret de l'application créée par l'utilisateur, session) */
+  lastfmKey: string;
+  lastfmSecret: string;
+  lastfmSession: string;
+  lastfmUser: string;
+  /** Scrobbling ListenBrainz (jeton personnel) */
+  listenbrainzToken: string;
   /** Version des réglages (migrations) */
   settingsRev: number;
   /** Android TV : caler la fréquence de l'écran sur celle du film */
@@ -146,6 +153,11 @@ export interface Settings {
   onlineLyrics: boolean;
   eqPreset: string;
   eqGains: number[];
+  /** Égaliseur retenu pour chaque casque / enceinte (nom de l'appareil ; '' = haut-parleur du téléphone) */
+  eqPerDevice: boolean;
+  eqByDevice: Record<string, { eqEnabled: boolean; eqPreset: string; eqGains: number[]; eqPreamp: number }>;
+  /** Reprendre la musique quand le casque Bluetooth ou la voiture se reconnecte */
+  resumeOnHeadset: boolean;
   eqPreamp: number;
   /** Recherche automatique des mises à jour de l'app (GitHub) */
   autoUpdateCheck: boolean;
@@ -211,6 +223,11 @@ export const DEFAULT_SETTINGS: Settings = {
   settingsRev: 2,
   tmdbKey: '',
   omdbKey: '',
+  lastfmKey: '',
+  lastfmSecret: '',
+  lastfmSession: '',
+  lastfmUser: '',
+  listenbrainzToken: '',
   bookFont: 100,
   traktClientId: '',
   traktSecret: '',
@@ -241,6 +258,9 @@ export const DEFAULT_SETTINGS: Settings = {
   normalizeVolume: true,
   onlineLyrics: true,
   eqPreset: 'flat',
+  eqPerDevice: true,
+  eqByDevice: {},
+  resumeOnHeadset: true,
   eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   eqPreamp: 0,
   autoUpdateCheck: true,
@@ -501,4 +521,4 @@ export function pushRecentSearch(q: string): void {
 
 /* ---------------------------------------------- Sauvegarde / restauration */
 
-export const BACKUP_KEYS = ['umh_settings', 'umh_history', 'umh_watched', 'umh_favorites', 'umh_recent_searches'];
+export const BACKUP_KEYS = ['umh_settings', 'umh_history', 'umh_watched', 'umh_favorites', 'umh_recent_searches', 'umh_show_prefs', 'umh_moments', 'umh_bookmarks'];
