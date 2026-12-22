@@ -3,8 +3,11 @@ package app.universalmediahub.plugins;
 import android.content.Context;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
-import android.util.Base64;
 
+import java.io.DataInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.Arrays;
@@ -19,10 +22,14 @@ import javax.crypto.spec.GCMParameterSpec;
  * chiffrées avec une clé du coffre d'Android qui ne quitte jamais l'appareil.
  */
 final class SecureStore {
-    private static final String PREFS = "umh_secure";
     private static final String ALIAS = "umh_background";
 
     private SecureStore() {}
+
+    /** Dossier exclu des sauvegardes Google : ces données ne servent que sur cet appareil */
+    private static File file(Context ctx, String name) {
+        return new File(ctx.getNoBackupFilesDir(), "umh_" + name);
+    }
 
     private static SecretKey key() throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
@@ -40,10 +47,7 @@ final class SecureStore {
 
     static synchronized boolean put(Context ctx, String name, String value) {
         try {
-            if (value == null) {
-                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(name).apply();
-                return true;
-            }
+            if (value == null) return !file(ctx, name).exists() || file(ctx, name).delete();
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.ENCRYPT_MODE, key());
             byte[] iv = c.getIV();
@@ -52,7 +56,12 @@ final class SecureStore {
             all[0] = (byte) iv.length;
             System.arraycopy(iv, 0, all, 1, iv.length);
             System.arraycopy(ct, 0, all, 1 + iv.length, ct.length);
-            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(name, Base64.encodeToString(all, Base64.NO_WRAP)).apply();
+            // Écrit à côté puis renommé : jamais de fichier à moitié écrit
+            File tmp = new File(file(ctx, name).getPath() + ".tmp");
+            try (FileOutputStream o = new FileOutputStream(tmp)) {
+                o.write(all);
+            }
+            if (!tmp.renameTo(file(ctx, name))) return false;
             return true;
         } catch (Exception e) {
             return false;
@@ -62,9 +71,12 @@ final class SecureStore {
     /** Valeur rangée, ou null (absente, ou clé perdue après une restauration sur un autre appareil) */
     static synchronized String get(Context ctx, String name) {
         try {
-            String s = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(name, null);
-            if (s == null) return null;
-            byte[] all = Base64.decode(s, Base64.NO_WRAP);
+            File f = file(ctx, name);
+            if (!f.exists()) return null;
+            byte[] all = new byte[(int) f.length()];
+            try (DataInputStream in = new DataInputStream(new FileInputStream(f))) {
+                in.readFully(all);
+            }
             int n = all[0];
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, all, 1, n));
