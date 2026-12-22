@@ -7,8 +7,12 @@ import { playItem } from '../lib/actions';
 import { fmtDuration, typeLabel } from '../lib/format';
 import { useSettings } from '../lib/store';
 import { tr } from '../i18n';
+import { getItem, getStream, localTrailer } from '../direct/engine';
+import { onMobileData } from '../lib/travel';
 
 const MS = 8000;
+/** Titres sans bande-annonce lisible (pas redemandé pendant la session) */
+const noTrailer = new Set<string>();
 
 export function Hero({ items }: { items: MediaItem[] }) {
   const s = useSettings();
@@ -17,11 +21,40 @@ export function Hero({ items }: { items: MediaItem[] }) {
   const touch = useRef<{ x: number; y: number } | null>(null);
   const n = items.length;
 
+  // Aperçu muet de la bande-annonce du serveur (Wi-Fi seulement, pas sur TV ni avec « Réduire les animations »)
+  const [trailer, setTrailer] = useState<{ id: string; url: string } | null>(null);
+  const cur = items[Math.min(i, Math.max(0, n - 1))];
   useEffect(() => {
-    if (!s.heroAutoplay || paused || n < 2) return;
+    setTrailer(null);
+    if (!cur || !s.heroTrailer || s.reduceMotion || document.documentElement.classList.contains('tv')) return;
+    if (cur.type !== 'movie' && cur.type !== 'show') return;
+    if (noTrailer.has(cur.id)) return;
+    let off = false;
+    const t = window.setTimeout(() => {
+      void (async () => {
+        if (await onMobileData()) return;
+        // Le nombre de bandes-annonces n'est donné que par la fiche détaillée
+        const full = await getItem(cur.id).catch(() => null);
+        if (off || !full) return;
+        const ref = full.extra?.localTrailers ? await localTrailer(cur.id).catch(() => null) : null;
+        if (off) return;
+        if (!ref) return void noTrailer.add(cur.id);
+        const st = await getStream(ref).catch(() => null);
+        if (!st?.url || st.kind !== 'direct') return void noTrailer.add(cur.id);
+        if (!off) setTrailer({ id: cur.id, url: st.url });
+      })();
+    }, 2500);
+    return () => {
+      off = true;
+      window.clearTimeout(t);
+    };
+  }, [cur?.id, s.heroTrailer, s.reduceMotion]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!s.heroAutoplay || paused || n < 2 || trailer) return;
     const t = window.setTimeout(() => setI((x) => (x + 1) % n), MS);
     return () => window.clearTimeout(t);
-  }, [i, n, paused, s.heroAutoplay]);
+  }, [i, n, paused, s.heroAutoplay, trailer]);
 
   useEffect(() => {
     if (i >= n) setI(0);
@@ -56,6 +89,25 @@ export function Hero({ items }: { items: MediaItem[] }) {
           {Math.abs(k - i) <= 1 || (i === n - 1 && k === 0) ? <Img className="bg" src={x.backdrop ?? x.thumb ?? x.poster} eager={k === 0} /> : null}
         </div>
       ))}
+      {trailer && trailer.id === it.id && (
+        <video
+          className="hero-trailer"
+          src={trailer.url}
+          autoPlay
+          muted
+          playsInline
+          // Fin de la bande-annonce (ou erreur) : retour à l'image, puis diapositive suivante
+          onEnded={() => {
+            setTrailer(null);
+            if (n > 1) setI((x) => (x + 1) % n);
+          }}
+          onError={() => {
+            noTrailer.add(it.id);
+            setTrailer(null);
+          }}
+          onPlaying={(e) => e.currentTarget.classList.add('on')}
+        />
+      )}
       <div className="hero-shade" />
       <div className="hero-body" key={it.id}>
         <div className="fade-in">

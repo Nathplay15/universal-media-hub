@@ -65,6 +65,8 @@ export interface Settings {
   showRatings: boolean;
   blurSpoilers: boolean;
   heroAutoplay: boolean;
+  /** Aperçu muet de la bande-annonce dans la bannière (Wi-Fi) */
+  heroTrailer: boolean;
   autoplayNext: boolean;
   autoplayCountdown: number;
   /** « Tu regardes toujours ? » après N épisodes enchaînés sans toucher l'écran (0 = jamais) */
@@ -153,6 +155,8 @@ export interface Settings {
   phoneRemote: boolean;
   /** TV : économiseur d'écran après N minutes sans activité (0 = jamais) */
   screensaverMin: number;
+  /** Ville de la météo de l'économiseur (vide = pas de météo) */
+  weatherCity: string;
   /** Téléphone : adresse de la TV pour « Lire sur la TV » (http://ip:port/?k=code) */
   tvAddress: string;
   /** Normalisation du volume entre les titres (ReplayGain / LUFS du serveur) */
@@ -208,6 +212,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showRatings: true,
   blurSpoilers: false,
   heroAutoplay: true,
+  heroTrailer: true,
   autoplayNext: true,
   autoplayCountdown: 10,
   stillWatching: 3,
@@ -267,6 +272,7 @@ export const DEFAULT_SETTINGS: Settings = {
   crossfade: 0,
   phoneRemote: true,
   screensaverMin: 10,
+  weatherCity: '',
   tvAddress: '',
   normalizeVolume: true,
   onlineLyrics: true,

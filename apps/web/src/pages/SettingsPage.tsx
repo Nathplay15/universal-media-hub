@@ -23,6 +23,7 @@ import { weekOf } from '../lib/screenTime';
 import { AdminPage } from './AdminPage';
 import { dismissAsk, kidAsksStore } from '../lib/kidAsks';
 import { KNOWN_PLAYERS, listExternalPlayers, RETURNS_POSITION } from '../player/external';
+import { weatherFor, weatherIcon } from '../lib/weather';
 import { traktLogin, traktLogout } from '../lib/trakt';
 import { osSaveAccount } from '../lib/opensubtitles';
 import { Dlna, Downloads } from '../plugins';
@@ -825,9 +826,11 @@ function Appearance() {
       <Group title={tr("Accueil")}>
         <Row icon="sliders" color="linear-gradient(135deg,#7c5cff,#c86dd7)" title={tr("Personnaliser l'accueil")} sub={tr("Masquer, afficher et réordonner les rangées")} onClick={() => navigate('/?edit=1')} />
         <Toggle k="heroAutoplay" icon="sparkles" color="var(--accent-grad)" title={tr("Défilement automatique de la bannière")} />
+        <Toggle k="heroTrailer" icon="film" color="linear-gradient(135deg,#e52d27,#b31217)" title={tr("Bande-annonce dans la bannière")} sub={tr("Lit sans le son la bande-annonce du serveur quand elle existe (en Wi-Fi seulement)")} />
         {document.documentElement.classList.contains('tv') && (
           <Select k="screensaverMin" icon="image" color="linear-gradient(135deg,#0f2027,#2c5364)" title={tr("Économiseur d'écran")} sub={tr("Les images de tes bibliothèques défilent avec l'heure quand la TV reste inactive")} options={[[0, tr("Jamais")], [5, tr("Après 5 min")], [10, tr("Après 10 min")], [20, tr("Après 20 min")], [30, tr("Après 30 min")]]} />
         )}
+        {document.documentElement.classList.contains('tv') && s.screensaverMin > 0 && <WeatherCity />}
         <Toggle k="homeShowLibraries" icon="library" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("Afficher mes bibliothèques")} />
         <Toggle k="showRatings" icon="star" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Afficher les notes")} />
         <Toggle k="blurSpoilers" icon="eye-off" color="linear-gradient(135deg,#434343,#1f1f1f)" title={tr("Flouter les épisodes non vus")} sub={tr("Évite les spoilers dans les vignettes")} />
@@ -1724,6 +1727,31 @@ function QuietHours() {
         </div>
       )}
     </>
+  );
+}
+
+/** Ville de la météo affichée sur l'économiseur d'écran (Open-Meteo, sans clé) */
+function WeatherCity() {
+  const s = useSettings();
+  const [city, setCity] = useState(s.weatherCity);
+  const save = async () => {
+    setSetting('weatherCity', city.trim());
+    if (!city.trim()) return toast(tr("Météo désactivée"), 'info');
+    const w = await weatherFor(city).catch(() => null);
+    toast(w ? `${weatherIcon(w.code)} ${w.temp}° · ${w.place}` : tr("Ville introuvable"), w ? 'ok' : 'err');
+  };
+  return (
+    <div className="setting" style={{ display: 'block' }}>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <div className="field">
+          <label htmlFor="f-weather">{tr("Météo sur l'économiseur : ta ville")}</label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input id="f-weather" value={city} placeholder={tr("ex. Lyon")} onChange={(e) => setCity(e.target.value)} autoComplete="off" style={{ flex: 1 }} />
+            <button className="btn btn-soft" type="submit"><Icon name="check" size={18} /></button>
+          </div>
+        </div>
+      </form>
+    </div>
   );
 }
 

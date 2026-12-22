@@ -1,15 +1,18 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LyricLine } from '../direct/types';
 import { Icon } from '../ui/icons';
 import { tr } from '../i18n';
 import { useBackClose } from '../lib/backClose';
+import { translateLines } from '../lib/translate';
+import { toast } from '../ui/toast';
 
 /**
  * Paroles en plein écran façon karaoké : grande typo, la ligne en cours se
  * remplit au rythme de la chanson (interpolée entre son début et la ligne
  * suivante), écran maintenu allumé, toucher une ligne = y aller.
  */
-export function Karaoke({ lines, time, title, sub, art, playing, onSeek, onToggle, onClose }: {
+export function Karaoke({ trackId, lines, time, title, sub, art, playing, onSeek, onToggle, onClose }: {
+  trackId: string;
   lines: LyricLine[];
   /** Position en secondes, lue à chaque image (plus fluide que l'état React) */
   time: () => number;
@@ -23,6 +26,32 @@ export function Karaoke({ lines, time, title, sub, art, playing, onSeek, onToggl
 }) {
   const box = useRef<HTMLDivElement>(null);
   const idx = useRef(-2);
+  // Traduction ligne à ligne, sous chaque ligne (gardée allumée pour les morceaux suivants)
+  const [trOn, setTrOn] = useState(() => localStorage.getItem('umh_lyrics_tr_on') === '1');
+  const [trans, setTrans] = useState<string[] | null>(null);
+  const [trBusy, setTrBusy] = useState(false);
+  useEffect(() => {
+    setTrans(null);
+    if (!trOn) return;
+    let off = false;
+    setTrBusy(true);
+    translateLines(trackId, lines.map((l) => l.text))
+      .then((r) => {
+        if (off) return;
+        setTrans(r);
+        if (!r) toast(tr("Les paroles sont déjà dans ta langue"), 'info');
+      })
+      .catch(() => !off && toast(tr("Traduction indisponible pour le moment"), 'err'))
+      .finally(() => !off && setTrBusy(false));
+    return () => {
+      off = true;
+    };
+  }, [trackId, lines, trOn]);
+  const toggleTr = () => {
+    const v = !trOn;
+    localStorage.setItem('umh_lyrics_tr_on', v ? '1' : '0');
+    setTrOn(v);
+  };
 
   // Écran allumé tant que le karaoké est ouvert
   useEffect(() => {
@@ -87,12 +116,13 @@ export function Karaoke({ lines, time, title, sub, art, playing, onSeek, onToggl
           <div className="t">{title}</div>
           <div className="s">{sub}</div>
         </div>
+        <button className={`pbtn ${trOn ? 'on' : ''}`} onClick={toggleTr} aria-label={tr("Traduire les paroles")} aria-pressed={trOn}>{trBusy ? <div className="spinner sm" /> : <Icon name="globe" size={24} />}</button>
         <button className="pbtn" onClick={onToggle} aria-label={playing ? tr("Pause") : tr("Lecture")}><Icon name={playing ? 'pause' : 'play'} size={26} /></button>
         <button className="pbtn" onClick={onClose} aria-label={tr("Fermer")}><Icon name="x" size={26} /></button>
       </div>
       <div className="karaoke-lines" ref={box}>
         {lines.map((l, i) => (
-          <p key={i} tabIndex={-1} onClick={() => l.start !== undefined && onSeek(l.start)}><span>{l.text || '♪'}</span></p>
+          <p key={i} tabIndex={-1} onClick={() => l.start !== undefined && onSeek(l.start)}><span>{l.text || '♪'}</span>{trans?.[i] ? <small className="k-tr">{trans[i]}</small> : null}</p>
         ))}
       </div>
     </div>

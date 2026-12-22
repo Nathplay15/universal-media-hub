@@ -5,6 +5,7 @@ import { useImageSrc } from '../lib/nativeImage';
 import { useSettings } from '../lib/store';
 import { audioStore } from '../player/audioStore';
 import { locale, tr } from '../i18n';
+import { weatherFor, weatherIcon, type Weather } from '../lib/weather';
 
 /**
  * Économiseur d'écran de la TV : après quelques minutes sans toucher la télécommande (et sans vidéo en cours),
@@ -55,6 +56,15 @@ function Screensaver({ onClose }: { onClose: () => void }) {
   const [items, setItems] = useState<MediaItem[]>([]);
   const [i, setI] = useState(0);
   const [now, setNow] = useState(() => new Date());
+  const { weatherCity } = useSettings();
+  const [weather, setWeather] = useState<Weather | null>(null);
+  useEffect(() => {
+    if (!weatherCity) return;
+    const load = () => void weatherFor(weatherCity).then(setWeather).catch(() => {});
+    load();
+    const t = window.setInterval(load, 30 * 60_000);
+    return () => window.clearInterval(t);
+  }, [weatherCity]);
   useEffect(() => {
     void loadPool().then(setItems);
     const close = (e: Event) => {
@@ -88,6 +98,11 @@ function Screensaver({ onClose }: { onClose: () => void }) {
       <div className="saver-clock">
         <b>{now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</b>
         <span>{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+        {weather && (
+          <span className="saver-weather">
+            {weatherIcon(weather.code, now.getHours() < 7 || now.getHours() >= 20)} {weather.temp}° · {weather.place}
+          </span>
+        )}
       </div>
       {it && (
         <div className="saver-title">

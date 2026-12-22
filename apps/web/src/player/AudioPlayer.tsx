@@ -665,7 +665,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       )}
 
       {cur && !hidden && karaoke && synced && (
-        <Karaoke lines={lyrics} time={posFn.current} title={cur.title} sub={sub} art={art} playing={st.playing} onSeek={seek} onToggle={toggle} onClose={() => setKaraoke(false)} />
+        <Karaoke trackId={cur.id} lines={lyrics} time={posFn.current} title={cur.title} sub={sub} art={art} playing={st.playing} onSeek={seek} onToggle={toggle} onClose={() => setKaraoke(false)} />
       )}
 
       {panel === 'chapters' && (
