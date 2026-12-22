@@ -1,6 +1,7 @@
 import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/types';
 import type { DirectSource } from './vault';
 import type { EpisodeProbe } from '../plugins';
+import type { SyncApi } from '../lib/syncplay';
 
 export interface HomeRow {
   id: string;
@@ -79,6 +80,8 @@ export interface DirectProvider {
   nextEpisode?(localId: string): Promise<MediaItem | null>;
   /** Requête simple donnant les derniers épisodes d'une série (vérification app fermée) */
   episodeProbe?(seriesId: string): Promise<EpisodeProbe>;
+  /** Lecture à plusieurs (SyncPlay de Jellyfin) */
+  syncApi?(): Promise<SyncApi>;
   genres?(libraryId: string): Promise<string[]>;
   /** Lecteur de BD : pages d'un tome ou chapitre */
   getPages?(localId: string): Promise<ReaderInfo>;

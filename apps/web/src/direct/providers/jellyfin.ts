@@ -1,4 +1,5 @@
 import { pkey } from '../../lib/profiles';
+import type { SyncApi } from '../../lib/syncplay';
 import type { EpisodeProbe } from '../../plugins';
 import type { Library, ListOpts, ListResult, MediaItem, Person, StreamInfo, SubtitleTrack } from '@umh/types';
 import type { DirectSource } from '../vault';
@@ -205,6 +206,11 @@ export class JellyfinDirect implements DirectProvider {
     return this.source.type === 'emby' ? 'Emby' : 'Jellyfin';
   }
 
+  /** Jeton dans l'adresse : Jellyfin 12 refuse l'ancien « api_key » (« ApiKey » est compris depuis longtemps), Emby ne connaît que lui */
+  private get keyName(): string {
+    return this.source.type === 'emby' ? 'api_key' : 'ApiKey';
+  }
+
   private authHeader(): string {
     const parts = [`Client="MediaHub"`, `Device="${deviceName()}"`, `DeviceId="${deviceId()}"`, `Version="2.0.0"`];
     if (this.token) parts.push(`Token="${this.token}"`);
@@ -359,6 +365,19 @@ export class JellyfinDirect implements DirectProvider {
 
   private uq(): string {
     return this.userId ? `UserId=${this.userId}` : '';
+  }
+
+  async syncApi(): Promise<SyncApi> {
+    if (this.source.type !== 'jellyfin') throw new Error(tr("Seul un serveur Jellyfin permet de regarder à plusieurs"));
+    await this.init();
+    return {
+      // « ApiKey » : seul nom accepté par Jellyfin 12, compris aussi par les versions précédentes
+      socketUrl: `${this.base.replace(/^http/, 'ws')}/socket?ApiKey=${this.token}&deviceId=${encodeURIComponent(deviceId())}`,
+      req: async <T>(method: string, path: string, body?: unknown) => {
+        const t = await this.call(path, { method, body: body ?? (method === 'POST' ? {} : undefined), timeoutMs: 10000 });
+        return (t ? JSON.parse(t) : undefined) as T;
+      },
+    };
   }
 
   async episodeProbe(seriesId: string): Promise<EpisodeProbe> {
@@ -777,7 +796,7 @@ export class JellyfinDirect implements DirectProvider {
     const ms = pb.MediaSources?.[0] ?? item.MediaSources?.[0];
     if (!ms) throw new Error(tr("Aucune source média pour cet élément"));
 
-    const key = `api_key=${this.token}`;
+    const key = `${this.keyName}=${this.token}`;
     const staticUrl = isAudio
       ? `${this.base}/Audio/${localId}/stream?static=true&MediaSourceId=${ms.Id}&${key}`
       : `${this.base}/Videos/${localId}/stream?static=true&MediaSourceId=${ms.Id}&${key}`;
@@ -791,7 +810,7 @@ export class JellyfinDirect implements DirectProvider {
     if (opts.native && !forceTranscode && !isAudio && item.Type !== 'TvChannel') {
       // ExoPlayer + FFmpeg lisent le fichier tel quel : pas de transcodage
     } else if (ms.TranscodingUrl && (forceTranscode || !ms.SupportsDirectPlay)) {
-      url = `${this.base}${ms.TranscodingUrl}${ms.TranscodingUrl.includes('api_key') ? '' : `&${key}`}`;
+      url = `${this.base}${ms.TranscodingUrl}${/api_?key=/i.test(ms.TranscodingUrl) ? '' : `&${key}`}`;
       kind = /\.m3u8/i.test(ms.TranscodingUrl) ? 'hls' : 'direct';
       method = 'Transcode';
     } else if (forceTranscode) {
@@ -1012,7 +1031,7 @@ export class JellyfinDirect implements DirectProvider {
       MaxHeight: String(height),
       MaxWidth: String(Math.round((height * 16) / 9)),
       DeviceId: `${deviceId()}-dl-${localId.slice(-6)}`,
-      api_key: this.token,
+      [this.keyName]: this.token,
     });
     if (ms.DefaultAudioStreamIndex !== undefined && ms.DefaultAudioStreamIndex !== null) q.set('AudioStreamIndex', String(ms.DefaultAudioStreamIndex));
     const dur = item.RunTimeTicks ? item.RunTimeTicks / TICKS : 0;

@@ -20,6 +20,8 @@ import { tr } from '../i18n';
 import { canAddToPlaylist, showAddToPlaylist } from './PlaylistSheet';
 import { canEditPlaylists, canInstantMix, instantMix } from '../direct/engine';
 import { playQueue } from '../player/audioStore';
+import { showTogether, useCanTogether } from './Together';
+import { isKids } from '../lib/profiles';
 import { canShare, showShare } from './ShareSheet';
 
 const actionStore = createStore<MediaItem | null>('umh_action_tmp', null, false);
@@ -62,6 +64,7 @@ export function ItemActionsHost() {
   const [kodis, setKodis] = useState<DirectSource[]>([]);
   const [plEdit, setPlEdit] = useState(false);
   const [mix, setMix] = useState(false);
+  const together = useCanTogether(it?.provider ?? '-') && !isKids;
   useEffect(() => {
     setPlEdit(false);
     setMix(false);
@@ -120,6 +123,7 @@ export function ItemActionsHost() {
       {canCast && kodis.map((k) => <SheetItem key={k.id} icon={<Icon name="tv" />} label={tr("Lire sur {0}", [k.name])} onClick={run(() => castTo(it, { kind: 'kodi', source: k }))} />)}
       {canCast && tvAddr && !isAudio(it) && <SheetItem icon={<Icon name="tv" />} label={tr("Lire sur la TV")} onClick={run(async () => { await sendToTv(it); toast(tr("Envoyé à la TV"), 'ok'); })} />}
       {canCast && Capacitor.isNativePlatform() && <SheetItem icon={<Icon name="cast" />} label={tr("Caster (Chromecast)")} onClick={run(() => castTo(it, { kind: 'chromecast' }))} />}
+      {together && canCast && !isAudio(it) && <SheetItem icon={<Icon name="users" />} label={tr("Regarder à plusieurs")} onClick={run(() => showTogether({ item: it, source: it.provider }))} />}
       {downloadOf(it.id) ? (
         <SheetItem icon={<Icon name="trash" />} label={downloadOf(it.id)!.state === 'done' ? tr("Supprimer le téléchargement") : tr("Annuler le téléchargement")} onClick={run(async () => { await removeDownload(it.id); toast(tr("Téléchargement supprimé"), 'ok'); })} />
       ) : canDownload(it) || canDownloadAll(it) ? (

@@ -1276,3 +1276,14 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .pane .detail-actions { gap: 12px 6px; }
 .pane .episode-thumb { width: 140px; }
 .app:has(.pane) .main { --pad: 22px; --poster-w: 118px; }
+
+/* Regarder à plusieurs */
+.sheet-note { padding: 0 22px 12px; color: var(--text-2); font-size: 0.88rem; line-height: 1.5; }
+.together-pill {
+  position: fixed; right: 16px; bottom: calc(var(--tabbar-h) + var(--mini-h) + var(--safe-bottom) + 16px); z-index: 45; display: flex; align-items: center; gap: 9px;
+  padding: 11px 16px; border-radius: 999px; background: var(--accent-grad); color: #fff; font-weight: 700; font-size: 0.86rem; box-shadow: var(--shadow); max-width: 70vw;
+}
+.together-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pbtn { position: relative; }
+.pbtn.on { color: var(--accent-2); }
+.p-count { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 0.62rem; font-weight: 800; line-height: 16px; text-align: center; }

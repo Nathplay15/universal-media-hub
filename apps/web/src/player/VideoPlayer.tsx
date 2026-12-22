@@ -8,6 +8,9 @@ import { channelList, getChildren, getSources, getStream, nextUp, reportPlayback
 import { recordPlayStart, recordProgress, setSetting, settingsStore, useSettings } from '../lib/store';
 import { endsAt, epCode, fmtClock } from '../lib/format';
 import { navigate, routes } from '../lib/router';
+import { showTogether, useCanTogether } from '../ui/Together';
+import { attachSync, syncStore } from '../lib/syncplay';
+import { isKids } from '../lib/profiles';
 import { Icon } from '../ui/icons';
 import { Img } from '../ui/Img';
 import { Sheet, SheetItem } from '../ui/Sheet';
@@ -660,6 +663,16 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     });
   };
 
+  /* --------------------------------------------------- Regarder à plusieurs */
+  const sync = useStore(syncStore);
+  const canTogether = useCanTogether(item.provider) && !isKids && !isLive && !item.extra?.trailer;
+  useEffect(() => {
+    const el = getMedia();
+    if (!el || isLive || item.extra?.trailer) return;
+    return attachSync(item, el);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.id, getMedia, isLive]);
+
   /* ------------------------------------------------------ Précédemment… */
   const [recap, setRecap] = useState<MediaItem | null>(null);
   useEffect(() => {
@@ -1125,7 +1138,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     const el = v();
     g.current = { x: e.clientX, y: e.clientY, t: Date.now(), vol: el?.volume ?? 1, br: brightness, time: el?.currentTime ?? 0, mode: 'none', moved: false };
     g.current.longTimer = window.setTimeout(() => {
-      if (g.current && !g.current.moved && el && !el.paused && !isLive) {
+      if (g.current && !g.current.moved && el && !el.paused && !isLive && !syncStore.get().group) {
         setTempFast(true);
         el.playbackRate = 2;
       }
@@ -1298,6 +1311,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           <span>{gesture.text}</span>
         </div>
       )}
+      {sync.group && sync.waiting && !error && <div className="p-gesture p-wait"><Icon name="users" size={18} /> {tr("En attente des autres…")}</div>}
       {tempFast && <div className="p-gesture"><Icon name="forward" size={18} /> {tr("Vitesse ×2")}</div>}
       {stats && <div className="p-stats">{stats.map((l) => <div key={l}>{l}</div>)}</div>}
 
@@ -1409,6 +1423,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
             </div>
             {sleepAt !== null && <span className="sleep-badge"><Icon name="moon" size={11} /> {sleepLabel}</span>}
             {(kodis.length > 0 || Capacitor.isNativePlatform()) && !isLive && <button className="pbtn" onClick={() => setSheet('cast')} aria-label={tr("Lire sur un autre appareil")}><Icon name="cast" size={22} /></button>}
+            {canTogether && <button className={`pbtn ${sync.group ? 'on' : ''}`} onClick={() => showTogether({ item, source: item.provider, container: wrap.current })} aria-label={tr("Regarder à plusieurs")}><Icon name="users" size={22} />{sync.group && <span className="p-count">{sync.group.participants.length}</span>}</button>}
             <button className="pbtn" onClick={() => setLocked(true)} aria-label={tr("Verrouiller l'écran")}><Icon name="lock" size={21} /></button>
             <button className="pbtn" onClick={() => setSheet('settings')} aria-label={tr("Réglages de lecture")}><Icon name="settings" size={22} /></button>
           </div>
@@ -1510,7 +1525,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           <SheetItem icon={<Icon name="cc" />} label={tr("Sous-titres")} right={subIdx >= 0 ? subs[subIdx]?.label : tr("Désactivés")} onClick={() => setSheet('subs')} />
           {audioOptions.length > 1 && <SheetItem icon={<Icon name="music" />} label={tr("Piste audio")} right={audioOptions.find((a) => a.id === curAudioId)?.label} onClick={() => setSheet('audio')} />}
           {(levels.length > 1 || stream.qualities.length > 0 || allStreams.length > 1) && <SheetItem icon={<Icon name="layers" />} label={tr("Qualité")} right={qualityLabel} onClick={() => setSheet('quality')} />}
-          {!isLive && <SheetItem icon={<Icon name="gauge" />} label={tr("Vitesse")} right={rate === 1 ? tr("Normale") : `${rate}×`} onClick={() => setSheet('speed')} />}
+          {!isLive && !sync.group && <SheetItem icon={<Icon name="gauge" />} label={tr("Vitesse")} right={rate === 1 ? tr("Normale") : `${rate}×`} onClick={() => setSheet('speed')} />}
           <SheetItem icon={<Icon name="aspect" />} label={tr("Format d'image")} right={aspect === 'contain' ? tr("Adapter") : aspect === 'cover' ? tr("Remplir (zoom)") : tr("Étirer")} onClick={() => setSheet('aspect')} />
           <SheetItem icon={<Icon name="moon" />} label={tr("Minuterie de sommeil")} right={sleepLabel} onClick={() => setSheet('sleep')} />
           <SheetItem icon={<Icon name="sliders" />} label={tr("Style des sous-titres")} onClick={() => setSheet('subStyle')} />

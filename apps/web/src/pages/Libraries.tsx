@@ -5,6 +5,8 @@ import { navigate, routes } from '../lib/router';
 import { sourceMeta } from '../lib/sourceTypes';
 import { gradientFor } from '../lib/format';
 import { TopBar } from '../ui/Layout';
+import { showTogether, useCanTogether } from '../ui/Together';
+import { isKids } from '../lib/profiles';
 import { Icon } from '../ui/icons';
 import { Empty, Notice } from '../ui/Empty';
 import { addDeviceFiles, nativePickerAvailable, pickDeviceFiles } from '../direct/providers/files';
@@ -53,6 +55,7 @@ export function LibTile({ lib }: { lib: Library }) {
 export default function Libraries() {
   const { libraries, sources, libsLoading, errors, refresh } = useApp();
   const fileRef = useRef<HTMLInputElement>(null);
+  const together = useCanTogether() && !isKids;
   const bySource = new Map<string, Library[]>();
   for (const l of libraries) {
     const arr = bySource.get(l.provider) ?? [];
@@ -66,7 +69,7 @@ export default function Libraries() {
 
   return (
     <div>
-      <TopBar title={tr("Explorer")} right={<button className="icon-btn" onClick={() => refresh(true)} aria-label={tr("Actualiser")}><Icon name="refresh" size={20} className={libsLoading ? 'spin' : ''} /></button>} />
+      <TopBar title={tr("Explorer")} right={<>{together && <button className="icon-btn" onClick={() => showTogether()} aria-label={tr("Regarder à plusieurs")}><Icon name="users" size={20} /></button>}<button className="icon-btn" onClick={() => refresh(true)} aria-label={tr("Actualiser")}><Icon name="refresh" size={20} className={libsLoading ? 'spin' : ''} /></button></>} />
       <h1 className="page-title">{tr("Explorer")}</h1>
       <p className="page-sub">{tr("Toutes tes bibliothèques, toutes sources confondues.")}</p>
 

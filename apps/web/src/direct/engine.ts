@@ -1,4 +1,5 @@
 import { splitRef } from '@umh/types';
+import type { SyncApi } from '../lib/syncplay';
 import type { EpisodeProbe } from '../plugins';
 import type { Library, ListOpts, ListResult, MediaItem, ProviderStatus, StreamInfo } from '@umh/types';
 import { loadSourcesCached, saveSources, loadSources, type DirectSource } from './vault';
@@ -266,6 +267,9 @@ export async function related(ref: string): Promise<MediaItem[]> {
 }
 
 /** Bande-annonce stockée sur le serveur, lue dans le lecteur de l'app (référence complète), ou null */
+/** Lecture à plusieurs : null si la source ne la propose pas */
+export const syncApi = async (sourceId: string): Promise<SyncApi | null> => (await providerFor(sourceId)).syncApi?.() ?? null;
+
 /** Requête à faire app fermée pour connaître le dernier épisode d'une série (null si la source ne le permet pas) */
 export const episodeProbe = (ref: string) => call<EpisodeProbe | null>(ref, (p, id) => p.episodeProbe?.(id), null);
 
