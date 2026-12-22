@@ -1,7 +1,7 @@
 import { BACKUP_KEYS, createStore } from './store';
 import { pkey } from './profiles';
 import { loadSources, saveSources, encryptText, decryptText, type DirectSource } from '../direct/vault';
-import { httpText } from '../direct/http';
+import { basicHeader, httpText } from '../direct/http';
 import { tr } from '../i18n';
 
 /**
@@ -11,7 +11,7 @@ import { tr } from '../i18n';
  */
 
 const ITER = 250_000;
-const WEEK = 7 * 86400_000;
+export const WEEK = 7 * 86400_000;
 export const REMOTE_NAME = 'mediahub-backup.umhb';
 
 export interface BackupConfig {
@@ -104,15 +104,21 @@ export async function saveBackupConfig(patch: Partial<BackupConfig> & { plainPas
   backupStore.set((c) => ({ ...c, ...next }));
 }
 
-/** Envoie la sauvegarde chiffrée sur le dossier WebDAV */
-export async function uploadBackup(): Promise<void> {
+/** Requête d'envoi prête (contenu déjà chiffré) : utilisée tout de suite, ou plus tard app fermée */
+export async function prepareBackup(): Promise<{ url: string; headers: Record<string, string>; body: string }> {
   const c = backupStore.get();
   if (!c.url) throw new Error(tr("Indique l'adresse du dossier WebDAV"));
   const { auth, secret } = await creds(c);
   if (!secret) throw new Error(tr("Choisis un mot de passe de chiffrement"));
+  const body = await encryptBackup(JSON.stringify(await buildBackup(c.withSources)), secret);
+  return { url: remoteUrl(c.url), headers: { 'Content-Type': 'application/octet-stream', ...(auth ? { Authorization: basicHeader(auth) } : {}) }, body };
+}
+
+/** Envoie la sauvegarde chiffrée sur le dossier WebDAV */
+export async function uploadBackup(): Promise<void> {
+  const { url, headers, body } = await prepareBackup();
   try {
-    const body = await encryptBackup(JSON.stringify(await buildBackup(c.withSources)), secret);
-    const r = await httpText(remoteUrl(c.url), { method: 'PUT', rawBody: body, auth, headers: { 'Content-Type': 'application/octet-stream' }, timeoutMs: 30000 });
+    const r = await httpText(url, { method: 'PUT', rawBody: body, headers, timeoutMs: 30000 });
     if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? tr("Identifiants WebDAV refusés ({0})", [r.status]) : r.status === 404 || r.status === 409 ? tr("Dossier WebDAV introuvable ({0})", [r.status]) : tr("Erreur WebDAV {0}", [r.status]));
     backupStore.set((x) => ({ ...x, lastAt: new Date().toISOString(), lastError: undefined }));
   } catch (e) {

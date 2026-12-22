@@ -8,6 +8,7 @@ import { initProgressSync } from './direct/engine';
 import { initAutoPodcasts } from './lib/downloadActions';
 import { initReminders } from './lib/reminders';
 import { initNewEpisodes } from './lib/newEpisodes';
+import { initBackground } from './lib/background';
 import { initUpdates } from './lib/updates';
 import { flushOfflineProgress } from './direct/engine';
 import { resumeLanDownloads, resumePageDownloads } from './lib/downloadActions';
@@ -36,6 +37,7 @@ initProgressSync();
 initAutoPodcasts();
 initReminders();
 initNewEpisodes();
+initBackground();
 initUpdates();
 listenWidget();
 // BD lues hors ligne : progression renvoyée, téléchargements interrompus repris

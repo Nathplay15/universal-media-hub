@@ -1,6 +1,7 @@
 import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/types';
+import type { EpisodeProbe } from '../../plugins';
 import type { DirectSource } from '../vault';
-import { fetchJson } from '../http';
+import { basicHeader, fetchJson } from '../http';
 import { normalizeBaseUrl } from '../caps';
 import { pageLocal } from '../util';
 import type { DirectProvider, HomeRow, PlaybackState } from '../types';
@@ -75,6 +76,18 @@ export class KodiDirect implements DirectProvider {
     });
     if (res.error) throw new Error(tr("Kodi : {0}", [res.error.message]));
     return res.result as T;
+  }
+
+  async episodeProbe(localId: string): Promise<EpisodeProbe> {
+    const a = this.auth();
+    return {
+      url: `${this.base}/jsonrpc`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(a ? { Authorization: basicHeader(a) } : {}) },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'VideoLibrary.GetEpisodes', params: { tvshowid: Number(localId.split(':')[1]), properties: ['season', 'episode', 'title', 'playcount'] } }),
+      idPrefix: `${this.source.id}:episode:`,
+      fields: { list: 'result.episodes', id: 'episodeid', season: 'season', episode: 'episode', title: 'title', watched: 'playcount' },
+    };
   }
 
   async health() {

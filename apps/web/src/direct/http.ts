@@ -20,6 +20,9 @@ export interface HttpResult {
   headers: Record<string, string>;
 }
 
+/** « utilisateur:motdepasse » → en-tête Authorization */
+export const basicHeader = (userPass: string): string => 'Basic ' + btoa(unescape(encodeURIComponent(userPass)));
+
 /** Hôte + chemin, sans paramètres : pour des messages d'erreur lisibles. */
 export function shortUrl(url: string): string {
   try {
@@ -38,7 +41,7 @@ export function redactUrl(url: string): string {
 
 function buildHeaders(opts: HttpOpts): Record<string, string> {
   const headers: Record<string, string> = { ...opts.headers };
-  if (opts.auth) headers['Authorization'] = 'Basic ' + btoa(unescape(encodeURIComponent(opts.auth)));
+  if (opts.auth) headers['Authorization'] = basicHeader(opts.auth);
   if (opts.body !== undefined && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
   return headers;
 }

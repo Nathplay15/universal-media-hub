@@ -6,6 +6,7 @@ import { getChildren } from '../direct/engine';
 import { createStore, favoritesStore, historyStore, settingsStore } from './store';
 import { navigate, routes } from './router';
 import { isKids } from './profiles';
+import { pullBackground } from './background';
 import { toast } from '../ui/toast';
 import { tr } from '../i18n';
 
@@ -93,11 +94,13 @@ async function notify(found: { title: string; ep: MediaItem }[]): Promise<void> 
 let running = false;
 
 export async function checkNewEpisodes(force = false): Promise<number> {
-  const st = newEpisodesStore.get();
   if (running || isKids || !settingsStore.get().newEpisodeAlerts) return 0;
-  if (!force && Date.now() - st.lastCheck < EVERY) return 0;
+  if (!force && Date.now() - newEpisodesStore.get().lastCheck < EVERY) return 0;
   running = true;
   try {
+    // Déjà annoncés app fermée : pas de deuxième notification
+    await pullBackground();
+    const st = newEpisodesStore.get();
     const known = { ...st.known };
     const found: { title: string; ep: MediaItem }[] = [];
     for (const s of followedSeries()) {

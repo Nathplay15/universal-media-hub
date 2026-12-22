@@ -1,4 +1,5 @@
 import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/types';
+import type { EpisodeProbe } from '../../plugins';
 import type { DirectSource } from '../vault';
 import { fetchJson, httpText } from '../http';
 import { deviceId, deviceName, normalizeBaseUrl } from '../caps';
@@ -168,6 +169,16 @@ export class PlexDirect implements DirectProvider {
       }
     }
     throw new Error(tr("Serveur Plex trouvé mais injoignable depuis cet appareil (renseigne l'URL manuellement)"));
+  }
+
+  async episodeProbe(seriesId: string): Promise<EpisodeProbe> {
+    await this.init();
+    return {
+      url: `${this.base}/library/metadata/${seriesId}/allLeaves`,
+      headers: this.headers(),
+      idPrefix: `${this.source.id}:`,
+      fields: { list: 'MediaContainer.Metadata', id: 'ratingKey', season: 'parentIndex', episode: 'index', title: 'title', watched: 'viewCount' },
+    };
   }
 
   async health() {

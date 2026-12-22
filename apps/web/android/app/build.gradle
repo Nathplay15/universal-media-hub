@@ -65,6 +65,7 @@ dependencies {
     // Rangée « Continuer à regarder » de l'accueil Android TV
     implementation 'androidx.tvprovider:tvprovider:1.0.0'
     implementation 'androidx.biometric:biometric:1.1.0'
+    implementation 'androidx.work:work-runtime:2.9.1'
     implementation 'com.hierynomus:smbj:0.14.0'
     implementation 'commons-net:commons-net:3.11.1'
     implementation 'com.hierynomus:sshj:0.40.0'

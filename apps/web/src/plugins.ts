@@ -239,6 +239,26 @@ export interface AudioDevicesPlugin {
 }
 export const AudioDevices = registerPlugin<AudioDevicesPlugin>('AudioDevices');
 
+/** Où lire le dernier épisode d'une série dans la réponse du serveur (chemins « a.b.c ») */
+export interface EpisodeProbe {
+  url: string;
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  /** Ajouté devant l'identifiant du serveur pour former la référence de l'app */
+  idPrefix: string;
+  fields: { list: string; id: string; season: string; episode: string; title: string; watched: string };
+}
+export interface BackgroundSeries extends EpisodeProbe { ref: string; notifTitle: string; key: number; id: string }
+export interface BackgroundPlugin {
+  configure(o: {
+    episodes?: { profile: string; quietFrom: string; quietTo: string; channel: string; series: BackgroundSeries[] } | null;
+    backup?: { profile: string; url: string; headers: Record<string, string>; body: string; preparedAt: number; dueAt: number } | null;
+  }): Promise<{ scheduled: boolean }>;
+  state(): Promise<{ episodes?: { profile?: string; known?: Record<string, { key: number; id: string }> }; backup?: { profile?: string; doneAt?: number; error?: string } }>;
+}
+export const Background = registerPlugin<BackgroundPlugin>('Background');
+
 export interface BiometricPlugin {
   available(): Promise<{ available: boolean }>;
   verify(o: { title: string; subtitle?: string; cancel?: string }): Promise<{ ok: boolean; error?: string }>;

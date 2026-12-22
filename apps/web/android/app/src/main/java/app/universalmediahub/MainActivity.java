@@ -15,6 +15,7 @@ import app.universalmediahub.plugins.VoicePlugin;
 import app.universalmediahub.plugins.WatchNextPlugin;
 import app.universalmediahub.plugins.WakePlugin;
 import app.universalmediahub.plugins.AudioDevicesPlugin;
+import app.universalmediahub.plugins.BackgroundPlugin;
 import app.universalmediahub.plugins.BiometricPlugin;
 import app.universalmediahub.plugins.LanFilesPlugin;
 import app.universalmediahub.plugins.LiveUpdatePlugin;
@@ -41,6 +42,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WakePlugin.class);
         registerPlugin(AudioDevicesPlugin.class);
         registerPlugin(BiometricPlugin.class);
+        registerPlugin(BackgroundPlugin.class);
         super.onCreate(savedInstanceState);
         if (savedInstanceState == null) fromWidget(getIntent());
         // Retour (téléphone, télécommande Fire TV / Android TV) : on remonte dans l'historique de l'app

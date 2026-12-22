@@ -1,4 +1,5 @@
 import { pkey } from '../../lib/profiles';
+import type { EpisodeProbe } from '../../plugins';
 import type { Library, ListOpts, ListResult, MediaItem, Person, StreamInfo, SubtitleTrack } from '@umh/types';
 import type { DirectSource } from '../vault';
 import { fetchJson, httpText, shortUrl } from '../http';
@@ -358,6 +359,16 @@ export class JellyfinDirect implements DirectProvider {
 
   private uq(): string {
     return this.userId ? `UserId=${this.userId}` : '';
+  }
+
+  async episodeProbe(seriesId: string): Promise<EpisodeProbe> {
+    await this.init();
+    return {
+      url: `${this.base}${this.items()}?ParentId=${seriesId}&Recursive=true&IncludeItemTypes=Episode&IsMissing=false&SortBy=ParentIndexNumber,IndexNumber&SortOrder=Descending&Limit=3&EnableUserData=true`,
+      headers: { Accept: 'application/json', ...this.headers() },
+      idPrefix: `${this.source.id}:`,
+      fields: { list: 'Items', id: 'Id', season: 'ParentIndexNumber', episode: 'IndexNumber', title: 'Name', watched: 'UserData.Played' },
+    };
   }
 
   async health() {
