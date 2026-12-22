@@ -834,6 +834,8 @@ function Appearance() {
       </Group>
       <Group title={tr("Confort")}>
         <Toggle k="reduceMotion" icon="zap" title={tr("Réduire les animations")} />
+        <Select k="textSize" icon="type" title={tr("Taille du texte")} options={[['normal', tr("Normale")], ['large', tr("Grande")], ['xlarge', tr("Très grande")]]} />
+        <Toggle k="highContrast" icon="eye" title={tr("Contraste renforcé")} sub={tr("Textes plus blancs, bordures visibles, sans effets de transparence")} />
         <Toggle k="haptics" icon="phone" title={tr("Retour haptique")} sub={tr("Légères vibrations au toucher")} />
       </Group>
       <div style={{ height: 40 }} />

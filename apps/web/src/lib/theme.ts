@@ -23,6 +23,9 @@ export function applyTheme(s: Settings = settingsStore.get()): void {
   root.style.setProperty('--accent', s.accent);
   root.style.setProperty('--accent-rgb', hexToRgb(s.accent));
   root.classList.toggle('reduce-motion', s.reduceMotion);
+  // Accessibilité : toute l'interface est en rem, la taille de base suffit
+  root.style.fontSize = s.textSize === 'xlarge' ? '19px' : s.textSize === 'large' ? '17px' : '';
+  root.classList.toggle('high-contrast', s.highContrast);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', theme === 'light' ? '#f4f4f8' : theme === 'oled' ? '#000000' : '#0a0a11');
 }

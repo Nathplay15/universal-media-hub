@@ -1229,3 +1229,10 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .kid-bar > div { width: 100%; min-height: 2px; background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #1fbf8f)); border-radius: 8px; }
 .kid-min { font-size: .66rem; color: var(--text-2); white-space: nowrap; height: 1em; }
 .kid-label { font-size: .78rem; color: var(--text-2); text-transform: uppercase; }
+
+/* Accessibilité : contraste renforcé */
+:root.high-contrast { --text-2: #e8e8f0; --text-3: #c8c8d4; --line: rgba(255, 255, 255, 0.35); }
+:root.high-contrast[data-theme='light'] { --text-2: #1a1a24; --text-3: #2e2e3a; --line: rgba(0, 0, 0, 0.45); }
+:root.high-contrast .glass, :root.high-contrast .tabbar, :root.high-contrast .topbar.scrolled, :root.high-contrast .sheet { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: var(--surface-1) !important; }
+:root.high-contrast .setting, :root.high-contrast .card-media, :root.high-contrast .btn-soft, :root.high-contrast .chip { outline: 1px solid var(--line); outline-offset: -1px; }
+:root.high-contrast :focus-visible { outline: 3px solid #ffd400 !important; outline-offset: 2px; }

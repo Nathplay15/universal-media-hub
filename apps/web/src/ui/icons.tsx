@@ -3,6 +3,7 @@ import type { ReactNode, SVGProps } from 'react';
 /** Icônes au trait (style Lucide), 24×24. */
 const P: Record<string, ReactNode> = {
   fingerprint: <><path d="M12 11v3a8 8 0 0 1-1.5 4.7" /><path d="M8.5 9.5A4 4 0 0 1 16 11v1.5a12 12 0 0 1-.8 4.3" /><path d="M5.5 8a7.5 7.5 0 0 1 13.6 2.5c.3 1.6.3 3.3-.1 5" /><path d="M8.3 13.5a14 14 0 0 1-1.6 5" /><path d="M4 12a8 8 0 0 0-.2 1.5" /></>,
+  type: <><path d="M4 7V5h16v2" /><path d="M12 5v14" /><path d="M9 19h6" /></>,
   home: (<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9v11a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9" /></>),
   'home-fill': (<path d="M12 2.6 2.4 10.6a1 1 0 0 0 .64 1.77H4.5V20a2 2 0 0 0 2 2h3.5v-6.5h4V22h3.5a2 2 0 0 0 2-2v-7.63h1.46a1 1 0 0 0 .64-1.77Z" fill="currentColor" stroke="none" />),
   headphones: (<><path d="M3 14v-2a9 9 0 0 1 18 0v2" /><path d="M21 15a2 2 0 0 1-2 2h-1a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3Z" /><path d="M3 15a2 2 0 0 0 2 2h1a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1H3Z" /></>),

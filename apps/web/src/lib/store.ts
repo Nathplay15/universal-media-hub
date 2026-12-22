@@ -141,6 +141,9 @@ export interface Settings {
   mobileMaxBitrate: number;
   /** Heures calmes des notifications (« 22:00 » → « 08:00 » ; vide = désactivé) */
   quietFrom: string;
+  /** Accessibilité : taille du texte et contraste renforcé */
+  textSize: 'normal' | 'large' | 'xlarge';
+  highContrast: boolean;
   quietTo: string;
   /** Égaliseur audio (musique) : 10 bandes en dB, préampli en dB */
   eqEnabled: boolean;
@@ -257,6 +260,8 @@ export const DEFAULT_SETTINGS: Settings = {
   downloadQuality: 0,
   mobileMaxBitrate: 4_000_000,
   quietFrom: '',
+  textSize: 'normal',
+  highContrast: false,
   quietTo: '',
   eqEnabled: false,
   crossfade: 0,
