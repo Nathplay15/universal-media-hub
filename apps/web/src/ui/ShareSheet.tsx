@@ -1,5 +1,4 @@
-import { useMemo } from 'react';
-import qrcode from 'qrcode-generator';
+import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { MediaItem } from '@umh/types';
 import { createStore, useStore } from '../lib/store';
@@ -39,12 +38,20 @@ function shareText(it: MediaItem): string {
 export function ShareSheetHost() {
   const it = useStore(shareStore);
   const link = it ? shareLink(it) : undefined;
-  const svg = useMemo(() => {
-    if (!link) return '';
-    const qr = qrcode(0, 'M');
-    qr.addData(link);
-    qr.make();
-    return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  const [svg, setSvg] = useState('');
+  useEffect(() => {
+    let off = false;
+    setSvg('');
+    if (link)
+      void import('qrcode-generator').then(({ default: qrcode }) => {
+        const qr = qrcode(0, 'M');
+        qr.addData(link);
+        qr.make();
+        if (!off) setSvg(qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }));
+      });
+    return () => {
+      off = true;
+    };
   }, [link]);
   if (!it) return null;
   const close = () => shareStore.set(null);

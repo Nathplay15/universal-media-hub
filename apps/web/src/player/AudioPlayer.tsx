@@ -1,15 +1,13 @@
 import { useBackClose } from '../lib/backClose';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MediaItem } from '@umh/types';
-import Hls, { type HlsConfig } from 'hls.js';
+import type { default as Hls, HlsConfig } from 'hls.js';
 import { Capacitor } from '@capacitor/core';
-import { nativeLoader } from '../lib/nativeHlsLoader';
 import { bookmarks as listBookmarks, canBookmark, deleteBookmark, getStream, lyrics as fetchLyrics, reportPlayback, saveBookmark } from '../direct/engine';
 import type { Bookmark, LyricLine } from '../direct/types';
 import { recordPlayStart, recordProgress, setSetting, settingsStore, useSettings, useStore } from '../lib/store';
 import { corsOk, isRouted, resumeEq, routeThroughEq } from '../lib/equalizer';
 import { trackGain } from '../lib/replayGain';
-import { EqualizerSheet } from '../ui/Equalizer';
 import { fmtClock } from '../lib/format';
 import { haptic } from '../lib/theme';
 import { Icon } from '../ui/icons';
@@ -26,10 +24,12 @@ import { Cast, castCancelled, Music } from '../plugins';
 import { castAvailable, castItem, endCurrentCast } from '../lib/cast';
 import { showCastPicker } from '../ui/CastUi';
 import { endStory } from '../lib/bedtime';
-import { Karaoke } from './Karaoke';
 import { isSong, noteSong } from '../lib/heard';
 import { navigate } from '../lib/router';
 import { nativeRadioAvailable, pauseNativeRadio, playNativeRadio, radioOwnsNative, resumeNativeRadio, stopNativeRadio } from './nativeRadio';
+
+const EqualizerSheet = lazy(() => import('../ui/Equalizer').then((m) => ({ default: m.EqualizerSheet })));
+const Karaoke = lazy(() => import('./Karaoke').then((m) => ({ default: m.Karaoke })));
 
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const SLEEP = [15, 30, 45, 60, 90];
@@ -255,7 +255,9 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
           return switchTo('web');
         }
         const isHls = stream.kind === 'hls' || /\.m3u8/i.test(stream.url);
-        const viaMse = !native_ && isHls && Hls.isSupported() && (!!headers || !a.canPlayType('application/vnd.apple.mpegurl'));
+        const lib = !native_ && isHls ? await Promise.all([import('hls.js'), import('../lib/nativeHlsLoader')]) : null;
+        if (!alive) return;
+        const viaMse = !!lib && lib[0].default.isSupported() && (!!headers || !a.canPlayType('application/vnd.apple.mpegurl'));
         // Égaliseur : seulement si le flux peut passer par Web Audio sans devenir muet
         const wantEq = !native_ && settingsStore.get().eqEnabled && !spoken(cur);
         const safe = viaMse || ((wantEq || isRouted(a)) && (await corsOk(stream.url)));
@@ -278,11 +280,12 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         parts.current = ps && ps.length > 1 ? ps : null;
         part.current = 0;
         if (viaMse) {
-          const h = new Hls(Capacitor.isNativePlatform()
-            ? { loader: nativeLoader(headers) as unknown as HlsConfig['loader'] }
+          const Lib = lib[0].default;
+          const h = new Lib(Capacitor.isNativePlatform()
+            ? { loader: lib[1].nativeLoader(headers) as unknown as HlsConfig['loader'] }
             : headers ? { xhrSetup: (x) => Object.entries(headers).forEach(([k, v]) => x.setRequestHeader(k, v)) } : {});
           // Erreur définitive du flux : la signaler au lieu de laisser tourner le chargement
-          h.on(Hls.Events.ERROR, (_e, d) => {
+          h.on(Lib.Events.ERROR, (_e, d) => {
             if (!d.fatal || !alive) return;
             audioStore.set((s) => ({ ...s, buffering: false, playing: false, error: tr("Flux illisible ({0})", [d.details]) }));
             toast(tr("Impossible de lire ce morceau"), 'err');
@@ -835,7 +838,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       )}
 
       {cur && !hidden && karaoke && synced && (
-        <Karaoke trackId={cur.id} lines={lyrics} time={posFn.current} title={cur.title} sub={sub} art={art} playing={st.playing} onSeek={seek} onToggle={toggle} onClose={() => setKaraoke(false)} />
+        <Suspense fallback={null}><Karaoke trackId={cur.id} lines={lyrics} time={posFn.current} title={cur.title} sub={sub} art={art} playing={st.playing} onSeek={seek} onToggle={toggle} onClose={() => setKaraoke(false)} /></Suspense>
       )}
 
       {panel === 'chapters' && (
@@ -872,7 +875,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         </Sheet>
       )}
 
-      {eqOpen && <EqualizerSheet onClose={() => setEqOpen(false)} />}
+      {eqOpen && <Suspense fallback={null}><EqualizerSheet onClose={() => setEqOpen(false)} /></Suspense>}
 
       {queueOpen && (
         <Sheet onClose={() => setQueueOpen(false)} label={tr("File d'attente")} wide>

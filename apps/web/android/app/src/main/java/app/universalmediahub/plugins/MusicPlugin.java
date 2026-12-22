@@ -19,11 +19,17 @@ public class MusicPlugin extends Plugin {
         void run(MusicEngine e) throws Exception;
     }
 
+    @Override
+    public void load() {
+        MusicEngine.listener = (type, o) -> notifyListeners("event", o);
+        if (MusicEngine.instance != null) MusicEngine.instance.events = MusicEngine.listener;
+    }
+
     private void ui(PluginCall call, Action a) {
         getActivity().runOnUiThread(() -> {
             try {
                 MusicEngine e = MusicEngine.get(getContext());
-                if (e.events == null) e.events = (type, o) -> notifyListeners("event", o);
+                if (e.events == null) e.events = MusicEngine.listener;
                 a.run(e);
             } catch (Exception x) {
                 call.reject("Musique : " + x.getMessage());
@@ -102,11 +108,11 @@ public class MusicPlugin extends Plugin {
 
     @PluginMethod
     public void setEq(PluginCall call) {
-        ui(call, (e) -> {
+        getActivity().runOnUiThread(() -> {
             JSONArray g = call.getArray("gains", new JSArray());
             float[] f = new float[g.length()];
             for (int i = 0; i < f.length; i++) f[i] = (float) g.optDouble(i, 0);
-            e.equalizer(Boolean.TRUE.equals(call.getBoolean("on", false)), f, (float) call.getData().optDouble("preamp", 0));
+            MusicEngine.equalizer(Boolean.TRUE.equals(call.getBoolean("on", false)), f, (float) call.getData().optDouble("preamp", 0));
             call.resolve();
         });
     }
@@ -153,6 +159,16 @@ public class MusicPlugin extends Plugin {
 
     @PluginMethod
     public void state(PluginCall call) {
+        // Rien n'a encore joué : inutile de créer le lecteur pour le dire
+        if (MusicEngine.instance == null) {
+            JSObject o = new JSObject();
+            o.put("mode", "");
+            o.put("playing", false);
+            o.put("position", 0);
+            o.put("index", 0);
+            call.resolve(o);
+            return;
+        }
         ui(call, (e) -> call.resolve(e.state()));
     }
 
@@ -173,6 +189,7 @@ public class MusicPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        MusicEngine.listener = null;
         MusicEngine e = MusicEngine.instance;
         if (e == null) return;
         e.events = null;

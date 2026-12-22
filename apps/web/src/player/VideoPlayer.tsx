@@ -1,7 +1,7 @@
 import { sendToTv } from '../lib/tvRemote';
 import { moveFocus } from '../lib/spatial';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Hls from 'hls.js';
+import type Hls from 'hls.js';
 import { Capacitor } from '@capacitor/core';
 import type { MediaItem, StreamInfo } from '@umh/types';
 import { channelList, getChildren, getStream, nextUp, reportPlayback, tvGuide, type StreamOpts } from '../direct/engine';
@@ -92,6 +92,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   const wrap = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const hls = useRef<Hls | null>(null);
+  /** Numéro du dernier chargement : un plus ancien, encore en attente, ne doit pas prendre sa place */
+  const attachNo = useRef(0);
   const mpeg = useRef<{ destroy(): void; unload(): void; detachMediaElement(): void } | null>(null);
   const hideTimer = useRef<number | undefined>(undefined);
   const usedFallback = useRef(false);
@@ -266,6 +268,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     async (url: string, kind: StreamInfo['kind'], at: number, mpegts = false) => {
       const el = v();
       if (!el) return;
+      const no = ++attachNo.current;
       setError(null);
       setLoading(true);
       hls.current?.destroy();
@@ -343,8 +346,10 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           return;
         }
       }
-      if (isHls && Hls.isSupported()) {
-        const h = new Hls({
+      const Lib = isHls ? (await import('hls.js')).default : null;
+      if (no !== attachNo.current || v() !== el) return;
+      if (Lib?.isSupported()) {
+        const h = new Lib({
           enableWorker: true,
           startPosition: at > 0 ? at : -1,
           maxBufferLength: 40,
@@ -360,30 +365,30 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           fragLoadingMaxRetryTimeout: 64000,
         });
         hls.current = h;
-        h.on(Hls.Events.MANIFEST_PARSED, () => {
+        h.on(Lib.Events.MANIFEST_PARSED, () => {
           setLevels(h.levels.map((l) => ({ height: l.height, bitrate: l.bitrate })));
           setHlsAudio(h.audioTracks.map((a) => ({ name: a.name, lang: a.lang })));
           void el.play().catch(() => {});
         });
-        h.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => setHlsAudio(h.audioTracks.map((a) => ({ name: a.name, lang: a.lang }))));
+        h.on(Lib.Events.AUDIO_TRACKS_UPDATED, () => setHlsAudio(h.audioTracks.map((a) => ({ name: a.name, lang: a.lang }))));
         let netRetries = 0;
         // Un segment est arrivé : le réseau / le transcodage a rattrapé son retard
-        h.on(Hls.Events.FRAG_LOADED, () => {
+        h.on(Lib.Events.FRAG_LOADED, () => {
           netRetries = 0;
         });
-        h.on(Hls.Events.ERROR, (_e, d) => {
+        h.on(Lib.Events.ERROR, (_e, d) => {
           if (!d.fatal) return;
-          if (d.type === Hls.ErrorTypes.NETWORK_ERROR && netRetries++ < 6) {
+          if (d.type === Lib.ErrorTypes.NETWORK_ERROR && netRetries++ < 6) {
             // Transcodage plus lent que la lecture ou Wi-Fi qui décroche : on patiente et on reprend au même endroit
             setLoading(true);
             window.setTimeout(() => h.startLoad(el.currentTime), 1500 * netRetries);
-          } else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) {
+          } else if (d.type === Lib.ErrorTypes.MEDIA_ERROR) {
             h.recoverMediaError();
           } else {
             setLoading(false);
             setError(/timeout/i.test(d.details)
               ? tr("Le serveur met trop de temps à envoyer la vidéo (transcodage trop lent ou réseau saturé). Réessaie, ou choisis une qualité plus basse.")
-              : d.type === Hls.ErrorTypes.NETWORK_ERROR ? tr("Erreur réseau pendant la lecture") : tr("Erreur de lecture"));
+              : d.type === Lib.ErrorTypes.NETWORK_ERROR ? tr("Erreur réseau pendant la lecture") : tr("Erreur de lecture"));
           }
         });
         h.loadSource(url);

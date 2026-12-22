@@ -16,8 +16,26 @@ const archive = () => {
   };
 };
 
+/** Tout ce qu'il faut au démarrage est demandé d'un coup, au lieu d'attendre que chaque fichier réclame le suivant */
+const preload = () => ({
+  name: 'preload',
+  transformIndexHtml: {
+    order: 'post' as const,
+    handler(_html: string, ctx: { bundle?: Record<string, unknown> }) {
+      const files = Object.values(ctx.bundle ?? {}) as { type: string; name?: string; fileName: string; imports?: string[]; viteMetadata?: { importedCss: Set<string> } }[];
+      const boot = files.find((f) => f.type === 'chunk' && f.name === 'boot');
+      if (!boot) return [];
+      const tag = (attrs: Record<string, string | boolean>) => ({ tag: 'link', attrs: { ...attrs, crossorigin: true }, injectTo: 'head' as const });
+      return [
+        ...[...(boot.viteMetadata?.importedCss ?? [])].map((c) => tag({ rel: 'stylesheet', href: `/${c}` })),
+        ...[boot.fileName, ...(boot.imports ?? [])].map((f) => tag({ rel: 'modulepreload', href: `/${f}` })),
+      ];
+    },
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), archive()],
+  plugins: [react(), archive(), preload()],
   resolve: {
     alias: {
       // Les types partagés sont lus directement depuis les sources (pas d'étape de build séparée)

@@ -67,6 +67,11 @@ final class MusicEngine {
     }
 
     static MusicEngine instance;
+    /** L'app écoute déjà, mais le lecteur n'est créé qu'à la première musique : le démarrage est plus rapide */
+    @Nullable static Events listener;
+    private static boolean eqOn = false;
+    private static float[] eqGains = new float[0];
+    private static float eqPreamp = 0;
 
     static MusicEngine get(Context ctx) {
         if (instance == null) instance = new MusicEngine(ctx.getApplicationContext());
@@ -117,6 +122,8 @@ final class MusicEngine {
             .setSeekForwardIncrementMs(30000)
             .build();
         player.addListener(new Listener());
+        events = listener;
+        eq.set(eqOn, eqGains, eqPreamp);
         MediaLibrarySession.Builder sb = new MediaLibrarySession.Builder(c, new Facade(player), new Callback()).setId("mediahub-music");
         Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
         if (open != null) sb.setSessionActivity(PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
@@ -235,8 +242,11 @@ final class MusicEngine {
         fader = null;
     }
 
-    void equalizer(boolean on, float[] g, float preamp) {
-        eq.set(on, g, preamp);
+    static void equalizer(boolean on, float[] g, float preamp) {
+        eqOn = on;
+        eqGains = g;
+        eqPreamp = preamp;
+        if (instance != null) instance.eq.set(on, g, preamp);
     }
 
     JSObject state() {

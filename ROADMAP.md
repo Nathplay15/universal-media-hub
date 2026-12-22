@@ -427,5 +427,5 @@ Limits
 **Music, comfort and games**
 - [x] The same music on several phones at once
 - [x] Send a download to another phone over the Wi-Fi
-- [ ] Faster start, above all on Fire TV and tablets
+- [x] Faster start, above all on Fire TV and tablets
 - [ ] Retro games from RomM, with a gamepad
