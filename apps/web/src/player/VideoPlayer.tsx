@@ -26,6 +26,7 @@ import { Downloads } from '../plugins';
 import { applyCues, loadCues, parseSubtitles, type Cue } from './subs';
 import { NativePlayer, type NativeTrack } from '../plugins';
 import { NativeVideo, disableNativeFor, nativeCanPlay, nativePlayerEnabled } from './nativeVideo';
+import { CastSheet, DialogueSheet } from './InfoSheets';
 import { TrickThumb } from './TrickThumb';
 import { osDownload, osSearch, type OsResult } from '../lib/opensubtitles';
 import { setVideoPlaying } from '../lib/screenTime';
@@ -39,7 +40,7 @@ import { addMoment, momentsOf, momentsStore, removeMoment, shareMoment } from '.
 import { langCode as appLang, locale, tr } from '../i18n';
 
 type Stream = StreamInfo & { ref: string };
-type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'os' | 'show' | 'moments' | 'audioDelay' | 'versions' | 'sync' | 'clip' | null;
+type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'os' | 'show' | 'moments' | 'audioDelay' | 'versions' | 'sync' | 'clip' | 'dialogue' | 'cast' | null;
 
 interface SubOption {
   id: string;
@@ -64,6 +65,8 @@ interface Props {
   initialOpts?: StreamOpts;
   startAt?: number;
   onExit: () => void;
+  /** Mode cinéma : bande-annonce avant le film ; `skip` = la suite, `movie` = directement le film */
+  before?: { label: string; skip: () => void; movie?: () => void };
 }
 
 /** Épisodes enchaînés automatiquement sans aucune action (remis à zéro au moindre geste) */
@@ -74,7 +77,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', reset, true);
 }
 
-export default function VideoPlayer({ item, initial, initialOpts, startAt, onExit }: Props) {
+export default function VideoPlayer({ item, initial, initialOpts, startAt, onExit, before }: Props) {
   const s = useSettings();
   const wrap = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -1062,6 +1065,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     const el = v();
     if (!el) return;
     const onEnded = () => {
+      if (before) return before.skip();
       recordProgress(item, el.duration || dur, el.duration || dur, 0);
       if (sleepAt === 'end') {
         setSleepAt(null);
@@ -1073,7 +1077,13 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     };
     el.addEventListener('ended', onEnded);
     return () => el.removeEventListener('ended', onEnded);
-  }, [dur, autoNext, item, next, onExit, s.autoplayNext, sleepAt]);
+  }, [dur, autoNext, item, next, onExit, s.autoplayNext, sleepAt, before]);
+
+  // Bande-annonce illisible : le film ne doit pas attendre
+  useEffect(() => {
+    if (before && error) before.skip();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
   /* ------------------------------------------------------------- Intro skip */
   const segMode = (type: string) => (type === 'ads' ? s.skipAds : skipMode);
@@ -1720,10 +1730,20 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         </div>
       )}
 
-      {activeSeg && segMode(activeSeg.type) !== 'off' && !locked && (
+      {!before && activeSeg && segMode(activeSeg.type) !== 'off' && !locked && (
         <button className="p-skip p-ui" onClick={() => seekTo(activeSeg.end)}>
           <Icon name="skip-intro" size={20} /> {activeSeg.type === 'ads' ? tr("Passer la publicité") : activeSeg.type === 'intro' ? tr("Passer l'intro") : tr("Passer le résumé")}
         </button>
+      )}
+
+      {before && !locked && (
+        <div className="p-before p-ui">
+          {before.movie && <button className="btn btn-glass btn-sm" onClick={before.movie}>{tr("Passer au film")}</button>}
+          <button className="btn btn-primary btn-sm" onClick={before.skip}><Icon name="skip-fwd" size={16} /> {before.label}</button>
+        </div>
+      )}
+      {!playing && !loading && !error && !sheet && !still && !locked && started.current && !isLive && !before && (item.type === 'movie' || item.type === 'episode') && !item.extra?.trailer && (
+        <button className="p-pill p-who p-ui" onClick={() => setSheet('cast')}><Icon name="user" size={16} /> {tr("C'est qui ?")}</button>
       )}
 
       {recap && !error && (
@@ -1927,6 +1947,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           {!!item.extra?.catchup && <SheetItem icon={<Icon name="rotate-ccw" />} label={tr("Revoir le programme depuis le début")} onClick={() => { setSheet(null); void startOver(); }} />}
           {isLive && versions.current.length > 1 && <SheetItem icon={<Icon name="layers" />} label={tr("Version de la chaîne")} right={qualityName(channelQuality(item.title)) || item.title} onClick={() => setSheet('versions')} />}
           {(levels.length > 1 || stream.qualities.length > 0 || allStreams.length > 1) && <SheetItem icon={<Icon name="layers" />} label={tr("Qualité")} right={qualityLabel} onClick={() => setSheet('quality')} />}
+          {!isLive && subs.some((t) => t.burn === undefined && (t.cues || t.url)) && <SheetItem icon={<Icon name="search" />} label={tr("Chercher une réplique")} onClick={() => setSheet('dialogue')} />}
+          {(item.type === 'movie' || item.type === 'episode') && !item.extra?.trailer && <SheetItem icon={<Icon name="user" />} label={tr("C'est qui ?")} onClick={() => setSheet('cast')} />}
           {!isLive && !sync.group && <SheetItem icon={<Icon name="gauge" />} label={tr("Vitesse")} right={rate === 1 ? tr("Normale") : `${rate}×`} onClick={() => setSheet('speed')} />}
           <SheetItem icon={<Icon name="aspect" />} label={tr("Format d'image")} right={aspect === 'contain' ? tr("Adapter") : aspect === 'cover' ? tr("Remplir (zoom)") : aspect === 'crop' ? tr("Sans bandes noires") : tr("Étirer")} onClick={() => setSheet('aspect')} />
           {nativeEl && <SheetItem icon={<Icon name="image" />} label={tr("Capturer l'image")} onClick={takePicture} />}
@@ -2000,6 +2022,23 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
             </>
           )}
         </Sheet>
+      )}
+      {sheet === 'cast' && <CastSheet item={item} container={wrap.current} onClose={() => setSheet(null)} onOpen={(w) => { v()?.pause(); setSheet(null); navigate(routes.item(w.id)); }} />}
+      {sheet === 'dialogue' && (
+        <DialogueSheet
+          container={wrap.current}
+          onClose={() => setSheet(null)}
+          load={async () => {
+            if (lines.current.length) return lines.current;
+            const usable = subs.filter((x) => x.burn === undefined && !x.from && (x.cues || x.url) && !/forc/i.test(x.label));
+            const src = usable.find((x) => x.language?.toLowerCase().startsWith(langNow.slice(0, 2))) ?? usable[0] ?? subs.find((x) => x.cues || x.url);
+            return src ? src.cues ?? loadCues(src.url!, src.format) : [];
+          }}
+          onPick={(t) => {
+            setSheet(null);
+            seekTo(Math.max(0, t + subDelay - 0.5));
+          }}
+        />
       )}
       {sheet === 'sync' && (
         <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Synchroniser au toucher")}>

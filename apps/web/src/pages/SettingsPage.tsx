@@ -962,6 +962,7 @@ function Playback() {
         <Toggle k="keepScreenOn" icon="sun" title={tr("Garder l'écran allumé")} />
       </Group>
       <Group title={tr("Enchaînement")}>
+        <Select k="cinemaTrailers" icon="film" color="linear-gradient(135deg,#e52d27,#b31217)" title={tr("Mode cinéma")} sub={tr("Des bandes-annonces de films pas encore vus, présentes sur ton serveur, avant chaque film")} options={[[0, tr("Désactivé")], [1, tr("1 bande-annonce")], [2, tr("{0} bandes-annonces", [2])], [3, tr("{0} bandes-annonces", [3])]]} />
         <Toggle k="autoplayNext" icon="skip-fwd" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Épisode suivant automatique")} />
         <Select k="autoplayCountdown" icon="timer" title={tr("Compte à rebours")} options={[[5, '5 s'], [10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s']]} />
         <Select k="stillWatching" icon="eye" title={tr("Tu regardes toujours ?")} sub={tr("Mise en pause après plusieurs épisodes enchaînés sans toucher l'écran")} options={[[0, tr("Jamais")], [2, tr("Après {0} épisodes", [2])], [3, tr("Après {0} épisodes", [3])], [5, tr("Après {0} épisodes", [5])]]} />

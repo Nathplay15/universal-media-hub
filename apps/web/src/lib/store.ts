@@ -74,6 +74,8 @@ export interface Settings {
   carLibrary: boolean;
   /** Aperçu muet de la bande-annonce dans la bannière (Wi-Fi) */
   heroTrailer: boolean;
+  /** Mode cinéma : bandes-annonces de la bibliothèque avant un film (0 = aucune) */
+  cinemaTrailers: number;
   autoplayNext: boolean;
   autoplayCountdown: number;
   /** « Tu regardes toujours ? » après N épisodes enchaînés sans toucher l'écran (0 = jamais) */
@@ -275,6 +277,7 @@ export const DEFAULT_SETTINGS: Settings = {
   twoPanes: true,
   carLibrary: true,
   heroTrailer: true,
+  cinemaTrailers: 0,
   autoplayNext: true,
   autoplayCountdown: 10,
   stillWatching: 3,

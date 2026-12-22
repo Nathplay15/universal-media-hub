@@ -55,6 +55,7 @@ export const SETTINGS_INDEX: [section: string, title: string, sub?: string, word
   ['playback', "Reprise de lecture"],
   ['playback', "Garder l'écran allumé"],
   ['playback', "Enchaînement"],
+  ['playback', "Mode cinéma", "Des bandes-annonces de films pas encore vus, présentes sur ton serveur, avant chaque film", "trailer"],
   ['playback', "Épisode suivant automatique"],
   ['playback', "Compte à rebours"],
   ['playback', "Tu regardes toujours ?", "Mise en pause après plusieurs épisodes enchaînés sans toucher l'écran"],
@@ -122,7 +123,7 @@ export const SETTINGS_INDEX: [section: string, title: string, sub?: string, word
   ['appearance', "Partager mon apparence", "Un code à coller dans l'app d'un autre"],
   ['appearance', "Couleurs de l'affiche", "Les fiches prennent la couleur dominante de l'affiche"],
   ['playback', "Serveur en panne ou disque presque plein", "Vérifié toutes les dix minutes quand l'app est ouverte"],
-  ['diagnostic', "Diagnostic", "État des serveurs, erreurs récentes, rapport à partager", "bug problème aide"],
+  ['diagnostic', "Diagnostic", "État des serveurs, erreurs récentes, rapport à partager", "bug problème aide vitesse débit lent rame"],
   ['add', "Ajouter une source", "Jellyfin, Plex, Kodi, IPTV, NAS, podcasts…"],
 ];
 

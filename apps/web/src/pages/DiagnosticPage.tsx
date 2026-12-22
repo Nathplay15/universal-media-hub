@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import type { ProviderStatus } from '@umh/types';
 import { checkSource, getSources } from '../direct/engine';
 import { buildReport, clean, deviceLines, errorLog } from '../lib/diag';
+import { capFor, levelFor, measureSpeed } from '../lib/speedTest';
+import { readableError } from '../direct/http';
+import { setSetting, useSettings } from '../lib/store';
 import { shareText } from '../lib/share';
 import { sourceMeta } from '../lib/sourceTypes';
 import type { DirectSourceType } from '../direct/vault';
@@ -10,13 +13,25 @@ import { Icon } from '../ui/icons';
 import { toast } from '../ui/toast';
 import { locale, tr } from '../i18n';
 
+type Speed = { busy?: boolean; mbps?: number; error?: string };
 type Result = ProviderStatus & { ms?: number };
+
+/** Sources qui ont des vidéos à lire (pas les chaînes : la mesure couperait l'abonnement) */
+const WITH_VIDEO: string[] = ['jellyfin', 'emby', 'plex', 'kodi', 'webdav', 'smb', 'ftp', 'sftp', 'dlna', 'immich'];
+const fmtMbps = (n: number) => `${n >= 10 ? Math.round(n) : n.toLocaleString(locale, { maximumFractionDigits: 1 })} Mb/s`;
 
 /** État des serveurs, erreurs récentes et rapport à partager (sans adresse, compte ni titre) */
 export default function DiagnosticPage() {
   const [list, setList] = useState<Result[] | null>(null);
   const [names, setNames] = useState<{ id: string; name: string; type: string }[]>([]);
   const [run, setRun] = useState(0);
+  const [speed, setSpeed] = useState<Record<string, Speed>>({});
+  const busy = Object.values(speed).some((x) => x.busy);
+  const test = (id: string) => {
+    const put = (v: Speed) => setSpeed((x) => ({ ...x, [id]: v }));
+    put({ busy: true });
+    measureSpeed(id, (mbps) => put({ busy: true, mbps })).then((r) => put({ mbps: r.mbps })).catch((e: Error) => put({ error: readableError(e.message) }));
+  };
   useEffect(() => {
     let off = false;
     setList(null);
@@ -33,6 +48,7 @@ export default function DiagnosticPage() {
       off = true;
     };
   }, [run]);
+  const maxBitrate = useSettings().maxBitrate;
   const share = async () => {
     const r = await shareText(buildReport(list ?? []), tr("Diagnostic Media Hub"));
     if (r === 'copied') toast(tr("Rapport copié"), 'ok');
@@ -60,6 +76,29 @@ export default function DiagnosticPage() {
           {!names.length && <div className="setting"><div className="b"><div className="t">{tr("Aucune source")}</div></div></div>}
         </div>
       </div>
+      {!!list?.some((x) => x.healthy && WITH_VIDEO.includes(x.type)) && (
+        <div className="settings-group">
+          <h3>{tr("Vitesse de la connexion")}</h3>
+          <div className="settings-card">
+            {list.filter((x) => x.healthy && WITH_VIDEO.includes(x.type)).map((x) => {
+              const sp = speed[x.id];
+              const cap = sp?.mbps && !sp.busy ? capFor(sp.mbps) : undefined;
+              return (
+                <div key={x.id} className="setting" style={{ flexWrap: 'wrap' }}>
+                  <div className="b">
+                    <div className="t">{x.name}</div>
+                    <div className="s">{sp?.error ?? (sp?.mbps ? `${fmtMbps(sp.mbps)}${sp.busy ? '…' : ` · ${tr("{0} sans attente", [levelFor(sp.mbps).label])}`}` : tr("Lit une vraie vidéo pendant quelques secondes"))}</div>
+                  </div>
+                  <button className="btn btn-soft btn-sm" disabled={busy} onClick={() => test(x.id)}>{sp?.busy ? <div className="spinner sm" /> : <Icon name="gauge" size={16} />} {tr("Tester")}</button>
+                  {cap !== undefined && cap !== maxBitrate && (cap > 0 || maxBitrate > 0) && (
+                    <button className="btn btn-accent btn-sm" onClick={() => { setSetting('maxBitrate', cap); toast(tr("Qualité réglée"), 'ok'); }}>{cap ? tr("Limiter à {0}", [fmtMbps(cap / 1e6)]) : tr("Revenir à la qualité d'origine")}</button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="settings-group">
         <h3>{tr("Appareil")}</h3>
         <div className="settings-card">{deviceLines().map(([k, v]) => <div key={k} className="setting"><div className="b"><div className="t">{tr(k)}</div></div><div className="v">{v}</div></div>)}</div>

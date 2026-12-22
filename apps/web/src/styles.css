@@ -1510,3 +1510,18 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .ha-pick { width: 100%; }
 .form .btn + .field, .form div:has(> .btn) + .field { margin-top: 14px; }
 .cast-panel:has(.cast-also) .art { height: min(18vh, 150px); }
+
+/* ------------------------------------------------ Lecteur : bandes-annonces avant le film, distribution */
+.p-before { position: absolute; right: 18px; bottom: calc(var(--safe-bottom) + 120px); z-index: 8; display: flex; gap: 10px; }
+.p-who { position: absolute; left: 18px; bottom: calc(var(--safe-bottom) + 122px); z-index: 7; color: #fff; }
+.sheet-item.who { gap: 14px; }
+.who-face { width: 44px; height: 44px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--surface-3); font-size: .8rem; }
+.who-face img { width: 100%; height: 100%; object-fit: cover; }
+.sheet-item.who > span:nth-child(2) { flex: 1; min-width: 0; text-align: left; }
+.who-name { display: block; font-weight: 700; }
+.who-role { display: block; font-size: .8rem; color: var(--text-3); }
+.who-works { display: flex; gap: 10px; overflow-x: auto; padding: 4px 22px 14px; }
+.who-works button { width: 84px; flex: none; text-align: left; font-size: .75rem; font-weight: 600; }
+.who-works button > :first-child:not(span):not(svg) { width: 84px; height: 126px; object-fit: cover; border-radius: 10px; background: var(--surface-3); }
+.who-works button > svg { width: 84px; height: 126px; padding: 30px; border-radius: 10px; background: var(--surface-3); }
+.who-works button span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 5px; }

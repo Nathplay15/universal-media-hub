@@ -282,7 +282,7 @@ Limits
 - Spotify plays in the Spotify app only (their rule); a Premium account is needed to create the Client ID
 - [ ] To check on real devices: Android Auto, music with the screen off for a long time, gapless and equalizer by ear, notifications with the app closed, SyncPlay on the Android player, Trakt and Plex watchlist with real accounts, YouTube and Spotify sign-in
 
-## 🔜 Next version
+## 📺 v2.2: casting
 
 - [x] Cast movies, live TV and comics (not only podcasts) to Chromecast, DLNA TVs and FCast, from one picker, with a remote control bar; Kodi and the TV app are in the same list
 - [x] The phone relays what the TV cannot open by itself: IPTV channels, phone files, servers behind a VPN or with a private certificate
@@ -295,7 +295,7 @@ Limits
 - Not possible: AirPlay (encrypted pairing reserved to Apple devices); Miracast is opened through Android's own screen mirroring settings
 - [ ] To check on real devices: Chromecast with a movie and a channel, DLNA on several TV brands, FCast
 
-## 💡 Everything planned after casting (being built)
+## 💡 v2.2: everything planned after casting
 
 **Casting and TV**
 - [x] Play on several TVs or speakers at the same time
@@ -358,3 +358,36 @@ Limits
 **Platforms**
 - Not planned: iOS (no Apple developer account)
 - Wear OS: the watch already shows play / pause / next for music through Android's media controls; a dedicated watch app is not planned
+
+**To check on real devices (2.2)**
+- [ ] Alarm clock, reading aloud, "Remote" tile, Immich, Nextcloud photos, Home Assistant, several devices at once
+
+## 🚧 v2.3 (being built)
+
+**Player and live TV**
+- [ ] Record an IPTV channel on the device, now or scheduled from the guide, without a server
+- [x] Cinema mode: trailers from your library before the movie
+- [x] Connection test per server, with the quality to pick
+- [x] Search in the dialogue: type a line, jump to it
+- [x] "Who's that?": the cast while paused, with their other titles in your libraries
+- [ ] Private listening: picture on the TV, sound on the phone
+
+**Music and podcasts**
+- [ ] Podcasts: silences shortened
+- [ ] Import playlists from a file, matched with your servers
+- [ ] Ambient sounds to fall asleep, with the sleep timer
+- [ ] Music quiz with your own tracks
+
+**Books and comics**
+- [ ] OPDS catalogs (Calibre-Web and others)
+- [ ] PDF, CBZ and EPUB files from the phone
+- [ ] Comics panel by panel
+
+**Servers and accounts**
+- [ ] Lidarr and Readarr
+- [ ] Simkl, and Letterboxd history import
+- [ ] Automatic sync between devices through Nextcloud / WebDAV
+
+**Family**
+- [ ] Home TV channels made of your own shows and movies
+- [ ] Bedtime story: one episode or audiobook, then everything fades out

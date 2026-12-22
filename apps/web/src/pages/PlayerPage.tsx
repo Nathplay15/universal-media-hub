@@ -12,12 +12,16 @@ import VideoPlayer from '../player/VideoPlayer';
 import { audioCmd, audioStore } from '../player/audioStore';
 import { useImageSrc } from '../lib/nativeImage';
 import { tr } from '../i18n';
+import { cinemaWanted, trailersBefore, type Trailer } from '../lib/cinema';
 import { playExternal, useExternalFor } from '../player/external';
 
+/** Bandes-annonces passées avant le film (mode cinéma) */
+type Before = { list: Trailer[]; at: number };
 type Loaded = { item: MediaItem; stream: Awaited<ReturnType<typeof getStream>>; opts: StreamOpts };
 
 export default function PlayerPage({ refId, start, trailer }: { refId: string; start: string | null; trailer?: boolean }) {
   const [data, setData] = useState<Loaded | null>(null);
+  const [before, setBefore] = useState<Before | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cached = cachedItem(refId);
   const backdrop = useImageSrc(cached?.backdrop);
@@ -72,6 +76,11 @@ export default function PlayerPage({ refId, start, trailer }: { refId: string; s
           }
         }
         if (!alive) return;
+        if (!offline && !mobile && cinemaWanted(it, start, stream.startPosition)) {
+          const list = await trailersBefore(it);
+          if (!alive) return;
+          setBefore({ list, at: 0 });
+        }
         setData({ item: it, stream, opts });
       } catch (e) {
         if (alive) setError((e as Error).message);
@@ -114,6 +123,22 @@ export default function PlayerPage({ refId, start, trailer }: { refId: string; s
       </div>
     );
 
+  const ad = before?.list[before.at];
+  if (before && ad) {
+    const on = () => setBefore({ ...before, at: before.at + 1 });
+    const last = before.at + 1 >= before.list.length;
+    return (
+      <VideoPlayer
+        key={ad.item.id}
+        item={ad.item}
+        initial={ad.stream}
+        initialOpts={ad.opts}
+        startAt={0}
+        onExit={exit}
+        before={{ label: last ? tr("Passer au film") : tr("Bande-annonce suivante"), skip: on, movie: last ? undefined : () => setBefore({ ...before, at: before.list.length }) }}
+      />
+    );
+  }
   const startAt = start !== null && start !== '' ? Math.max(0, parseFloat(start) || 0) : undefined;
   return <VideoPlayer item={data.item} initial={data.stream} initialOpts={data.opts} startAt={startAt} onExit={exit} />;
 }
