@@ -1782,7 +1782,7 @@ function ScrobbleBlock() {
             <div className="field"><label htmlFor="f-lfs">{tr("Secret partagé")}</label><input id="f-lfs" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" /></div>
             <div className="field"><label htmlFor="f-lfu">{tr("Utilisateur Last.fm")}</label><input id="f-lfu" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" autoCapitalize="off" /></div>
             <div className="field"><label htmlFor="f-lfp">{tr("Mot de passe")}</label><input id="f-lfp" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="off" /></div>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <button className="btn btn-accent" type="submit" disabled={busy === 'lfm' || !key.trim() || !secret.trim() || !user.trim() || !pw}>{busy === 'lfm' ? <div className="spinner sm" /> : <Icon name="check" size={18} />} {tr("Se connecter")}</button>
               <button className="btn btn-soft" type="button" onClick={() => openExternal('https://www.last.fm/api/account/create')}><Icon name="link" size={16} /> last.fm</button>
             </div>
@@ -1840,7 +1840,7 @@ function WeatherCity() {
       <form className="form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <div className="field">
           <label htmlFor="f-weather">{tr("Météo sur l'économiseur : ta ville")}</label>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <input id="f-weather" value={city} placeholder={tr("ex. Lyon")} onChange={(e) => setCity(e.target.value)} autoComplete="off" style={{ flex: 1 }} />
             <button className="btn btn-soft" type="submit"><Icon name="check" size={18} /></button>
           </div>
@@ -1867,7 +1867,7 @@ function DogBlock() {
             <label htmlFor="f-ddd">{tr("Clé API")}</label>
             <input id="f-ddd" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <button className="btn btn-accent" type="submit"><Icon name="check" size={18} /> {tr("Enregistrer")}</button>
             <button className="btn btn-soft" type="button" onClick={() => openExternal('https://www.doesthedogdie.com/api')}><Icon name="link" size={16} /> doesthedogdie.com</button>
           </div>
@@ -1920,7 +1920,7 @@ function HomeAssistantBlock() {
         <form className="form" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
           <div className="field"><label htmlFor="f-ha-url">{tr("Adresse du serveur")}</label><input id="f-ha-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://homeassistant.local:8123" inputMode="url" autoCapitalize="off" autoComplete="off" /></div>
           <div className="field"><label htmlFor="f-ha-token">{tr("Jeton d'accès longue durée")}</label><input id="f-ha-token" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={c.token ? '••••••••' : ''} autoComplete="off" /><div className="hint">{tr("Home Assistant → ton profil → Sécurité → Jetons d'accès longue durée.")}</div></div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <button className="btn btn-accent" type="submit" disabled={busy || !url.trim() || (!token.trim() && !c.token)}>{busy ? <div className="spinner sm" /> : <Icon name="check" size={18} />} {tr("Connecter")}</button>
             {c.token && <button className="btn btn-soft" type="button" onClick={() => { haStore.set({ url: '', token: '', play: '', pause: '', stop: '' }); setUrl(''); setList(null); }}>{tr("Oublier")}</button>}
           </div>
@@ -2003,7 +2003,7 @@ function OmdbBlock() {
             <label htmlFor="f-omdb">{tr("Clé API OMDb")}</label>
             <input id="f-omdb" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <button className="btn btn-accent" type="submit" disabled={busy}>{busy ? <div className="spinner sm" /> : <Icon name="check" size={18} />} {tr("Enregistrer")}</button>
             <button className="btn btn-soft" type="button" onClick={() => openExternal('https://www.omdbapi.com/apikey.aspx')}><Icon name="link" size={16} /> omdbapi.com</button>
           </div>
@@ -2039,7 +2039,7 @@ function YoutubeBlock() {
             <label htmlFor="f-yt">{tr("Clé API YouTube")}</label>
             <input id="f-yt" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <button className="btn btn-accent" type="submit" disabled={busy}>{busy ? <div className="spinner sm" /> : <Icon name="check" size={18} />} {tr("Enregistrer")}</button>
             <button className="btn btn-soft" type="button" onClick={() => openExternal('https://console.cloud.google.com/apis/library/youtube.googleapis.com')}><Icon name="link" size={16} /> Google Cloud</button>
           </div>
@@ -2068,7 +2068,7 @@ function SpotifyBlock() {
               <label htmlFor="f-spotify">Client ID</label>
               <input id="f-spotify" value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <button className="btn btn-accent" type="submit"><Icon name="link" size={18} /> {tr("Connecter Spotify")}</button>
               <button className="btn btn-soft" type="button" onClick={() => openExternal('https://developer.spotify.com/dashboard')}>developer.spotify.com</button>
             </div>
@@ -2113,7 +2113,7 @@ function ServicesSection() {
               </div>
               <div className="hint">{tr("themoviedb.org → compte → Paramètres → API → demande une clé (usage personnel).")}</div>
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <button className="btn btn-accent" type="submit" disabled={busy}>{busy ? <div className="spinner sm" /> : <Icon name="check" size={18} />} {tr("Enregistrer")}</button>
               <button className="btn btn-soft" type="button" onClick={() => openExternal('https://www.themoviedb.org/settings/api')}><Icon name="link" size={16} /> themoviedb.org</button>
             </div>
