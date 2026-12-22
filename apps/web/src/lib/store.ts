@@ -137,6 +137,11 @@ export interface Settings {
   autoDeleteWatched: number;
   /** Débit des vidéos téléchargées (0 = fichier d'origine) */
   downloadQuality: number;
+  /** Mode voyage : débit maximal des vidéos sur les données mobiles (0 = pas de limite) */
+  mobileMaxBitrate: number;
+  /** Heures calmes des notifications (« 22:00 » → « 08:00 » ; vide = désactivé) */
+  quietFrom: string;
+  quietTo: string;
   /** Égaliseur audio (musique) : 10 bandes en dB, préampli en dB */
   eqEnabled: boolean;
   /** Fondu enchaîné entre deux titres (secondes, 0 = désactivé) */
@@ -250,6 +255,9 @@ export const DEFAULT_SETTINGS: Settings = {
   downloadVolume: 0,
   autoDeleteWatched: 0,
   downloadQuality: 0,
+  mobileMaxBitrate: 4_000_000,
+  quietFrom: '',
+  quietTo: '',
   eqEnabled: false,
   crossfade: 0,
   phoneRemote: true,

@@ -1,3 +1,4 @@
+import { quietUntil } from './quiet';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import type { MediaItem } from '@umh/types';
@@ -71,12 +72,15 @@ async function notify(found: { title: string; ep: MediaItem }[]): Promise<void> 
     let perm = await LocalNotifications.checkPermissions().catch(() => ({ display: 'denied' }));
     if (perm.display.startsWith('prompt')) perm = await LocalNotifications.requestPermissions().catch(() => ({ display: 'denied' }));
     if (perm.display === 'granted') {
+      const { quietFrom, quietTo } = settingsStore.get();
+      const later = quietUntil(quietFrom, quietTo);
       await LocalNotifications.schedule({
         notifications: found.slice(0, 5).map((f) => ({
           id: Math.floor(Math.random() * 2_000_000_000),
           title: tr("Nouvel épisode · {0}", [f.title]),
           body: label(f),
           extra: { route: routes.item(f.ep.id) },
+          ...(later ? { schedule: { at: later, allowWhileIdle: true } } : {}),
         })),
       }).catch(() => {});
       return;

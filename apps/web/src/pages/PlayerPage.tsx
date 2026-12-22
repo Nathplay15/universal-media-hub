@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { splitRef, type MediaItem } from '@umh/types';
 import { cachedItem, getItem, getStream, type StreamOpts } from '../direct/engine';
+import { meterMobileVideo, mobileCap, onMobileData } from '../lib/travel';
 import { pickAudio, showPrefsFor } from '../player/showPrefs';
 import { settingsStore } from '../lib/store';
 import { nativePlayerEnabled } from '../player/nativeVideo';
@@ -23,6 +24,7 @@ export default function PlayerPage({ refId, start, trailer }: { refId: string; s
 
   useEffect(() => {
     let alive = true;
+    let stopMeter: (() => void) | null = null;
     // Coupe la musique éventuelle
     if (audioStore.get().playing) audioCmd({ type: 'toggle' });
     (async () => {
@@ -31,9 +33,16 @@ export default function PlayerPage({ refId, start, trailer }: { refId: string; s
         const external = useExternalFor(offline);
         const native = external || nativePlayerEnabled(refId, offline);
         const opts: StreamOpts = native ? { native: true } : {};
+        // Mode voyage : qualité réduite sur les données mobiles (pas pour les fichiers téléchargés)
+        const cap = mobileCap();
+        const mobile = !offline && !external && (await onMobileData());
+        if (mobile && cap) Object.assign(opts, { maxBitrate: cap, transcode: true });
         const [item, first] = await Promise.all([getItem(refId), getStream(refId, opts)]);
         let stream = first;
         if (!alive) return;
+        // Fichiers du téléphone et serveurs sur le réseau local ne consomment pas de données mobiles
+        const remote = /^https?:\/\//.test(stream.url ?? '') && !/^https?:\/\/(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(stream.url ?? '');
+        if (mobile && remote) stopMeter = meterMobileVideo(cap || 8_000_000);
         const found = item ?? cached;
         if (!found) throw new Error(tr("Élément introuvable"));
         // Bande-annonce : jamais dans l'historique, la reprise ni « À suivre »
@@ -70,6 +79,7 @@ export default function PlayerPage({ refId, start, trailer }: { refId: string; s
     })();
     return () => {
       alive = false;
+      stopMeter?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refId]);

@@ -17,6 +17,7 @@ import { openExternal } from '../lib/external';
 import { testTmdbKey } from '../lib/tmdb';
 import { testOmdbKey } from '../lib/omdb';
 import { lastfmLogin, testListenbrainz } from '../lib/scrobble';
+import { mobileDataStore, monthKey } from '../lib/travel';
 import { KNOWN_PLAYERS, listExternalPlayers, RETURNS_POSITION } from '../player/external';
 import { traktLogin, traktLogout } from '../lib/trakt';
 import { osSaveAccount } from '../lib/opensubtitles';
@@ -555,6 +556,23 @@ function SourceEditor({ type, id, prefill }: { type?: DirectSourceType; id?: str
             </div>
           );
         })}
+        {meta.fields.includes('baseUrl') && meta.category === 'server' && (
+          <div className="field">
+            <label htmlFor="f-away">{tr("Adresse extérieure (facultatif)")}</label>
+            <input
+              id="f-away"
+              type="url"
+              inputMode="url"
+              value={typeof src.options?.awayUrl === 'string' ? src.options.awayUrl : ''}
+              placeholder="https://media.exemple.fr"
+              onChange={(e) => set({ options: { ...src.options, awayUrl: e.target.value.trim() || undefined } })}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+            <div className="hint">{tr("Adresse publique du serveur. À la maison, l'app utilise l'adresse locale (plus rapide) ; dehors, celle-ci.")}</div>
+          </div>
+        )}
         {native && (meta.category === 'server' || meta.category === 'network') && (
           <div className="field">
             <label htmlFor="f-mac">{tr("Réveil du serveur (Wake-on-LAN)")}</label>
@@ -845,6 +863,7 @@ function Playback() {
  {Capacitor.isNativePlatform() && (
           <>
             <VideoPlayerChoice />
+            <Select k="mobileMaxBitrate" icon="wifi" color="linear-gradient(135deg,#11998e,#38ef7d)" title={tr("Mode voyage : qualité en données mobiles")} sub={tr("Hors Wi-Fi, les vidéos des serveurs sont converties à ce débit. {0}", [mobileUsage()])} options={[[0, tr("Pas de limite")], [8_000_000, '1080p · 8 Mb/s'], [4_000_000, '720p · 4 Mb/s'], [1_500_000, '480p · 1,5 Mb/s'], [720_000, '360p · 720 kb/s']]} />
             {canUseDownloads() && <Toggle k="downloadWifiOnly" icon="download" title={tr("Télécharger uniquement en Wi-Fi")} sub={tr("Les téléchargements attendent le Wi-Fi pour ne pas consommer tes données mobiles")} />}
             {canUseDownloads() && <Select k="downloadQuality" icon="layers" title={tr("Qualité des téléchargements")} sub={tr("Une qualité réduite prend bien moins de place (convertie par Jellyfin, Emby ou Plex). Les sous-titres sont gardés hors ligne.")} options={[[0, tr("Original")], [8_000_000, '1080p · 8 Mb/s'], [4_000_000, '720p · 4 Mb/s'], [2_000_000, '480p · 2 Mb/s'], [1_000_000, '360p · 1 Mb/s']]} />}
             {canUseDownloads() && <StorageSelect />}
@@ -880,6 +899,7 @@ function Playback() {
       )}
       <Group title={tr("Notifications")}>
         <Toggle k="newEpisodeAlerts" icon="bell" title={tr("Nouveaux épisodes")} sub={tr("Préviens-moi quand un nouvel épisode d'une série que je regarde arrive sur mes serveurs (vérifié à l'ouverture de l'app puis toutes les 3 heures)")} />
+        {s.newEpisodeAlerts && <QuietHours />}
       </Group>
       <OpenSubtitlesBlock />
       <SubPreview />
@@ -1600,6 +1620,37 @@ function ScrobbleBlock() {
         )}
       </div>
     </Group>
+  );
+}
+
+/** Données mobiles estimées pour les vidéos, ce mois-ci et le mois dernier */
+function mobileUsage(): string {
+  const all = mobileDataStore.get();
+  const now = new Date();
+  const cur = all[monthKey(now)] ?? 0;
+  const prev = all[monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1))] ?? 0;
+  const fmt = (mb: number) => (mb >= 1000 ? `${(mb / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} Go` : `${Math.round(mb)} Mo`);
+  return prev ? tr("Ce mois-ci : {0} (mois dernier : {1}).", [fmt(cur), fmt(prev)]) : tr("Ce mois-ci : {0}.", [fmt(cur)]);
+}
+
+/** Plage horaire sans notification (elles arrivent à la fin de la plage) */
+function QuietHours() {
+  const s = useSettings();
+  const on = !!(s.quietFrom && s.quietTo);
+  return (
+    <>
+      <Row icon="moon" title={tr("Heures calmes")} sub={tr("Pas de notification pendant la nuit : elles arrivent le matin")} onClick={() => { setSetting('quietFrom', on ? '' : '22:00'); setSetting('quietTo', on ? '' : '08:00'); }}>
+        <span className={`switch ${on ? 'on' : ''}`} />
+      </Row>
+      {on && (
+        <div className="setting" style={{ gap: 10 }}>
+          <label style={{ flex: 1 }} htmlFor="f-qf">{tr("De")}</label>
+          <input id="f-qf" type="time" value={s.quietFrom} onChange={(e) => e.target.value && setSetting('quietFrom', e.target.value)} />
+          <label htmlFor="f-qt">{tr("à")}</label>
+          <input id="f-qt" type="time" value={s.quietTo} onChange={(e) => e.target.value && setSetting('quietTo', e.target.value)} />
+        </div>
+      )}
+    </>
   );
 }
 

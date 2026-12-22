@@ -228,6 +228,7 @@ export const WatchNext = registerPlugin<WatchNextPlugin>('WatchNext');
 
 export interface WakePlugin {
   wake(o: { mac: string; broadcast?: string }): Promise<{ sent: number }>;
+  network(): Promise<{ online: boolean; metered: boolean; cellular: boolean }>;
 }
 export const Wake = registerPlugin<WakePlugin>('Wake');
 

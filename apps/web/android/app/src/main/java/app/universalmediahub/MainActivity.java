@@ -72,6 +72,18 @@ public class MainActivity extends BridgeActivity {
     /** Ouverture depuis le widget « Reprendre » : l'app va directement sur la fiche */
     private void fromWidget(Intent intent) {
         if (intent == null) return;
+        // Lien partagé (texte) ou lien vidéo / audio ouvert avec l'app
+        String shared = null;
+        if (Intent.ACTION_SEND.equals(intent.getAction())) shared = intent.getStringExtra(Intent.EXTRA_TEXT);
+        else if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
+            String sc = intent.getData().getScheme();
+            if ("http".equals(sc) || "https".equals(sc)) shared = intent.getData().toString();
+        }
+        if (shared != null && !shared.trim().isEmpty()) {
+            intent.setAction(Intent.ACTION_MAIN);
+            WidgetPlugin.deliver("/open?url=" + android.net.Uri.encode(shared.trim()));
+            return;
+        }
         String route = intent.getStringExtra(ResumeWidget.EXTRA_ROUTE);
         if (route != null) {
             intent.removeExtra(ResumeWidget.EXTRA_ROUTE);

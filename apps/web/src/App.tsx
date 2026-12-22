@@ -1,5 +1,6 @@
 import { syncRemoteServer } from './lib/tvRemote';
 import { startScrobbler } from './lib/scrobble';
+import { OpenLinkPage } from './pages/OpenLinkPage';
 import { startAudioDevices } from './lib/audioDevices';
 import { isMixKind, type MixKind } from './lib/mixes';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react';
@@ -169,6 +170,7 @@ function MainApp() {
   else if (p === '/downloads') page = <DownloadsPage />;
   else if (p === '/requests') page = <RequestsPage key={key} tab={route.params.get('tab') ?? undefined} q={route.params.get('q') ?? undefined} open={route.params.get('open') ?? undefined} />;
   else if (p === '/calendar') page = <CalendarPage />;
+  else if (p === '/open') page = <OpenLinkPage key={key} text={route.params.get('url') ?? ''} />;
   else if (p.startsWith('/mix/') && isMixKind(route.parts[1] ?? '')) page = <MixPage key={key} kind={route.parts[1] as MixKind} />;
   else if (p === '/person') page = <PersonPage name={route.params.get('name') ?? ''} src={route.params.get('src') ?? undefined} id={route.params.get('id') ?? undefined} img={route.params.get('img') ?? undefined} />;
   else if (p === '/podcasts') page = <PodcastsPage initial={route.params.get('q') ?? ''} />;

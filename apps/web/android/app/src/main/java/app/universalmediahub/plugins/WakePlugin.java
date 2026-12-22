@@ -1,5 +1,9 @@
 package app.universalmediahub.plugins;
 
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -59,5 +63,25 @@ public class WakePlugin extends Plugin {
         byte[] b = new byte[6];
         for (int i = 0; i < 6; i++) b[i] = (byte) Integer.parseInt(hex.substring(i * 2, i * 2 + 2), 16);
         return b;
+    }
+
+    /** Réseau actuel : Wi-Fi / Ethernet ou données mobiles (facturées au volume), pour le mode voyage */
+    @PluginMethod
+    public void network(PluginCall call) {
+        JSObject r = new JSObject();
+        ConnectivityManager cm = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        boolean metered = false, cellular = false, online = false;
+        if (cm != null) {
+            metered = cm.isActiveNetworkMetered();
+            NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            if (nc != null) {
+                online = true;
+                cellular = nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
+            }
+        }
+        r.put("online", online);
+        r.put("metered", metered);
+        r.put("cellular", cellular);
+        call.resolve(r);
     }
 }

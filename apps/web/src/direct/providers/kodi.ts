@@ -3,7 +3,7 @@ import type { DirectSource } from '../vault';
 import { fetchJson } from '../http';
 import { normalizeBaseUrl } from '../caps';
 import { pageLocal } from '../util';
-import type { DirectProvider, HomeRow } from '../types';
+import type { DirectProvider, HomeRow, PlaybackState } from '../types';
 import { tr } from '../../i18n';
 
 interface KArt {
@@ -307,6 +307,20 @@ export class KodiDirect implements DirectProvider {
         await this.rpc('VideoLibrary.SetEpisodeDetails', { episodeid: ep.episodeid, playcount });
       }
     }
+    this.cache.clear();
+  }
+
+  /** Point de reprise dans la bibliothèque Kodi (pause / arrêt ; vu à 90 %) */
+  async reportPlayback(localId: string, state: PlaybackState, position: number, duration: number): Promise<void> {
+    if (state === 'start' || state === 'progress' || !(duration > 0)) return;
+    const [kind, a] = localId.split(':');
+    const id = parseInt(a, 10);
+    if (kind !== 'movie' && kind !== 'episode') return;
+    const done = position / duration >= 0.9;
+    const params: Record<string, unknown> = { resume: { position: done ? 0 : Math.max(0, Math.round(position)), total: Math.round(duration) } };
+    if (done) params.playcount = 1;
+    if (kind === 'movie') await this.rpc('VideoLibrary.SetMovieDetails', { movieid: id, ...params });
+    else await this.rpc('VideoLibrary.SetEpisodeDetails', { episodeid: id, ...params });
     this.cache.clear();
   }
 

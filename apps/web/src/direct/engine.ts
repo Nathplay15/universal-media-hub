@@ -2,9 +2,10 @@ import { splitRef } from '@umh/types';
 import type { Library, ListOpts, ListResult, MediaItem, ProviderStatus, StreamInfo } from '@umh/types';
 import { loadSourcesCached, saveSources, loadSources, type DirectSource } from './vault';
 import { makeProvider } from './providers';
+import { awayUrlOf, pickAddress, resetAddresses } from './homeAway';
 import type { Bookmark, DirectProvider, DownloadParts, GuideProgram, HomeRow, LyricLine, PlaybackState, PlaylistRef, ReaderInfo } from './types';
 import { httpText, withTimeout } from './http';
-import { parseLrc } from './util';
+import { hashStr, parseLrc } from './util';
 import { createStore, favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
 import { localStream } from '../lib/downloads';
 import { clearProgress, notePage, offlineReader, pendingProgress as pendingPages, queueProgress } from '../lib/offlineBooks';
@@ -37,6 +38,8 @@ export function sourcesVersion(): number {
 export async function providerFor(id: string): Promise<DirectProvider> {
   const cached = cache.get(id);
   if (cached) return cached;
+  // Liens ouverts depuis une autre app (« Ouvrir avec Media Hub ») : relu à chaque fois
+  if (id === 'shared') return makeProvider({ id: 'shared', type: 'links', name: tr("Liens partagés"), enabled: true, urls: sharedLinksStore.get() });
   if (id === 'device') {
     const p = makeProvider({ id: 'device', type: 'device', name: tr("Fichiers du téléphone"), enabled: true });
     cache.set(id, p);
@@ -44,9 +47,30 @@ export async function providerFor(id: string): Promise<DirectProvider> {
   }
   const src = (await loadSourcesCached()).find((s) => s.id === id);
   if (!src) throw new Error(tr("Source introuvable (supprimée ?) : {0}", [id]));
-  const p = makeProvider(src);
+  // Adresse maison ou extérieure, selon celle qui répond
+  const p = makeProvider(awayUrlOf(src) ? await pickAddress(src) : src);
+  // Deux appels simultanés : un seul fournisseur gardé
+  const again = cache.get(id);
+  if (again) return again;
   cache.set(id, p);
   return p;
+}
+
+/** Liens vidéo / audio reçus d'autres apps (les 30 derniers) */
+export const sharedLinksStore = createStore<string[]>('umh_shared_links', [], false);
+export function addSharedLink(url: string): string {
+  sharedLinksStore.set((l) => [url, ...l.filter((x) => x !== url)].slice(0, 30));
+  return `shared:${hashStr(url)}`;
+}
+
+/** Réseau changé : les serveurs à deux adresses refont leur choix */
+if (typeof window !== 'undefined') {
+  const reset = () => {
+    resetAddresses();
+    void loadSourcesCached().then((all) => all.forEach((s) => awayUrlOf(s) && cache.delete(s.id)));
+  };
+  window.addEventListener('online', reset);
+  (navigator as Navigator & { connection?: EventTarget }).connection?.addEventListener?.('change', reset);
 }
 
 async function enabledProviders(): Promise<DirectProvider[]> {
@@ -69,7 +93,8 @@ export async function checkSource(src: DirectSource): Promise<ProviderStatus> {
   let detail: string | undefined;
   if (src.enabled) {
     try {
-      const h = await withTimeout(makeProvider(src).health(), 30000, tr("Test de connexion"));
+      if (awayUrlOf(src)) resetAddresses(src.id);
+      const h = await withTimeout((async () => makeProvider(awayUrlOf(src) ? await pickAddress(src) : src).health())(), 30000, tr("Test de connexion"));
       healthy = h.ok;
       error = h.error;
       detail = h.detail;
@@ -593,6 +618,16 @@ export async function flushPendingProgress(): Promise<void> {
         /* toujours hors ligne : on réessaiera */
       }
     }
+    for (const [ref, v] of Object.entries(pendingWatched.get())) {
+      const { instanceId, localId } = splitRef(ref);
+      try {
+        const p = await providerFor(instanceId);
+        await p.setWatched?.(localId, v);
+        pendingWatched.set(({ [ref]: _, ...rest }) => rest);
+      } catch {
+        /* toujours injoignable */
+      }
+    }
   } finally {
     flushing = false;
   }
@@ -610,9 +645,19 @@ export async function setWatched(item: MediaItem, v: boolean): Promise<void> {
   const cur = itemCache.get(item.id);
   if (cur) itemCache.set(item.id, { ...cur, watched: v, progress: v ? undefined : cur.progress });
   const { instanceId, localId } = splitRef(item.id);
-  const p = await providerFor(instanceId);
-  if (p.setWatched) await p.setWatched(localId, v);
+  try {
+    const p = await providerFor(instanceId);
+    if (p.setWatched) await p.setWatched(localId, v);
+    if (pendingWatched.get()[item.id] !== undefined) pendingWatched.set(({ [item.id]: _, ...rest }) => rest);
+  } catch (e) {
+    // Serveur injoignable (hors ligne) : gardé et renvoyé dès que le réseau revient
+    pendingWatched.set((s) => ({ ...s, [item.id]: v }));
+    if (typeof navigator !== 'undefined' && navigator.onLine !== false) throw e;
+  }
 }
+
+/** « Vu / non vu » marqués hors ligne, renvoyés au retour du réseau */
+const pendingWatched = createStore<Record<string, boolean>>('umh_pending_watched', {}, false);
 
 export async function setFavorite(item: MediaItem, v: boolean): Promise<void> {
   setLocalFavorite(item, v);
