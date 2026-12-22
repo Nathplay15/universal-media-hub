@@ -525,7 +525,15 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     else if (opt.url)
       loadCues(opt.url, opt.format)
         .then(go)
-        .catch((e: Error) => toast(e.message, 'err'));
+        .catch((e: Error) => {
+          if (cancelled) return;
+          // Lecteur natif : la piste est dans le fichier, ExoPlayer peut l'afficher lui-même sans attendre le serveur
+          if (nativeEl && opt.ordinal !== undefined) {
+            nativeEl.selectTrack('text', opt.ordinal);
+            return;
+          }
+          toast(e.message, 'err');
+        });
     return () => {
       cancelled = true;
     };
@@ -1325,7 +1333,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
               <div className="grow" />
               {isLive && channels.length > 0 && <button className="p-pill" onClick={() => setShowChannels(true)}><Icon name="list" size={16} /> {tr("Chaînes")}</button>}
               {item.seasonId && <button className="pbtn" onClick={() => { setSheet('episodes'); if (!episodes) getChildren(item.seasonId!).then(setEpisodes).catch(() => setEpisodes([])); }} aria-label={tr("Épisodes")}><Icon name="list" size={22} /></button>}
-              {stream.chapters && stream.chapters.length > 1 && <button className="pbtn" onClick={() => setSheet('chapters')} aria-label={tr("Chapitres")}><Icon name="list_ol" size={22} /></button>}
+              {stream.chapters && stream.chapters.length > 1 && <button className="pbtn" onClick={() => setSheet('chapters')} aria-label={tr("Chapitres")}><Icon name="bookmark" size={22} /></button>}
               <button className={`pbtn ${subIdx >= 0 ? 'on' : ''}`} onClick={() => setSheet('subs')} aria-label={tr("Sous-titres")}><Icon name="cc" size={23} /></button>
               {(audioOptions.length > 1) && <button className="pbtn" onClick={() => setSheet('audio')} aria-label={tr("Audio")}><Icon name="music" size={21} /></button>}
               {(nativeEl ? window.matchMedia('(pointer: coarse)').matches : document.pictureInPictureEnabled) && <button className={`pbtn ${pip ? 'on' : ''}`} onClick={togglePip} aria-label={tr("Picture-in-Picture")}><Icon name="pip" size={22} /></button>}

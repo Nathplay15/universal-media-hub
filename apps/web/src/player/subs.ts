@@ -88,7 +88,17 @@ export async function loadCues(url: string, format?: string): Promise<Cue[]> {
   let text: string;
   if (url.startsWith('blob:') || url.startsWith('data:')) text = await (await fetch(url)).text();
   else {
-    const r = await httpText(url, { timeoutMs: 20000 });
+    // Jellyfin / Plex extraient les sous-titres intégrés en lisant tout le fichier : sur un gros MKV ça prend
+    // facilement plus de 20 s. On patiente longtemps et on réessaie une fois avant d'abandonner.
+    let r: Awaited<ReturnType<typeof httpText>> | null = null;
+    for (let attempt = 0; attempt < 2 && !r; attempt++) {
+      try {
+        r = await httpText(url, { timeoutMs: 120000 });
+      } catch (e) {
+        if (attempt === 1) throw new Error(tr("Les sous-titres ne sont pas encore prêts : le serveur met du temps à les extraire du fichier. Réessaie dans un instant."), { cause: e });
+      }
+    }
+    if (!r) throw new Error(tr("Sous-titres indisponibles"));
     if (!r.ok) throw new Error(tr("Sous-titres indisponibles (HTTP {0})", [r.status]));
     text = r.text;
   }
