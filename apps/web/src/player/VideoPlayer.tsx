@@ -29,6 +29,8 @@ import { NativeVideo, disableNativeFor, nativeCanPlay, nativePlayerEnabled } fro
 import { TrickThumb } from './TrickThumb';
 import { osDownload, osSearch, type OsResult } from '../lib/opensubtitles';
 import { setVideoPlaying } from '../lib/screenTime';
+import { haMoment, haWants } from '../lib/homeAssistant';
+import { videoNow } from '../lib/nowPlaying';
 import { useStore } from '../lib/store';
 import { langCode, pickAudio, pickSub as prefSub, setShowPrefs, showKey, showPrefsFor, showPrefsStore } from './showPrefs';
 import { historyStore } from '../lib/store';
@@ -120,6 +122,18 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     setVideoPlaying(playing);
     return () => setVideoPlaying(false);
   }, [playing]);
+  // Home Assistant (scène au lancement, à la pause, à l'arrêt) et reprise sur un autre appareil
+  useEffect(() => {
+    if (haWants(item)) haMoment(playing ? 'play' : 'pause');
+  }, [playing, item]);
+  useEffect(() => {
+    videoNow.set({ item, position: () => v()?.currentTime ?? 0, live: item.type === 'channel' });
+    return () => {
+      videoNow.set(null);
+      if (haWants(item)) haMoment('stop');
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item]);
   useEffect(() => {
     const stop = () => v()?.pause();
     window.addEventListener('umh-screen-lock', stop);

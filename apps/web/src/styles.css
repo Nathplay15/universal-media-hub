@@ -1489,3 +1489,24 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .alarm-picks button { display: flex; align-items: center; gap: 9px; padding: 6px; border-radius: 12px; background: var(--surface-3); border: 1px solid transparent; text-align: left; min-width: 0; }
 .alarm-picks button.on { border-color: var(--accent); }
 .alarm-picks span:last-child { font-size: .84rem; font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* Plusieurs appareils, invités, télécommande de la TV */
+.cast-also { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px 6px 6px 14px; border-radius: 14px; background: var(--surface-3); }
+.cast-also b { flex: 1; min-width: 0; text-align: left; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cast-also .np-range { width: 38%; }
+.cast-moves { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 6px 0; }
+.guest-ask img { width: 110px; border-radius: 12px; margin: 4px auto 10px; display: block; }
+.guest-ask .sync-btns { flex-wrap: wrap; }
+.tv-type { display: flex; gap: 10px; padding: 14px var(--pad) 30px; max-width: 480px; margin: 0 auto; }
+.tv-type input, .ha-pick select { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border-radius: 14px; background: var(--surface-3); border: 1px solid var(--line); color: var(--text); font: inherit; }
+.ha-pick { display: flex; gap: 8px; }
+.tv-now { display: flex; align-items: center; gap: 10px; margin: 12px var(--pad) 4px; padding: 10px 12px; border-radius: 18px; background: var(--surface-2); border: 1px solid var(--line); }
+.tv-now .b { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
+.tv-now span { min-width: 0; }
+.tv-now small { display: block; color: var(--text-3); font-size: .74rem; }
+.tv-now b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pair-text .page-title { padding-left: 0; padding-right: 0; }
+.pair-text .pair-url, .pair-text .page-sub, .pair-text > .muted { margin: 0 0 14px; }
+.ha-pick { width: 100%; }
+.form .btn + .field, .form div:has(> .btn) + .field { margin-top: 14px; }
+.cast-panel:has(.cast-also) .art { height: min(18vh, 150px); }

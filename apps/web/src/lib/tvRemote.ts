@@ -9,13 +9,14 @@ import type { MediaItem } from '@umh/types';
 import { Pair } from '../plugins';
 import { normalizeBaseUrl } from '../direct/caps';
 import { httpText } from '../direct/http';
-import { cachedItem, getSources } from '../direct/engine';
+import { cachedItem, getItem, getSources } from '../direct/engine';
 import type { DirectSource } from '../direct/vault';
-import { navigate, routes } from './router';
+import { back, navigate, routes } from './router';
 import { historyStore, settingsStore } from './store';
-import { audioCmd, audioStore } from '../player/audioStore';
+import { audioCmd, audioStore, playQueue } from '../player/audioStore';
 import { remotePageHtml } from './remotePage';
 import { handleSyncCommand, initTvLink, tvLinkInfo } from './deviceLink';
+import { videoNow } from './nowPlaying';
 import { toast } from '../ui/toast';
 import { tr } from '../i18n';
 
@@ -122,6 +123,28 @@ function ensureListener(): void {
   });
   window.addEventListener('hashchange', () => void pushInfo());
   audioStore.subscribe(() => void pushInfo());
+  void loadKeys();
+  window.setInterval(() => videoNow.get() && void pushInfo(), 5000);
+}
+
+/** Clé de chaque source (serveur identique sur deux appareils), préparée à l'avance : /info se construit sans attendre */
+let keys = new Map<string, string>();
+async function loadKeys(): Promise<void> {
+  keys = new Map((await getSources().catch(() => [])).map((s) => [s.id, sourceKey(s)]));
+}
+
+export interface NowOnTv { key: string; id: string; title: string; t: number; audio?: boolean }
+function nowOnTv(): NowOnTv | undefined {
+  const v = videoNow.get();
+  const a = audioStore.get();
+  const it = v?.item ?? (a.playing ? a.queue[a.index] : undefined);
+  if (!it || it.extra?.trailer) return undefined;
+  const at = it.id.indexOf(':');
+  const key = keys.get(it.id.slice(0, at));
+  if (!key) return undefined;
+  const pos = v ? (v.live ? 0 : v.position()) : a.position;
+  // Par pas de 5 s : /info n'est pas refait chaque seconde
+  return { key, id: it.id.slice(at + 1), title: it.title, t: Math.floor((pos || 0) / 5) * 5, audio: v ? undefined : true };
 }
 
 function infoJson(): string {
@@ -143,11 +166,12 @@ function infoJson(): string {
       sub = cur.artist ?? cur.album ?? '';
     }
   }
-  return JSON.stringify({ app: 'mediahub', v: 1, name: tr("Media Hub TV"), title, sub, ...tvLinkInfo() });
+  return JSON.stringify({ app: 'mediahub', v: 1, name: tr("Media Hub TV"), title, sub, now: nowOnTv(), ...tvLinkInfo() });
 }
 let lastInfo = '';
 async function pushInfo(): Promise<void> {
   if (!running) return;
+  if (!keys.size) await loadKeys();
   const j = infoJson();
   if (j === lastInfo) return;
   lastInfo = j;
@@ -220,6 +244,11 @@ export function handleCommand(f: Record<string, string>): void {
     case 'sync':
       void handleSyncCommand(f);
       return;
+    case 'leave':
+      // Le téléphone prend la suite
+      if (inPlayer()) back();
+      else if (audioStore.get().playing) audioCmd({ type: 'toggle' });
+      return;
     case 'open':
       void openFromPhone(f);
       return;
@@ -265,6 +294,41 @@ export async function pingTv(url: string): Promise<boolean> {
   }
 }
 
+export interface TvInfo { name: string; title?: string; sub?: string; now?: NowOnTv }
+/** Ce que fait l'app de la télé (null : injoignable) */
+export async function tvInfo(): Promise<TvInfo | null> {
+  try {
+    const u = new URL(settingsStore.get().tvAddress);
+    const r = await httpText(`${u.origin}/info${u.search}`, { timeoutMs: 4000 });
+    return r.status === 200 ? (JSON.parse(r.text) as TvInfo) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function sendTvCommand(cmd: Record<string, string>): Promise<void> {
+  const url = settingsStore.get().tvAddress;
+  const r = url ? await httpText(url, { method: 'POST', rawBody: new URLSearchParams(cmd).toString(), headers: { 'Content-Type': 'text/plain; charset=utf-8' }, timeoutMs: 6000 }).catch(() => null) : null;
+  if (!r || r.status !== 200) throw new Error(tr("TV injoignable : vérifie que l'app est ouverte et sur le même Wi-Fi"));
+}
+
+/** Continue sur ce téléphone ce qui passe sur la télé, qui s'arrête */
+export async function takeFromTv(now: NowOnTv): Promise<void> {
+  const src = (await getSources()).find((s) => s.enabled && sourceKey(s) === now.key);
+  if (!src) throw new Error(tr("« {0} » vient d'un serveur qui n'est pas ajouté sur ce téléphone", [now.title]));
+  // Position exacte au moment du geste
+  const fresh = (await tvInfo())?.now;
+  const t = fresh?.id === now.id ? fresh.t : now.t;
+  await sendTvCommand({ cmd: 'leave' });
+  const ref = `${src.id}:${now.id}`;
+  if (now.audio) {
+    const it = await getItem(ref);
+    if (!it) throw new Error(tr("Titre introuvable"));
+    playQueue([it]);
+    if (t > 5) window.setTimeout(() => audioCmd({ type: 'seek', to: t }), 1200);
+  } else navigate(routes.play(ref, t > 0 ? `&start=${t}` : ''));
+}
+
 /** Envoie un titre à la TV, à la position où on en est sur le téléphone */
 export async function sendToTv(it: MediaItem, position?: number): Promise<void> {
   const url = settingsStore.get().tvAddress;
@@ -274,7 +338,5 @@ export async function sendToTv(it: MediaItem, position?: number): Promise<void> 
   const src = (await getSources()).find((s) => s.id === instanceId);
   if (!src || !localId) throw new Error(tr("Ce média n'est pas accessible depuis un autre appareil"));
   const pos = position ?? historyStore.get()[it.id]?.position ?? 0;
-  const body = new URLSearchParams({ cmd: 'open', key: sourceKey(src), id: localId, t: String(Math.floor(pos)), title: it.title }).toString();
-  const r = await httpText(url, { method: 'POST', rawBody: body, headers: { 'Content-Type': 'text/plain; charset=utf-8' }, timeoutMs: 6000 }).catch(() => null);
-  if (!r || r.status !== 200) throw new Error(tr("TV injoignable : vérifie que l'app est ouverte et sur le même Wi-Fi"));
+  await sendTvCommand({ cmd: 'open', key: sourceKey(src), id: localId, t: String(Math.floor(pos)), title: it.title });
 }

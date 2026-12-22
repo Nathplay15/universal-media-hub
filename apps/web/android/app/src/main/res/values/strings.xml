@@ -19,4 +19,5 @@
     <string name="widget_now_next">Next</string>
     <string name="widget_up_name">Upcoming episodes</string>
     <string name="widget_up_desc">New episodes of your shows, by release date</string>
+    <string name="tile_remote">Remote</string>
 </resources>

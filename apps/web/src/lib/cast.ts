@@ -7,6 +7,8 @@ import { authFor } from './nativeImage';
 import { castMime, castPlan, phoneOnly, tvMime, tvReads, type CastAttempt } from './castPlan';
 import { createStore, historyStore, recordPlayStart, recordProgress, settingsStore } from './store';
 import { setVideoPlaying } from './screenTime';
+import { haMoment, haWants } from './homeAssistant';
+import { navigate, routes } from './router';
 import { audioCmd, audioStore } from '../player/audioStore';
 import { toast } from '../ui/toast';
 import { tr } from '../i18n';
@@ -87,6 +89,7 @@ function onStatus(kind: CastDevice['kind'], s: RemoteStatus): void {
     ...(known ? { title: s.title || now.title, subtitle: s.subtitle, image: s.image } : {}),
   });
   follow(s);
+  watchGroup();
 }
 
 /** Reprise, historique et « vu » : comme si la lecture avait lieu sur le téléphone */
@@ -95,6 +98,7 @@ function follow(s: RemoteStatus): void {
   const it = c.item;
   setVideoPlaying(s.state === 'playing' && !c.photo && !!it && !isAudioItem(it));
   if (c.photo) return;
+  if (haWants(it) && !c.live && (s.state === 'playing' || s.state === 'paused')) haMoment(s.state === 'playing' ? 'play' : 'pause');
   if (it && !c.live && !it.extra?.trailer) {
     if (s.state === 'playing' && !started) {
       started = true;
@@ -116,8 +120,10 @@ function follow(s: RemoteStatus): void {
 }
 
 /** Dernière position enregistrée, puis plus rien en cours */
-function finish(why: 'stop' | 'ended'): void {
+function finish(why: 'stop' | 'ended', keepGroup = false): void {
   const c = castStore.get();
+  if (!keepGroup) endGroup();
+  if (haWants(c.item)) haMoment('stop');
   if (c.item && started && !c.live && c.duration > 0 && !c.item.extra?.trailer) {
     const at = why === 'ended' ? c.duration : c.position;
     recordProgress(c.item, at, c.duration, 0);
@@ -137,21 +143,22 @@ async function ended(): Promise<void> {
   const { item, device, queue } = castStore.get();
   // File de musique : le Chromecast enchaîne lui-même
   if (!item && queue > 1) return;
-  finish('ended');
-  if (!item || !device) return;
+  finish('ended', true);
+  if (!item || !device) return endGroup();
   // Musique et podcasts envoyés un par un : la file du téléphone continue
   if (isAudioItem(item)) {
     const a = audioStore.get();
     const i = a.queue.findIndex((x) => x.id === item.id);
     const n = i >= 0 ? a.queue[i + 1] : undefined;
-    if (!n) return;
+    if (!n) return endGroup();
     audioStore.set((x) => ({ ...x, index: i + 1, playing: false }));
     return castItem(n, device, { start: 0 }).catch((e: Error) => toast(e.message, 'err'));
   }
-  if (item.type !== 'episode' || !settingsStore.get().autoplayNext) return;
+  if (item.type !== 'episode' || !settingsStore.get().autoplayNext) return endGroup();
   const mine = round;
   const next = await nextUp(item).catch(() => null);
-  if (next && mine === round) await castItem(next, device, { start: 0 }).catch((e: Error) => toast(e.message, 'err'));
+  if (!next) return endGroup();
+  if (mine === round) await castItem(next, device, { start: 0 }).catch((e: Error) => toast(e.message, 'err'));
 }
 
 let listening = false;
@@ -201,7 +208,7 @@ function startsWithin(ms: number, mine: number): Promise<{ ok: boolean; message?
 
 const headersOf = (st: { extra?: Record<string, unknown> }) => st.extra?.headers as Record<string, string> | undefined;
 
-async function urlFor(a: CastAttempt, device: CastDevice, title: string, headers?: Record<string, string>): Promise<{ url: string; audio?: string; video?: string }> {
+async function urlFor(a: CastAttempt, device: CastDevice, title: string, headers?: Record<string, string>): Promise<{ url: string; audio?: string; video?: string; token?: string }> {
   if (!a.relay) return { url: a.url };
   if (!renderers()) throw new Error(tr("Ce média n'est pas accessible depuis un autre appareil"));
   return Renderer.relay({ url: a.url, mode: a.relay, mime: a.mime, title, notice: tr("Envoi vers {0}", [device.name]), host: device.host, headers });
@@ -216,8 +223,9 @@ export async function castItem(item: MediaItem, device: CastDevice, opts: CastOp
   const before = castStore.get();
   if (before.device) {
     if (before.device.id !== device.id) await stopCast();
-    else finish('stop');
+    else finish('stop', true);
   }
+  const others = groupStore.get().map((x) => x.device).filter((d) => d.id !== device.id);
   const mine = ++round;
   const audio = isAudioItem(item);
   trying = true;
@@ -260,6 +268,7 @@ export async function castItem(item: MediaItem, device: CastDevice, opts: CastOp
           if (!r.ok) throw new Error(r.message ?? '');
           trying = false;
           if (device.kind === 'chromecast') void Cast.control({ action: 'status' }).catch(() => {});
+          for (const d of others) void joinCast(d).catch(() => {});
           return;
         } catch (e) {
           if (mine !== round) return;
@@ -275,6 +284,7 @@ export async function castItem(item: MediaItem, device: CastDevice, opts: CastOp
     throw new Error(unreadable(device, why));
   } catch (e) {
     if (mine === round) {
+      endGroup();
       castStore.set(EMPTY);
       if (renderers()) void Renderer.relayStop({}).catch(() => {});
     }
@@ -353,6 +363,10 @@ export async function castControl(action: 'play' | 'pause' | 'seek' | 'volume' |
     if (converting && c.item) return castItem(c.item, c.device, { ...sentOpts, start: value });
     castStore.set({ ...c, position: value ?? 0 });
   }
+  if (action === 'play' || action === 'pause' || action === 'seek') for (const x of groupStore.get()) {
+    if (action === 'seek' && x.converting) void joinCast(x.device).catch(() => {});
+    else void Renderer.control({ action, value: action === 'seek' ? (value ?? 0) : undefined, id: x.device.id }).catch(() => {});
+  }
   if (c.device.kind === 'chromecast') return Cast.control({ action, value });
   if (action === 'next' || action === 'prev') return;
   return Renderer.control({ action, value });
@@ -366,6 +380,114 @@ export async function stopCast(): Promise<void> {
   waiters.clear();
   if (device.kind === 'chromecast') await Cast.control({ action: 'disconnect' }).catch(() => {});
   else await Renderer.control({ action: 'stop' }).catch(() => {});
+}
+
+/* ----------------------------------------------- Plusieurs appareils à la fois */
+
+/** Appareil DLNA ou FCast qui joue la même chose que le principal */
+export interface GroupDevice { device: CastDevice; state: 'joining' | 'playing'; volume?: number; converting?: boolean; fixes: number }
+export const groupStore = createStore<GroupDevice[]>('', [], false);
+const patchGroup = (id: string, p: Partial<GroupDevice>) => groupStore.set((l) => l.map((x) => (x.device.id === id ? { ...x, ...p } : x)));
+
+function endGroup(): void {
+  for (const x of groupStore.get()) void Renderer.control({ action: 'stop', id: x.device.id }).catch(() => {});
+  if (groupStore.get().length) groupStore.set([]);
+}
+
+export function leaveCast(id: string): void {
+  groupStore.set((l) => l.filter((x) => x.device.id !== id));
+  void Renderer.control({ action: 'stop', id }).catch(() => {});
+}
+
+export function groupVolume(id: string, value: number): void {
+  patchGroup(id, { volume: value });
+  void Renderer.control({ action: 'volume', value, id }).catch(() => {});
+}
+
+/** Ajoute un appareil à la lecture en cours, à la même position */
+export async function joinCast(device: CastDevice): Promise<void> {
+  const c = castStore.get();
+  if (!c.item || !c.device || c.photo || device.kind === 'chromecast' || device.id === c.device.id) return;
+  const item = c.item;
+  const mine = round;
+  groupStore.set((l) => [...l.filter((x) => x.device.id !== device.id), { device, state: 'joining', fixes: 0 }]);
+  const here = () => mine === round && groupStore.get().some((x) => x.device.id === device.id);
+  const title = c.subtitle ? `${c.title} · ${c.subtitle}` : c.title;
+  let why = '';
+  try {
+    // Le temps de démarrer, le principal aura avancé
+    for (const step of await prepare(item, device, { ...sentOpts, start: castStore.get().position + 3 }, isAudioItem(item))) {
+      const { attempts, stream, start } = await step();
+      const conv = stream.extra?.castOffset !== undefined;
+      for (const a of attempts) {
+        if (!here()) return;
+        const got = await urlFor(a, device, c.title, headersOf(stream));
+        try {
+          const srt = stream.subtitles?.find((x) => (sentOpts.subtitle !== undefined ? x.id === sentOpts.subtitle : x.default) && /^http:/i.test(x.url));
+          const s = await Renderer.also({ id: device.id, url: got.url, mime: a.mime, title, image: c.image, start: conv ? 0 : start, live: c.live || a.relay === 'hls2ts' || conv, headers: a.relay ? undefined : headersOf(stream), subtitles: srt?.url.replace(/\/Stream\.vtt/i, '/Stream.srt') });
+          if (!here()) return;
+          patchGroup(device.id, { state: 'playing', volume: s.volume, converting: conv });
+          if (castStore.get().state === 'paused') void Renderer.control({ action: 'pause', id: device.id }).catch(() => {});
+          return;
+        } catch (e) {
+          why = (e as Error).message ?? '';
+          if (got.token) await Renderer.relayStop({ token: got.token }).catch(() => {});
+        }
+      }
+    }
+    throw new Error(unreadable(device, why));
+  } catch (e) {
+    if (here()) leaveCast(device.id);
+    throw e;
+  }
+}
+
+let checked = 0;
+/** Rattrape les écarts entre appareils (deux secondes et plus), quelques fois au maximum : chaque saut s'entend */
+function watchGroup(): void {
+  if (!groupStore.get().length || Date.now() - checked < 8000) return;
+  checked = Date.now();
+  for (const x of groupStore.get()) {
+    if (x.state !== 'playing') continue;
+    void Renderer.where({ id: x.device.id }).then((s) => {
+      const c = castStore.get();
+      if (s.volume !== undefined) patchGroup(x.device.id, { volume: s.volume });
+      if (s.state === 'idle' || s.state === 'ended' || s.state === 'error') {
+        // Télé éteinte ou reprise à la main ; en toute fin de titre, le suivant arrive
+        if (!c.duration || c.duration - c.position > 20) leaveCast(x.device.id);
+        return;
+      }
+      if (c.live || x.converting || c.state !== 'playing' || s.state !== 'playing' || x.fixes >= 4) return;
+      if (Math.abs(s.position - c.position) < 2) return;
+      patchGroup(x.device.id, { fixes: x.fixes + 1 });
+      void Renderer.control({ action: 'seek', value: Math.round(c.position + 1), id: x.device.id }).catch(() => {});
+    }).catch(() => {});
+  }
+}
+
+/* ----------------------------------------------- D'un appareil à l'autre */
+
+/** Continue sur un autre appareil, au même endroit et avec les mêmes pistes */
+export async function moveCast(device: CastDevice): Promise<void> {
+  const c = castStore.get();
+  if (!c.item) return;
+  await castItem(c.item, device, { ...sentOpts, start: c.live ? undefined : c.position });
+}
+
+/** Reprend sur le téléphone ce que jouait la télé */
+export async function bringBack(): Promise<void> {
+  const { item, position, live, photo } = castStore.get();
+  await stopCast();
+  if (!item || photo) return;
+  if (isAudioItem(item)) {
+    const a = audioStore.get();
+    const i = a.queue.findIndex((x) => x.id === item.id);
+    if (i < 0) audioStore.set((x) => ({ ...x, queue: [item], index: 0, playing: true, position: 0, nonce: x.nonce + 1 }));
+    else audioStore.set((x) => ({ ...x, index: i, playing: true }));
+    window.setTimeout(() => audioCmd({ type: 'seek', to: position }), 900);
+    return;
+  }
+  navigate(routes.play(item.id, live ? undefined : `&start=${Math.floor(position)}`));
 }
 
 /* --------------------------------------------------------------- BD, mangas */

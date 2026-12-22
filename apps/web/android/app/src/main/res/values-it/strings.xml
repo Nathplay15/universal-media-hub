@@ -15,4 +15,5 @@
     <string name="widget_now_next">Successivo</string>
     <string name="widget_up_name">Prossimi episodi</string>
     <string name="widget_up_desc">I nuovi episodi delle tue serie, per data di uscita</string>
+    <string name="tile_remote">Telecomando</string>
 </resources>

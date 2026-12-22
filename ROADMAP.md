@@ -298,11 +298,11 @@ Limits
 ## 💡 Everything planned after casting (being built)
 
 **Casting and TV**
-- [ ] Play on several TVs or speakers at the same time
-- [ ] Move playback from one device to another (TV to phone and back) at the same position
-- [ ] "Remote" tile in Android's quick settings
-- [ ] Guest mode: a guest scans a QR code and sends a title to the TV, without access to the settings
-- [ ] Home Assistant: run a scene when a movie starts, pauses or stops
+- [x] Play on several TVs or speakers at the same time
+- [x] Move playback from one device to another (TV to phone and back) at the same position
+- [x] "Remote" tile in Android's quick settings
+- [x] Guest mode: a guest scans a QR code and sends a title to the TV, without access to the settings
+- [x] Home Assistant: run a scene when a movie starts, pauses or stops
 
 **Live TV**
 - [x] Pause and rewind live channels

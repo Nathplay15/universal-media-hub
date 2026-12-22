@@ -15,6 +15,7 @@ import { playItem } from '../lib/actions';
 import { haptic } from '../lib/theme';
 import { useStore } from '../lib/store';
 import { canUseDownloads, downloadsStore } from '../lib/downloads';
+import { castAvailable } from '../lib/cast';
 import { alarmsAvailable } from '../lib/alarms';
 import { heardStore } from '../lib/heard';
 import { traktConnected } from '../lib/trakt';
@@ -133,6 +134,13 @@ export default function Libraries() {
             <div className="glow" style={{ background: 'linear-gradient(135deg,#ffb75e,#ed8f03)' }} />
             <span className="ico" style={{ background: 'linear-gradient(135deg,#ffb75e,#ed8f03)' }}><Icon name="clock" size={20} /></span>
             <div><div className="n">{tr("Réveil")}</div><div className="c">{tr("Radio ou playlist")}</div></div>
+          </button>
+        )}
+        {castAvailable() && (
+          <button className="lib-tile" onClick={() => navigate('/remotes')}>
+            <div className="glow" style={{ background: 'linear-gradient(135deg,#7c5cff,#2fb5ff)' }} />
+            <span className="ico" style={{ background: 'linear-gradient(135deg,#7c5cff,#2fb5ff)' }}><Icon name="remote" size={20} /></span>
+            <div><div className="n">{tr("Télécommande")}</div><div className="c">{tr("Télé, Kodi, diffusion")}</div></div>
           </button>
         )}
         {heard > 0 && (

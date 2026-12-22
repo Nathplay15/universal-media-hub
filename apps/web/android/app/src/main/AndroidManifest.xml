@@ -93,6 +93,18 @@
             </intent-filter>
         </service>
 
+        <!-- Tuile « Télécommande » des réglages rapides -->
+        <service
+            android:name=".plugins.RemoteTile"
+            android:exported="true"
+            android:icon="@drawable/tile_remote"
+            android:label="@string/tile_remote"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- Le téléphone transmet lui-même un média à la télé : Wi-Fi et app gardés éveillés -->
         <service
             android:name=".plugins.RelayService"

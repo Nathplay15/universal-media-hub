@@ -70,6 +70,9 @@ public class RendererPlugin extends Plugin {
     /** Change à chaque nouvelle lecture : arrête la surveillance de la précédente */
     private volatile int session = 0;
     private CastRelay relay;
+    /** Appareils qui jouent la même chose en plus du principal (UpnpRenderer ou FCastClient) */
+    private final ConcurrentHashMap<String, Object> extras = new ConcurrentHashMap<>();
+    private final ExecutorService side = Executors.newCachedThreadPool();
 
     /* ------------------------------------------------------------ Appareils */
 
@@ -350,20 +353,143 @@ public class RendererPlugin extends Plugin {
     }
 
     private void emit(CastStatus s) {
+        notifyListeners("status", json(s));
+    }
+
+    private static JSObject json(CastStatus s) {
         JSObject o = new JSObject();
         o.put("state", s.state);
         o.put("position", s.position);
         o.put("duration", s.duration);
         if (s.volume >= 0) o.put("volume", s.volume);
         if (s.message != null) o.put("message", s.message);
-        notifyListeners("status", o);
+        return o;
     }
 
-    /** action : play, pause, stop, seek (secondes), volume (0 à 1) */
+    /* ------------------------------------------------- Plusieurs appareils */
+
+    /** Lance aussi la lecture sur cet appareil, et attend qu'elle démarre vraiment */
+    @PluginMethod
+    public void also(PluginCall call) {
+        String id = call.getString("id", "");
+        String url = call.getString("url", "");
+        String mime = call.getString("mime", "video/mp4");
+        String title = call.getString("title", "Media Hub");
+        String image = call.getString("image");
+        String subtitles = call.getString("subtitles");
+        double start = call.getData().optDouble("start", 0);
+        boolean live = Boolean.TRUE.equals(call.getBoolean("live", false));
+        Map<String, String> headers = headers(call);
+        side.execute(() -> {
+            Object mine = null;
+            try {
+                UpnpRenderer r = dlna.get(id);
+                FCastDevice f = fcast.get(id);
+                if (r == null && f == null) throw new IOException("Appareil introuvable : relance la recherche");
+                Object old = extras.remove(id);
+                if (old instanceof FCastClient) ((FCastClient) old).close();
+                if (r != null) {
+                    mine = r;
+                    extras.put(id, r);
+                    r.play(url, mime, title, image, subtitles, start, live);
+                } else {
+                    FCastClient c = new FCastClient(f.host, f.port);
+                    mine = c;
+                    extras.put(id, c);
+                    c.play(url, mime, live ? 0 : start, headers);
+                }
+                long began = System.currentTimeMillis();
+                CastStatus s;
+                do {
+                    Thread.sleep(700);
+                    if (extras.get(id) != mine) throw new IOException("annulé");
+                    s = statusOf(mine, false);
+                    long after = System.currentTimeMillis() - began;
+                    if ("error".equals(s.state) && after > 1500) throw new IOException(s.message != null ? s.message : "");
+                    // Les premières secondes, on lit encore l'état d'avant
+                    if (("idle".equals(s.state) || "ended".equals(s.state)) && after > 6000) throw new IOException("");
+                } while (!"playing".equals(s.state) && System.currentTimeMillis() - began < 20000);
+                call.resolve(json(statusOf(mine, true)));
+            } catch (Throwable e) {
+                if (mine != null && extras.remove(id, mine) && mine instanceof FCastClient) ((FCastClient) mine).close();
+                call.reject(e.getMessage() != null ? e.getMessage() : e.toString());
+            }
+        });
+    }
+
+    /** Où en est un appareil supplémentaire */
+    @PluginMethod
+    public void where(PluginCall call) {
+        Object o = extras.get(call.getString("id", ""));
+        if (o == null) {
+            call.reject("Appareil introuvable");
+            return;
+        }
+        side.execute(() -> {
+            try {
+                call.resolve(json(statusOf(o, true)));
+            } catch (Exception e) {
+                call.reject(e.getMessage() != null ? e.getMessage() : e.toString());
+            }
+        });
+    }
+
+    private static CastStatus statusOf(Object o, boolean volume) throws IOException {
+        return o instanceof FCastClient ? ((FCastClient) o).status() : ((UpnpRenderer) o).status(volume);
+    }
+
+    private void controlExtra(PluginCall call, String id, String action, double value) {
+        Object o = "stop".equals(action) ? extras.remove(id) : extras.get(id);
+        if (o == null) {
+            call.resolve();
+            return;
+        }
+        side.execute(() -> {
+            try {
+                if (o instanceof FCastClient) order((FCastClient) o, action, value);
+                else order((UpnpRenderer) o, action, value);
+                call.resolve();
+            } catch (Exception e) {
+                call.reject(e.getMessage() != null ? e.getMessage() : e.toString());
+            }
+        });
+    }
+
+    private static void order(FCastClient f, String action, double value) throws IOException {
+        switch (action) {
+            case "play": f.resume(); break;
+            case "pause": f.pause(); break;
+            case "seek": f.seek(value); break;
+            case "volume": f.volume(value); break;
+            case "stop":
+                f.stop();
+                f.close();
+                break;
+            default: break;
+        }
+    }
+
+    private static void order(UpnpRenderer r, String action, double value) throws IOException {
+        switch (action) {
+            case "play": r.resume(); break;
+            case "pause": r.pause(); break;
+            case "seek": r.seek(value); break;
+            case "volume": r.volume(value); break;
+            case "stop": r.stop(); break;
+            default: break;
+        }
+    }
+
+    /** action : play, pause, stop, seek (secondes), volume (0 à 1) ; id : seulement cet appareil supplémentaire */
     @PluginMethod
     public void control(PluginCall call) {
         String action = call.getString("action", "");
         double value = call.getData().optDouble("value", 0);
+        String id = call.getString("id");
+        if (id != null) {
+            controlExtra(call, id, action, value);
+            return;
+        }
         if ("stop".equals(action)) session++;
         run(call, () -> {
             UpnpRenderer r = tv;
@@ -372,21 +498,12 @@ public class RendererPlugin extends Plugin {
                 call.resolve();
                 return;
             }
-            switch (action) {
-                case "play": if (f != null) f.resume(); else r.resume(); break;
-                case "pause": if (f != null) f.pause(); else r.pause(); break;
-                case "seek": if (f != null) f.seek(value); else r.seek(value); break;
-                case "volume": if (f != null) f.volume(value); else r.volume(value); break;
-                case "stop":
-                    tv = null;
-                    fc = null;
-                    if (f != null) {
-                        f.stop();
-                        f.close();
-                    } else r.stop();
-                    break;
-                default: break;
+            if ("stop".equals(action)) {
+                tv = null;
+                fc = null;
             }
+            if (f != null) order(f, action, value);
+            else order(r, action, value);
             call.resolve();
         });
     }
@@ -597,6 +714,8 @@ public class RendererPlugin extends Plugin {
         session++;
         FCastClient f = fc;
         if (f != null) f.close();
+        for (Object o : extras.values()) if (o instanceof FCastClient) ((FCastClient) o).close();
+        extras.clear();
         CastRelay r = relay;
         if (r != null) {
             r.clear();

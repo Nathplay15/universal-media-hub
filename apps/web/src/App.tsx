@@ -35,6 +35,7 @@ import { isVideoPlaying, startScreenTime, type LockReason } from './lib/screenTi
 import { ScreenLock } from './ui/ScreenLock';
 import { maybeAutoBackup } from './lib/backup';
 import { maybeTvSync } from './lib/deviceLink';
+import { GuestHost } from './ui/GuestHost';
 import { SyncAskHost } from './ui/SyncAskHost';
 import { maybeTraktSync } from './lib/trakt';
 import { maybePlexWatchlist } from './lib/plexWatchlist';
@@ -63,6 +64,7 @@ const ReaderPage = lazy(() => import('./pages/ReaderPage'));
 const PhotoPage = lazy(() => import('./pages/PhotoPage'));
 const HeardPage = lazy(() => import('./pages/HeardPage'));
 const AlarmsPage = lazy(() => import('./pages/AlarmsPage'));
+const RemotesPage = lazy(() => import('./pages/RemotesPage'));
 const CalendarPage = lazy(() => import('./pages/CalendarPage'));
 const MixPage = lazy(() => import('./pages/MixPage'));
 const YoutubePage = lazy(() => import('./pages/YoutubePage'));
@@ -154,6 +156,7 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   else if (p === '/spotify' && !isKids) page = <SpotifyPage params={route.params} />;
   else if (p === '/podcasts') page = <PodcastsPage initial={route.params.get('q') ?? ''} />;
   else if (p === '/big' && !isKids) page = <BigTitlesPage />;
+  else if (p === '/remotes') page = <RemotesPage />;
   else if (p === '/heard') page = <HeardPage />;
   else if (p === '/alarms' && !isKids) page = <AlarmsPage withRef={route.params.get('with') ?? undefined} />;
   else if (p === '/choose') page = <ChoosePage />;
@@ -297,6 +300,7 @@ function MainApp() {
       {!isKids && <TogetherHost inPlayer={p === '/play'} />}
       <ScreensaverHost />
       <SyncAskHost />
+      {!isKids && <GuestHost />}
       <ShareSheetHost />
       <PlaylistSheetHost />
       {!isKids && <FixItemHost />}

@@ -12,6 +12,8 @@ export const SETTINGS_INDEX: [section: string, title: string, sub?: string, word
   ['tv', "Télécommande sur le téléphone", "Pilote la TV et envoie-lui des films depuis ton téléphone"],
   ['tv', "Ma TV", "Envoyer un film du téléphone vers l'app sur la TV, sans Chromecast"],
   ['podcasts', "Découvrir des podcasts", "Recherche et abonnement en un geste"],
+  ['guest', "Mode invité", "Un QR code pour que tes invités proposent un titre, sans accès aux réglages", "qr soirée amis"],
+  ['services', "Home Assistant", "Baisse les lumières quand un film commence", "domotique scène lumière"],
   ['services', "Services", "TMDB, OMDb, Trakt, Last.fm, ListenBrainz"],
   ['data', "Sauvegarde et restauration", "Exporter réglages, historique, Ma liste et sources"],
   ['about', "À propos"],

@@ -15,4 +15,5 @@
     <string name="widget_now_next">Seguinte</string>
     <string name="widget_up_name">Próximos episódios</string>
     <string name="widget_up_desc">Os novos episódios das tuas séries, por data de estreia</string>
+    <string name="tile_remote">Controle remoto</string>
 </resources>

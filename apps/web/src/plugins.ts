@@ -99,7 +99,10 @@ export interface RendererPlugin {
   discover(): Promise<{ devices: RendererDevice[] }>;
   formats(req: { id: string }): Promise<{ mimes: string[] }>;
   play(req: { id: string; url: string; mime: string; title: string; image?: string; subtitles?: string; start?: number; live?: boolean; headers?: Record<string, string> }): Promise<void>;
-  control(req: { action: 'play' | 'pause' | 'seek' | 'volume' | 'stop'; value?: number }): Promise<void>;
+  control(req: { action: 'play' | 'pause' | 'seek' | 'volume' | 'stop'; value?: number; /** Seulement cet appareil supplémentaire */ id?: string }): Promise<void>;
+  /** Joue aussi sur cet appareil ; répond quand la lecture a démarré */
+  also(req: Parameters<RendererPlugin['play']>[0]): Promise<RemoteStatus>;
+  where(req: { id: string }): Promise<RemoteStatus>;
   relay(req: { url: string; mode: 'file' | 'hls' | 'ts2hls' | 'hls2ts' | 'shift' | 'shift-hls'; /** Pause du direct : minutes gardées */ minutes?: number; mime?: string; title?: string; notice?: string; host?: string; service?: boolean; headers?: Record<string, string> }): Promise<{ url: string; token: string; video?: string; audio?: string }>;
   relayStop(req: { token?: string }): Promise<void>;
   /** Une adresse répond-elle ? Lit le début puis referme (status 0 : injoignable) */
@@ -202,10 +205,13 @@ export interface DownloadsPlugin {
 
 export interface PairPlugin {
   /** Démarre une page servie par l'appareil sur le Wi-Fi (« pair » : ajout de source ; « remote » : télécommande) */
-  start(req: { id?: 'pair' | 'remote'; page: string; done: string; token?: string; info?: string }): Promise<{ url: string; ip: string; port: number; token: string }>;
+  start(req: { id?: 'pair' | 'remote' | 'guest'; page: string; done: string; token?: string; info?: string }): Promise<{ url: string; ip: string; port: number; token: string }>;
   /** État renvoyé par GET /info (serveur « remote ») */
   setInfo(req: { id?: 'remote'; info: string }): Promise<void>;
-  stop(req?: { id?: 'pair' | 'remote' }): Promise<void>;
+  stop(req?: { id?: 'pair' | 'remote' | 'guest' }): Promise<void>;
+  /** Réponse à une question « ask » ; images : nom court → adresse, servies par l'appareil */
+  reply(req: { id?: 'guest'; rid: string; body: string; images?: Record<string, string> }): Promise<void>;
+  addListener(event: 'ask', fn: (e: { id: string; rid: string; q: string }) => void): Promise<{ remove: () => Promise<void> }>;
   addListener(event: 'submit', fn: (e: { id?: string; fields: Record<string, string> }) => void): Promise<{ remove: () => Promise<void> }>;
 }
 

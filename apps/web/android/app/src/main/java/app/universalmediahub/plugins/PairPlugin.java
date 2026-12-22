@@ -10,22 +10,32 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Inet4Address;
+import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Petits serveurs web servis par l'appareil sur le Wi-Fi (adresse affichée en QR code) :
  * - « pair » : le téléphone remplit un formulaire et la TV ajoute la source ;
  * - « remote » : télécommande dans le navigateur du téléphone, et envoi d'une vidéo depuis l'app du téléphone.
+ * - « guest » : page des invités (recherche et envoi d'un titre, rien d'autre).
  * Un jeton dans l'adresse empêche un autre appareil du réseau d'envoyer quoi que ce soit.
  */
 @CapacitorPlugin(name = "Pair")
@@ -38,7 +48,17 @@ public class PairPlugin extends Plugin {
         String done = "";
         String info = "{}";
         final AtomicInteger denied = new AtomicInteger();
+        /** Affiches montrées aux invités : ils n'en voient jamais l'adresse, qui peut contenir une clé */
+        final Map<String, String> images = Collections.synchronizedMap(new LinkedHashMap<String, String>() {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, String> e) {
+                return size() > 500;
+            }
+        });
     }
+
+    /** Questions des invités en attente d'une réponse de l'interface */
+    private final Map<String, BlockingQueue<String>> asks = new ConcurrentHashMap<>();
 
     private final Map<String, Srv> servers = new HashMap<>();
 
@@ -64,7 +84,7 @@ public class PairPlugin extends Plugin {
             tok = t.toString();
         }
         srv.token = tok;
-        int[] ports = "remote".equals(id) ? new int[] {8740, 8741, 8742, 0} : new int[] {8737, 8738, 8739, 0};
+        int[] ports = "guest".equals(id) ? new int[] {8743, 8744, 8745, 0} : "remote".equals(id) ? new int[] {8740, 8741, 8742, 0} : new int[] {8737, 8738, 8739, 0};
         try {
             ServerSocket s = null;
             // Port fixe si possible (adresse stable), sinon le système en choisit un
@@ -112,6 +132,23 @@ public class PairPlugin extends Plugin {
             Srv s = servers.get(id);
             if (s != null) s.info = call.getString("info", "{}");
         }
+        call.resolve();
+    }
+
+    /** Réponse de l'interface à une question « ask » ; images : nom court → vraie adresse */
+    @PluginMethod
+    public void reply(PluginCall call) {
+        Srv s;
+        synchronized (servers) {
+            s = servers.get(call.getString("id", "guest"));
+        }
+        JSObject img = call.getObject("images", new JSObject());
+        if (s != null) for (Iterator<String> it = img.keys(); it.hasNext(); ) {
+            String k = it.next();
+            s.images.put(k, img.optString(k));
+        }
+        BlockingQueue<String> q = asks.remove(call.getString("rid", ""));
+        if (q != null) q.offer(call.getString("body", "{}"));
         call.resolve();
     }
 
@@ -172,7 +209,9 @@ public class PairPlugin extends Plugin {
                 return;
             }
             if ("GET".equals(method)) {
-                if (path.startsWith("/info")) respond(out, 200, "application/json; charset=utf-8", srv.info);
+                if (path.startsWith("/ask")) ask(id, path, out);
+                else if (path.startsWith("/img")) image(srv, param(path, "i"), out);
+                else if (path.startsWith("/info")) respond(out, 200, "application/json; charset=utf-8", srv.info);
                 else respond(out, 200, "text/html; charset=utf-8", srv.page);
                 return;
             }
@@ -203,6 +242,68 @@ public class PairPlugin extends Plugin {
         } catch (Exception ignored) {}
     }
 
+    /** Question posée à l'interface (recherche d'un invité) : on attend sa réponse */
+    private void ask(String id, String path, OutputStream out) throws Exception {
+        if (asks.size() >= 8) {
+            respond(out, 400, "text/plain; charset=utf-8", "Busy");
+            return;
+        }
+        String rid = UUID.randomUUID().toString();
+        BlockingQueue<String> q = new ArrayBlockingQueue<>(1);
+        asks.put(rid, q);
+        try {
+            JSObject ev = new JSObject();
+            ev.put("id", id);
+            ev.put("rid", rid);
+            ev.put("q", param(path, "q"));
+            notifyListeners("ask", ev);
+            String body = q.poll(14, TimeUnit.SECONDS);
+            respond(out, 200, "application/json; charset=utf-8", body == null ? "{}" : body);
+        } finally {
+            asks.remove(rid);
+        }
+    }
+
+    private static final int MAX_IMAGE = 4 * 1024 * 1024;
+
+    private static void image(Srv srv, String name, OutputStream out) throws Exception {
+        String url = srv.images.get(name);
+        if (url == null || !url.matches("(?i)https?://.*")) {
+            respond(out, 404, "text/plain", "");
+            return;
+        }
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(8000);
+            String type = c.getContentType();
+            if (c.getResponseCode() != 200 || type == null || !type.startsWith("image/") || type.contains("svg")) {
+                respond(out, 404, "text/plain", "");
+                return;
+            }
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            InputStream in = c.getInputStream();
+            for (int n; (n = in.read(buf)) > 0; ) {
+                b.write(buf, 0, n);
+                if (b.size() > MAX_IMAGE) return;
+            }
+            out.write(("HTTP/1.1 200 OK\r\nContent-Type: " + type + "\r\nContent-Length: " + b.size() + "\r\nCache-Control: private, max-age=3600\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            b.writeTo(out);
+            out.flush();
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    private static String param(String path, String name) throws Exception {
+        int q = path.indexOf('?');
+        if (q >= 0) for (String kv : path.substring(q + 1).split("&")) {
+            if (kv.startsWith(name + "=")) return URLDecoder.decode(kv.substring(name.length() + 1), "UTF-8");
+        }
+        return "";
+    }
+
     /** Le jeton est un paramètre exact de l'adresse (k=…), pas un simple morceau */
     private static boolean hasToken(String path, String token) {
         int q = path.indexOf('?');
@@ -229,7 +330,7 @@ public class PairPlugin extends Plugin {
 
     private static void respond(OutputStream out, int code, String type, String body) throws Exception {
         byte[] data = body.getBytes(StandardCharsets.UTF_8);
-        String status = code == 200 ? "OK" : code == 204 ? "No Content" : code == 403 ? "Forbidden" : "Bad Request";
+        String status = code == 200 ? "OK" : code == 204 ? "No Content" : code == 403 ? "Forbidden" : code == 404 ? "Not Found" : "Bad Request";
         String h = "HTTP/1.1 " + code + " " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: " + data.length
                 + "\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type"
                 + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";

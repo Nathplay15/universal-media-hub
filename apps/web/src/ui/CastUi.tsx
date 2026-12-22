@@ -4,7 +4,7 @@ import type { MediaItem } from '@umh/types';
 import { Renderer, castCancelled, type RendererDevice } from '../plugins';
 import { getSources } from '../direct/engine';
 import type { DirectSource } from '../direct/vault';
-import { CHROMECAST, castAvailable, castControl, castStore, castToKodi, discoverRenderers, initCast, stopCast, type CastDevice } from '../lib/cast';
+import { CHROMECAST, bringBack, castAvailable, castControl, castStore, castToKodi, discoverRenderers, groupStore, groupVolume, initCast, joinCast, leaveCast, moveCast, stopCast, type CastDevice } from '../lib/cast';
 import { sendToTv } from '../lib/tvRemote';
 import { fmtClock } from '../lib/format';
 import { navigate, routes } from '../lib/router';
@@ -26,6 +26,8 @@ export interface CastRequest {
   leave?: () => void;
   /** Kodi et l'app de la TV savent lire un titre, pas une page de BD ni une file */
   only?: 'devices';
+  /** Ajout d'un appareil à la diffusion, ou passage de l'un à l'autre */
+  mode?: 'join' | 'move';
   container?: HTMLElement | null;
 }
 
@@ -34,6 +36,7 @@ const request = createStore<CastRequest | null>('', null, false);
 const panel = createStore<boolean>('', false, false);
 
 export const showCastPicker = (r: CastRequest): void => request.set(r);
+export const showCastPanel = (): void => panel.set(true);
 export const canCastSomewhere = (): boolean => castAvailable();
 
 /** Appareils déjà trouvés : montrés tout de suite pendant que la recherche recommence */
@@ -46,6 +49,7 @@ function Picker({ req }: { req: CastRequest }) {
   const [round, setRound] = useState(0);
   const tv = useSettings().tvAddress;
   const cur = useStore(castStore, (s) => s.device);
+  const group = useStore(groupStore);
   useEffect(() => {
     let alive = true;
     setSearching(true);
@@ -76,12 +80,12 @@ function Picker({ req }: { req: CastRequest }) {
   return (
     <Sheet over container={req.container} onClose={close} label={tr("Lire sur…")}>
       <div className="sheet-title cast-head">
-        {tr("Lire sur un autre appareil")}
+        {req.mode === 'join' ? tr("Jouer aussi sur…") : tr("Lire sur un autre appareil")}
         {searching ? <div className="spinner sm" /> : <button className="icon-btn" onClick={() => setRound((n) => n + 1)} aria-label={tr("Chercher à nouveau")}><Icon name="refresh" size={19} /></button>}
       </div>
-      {cur && <SheetItem icon={<Icon name="x" />} danger label={tr("Arrêter la diffusion sur {0}", [cur.name])} onClick={run(stopCast)} />}
-      {Capacitor.isPluginAvailable('Cast') && <SheetItem icon={<Icon name="cast" />} label="Chromecast" right="Google Cast" onClick={device(CHROMECAST)} />}
-      {found.map((d) => (
+      {cur && !req.mode && <SheetItem icon={<Icon name="x" />} danger label={tr("Arrêter la diffusion sur {0}", [cur.name])} onClick={run(stopCast)} />}
+      {Capacitor.isPluginAvailable('Cast') && req.mode !== 'join' && !(req.mode === 'move' && cur?.kind === 'chromecast') && <SheetItem icon={<Icon name="cast" />} label="Chromecast" right="Google Cast" onClick={device(CHROMECAST)} />}
+      {found.filter((d) => !req.mode || (d.id !== cur?.id && !(req.mode === 'join' && group.some((g) => g.device.id === d.id)))).map((d) => (
         <SheetItem key={d.id} icon={<Icon name={d.kind === 'fcast' ? 'cast' : 'tv'} />} label={d.name} right={d.kind === 'dlna' ? 'DLNA' : 'FCast'} onClick={device(d)} />
       ))}
       {it && req.only !== 'devices' && kodis.map((k) => (
@@ -109,9 +113,9 @@ function Picker({ req }: { req: CastRequest }) {
           })}
         />
       )}
-      {Capacitor.isPluginAvailable('Renderer') && !isKids && <SheetItem icon={<Icon name="phone" />} label={tr("Recopier l'écran du téléphone")} right="Miracast · Smart View" onClick={run(() => Renderer.mirror())} />}
+      {Capacitor.isPluginAvailable('Renderer') && !isKids && !req.mode && <SheetItem icon={<Icon name="phone" />} label={tr("Recopier l'écran du téléphone")} right="Miracast · Smart View" onClick={run(() => Renderer.mirror())} />}
       <p className="muted cast-note">
-        {searching ? tr("Recherche des télés et enceintes du Wi-Fi…") : found.length ? tr("L'appareil doit être allumé et sur le même Wi-Fi que le téléphone.") : tr("Aucune télé ni enceinte DLNA trouvée. Vérifie qu'elle est allumée et sur le même Wi-Fi que le téléphone.")}
+        {req.mode === 'join' && `${tr("Le son peut être légèrement décalé d'un appareil à l'autre.")} `}{searching ? tr("Recherche des télés et enceintes du Wi-Fi…") : found.length ? tr("L'appareil doit être allumé et sur le même Wi-Fi que le téléphone.") : tr("Aucune télé ni enceinte DLNA trouvée. Vérifie qu'elle est allumée et sur le même Wi-Fi que le téléphone.")}
       </p>
     </Sheet>
   );
@@ -119,6 +123,7 @@ function Picker({ req }: { req: CastRequest }) {
 
 function Panel() {
   const c = useStore(castStore);
+  const group = useStore(groupStore);
   const [drag, setDrag] = useState<number | null>(null);
   const [vol, setVol] = useState<number | null>(null);
   const close = () => panel.set(false);
@@ -190,6 +195,21 @@ function Panel() {
               }}
               aria-label={tr("Volume")}
             />
+          </div>
+        )}
+        {group.map((g) => (
+          <div key={g.device.id} className="cast-also">
+            <Icon name="tv" size={18} />
+            <b>{g.device.name}</b>
+            {g.state === 'joining' ? <div className="spinner sm" /> : g.volume !== undefined && <input type="range" className="np-range" min={0} max={100} value={Math.round(g.volume * 100)} style={{ ['--pct' as string]: `${g.volume * 100}%` }} onChange={(e) => groupVolume(g.device.id, +e.target.value / 100)} aria-label={tr("Volume de {0}", [g.device.name])} />}
+            <button className="icon-btn" onClick={() => leaveCast(g.device.id)} aria-label={tr("Arrêter la diffusion sur {0}", [g.device.name])}><Icon name="x" size={18} /></button>
+          </div>
+        ))}
+        {c.item && !c.photo && (
+          <div className="cast-moves">
+            <button className="btn btn-soft btn-sm" onClick={() => { close(); void bringBack().catch((e: Error) => toast(e.message, 'err')); }}><Icon name="phone" size={17} /> {tr("Continuer ici")}</button>
+            <button className="btn btn-soft btn-sm" onClick={() => showCastPicker({ item: c.item, only: 'devices', mode: 'move', pick: moveCast })}><Icon name="cast" size={17} /> {tr("Changer d'appareil")}</button>
+            {Capacitor.isPluginAvailable('Renderer') && <button className="btn btn-soft btn-sm" onClick={() => showCastPicker({ item: c.item, only: 'devices', mode: 'join', pick: joinCast })}><Icon name="plus" size={17} /> {tr("Ajouter un appareil")}</button>}
           </div>
         )}
         <button className="btn btn-soft" onClick={() => { close(); void stopCast(); }}><Icon name="x" size={18} /> {tr("Arrêter la diffusion")}</button>

@@ -48,6 +48,9 @@ import { ACCENTS, BACKUP_KEYS, clearHistory, setSetting, useSettings, useStore, 
 import { completeServerUrl, FIELD_LABELS, SERVER_PORTS, SOURCE_TYPES, sourceMeta, type Field, type SourceTypeMeta } from '../lib/sourceTypes';
 import { back, navigate, routes } from '../lib/router';
 import { haptic } from '../lib/theme';
+import GuestPage from './GuestPage';
+import { guestAvailable } from '../lib/guest';
+import { haConnect, haEntities, haRun, haStore, haToken, type HaEntity, type HaMoment } from '../lib/homeAssistant';
 import { useApp } from '../App';
 import { applyBackup, backupStore, buildBackup, decryptBackup, encryptBackup, isEncrypted, REMOTE_NAME, restoreFromWebdav, saveBackupConfig, uploadBackup } from '../lib/backup';
 import { Icon } from '../ui/icons';
@@ -168,6 +171,7 @@ export default function SettingsPage({ section, params }: { section?: string; pa
   if (section === 'profiles') return <ProfilesSection />;
   if (section === 'services') return <ServicesSection />;
   if (section === 'pair') return <PairPage />;
+  if (section === 'guest') return <GuestPage />;
   if (section === 'tv') return <TvLinkPage />;
   if (section === 'admin') return <AdminPage sourceId={params.get('id') ?? ''} />;
   if (section === 'add') return params.get('type') ? <SourceEditor key={params.toString()} type={params.get('type') as DirectSourceType} prefill={{ baseUrl: params.get('url') ?? undefined, name: params.get('name') ?? undefined }} /> : <AddSource />;
@@ -284,6 +288,7 @@ function Overview() {
         ) : (
           <Row icon="tv" color="linear-gradient(135deg,#7c5cff,#2fb5ff)" title={tr("Ma TV")} sub={tr("Envoyer un film du téléphone vers l'app sur la TV, sans Chromecast")} value={s.tvAddress ? tr("Connectée") : undefined} onClick={() => navigate(routes.settings('tv'))} />
         ))}
+        {guestAvailable() && <Row icon="users" color="linear-gradient(135deg,#11998e,#38ef7d)" title={tr("Mode invité")} sub={tr("Un QR code pour que tes invités proposent un titre, sans accès aux réglages")} onClick={() => navigate(routes.settings('guest'))} />}
         <Row icon="podcast" color="linear-gradient(135deg,#8e2de2,#c86dd7)" title={tr("Découvrir des podcasts")} sub={tr("Recherche et abonnement en un geste")} onClick={() => navigate('/podcasts')} />
       </Group>
 
@@ -1872,6 +1877,60 @@ function DogBlock() {
   );
 }
 
+/** Home Assistant : scène au lancement, à la pause et à l'arrêt d'un film */
+function HomeAssistantBlock() {
+  const c = useStore(haStore);
+  const [url, setUrl] = useState(c.url);
+  const [token, setToken] = useState('');
+  const [list, setList] = useState<HaEntity[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (c.token) void haToken().then((t) => haEntities(c.url, t)).then(setList).catch((e: Error) => toast(e.message, 'err'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const connect = async () => {
+    setBusy(true);
+    try {
+      setList(await haConnect(url.trim(), token.trim() || (await haToken())));
+      setToken('');
+      toast(tr("Home Assistant connecté"), 'ok');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pick = (k: HaMoment, label: string) => (
+    <div className="field" key={k}>
+      <label htmlFor={`f-ha-${k}`}>{label}</label>
+      <div className="ha-pick">
+        <select id={`f-ha-${k}`} value={c[k]} onChange={(e) => haStore.set((x) => ({ ...x, [k]: e.target.value }))}>
+          <option value="">{tr("Rien")}</option>
+          {c[k] && !list?.some((e) => e.id === c[k]) && <option value={c[k]}>{c[k]}</option>}
+          {list?.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+        </select>
+        {c[k] && <button type="button" className="icon-btn" onClick={() => void haRun(c[k]).then(() => toast(tr("Envoyé"), 'ok'), (e: Error) => toast(e.message, 'err'))} aria-label={tr("Essayer")}><Icon name="play" size={19} /></button>}
+      </div>
+    </div>
+  );
+  return (
+    <Group title="Home Assistant">
+      <div className="setting" style={{ display: 'block' }}>
+        <p className="page-sub" style={{ margin: '0 0 12px' }}>{tr("Baisse les lumières quand un film commence, rallume-les à la pause : choisis une scène, un script ou une automatisation. Réglage propre à cet appareil.")}</p>
+        <form className="form" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
+          <div className="field"><label htmlFor="f-ha-url">{tr("Adresse du serveur")}</label><input id="f-ha-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://homeassistant.local:8123" inputMode="url" autoCapitalize="off" autoComplete="off" /></div>
+          <div className="field"><label htmlFor="f-ha-token">{tr("Jeton d'accès longue durée")}</label><input id="f-ha-token" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={c.token ? '••••••••' : ''} autoComplete="off" /><div className="hint">{tr("Home Assistant → ton profil → Sécurité → Jetons d'accès longue durée.")}</div></div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn btn-accent" type="submit" disabled={busy || !url.trim() || (!token.trim() && !c.token)}>{busy ? <div className="spinner sm" /> : <Icon name="check" size={18} />} {tr("Connecter")}</button>
+            {c.token && <button className="btn btn-soft" type="button" onClick={() => { haStore.set({ url: '', token: '', play: '', pause: '', stop: '' }); setUrl(''); setList(null); }}>{tr("Oublier")}</button>}
+          </div>
+          {c.token && <>{pick('play', tr("Quand un film commence ou reprend"))}{pick('pause', tr("Quand il est en pause"))}{pick('stop', tr("Quand il s'arrête"))}</>}
+        </form>
+      </div>
+    </Group>
+  );
+}
+
 /** Animés : épisodes hors histoire (sans compte), avancement vers AniList et MyAnimeList */
 function AnimeBlock() {
   const s = useSettings();
@@ -2068,6 +2127,7 @@ function ServicesSection() {
       <SpotifyBlock />
       <ScrobbleBlock />
       <TraktBlock />
+      <HomeAssistantBlock />
       <div style={{ height: 40 }} />
     </div>
   );

@@ -13,6 +13,7 @@ import { navigate, routes, useRoute } from '../lib/router';
 import { TopBar } from '../ui/Layout';
 import { Hero } from '../ui/Hero';
 import { Row, Section } from '../ui/Row';
+import { TvNow } from '../ui/TvNow';
 import { SkeletonRow } from '../ui/Skeleton';
 import { Notice } from '../ui/Empty';
 import { Icon } from '../ui/icons';
@@ -296,6 +297,7 @@ export default function Home() {
         }
       />
       {edit ? null : !s.homeHero ? <div style={{ height: 'calc(var(--safe-top) + 64px)' }} /> : heroItems.length > 0 ? <Hero items={heroItems} /> : loading ? <div className="hero skeleton" style={{ borderRadius: 0 }} /> : null}
+      {!edit && <TvNow />}
 
       {offline && dlCount > 0 && !edit && (
         <Notice kind="info" actions={<button className="btn btn-sm btn-accent" onClick={() => navigate('/downloads')}><Icon name="download" size={16} /> {tr("Mes téléchargements")}</button>}>
