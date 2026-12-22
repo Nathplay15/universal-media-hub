@@ -335,13 +335,13 @@ Limits
 - [x] Challenges: finish a saga, 10 movies from one country
 
 **Music, books, comics and photos**
-- [ ] Books read aloud with the phone's voice
-- [ ] Comics: double page on tablets, white borders cropped
-- [ ] Dictionary and highlights in books
-- [ ] Offline playlists kept up to date
-- [ ] Alarm clock with a radio or a playlist
-- [ ] Songs heard on the radio saved to a list
-- [ ] Family photos (Immich, Nextcloud), also on the screensaver
+- [x] Books read aloud with the phone's voice
+- [x] Comics: double page on tablets, white borders cropped
+- [x] Dictionary and highlights in books
+- [x] Offline playlists kept up to date
+- [x] Alarm clock with a radio or a playlist
+- [x] Songs heard on the radio saved to a list
+- [x] Family photos (Immich, Nextcloud), also on the screensaver
 
 **Comfort, servers and family**
 - [x] First-start assistant

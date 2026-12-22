@@ -26,6 +26,8 @@ import { Cast, castCancelled, Music } from '../plugins';
 import { castAvailable, castItem, endCurrentCast } from '../lib/cast';
 import { showCastPicker } from '../ui/CastUi';
 import { Karaoke } from './Karaoke';
+import { isSong, noteSong } from '../lib/heard';
+import { navigate } from '../lib/router';
 import { nativeRadioAvailable, pauseNativeRadio, playNativeRadio, radioOwnsNative, resumeNativeRadio, stopNativeRadio } from './nativeRadio';
 
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -60,6 +62,13 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       (e) => {
         if (e.type === 'playing') audioStore.set((s) => ({ ...s, buffering: false, playing: true }));
         else if (e.type === 'waiting') audioStore.set((s) => ({ ...s, buffering: true }));
+        else if (e.type === 'song' && e.title) {
+          const s = audioStore.get();
+          const it = s.queue[s.index];
+          if (!it?.extra?.radio || !isSong(e.title, it.title)) return audioStore.set((x) => ({ ...x, song: undefined }));
+          audioStore.set((x) => ({ ...x, song: e.title }));
+          noteSong(it, e.title);
+        }
         // Pause / lecture depuis la notification ou l'écran verrouillé
         else if (e.type === 'pause') audioStore.set((s) => (s.playing ? { ...s, playing: false, buffering: false } : s));
         else if (e.type === 'play') audioStore.set((s) => (s.playing ? s : { ...s, playing: true }));
@@ -211,7 +220,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     let alive = true;
     native.current = null;
     stopNativeRadio();
-    audioStore.set((s) => ({ ...s, buffering: true, error: undefined }));
+    audioStore.set((s) => ({ ...s, buffering: true, error: undefined, song: undefined }));
     const pre = prefetch.current?.id === cur.id ? prefetch.current.p : null;
     prefetch.current = null;
     // Fondu : le nouveau titre démarre en silence puis monte, sinon volume normal
@@ -703,7 +712,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   };
   const pos = drag ?? st.position;
   const pct = st.duration ? (pos / st.duration) * 100 : 0;
-  const sub = cur ? cur.artist ?? cur.seriesTitle ?? cur.album ?? '' : '';
+  const sub = cur ? st.song ?? cur.artist ?? cur.seriesTitle ?? cur.album ?? '' : '';
 
   return (
     <>
@@ -805,6 +814,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
             {(chapters.length > 1 || marks) && <button className="pbtn" onClick={() => setPanel('chapters')} aria-label={tr("Chapitres et signets")}><Icon name={chapters.length > 1 ? 'list' : 'bookmark'} size={24} /></button>}
             {!spoken(cur) && <button className={`pbtn ${eqOn ? 'on' : ''}`} onClick={() => setEqOpen(true)} aria-label={tr("Égaliseur")}><Icon name="sliders" size={22} /></button>}
             <button className={`pbtn ${sleepAt !== null ? 'on' : ''}`} onClick={() => setPanel('sleep')} aria-label={tr("Minuterie de sommeil")}><Icon name="moon" size={22} /></button>
+            {!!cur.extra?.radio && <button className="pbtn" onClick={() => navigate('/heard')} aria-label={tr("Entendu à la radio")}><Icon name="history" size={22} /></button>}
             {castAvailable() && <button className="pbtn" onClick={openCast} aria-label={tr("Lire sur un autre appareil")}><Icon name="cast" size={22} /></button>}
             <button className="pbtn" onClick={() => setQueueOpen(true)} aria-label={tr("File d'attente")}><Icon name="queue" size={24} /></button>
           </div>

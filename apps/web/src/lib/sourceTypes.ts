@@ -123,6 +123,15 @@ export const SOURCE_TYPES: SourceTypeMeta[] = [
     help: tr("Lecteur page par page (sens manga possible) ou en défilement continu (webtoon), progression synchronisée avec Komga."),
   },
   {
+    type: 'immich', label: 'Immich', short: 'IM', icon: 'image', color: 'linear-gradient(135deg,#fa2921,#ffb400 55%,#1e83f7)', category: 'server',
+    desc: tr("Photos et vidéos de famille : chronologie, albums, souvenirs."),
+    fields: ['baseUrl', 'token'],
+    placeholders: { baseUrl: 'http://192.168.1.10:2283' },
+    labels: { token: tr("Clé API") },
+    hints: { token: tr("Immich → Paramètres du compte → Clés API. Les droits de lecture suffisent (photos, albums, souvenirs).") },
+    help: tr("Diaporama sur la télé, et photos sur l'économiseur d'écran si tu l'actives dans Apparence."),
+  },
+  {
     type: 'iptv', label: tr("TV / IPTV"), short: 'TV', icon: 'live', color: 'linear-gradient(135deg,#ff3b4e,#ff8a00)', category: 'online',
     desc: tr("Playlist M3U ou compte Xtream, avec guide des programmes."),
     fields: ['baseUrl', 'username', 'password', 'epgUrl'],
@@ -173,6 +182,7 @@ export const SOURCE_TYPES: SourceTypeMeta[] = [
   {
     type: 'webdav', label: tr("WebDAV / Nextcloud"), short: 'DAV', icon: 'cloud', color: 'linear-gradient(135deg,#0082c9,#1cafff)', category: 'network',
     desc: 'Nextcloud, NAS Synology/QNAP, serveurs WebDAV.',
+    help: tr("Vidéos, musique et photos. Avec Nextcloud, les photos s'affichent en miniatures."),
     fields: ['baseUrl', 'username', 'password'],
     placeholders: { baseUrl: 'https://cloud.exemple.com/remote.php/dav/files/moi' },
   },
@@ -208,7 +218,7 @@ export function sourceMeta(type?: string): SourceTypeMeta {
 
 /** Port habituel de chaque serveur : « 192.168.1.10 » suffit, le port est ajouté tout seul */
 export const SERVER_PORTS: Partial<Record<DirectSourceType, number>> = {
-  jellyfin: 8096, emby: 8096, plex: 32400, kodi: 8080, jellyseerr: 5055, sonarr: 8989, radarr: 7878, subsonic: 4533, audiobookshelf: 13378, kavita: 5000, komga: 25600,
+  jellyfin: 8096, emby: 8096, plex: 32400, kodi: 8080, jellyseerr: 5055, sonarr: 8989, radarr: 7878, subsonic: 4533, audiobookshelf: 13378, kavita: 5000, komga: 25600, immich: 2283,
 };
 
 /**

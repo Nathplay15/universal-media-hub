@@ -888,6 +888,7 @@ function Appearance() {
         {document.documentElement.classList.contains('tv') && (
           <Select k="screensaverMin" icon="image" color="linear-gradient(135deg,#0f2027,#2c5364)" title={tr("Économiseur d'écran")} sub={tr("Les images de tes bibliothèques défilent avec l'heure quand la TV reste inactive")} options={[[0, tr("Jamais")], [5, tr("Après 5 min")], [10, tr("Après 10 min")], [20, tr("Après 20 min")], [30, tr("Après 30 min")]]} />
         )}
+        {document.documentElement.classList.contains('tv') && s.screensaverMin > 0 && <Select k="saverShows" icon="image" color="linear-gradient(135deg,#fa2921,#ffb400)" title={tr("Images de l'économiseur")} sub={tr("Les photos viennent d'Immich ou de Nextcloud (WebDAV)")} options={[['library', tr("Films et séries")], ['photos', tr("Photos de famille")], ['both', tr("Les deux")]]} />}
         {document.documentElement.classList.contains('tv') && s.screensaverMin > 0 && <WeatherCity />}
         <Toggle k="homeShowLibraries" icon="library" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("Afficher mes bibliothèques")} />
         <Toggle k="groupDuplicates" icon="layers" title={tr("Une seule affiche par titre")} sub={tr("Un film présent sur deux serveurs ou en deux qualités n'apparaît qu'une fois ; la version se choisit sur la fiche")} />

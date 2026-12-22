@@ -12,11 +12,11 @@ export type CardShape = 'poster' | 'landscape' | 'square' | 'circle';
 
 const TYPE_ICON: Record<string, string> = {
   movie: 'film', show: 'tv', season: 'tv', episode: 'tv', track: 'music', channel: 'live', video: 'film', folder: 'folder-fill',
-  album: 'disc', artist: 'user', podcast: 'podcast', playlist: 'queue', collection: 'layers', book: 'headphones', comic: 'book-open',
+  album: 'disc', artist: 'user', podcast: 'podcast', playlist: 'queue', collection: 'layers', book: 'headphones', comic: 'book-open', photo: 'image',
 };
 
 export function shapeFor(it: MediaItem): CardShape {
-  if (it.type === 'album' || it.type === 'track' || it.type === 'podcast' || it.type === 'book' || it.type === 'channel' || it.type === 'playlist') return 'square';
+  if (it.type === 'album' || it.type === 'track' || it.type === 'podcast' || it.type === 'book' || it.type === 'channel' || it.type === 'playlist' || it.type === 'photo') return 'square';
   if (it.type === 'artist') return 'circle';
   if (it.type === 'episode' || it.type === 'video') return 'landscape';
   return 'poster';

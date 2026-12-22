@@ -44,6 +44,7 @@ import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.Metadata;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.PlaybackParameters;
@@ -56,6 +57,7 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
+import androidx.media3.extractor.metadata.icy.IcyInfo;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.audio.AudioCapabilities;
 import androidx.media3.exoplayer.audio.AudioSink;
@@ -753,6 +755,19 @@ public class NativePlayerPlugin extends Plugin {
                     // Une chaîne ne finit pas : la connexion a été coupée, on la rouvre
                     if (live && retry(true)) return;
                     emit("ended", null);
+                }
+            }
+
+            /** Radios : titre annoncé dans le flux (« Artiste - Titre ») */
+            @Override
+            public void onMetadata(@NonNull Metadata m) {
+                for (int i = 0; i < m.length(); i++) {
+                    if (!(m.get(i) instanceof IcyInfo)) continue;
+                    String t = ((IcyInfo) m.get(i)).title;
+                    if (t == null || t.trim().isEmpty()) continue;
+                    JSObject o = new JSObject();
+                    o.put("title", t.trim());
+                    emit("song", o);
                 }
             }
 

@@ -127,6 +127,8 @@ export interface Settings {
   plexWatchlist: boolean;
   /** Livres (EPUB) : taille du texte en % */
   bookFont: number;
+  /** Livres lus à voix haute : vitesse de la voix */
+  bookVoiceRate: number;
   /** Clé API TMDB personnelle (fiches enrichies) */
   tmdbKey: string;
   /** Clé OMDb (notes IMDb, Rotten Tomatoes, Metacritic) */
@@ -176,6 +178,8 @@ export interface Settings {
   phoneRemote: boolean;
   /** TV : économiseur d'écran après N minutes sans activité (0 = jamais) */
   screensaverMin: number;
+  /** Économiseur : images des bibliothèques, photos de famille, ou les deux */
+  saverShows: 'library' | 'photos' | 'both';
   /** Ville de la météo de l'économiseur (vide = pas de météo) */
   weatherCity: string;
   /** Téléphone : adresse de la TV pour « Lire sur la TV » (http://ip:port/?k=code) */
@@ -208,6 +212,9 @@ export interface Settings {
   homeHero: boolean;
   /** Lecteur de BD : gauche → droite, manga (droite → gauche) ou défilement vertical (webtoon) */
   readerMode: 'ltr' | 'rtl' | 'vertical';
+  /** BD : deux pages côte à côte sur un écran large, bords unis rognés */
+  readerDouble: boolean;
+  readerCrop: boolean;
   /** Contrôle parental : âge maximal (0 = désactivé), code à 4 chiffres, titres sans classification */
   parentalMaxAge: number;
   parentalPin: string;
@@ -299,6 +306,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastfmUser: '',
   listenbrainzToken: '',
   bookFont: 100,
+  bookVoiceRate: 1,
   traktClientId: '',
   traktSecret: '',
   traktToken: '',
@@ -335,6 +343,7 @@ export const DEFAULT_SETTINGS: Settings = {
   crossfade: 0,
   phoneRemote: true,
   screensaverMin: 10,
+  saverShows: 'library',
   weatherCity: '',
   tvAddress: '',
   tvSync: false,
@@ -355,6 +364,8 @@ export const DEFAULT_SETTINGS: Settings = {
   pinnedRows: [],
   homeHero: true,
   readerMode: 'ltr',
+  readerDouble: true,
+  readerCrop: false,
   parentalMaxAge: 0,
   parentalPin: '',
   parentalHideUnrated: false,
@@ -626,4 +637,4 @@ export function pushRecentSearch(q: string): void {
 
 /* ---------------------------------------------- Sauvegarde / restauration */
 
-export const BACKUP_KEYS = ['umh_settings', 'umh_history', 'umh_watched', 'umh_favorites', 'umh_recent_searches', 'umh_show_prefs', 'umh_moments', 'umh_bookmarks', 'umh_ratings', 'umh_notes', 'umh_yt_channels'];
+export const BACKUP_KEYS = ['umh_settings', 'umh_history', 'umh_watched', 'umh_favorites', 'umh_recent_searches', 'umh_show_prefs', 'umh_moments', 'umh_bookmarks', 'umh_ratings', 'umh_notes', 'umh_highlights', 'umh_heard', 'umh_yt_channels'];

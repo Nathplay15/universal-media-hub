@@ -3,6 +3,7 @@ import { navigate, routes } from './router';
 import { playQueue } from '../player/audioStore';
 import { playableSiblings } from '../direct/engine';
 import { haptic } from './theme';
+import { openPhoto } from './photos';
 
 const DETAIL_TYPES = new Set(['movie', 'show', 'season', 'episode', 'album', 'artist', 'collection', 'playlist', 'podcast', 'book']);
 
@@ -18,6 +19,7 @@ export function isBareFile(it: MediaItem): boolean {
 /** Ouvre la fiche, le dossier ou lance directement la lecture selon le type. */
 export function openItem(it: MediaItem): void {
   haptic();
+  if (it.type === 'photo') return openPhoto(it.id);
   if (it.type === 'folder' || (it.isFolder && !DETAIL_TYPES.has(it.type))) return navigate(routes.browse(it.id));
   if (it.type === 'channel') return navigate(routes.play(it.id));
   if (it.type === 'comic') return navigate(routes.read(it.id));
@@ -32,6 +34,7 @@ export async function playItem(it: MediaItem, context?: MediaItem[]): Promise<vo
   haptic(12);
   if (it.type === 'book') return playQueue([it], 0);
   if (it.type === 'comic') return navigate(routes.read(it.id));
+  if (it.type === 'photo') return openPhoto(it.id);
   if (isAudio(it)) {
     let queue = context?.filter(isAudio);
     if (!queue || !queue.length) queue = (await playableSiblings(it).catch(() => [it])).filter(isAudio);

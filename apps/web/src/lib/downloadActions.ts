@@ -227,6 +227,60 @@ export function setAutoSeries(it: MediaItem, count: number): void {
   void checkAutoSeries(it.id);
 }
 
+/* ------------------------------------------------------------ Playlists gardées hors ligne et à jour */
+
+/** Playlists suivies → titres téléchargés pour elles (ceux-là seuls sont supprimés quand ils quittent la playlist) */
+export const autoPlaylistsStore = createStore<Record<string, { title: string; ids: string[] }>>('umh_auto_playlists', {}, false);
+
+export async function toggleAutoPlaylist(it: MediaItem): Promise<void> {
+  if (autoPlaylistsStore.get()[it.id]) {
+    autoPlaylistsStore.set(({ [it.id]: _, ...rest }) => rest);
+    toast(tr("La playlist n'est plus mise à jour ; ses titres restent téléchargés"), 'info');
+    return;
+  }
+  autoPlaylistsStore.set((s) => ({ ...s, [it.id]: { title: it.title, ids: [] } }));
+  toast(tr("Playlist gardée hors ligne : les titres ajoutés se téléchargent en Wi-Fi, les titres retirés s'effacent"), 'ok', undefined, 6000);
+  await checkAutoPlaylists(it.id);
+}
+
+/** Titres à effacer : téléchargés pour cette playlist, sortis d'elle, et absents des autres playlists suivies */
+export const leaving = (kept: string[], now: string[], others: string[][]): string[] => kept.filter((id) => !now.includes(id) && !others.some((o) => o.includes(id)));
+
+let checkingLists = false;
+export async function checkAutoPlaylists(only?: string): Promise<void> {
+  if (checkingLists || !canUseDownloads()) return;
+  checkingLists = true;
+  let started = 0;
+  try {
+    for (const [ref, sub] of Object.entries(autoPlaylistsStore.get())) {
+      if (only && ref !== only) continue;
+      try {
+        const songs = (await getChildren(ref)).filter((x) => AUDIO.has(x.type)).slice(0, 500);
+        // Réponse vide d'une playlist remplie : serveur en vrac plutôt que playlist vidée, on ne supprime rien
+        if (!songs.length && sub.ids.length) continue;
+        const now = songs.map((x) => x.id);
+        const others = Object.entries(autoPlaylistsStore.get()).filter(([k]) => k !== ref).map(([, o]) => o.ids);
+        for (const id of leaving(sub.ids, now, others)) await removeDownload(id);
+        const ids = sub.ids.filter((id) => now.includes(id));
+        for (const x of songs) {
+          if (!autoPlaylistsStore.get()[ref]) break;
+          if (downloadOf(x.id)) continue;
+          await startOne(x, true).then(() => (started++, ids.push(x.id))).catch(() => {});
+        }
+        autoPlaylistsStore.set((s) => (s[ref] ? { ...s, [ref]: { ...s[ref], ids: [...new Set(ids)] } } : s));
+      } catch {
+        /* source injoignable : on réessaiera */
+      }
+    }
+  } finally {
+    checkingLists = false;
+  }
+  if (started) {
+    toast(tr("{0} titre(s) en téléchargement", [started]), 'ok', { label: tr("Voir"), run: () => navigate('/downloads') });
+    void refreshDownloads();
+  }
+}
+
 let checkingSeries = false;
 export async function checkAutoSeries(only?: string): Promise<void> {
   if (checkingSeries || !canUseDownloads()) return;
@@ -294,6 +348,7 @@ export function initAutoPodcasts(): void {
   const check = () => {
     void checkAutoPodcasts();
     void checkAutoSeries();
+    void checkAutoPlaylists();
     void cleanWatchedDownloads();
   };
   setTimeout(check, 20000);
@@ -304,6 +359,7 @@ export function initAutoPodcasts(): void {
     if (document.visibilityState === 'visible' && Date.now() - last > 30 * 60000) {
       last = Date.now();
       void checkAutoSeries();
+      void checkAutoPlaylists();
     }
   });
 }

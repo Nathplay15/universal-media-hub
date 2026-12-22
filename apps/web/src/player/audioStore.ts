@@ -12,6 +12,8 @@ export interface AudioState {
   repeat: 'off' | 'all' | 'one';
   expanded: boolean;
   error?: string;
+  /** Radio : titre annoncé en ce moment */
+  song?: string;
   /** Incrémenté à chaque demande de lecture (force le rechargement) */
   nonce: number;
   rate: number;

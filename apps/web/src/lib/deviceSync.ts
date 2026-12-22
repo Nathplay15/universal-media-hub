@@ -2,6 +2,7 @@ import { favoritesStore, historyStore, watchedStore, type DEFAULT_SETTINGS, type
 import { currentProfileId, keyFor, listProfiles, MAIN, type Profile } from './profiles';
 import { ratingsStore } from './ratings';
 import { notesStore } from './notes';
+import { highlightsStore } from './highlights';
 import { momentsStore } from './moments';
 import { loadSources, packSources, type DirectSource } from '../direct/vault';
 import { localMarks } from '../direct/engine';
@@ -14,7 +15,7 @@ import { sourceKey } from './tvRemote';
 
 /** Réglages propres à chaque appareil : jamais remplacés par ceux d'un autre */
 const DEVICE_SETTINGS: (keyof typeof DEFAULT_SETTINGS)[] = [
-  'twoPanes', 'carLibrary', 'tvAddress', 'tvSync', 'phoneRemote', 'screensaverMin', 'weatherCity', 'nativePlayer', 'videoPlayer', 'externalApp', 'matchFrameRate', 'audioPassthrough', 'liveRewind', 'glass', 'textSize', 'cardSize',
+  'twoPanes', 'carLibrary', 'tvAddress', 'tvSync', 'phoneRemote', 'screensaverMin', 'saverShows', 'weatherCity', 'nativePlayer', 'videoPlayer', 'externalApp', 'matchFrameRate', 'audioPassthrough', 'liveRewind', 'glass', 'textSize', 'cardSize',
   'maxBitrate', 'mobileMaxBitrate', 'preferTranscode', 'downloadWifiOnly', 'downloadVolume', 'downloadQuality', 'autoDeleteWatched', 'eqEnabled', 'eqPreset', 'eqGains',
   'eqPreamp', 'eqPerDevice', 'eqByDevice', 'resumeOnHeadset', 'audioDelayMs', 'nightMode', 'backgroundPlay', 'autoPip', 'lastVolume', 'onboarded', 'haptics', 'keepScreenOn',
   'accentFromWallpaper', 'reduceMotion', 'autoUpdateCheck', 'betaUpdates', 'settingsRev', 'newEpisodeAlerts', 'weeklyDigest',
@@ -53,6 +54,7 @@ export const MERGES: Record<string, (local: never, incoming: never) => unknown> 
   umh_history: newest<{ updatedAt: string }>((x) => x.updatedAt),
   umh_ratings: newest<{ at: number }>((x) => x.at),
   umh_notes: newest<{ at: number }>((x) => x.at),
+  umh_highlights: newest<{ at: number }>((x) => x.at),
   umh_watched: (a: Record<string, boolean>, b: Record<string, boolean>) => {
     const out = { ...a };
     for (const [k, v] of Object.entries(b)) if (v || out[k] === undefined) out[k] = v;
@@ -73,6 +75,7 @@ const LIVE: Record<string, Store<never>> = {
   umh_watched: watchedStore as unknown as Store<never>,
   umh_favorites: favoritesStore as unknown as Store<never>,
   umh_notes: notesStore as unknown as Store<never>,
+  umh_highlights: highlightsStore as unknown as Store<never>,
   umh_ratings: ratingsStore as unknown as Store<never>,
   umh_moments: momentsStore as unknown as Store<never>,
   umh_bookmarks: localMarks as unknown as Store<never>,

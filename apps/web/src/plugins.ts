@@ -123,7 +123,8 @@ export interface NativeTrack {
 }
 
 export interface NativePlayerEvent {
-  type: 'ready' | 'play' | 'pause' | 'playing' | 'waiting' | 'ended' | 'error' | 'time' | 'tracks' | 'size' | 'firstFrame' | 'pip';
+  type: 'ready' | 'play' | 'pause' | 'playing' | 'waiting' | 'ended' | 'error' | 'time' | 'tracks' | 'size' | 'firstFrame' | 'pip' | /** Radio : titre annoncé dans le flux */ 'song';
+  title?: string;
   on?: boolean;
   position?: number;
   duration?: number;
@@ -355,6 +356,24 @@ export interface BackgroundPlugin {
   state(): Promise<{ episodes?: { profile?: string; known?: Record<string, { key: number; id: string }> }; backup?: { profile?: string; doneAt?: number; error?: string } }>;
 }
 export const Background = registerPlugin<BackgroundPlugin>('Background');
+
+/** Voix de synthèse d'Android (livres lus à voix haute) */
+export interface TtsPlugin {
+  speak(o: { items: { id: string; text: string }[]; lang?: string; rate: number; flush: boolean; title: string; text: string }): Promise<void>;
+  stop(): Promise<void>;
+  addListener(event: 'tts', fn: (e: { type: 'start' | 'done' | 'error' | 'interrupted'; id?: string }) => void): Promise<{ remove: () => Promise<void> }>;
+}
+export const Tts = registerPlugin<TtsPlugin>('Tts');
+
+export interface AlarmTrack { url: string; hls?: boolean; headers?: Record<string, string> }
+/** Réveil tel qu'Android le garde ; jours : 0 = dimanche, vide = une seule fois */
+export interface NativeAlarm { id: number; on: boolean; hour: number; minute: number; days: number[]; radio: boolean; title: string; tracks: AlarmTrack[]; channel: string; stop: string; snooze: string }
+export interface AlarmPlugin {
+  save(o: { list: NativeAlarm[] }): Promise<{ list: NativeAlarm[]; exact: boolean }>;
+  state(): Promise<{ list: NativeAlarm[]; exact: boolean }>;
+  allow(): Promise<void>;
+}
+export const Alarm = registerPlugin<AlarmPlugin>('Alarm');
 
 export interface BiometricPlugin {
   available(): Promise<{ available: boolean }>;

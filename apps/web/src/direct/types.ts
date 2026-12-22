@@ -95,6 +95,8 @@ export interface DirectProvider {
   /** Lecteur de BD : pages d'un tome ou chapitre */
   getPages?(localId: string): Promise<ReaderInfo>;
   reportPage?(localId: string, page: number, count: number): Promise<void>;
+  /** Quelques photos au hasard (économiseur d'écran) */
+  photos?(limit: number): Promise<MediaItem[]>;
   /** Paroles d'une piste (start en secondes si synchronisées) */
   lyrics?(localId: string): Promise<LyricLine[]>;
   /** « Radio » : titres dans le même esprit qu'un titre, un album ou un artiste */

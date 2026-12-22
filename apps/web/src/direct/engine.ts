@@ -356,6 +356,12 @@ function kidsRow(r: HomeRow): boolean {
   return !m || kidsAllowsLibrary({ provider: m[1], id: m[2] });
 }
 
+/** Photos de famille au hasard, toutes sources confondues */
+export async function randomPhotos(limit: number): Promise<MediaItem[]> {
+  const l = await Promise.all((await enabledProviders()).map((p) => (p.photos ? withTimeout(p.photos(limit), 30000).catch(() => []) : [])));
+  return l.flat();
+}
+
 /* ------------------------------------------------------------ Paroles et signets */
 
 async function call<T>(ref: string, fn: (p: DirectProvider, id: string) => Promise<T> | undefined, dflt: T): Promise<T> {

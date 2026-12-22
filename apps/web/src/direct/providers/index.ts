@@ -9,6 +9,7 @@ import { ArrDirect } from './arr';
 import { AudiobookshelfDirect } from './audiobookshelf';
 import { KavitaDirect, KomgaDirect } from './comics';
 import { RadioDirect } from './radio';
+import { ImmichDirect } from './immich';
 import { IptvDirect, LinksDirect, PodcastDirect, StremioDirect, SubsonicDirect } from './online';
 import { tr } from '../../i18n';
 
@@ -52,6 +53,8 @@ export function makeProvider(source: DirectSource): DirectProvider {
       return new KavitaDirect(source);
     case 'komga':
       return new KomgaDirect(source);
+    case 'immich':
+      return new ImmichDirect(source);
     case 'radio':
       return new RadioDirect(source);
     default:

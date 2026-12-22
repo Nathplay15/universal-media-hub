@@ -21,7 +21,8 @@ export type DirectSourceType =
   | 'komga'
   | 'radio'
   | 'sonarr'
-  | 'radarr';
+  | 'radarr'
+  | 'immich';
 
 export interface DirectSource {
   id: string;

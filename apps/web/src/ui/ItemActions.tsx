@@ -13,8 +13,9 @@ import { enqueue } from '../player/audioStore';
 import { subLine, typeLabel } from '../lib/format';
 import { toast } from './toast';
 import { Cast } from '../plugins';
-import { canDownload, canDownloadAll, downloadItem } from '../lib/downloadActions';
-import { downloadOf, removeDownload } from '../lib/downloads';
+import { autoPlaylistsStore, canDownload, canDownloadAll, downloadItem, toggleAutoPlaylist } from '../lib/downloadActions';
+import { canUseDownloads, downloadOf, removeDownload } from '../lib/downloads';
+import { alarmsAvailable } from '../lib/alarms';
 import { tr } from '../i18n';
 import { canAddToPlaylist, showAddToPlaylist } from './PlaylistSheet';
 import { canEditPlaylists, canInstantMix, instantMix } from '../direct/engine';
@@ -60,6 +61,7 @@ export async function startRadio(it: MediaItem): Promise<void> {
 export function ItemActionsHost() {
   const it = useStore(actionStore);
   const favs = useStore(favoritesStore);
+  const keptLists = useStore(autoPlaylistsStore);
   const hiddenChannels = useStore(liveStore, (l) => l.hidden);
   const [plEdit, setPlEdit] = useState(false);
   const [mix, setMix] = useState(false);
@@ -83,7 +85,7 @@ export function ItemActionsHost() {
   };
   const playable = !it.isFolder && !['show', 'season', 'artist', 'collection', 'playlist', 'podcast', 'folder', 'album'].includes(it.type);
   const fav = !!favs[it.id] || isFavorite(it.id);
-  const shareable = playable && it.type !== 'channel' && it.type !== 'comic';
+  const shareable = playable && it.type !== 'photo' && it.type !== 'channel' && it.type !== 'comic';
 
   return (
     <Sheet onClose={close} label={it.title}>
@@ -131,13 +133,15 @@ export function ItemActionsHost() {
             hideChannels(all);
             toast(tr("Chaîne masquée"), 'ok', { label: tr("Annuler"), run: () => hideChannels(all, false) });
           })} />)}
-      {playable && castAvailable() && <SheetItem icon={<Icon name="cast" />} label={tr("Lire sur un autre appareil")} onClick={run(() => castFrom(it))} />}
+      {playable && it.type !== 'photo' && castAvailable() && <SheetItem icon={<Icon name="cast" />} label={tr("Lire sur un autre appareil")} onClick={run(() => castFrom(it))} />}
       {together && shareable && !isAudio(it) && <SheetItem icon={<Icon name="users" />} label={tr("Regarder à plusieurs")} onClick={run(() => showTogether({ item: it, source: it.provider }))} />}
       {downloadOf(it.id) ? (
         <SheetItem icon={<Icon name="trash" />} label={downloadOf(it.id)!.state === 'done' ? tr("Supprimer le téléchargement") : tr("Annuler le téléchargement")} onClick={run(async () => { await removeDownload(it.id); toast(tr("Téléchargement supprimé"), 'ok'); })} />
       ) : canDownload(it) || canDownloadAll(it) ? (
         <SheetItem icon={<Icon name="download" />} label={it.type === 'season' ? tr("Télécharger la saison") : canDownloadAll(it) ? tr("Tout télécharger") : tr("Télécharger")} onClick={run(() => downloadItem(it))} />
       ) : null}
+      {it.type === 'playlist' && canUseDownloads() && <SheetItem icon={<Icon name={keptLists[it.id] ? 'check-circle-fill' : 'refresh'} />} active={!!keptLists[it.id]} label={keptLists[it.id] ? tr("Ne plus garder à jour hors ligne") : tr("Garder hors ligne et à jour")} onClick={run(() => toggleAutoPlaylist(it))} />}
+      {alarmsAvailable() && !isKids && (it.extra?.radio || it.type === 'playlist') && <SheetItem icon={<Icon name="clock" />} label={tr("Me réveiller avec")} onClick={run(() => navigate(`/alarms?with=${encodeURIComponent(it.id)}`))} />}
       {kids.map((k) => {
         const on = kidTitles(k.id).some((x) => x.id === it.id);
         return <SheetItem key={k.id} icon={<Icon name={on ? 'check-circle-fill' : 'shield'} />} label={on ? tr("Ne plus autoriser pour {0}", [k.name]) : tr("Autoriser pour {0}", [k.name])} onClick={run(() => { setKidTitle(k.id, it, !on); toast(on ? tr("Retiré du profil de {0}", [k.name]) : tr("{0} peut maintenant le regarder", [k.name]), 'ok'); })} />;

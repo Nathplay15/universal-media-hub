@@ -15,15 +15,17 @@ import { playItem } from '../lib/actions';
 import { haptic } from '../lib/theme';
 import { useStore } from '../lib/store';
 import { canUseDownloads, downloadsStore } from '../lib/downloads';
+import { alarmsAvailable } from '../lib/alarms';
+import { heardStore } from '../lib/heard';
 import { traktConnected } from '../lib/trakt';
 import { tr } from '../i18n';
 
 const LIB_ICON: Record<string, string> = {
-  movie: 'film', show: 'tv', album: 'disc', artist: 'user', channel: 'live', playlist: 'queue', collection: 'layers', podcast: 'podcast', book: 'headphones', folder: 'folder', video: 'film', track: 'music',
+  movie: 'film', show: 'tv', album: 'disc', artist: 'user', channel: 'live', playlist: 'queue', collection: 'layers', podcast: 'podcast', book: 'headphones', folder: 'folder', video: 'film', track: 'music', photo: 'image',
 };
 
 const LIB_LABEL: Record<string, string> = {
-  movie: tr("Films"), show: tr("Séries"), album: tr("Musique"), artist: tr("Artistes"), channel: tr("TV en direct"), playlist: tr("Playlists"), collection: tr("Collections"), podcast: tr("Podcasts"), folder: tr("Dossiers"), video: tr("Vidéos"),
+  movie: tr("Films"), show: tr("Séries"), album: tr("Musique"), artist: tr("Artistes"), channel: tr("TV en direct"), playlist: tr("Playlists"), collection: tr("Collections"), podcast: tr("Podcasts"), folder: tr("Dossiers"), video: tr("Vidéos"), photo: tr("Photos"),
 };
 
 export function LibTile({ lib }: { lib: Library }) {
@@ -67,6 +69,7 @@ export default function Libraries() {
   const hasSeerr = sources.some((s) => s.type === 'jellyseerr' && s.enabled);
   const hasArr = sources.some((s) => ['sonarr', 'radarr', 'jellyfin', 'emby'].includes(s.type) && s.enabled) || traktConnected();
   const hasSpotify = useStore(spotifyAuth, (a) => !!a);
+  const heard = useStore(heardStore, (l) => l.length);
   const hasDownloads = useStore(downloadsStore, (d) => Object.values(d).filter((x) => x.state === 'done').length);
 
   return (
@@ -124,6 +127,20 @@ export default function Libraries() {
               </button>
             )}
           </>
+        )}
+        {alarmsAvailable() && !isKids && (
+          <button className="lib-tile" onClick={() => navigate('/alarms')}>
+            <div className="glow" style={{ background: 'linear-gradient(135deg,#ffb75e,#ed8f03)' }} />
+            <span className="ico" style={{ background: 'linear-gradient(135deg,#ffb75e,#ed8f03)' }}><Icon name="clock" size={20} /></span>
+            <div><div className="n">{tr("Réveil")}</div><div className="c">{tr("Radio ou playlist")}</div></div>
+          </button>
+        )}
+        {heard > 0 && (
+          <button className="lib-tile" onClick={() => navigate('/heard')}>
+            <div className="glow" style={{ background: 'linear-gradient(135deg,#f7971e,#ffd200)' }} />
+            <span className="ico" style={{ background: 'linear-gradient(135deg,#f7971e,#ffd200)' }}><Icon name="radio" size={20} /></span>
+            <div><div className="n">{tr("Entendu à la radio")}</div><div className="c">{tr("{0} titres", [heard])}</div></div>
+          </button>
         )}
         <button className="lib-tile" onClick={() => navigate('/podcasts')}>
           <div className="glow" style={{ background: 'linear-gradient(135deg,#8e2de2,#c86dd7)' }} />

@@ -11,6 +11,7 @@ import { Icon } from '../ui/icons';
 import { SkeletonList } from '../ui/Skeleton';
 import { Empty, Notice } from '../ui/Empty';
 import { useApp } from '../App';
+import { notePhotos, openPhoto } from '../lib/photos';
 import { playQueue } from '../player/audioStore';
 import { tr } from '../i18n';
 
@@ -28,6 +29,7 @@ export function FolderView({ title, load, rootRef, currentPath }: { title: strin
     load()
       .then((r) => {
         setItems(r);
+        notePhotos(r);
         if (r.filter((i) => !i.isFolder && i.poster).length > r.length / 2) setView('grid');
       })
       .catch((e: Error) => setError(e.message));
@@ -35,7 +37,8 @@ export function FolderView({ title, load, rootRef, currentPath }: { title: strin
   }, [title, rootRef, currentPath]);
 
   const filtered = useMemo(() => (items ?? []).filter((i) => !q || i.title.toLowerCase().includes(q.toLowerCase())), [items, q]);
-  const playable = filtered.filter((i) => !i.isFolder && i.extra?.playable !== false);
+  const playable = filtered.filter((i) => !i.isFolder && i.extra?.playable !== false && i.type !== 'photo');
+  const photo = filtered.find((i) => i.type === 'photo');
   const audioOnly = playable.length > 0 && playable.every(isAudio);
 
   // Fil d'Ariane à partir du chemin
@@ -73,6 +76,7 @@ export function FolderView({ title, load, rootRef, currentPath }: { title: strin
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Filtrer ce dossier…")} />
         </div>
       )}
+      {photo && <div className="toolbar"><button className="btn btn-sm btn-accent" onClick={() => { notePhotos(filtered); openPhoto(photo.id, true); }}><Icon name="play" size={16} /> {tr("Diaporama")}</button></div>}
       {playable.length > 1 && (
         <div className="toolbar">
           <button className="btn btn-sm btn-accent" onClick={() => (audioOnly ? playQueue(playable, 0) : playItem(playable[0], playable))}>

@@ -1,10 +1,11 @@
 import type { Library, ListOpts, ListResult, MediaItem, StreamInfo, SubtitleTrack } from '@umh/types';
 import { Capacitor } from '@capacitor/core';
 import type { DirectSource } from '../vault';
-import { httpText } from '../http';
+import { basicHeader, httpText } from '../http';
+import { registerImageAuth } from '../../lib/nativeImage';
 import { normalizeBaseUrl } from '../caps';
 import { LanFiles, Dlna, MediaPicker, type PickedFile } from '../../plugins';
-import { AUDIO_EXTS, SUB_EXTS, VIDEO_EXTS, extOf, fileToItem, isMediaFile, mimeFor, sortFileItems, type FileEntry } from '../util';
+import { AUDIO_EXTS, SUB_EXTS, VIDEO_EXTS, extOf, fileToItem, isMediaFile, isPhoto, mimeFor, sortFileItems, type FileEntry } from '../util';
 import type { DirectProvider } from '../types';
 import { tr } from '../../i18n';
 import { settingsStore } from '../../lib/store';
@@ -19,6 +20,15 @@ abstract class FsProvider implements DirectProvider {
   protected abstract listDir(path: string): Promise<FileEntry[]>;
   protected abstract openUrl(path: string): Promise<{ url: string; id?: string }>;
   protected abstract rootLabel(): string;
+
+  /** Fichiers montrés dans les dossiers (les photos seulement si la source sait les afficher) */
+  protected shows(name: string): boolean {
+    return isMediaFile(name);
+  }
+
+  protected toItem(e: FileEntry): MediaItem {
+    return fileToItem(this.source.id, e);
+  }
 
   protected root(): string {
     const p = this.source.path?.trim() || '/';
@@ -39,7 +49,7 @@ abstract class FsProvider implements DirectProvider {
 
   async listItems(libraryId: string, opts: ListOpts = {}): Promise<ListResult> {
     const entries = await this.list(libraryId || this.root());
-    const items = sortFileItems(entries.filter((e) => e.isDir || isMediaFile(e.name)).map((e) => fileToItem(this.source.id, e)));
+    const items = sortFileItems(entries.filter((e) => e.isDir || this.shows(e.name)).map((e) => this.toItem(e)));
     const offset = opts.offset ?? 0;
     const limit = opts.limit ?? 500;
     return { items: items.slice(offset, offset + limit), total: items.length };
@@ -59,7 +69,7 @@ abstract class FsProvider implements DirectProvider {
       const entries = await this.list(parent);
       const norm = (s: string) => s.replace(/\/+$/, '');
       const e = entries.find((x) => norm(x.path) === norm(path));
-      if (e) return fileToItem(this.source.id, e);
+      if (e) return this.toItem(e);
     } catch {
       /* parent illisible */
     }
@@ -172,8 +182,47 @@ export function parsePropfind(xml: string, basePath: string): FileEntry[] {
 }
 
 export class WebDavDirect extends FsProvider {
+  constructor(source: DirectSource) {
+    super(source);
+    const a = this.auth();
+    if (a) registerImageAuth(this.base, { Authorization: basicHeader(a) });
+  }
+
   private get base(): string {
     return normalizeBaseUrl(this.source.baseUrl);
+  }
+
+  /** Nextcloud : miniatures calculées par le serveur (et conversion des HEIC) */
+  private preview(path: string, size: number): string | null {
+    const m = /^(.*)\/remote\.php\/(?:dav\/files\/[^/]+|webdav)(\/.*)?$/.exec(this.base);
+    if (!m) return null;
+    return `${m[1]}/index.php/core/preview?file=${encodeURIComponent(decodeURIComponent(m[2] ?? '') + path)}&x=${size}&y=${size}&a=1`;
+  }
+
+  protected shows(name: string): boolean {
+    return isMediaFile(name) || (isPhoto(name) && (!/\.hei[cf]$/i.test(name) || !!this.preview('/', 1)));
+  }
+
+  protected toItem(e: FileEntry): MediaItem {
+    const it = super.toItem(e);
+    if (it.type !== 'photo') return it;
+    const full = this.base + this.encodePath(e.path);
+    return { ...it, poster: this.preview(e.path, 400) ?? full, backdrop: this.preview(e.path, 2048) ?? full, extra: { ...it.extra, takenAt: e.modified } };
+  }
+
+  /** Photos au hasard : dossiers tirés au sort, sans parcourir tout le disque */
+  async photos(limit: number): Promise<MediaItem[]> {
+    const todo = [this.root()];
+    const out: MediaItem[] = [];
+    for (let n = 0; todo.length && n < 40 && out.length < limit; n++) {
+      const dir = todo.splice(Math.floor(Math.random() * todo.length), 1)[0];
+      const l = await this.list(dir).catch(() => []);
+      todo.push(...l.filter((e) => e.isDir).map((e) => e.path));
+      const pics = l.filter((e) => !e.isDir && isPhoto(e.name) && this.shows(e.name));
+      // Quelques-unes par dossier, pour varier
+      for (let k = 0; k < 12 && pics.length; k++) out.push(this.toItem(pics.splice(Math.floor(Math.random() * pics.length), 1)[0]));
+    }
+    return out.slice(0, limit);
   }
 
   private auth(): string | undefined {

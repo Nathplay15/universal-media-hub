@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import type { MediaItem } from '@umh/types';
 import { cachedItem, getChildren, getItem, getPages, reportPage } from '../direct/engine';
 import type { ReaderInfo } from '../direct/types';
@@ -6,6 +6,8 @@ import { setSetting, useSettings, useStore } from '../lib/store';
 import { back, navigate, routes } from '../lib/router';
 import { authFor, canProxyImage, proxyImage, useImageSrc } from '../lib/nativeImage';
 import { httpText } from '../direct/http';
+import { cropImage, spreads } from '../lib/pageLayout';
+import { BookTools } from '../ui/BookTools';
 import { castAvailable, castPage, castStore, pageDeviceStore, stopCast } from '../lib/cast';
 import { showCastPicker } from '../ui/CastUi';
 import { Cast, Renderer, castCancelled } from '../plugins';
@@ -14,7 +16,7 @@ import { toast } from '../ui/toast';
 import { tr } from '../i18n';
 
 /** Page chargée seulement quand elle approche de l'écran */
-function Page({ info, index, vertical, zoomed, onZoom }: { info: ReaderInfo; index: number; vertical: boolean; zoomed: boolean; onZoom: (i: number, x: number, y: number) => void }) {
+function Page({ info, index, vertical, zoomed, crop, onZoom, onWide }: { info: ReaderInfo; index: number; vertical: boolean; zoomed: boolean; crop: boolean; onZoom: (i: number, x: number, y: number) => void; onWide: (i: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -44,10 +46,27 @@ function Page({ info, index, vertical, zoomed, onZoom }: { info: ReaderInfo; ind
     io.observe(el);
     return () => io.disconnect();
   }, [vertical]);
-  const src = useImageSrc(near && !failed ? url : undefined);
+  const shown = useImageSrc(near && !failed ? url : undefined);
+  // Bords rognés : il faut une copie locale de l'image pour en lire les pixels
+  const [copy, setCopy] = useState<string | undefined>();
+  useEffect(() => {
+    setCopy(undefined);
+    if (!crop || !shown || !url) return;
+    if (/^(blob|data):/.test(shown)) return setCopy(shown);
+    let alive = true;
+    void proxyImage(url).then((u) => alive && setCopy(u), () => alive && setCopy(shown));
+    return () => {
+      alive = false;
+    };
+  }, [crop, shown, url]);
+  const src = crop ? copy : shown;
   return (
     <div ref={ref} className={`rd-page ${zoomed ? 'zoom' : ''}`} data-i={index} onDoubleClick={(e) => onZoom(index, e.clientX, e.clientY)}>
-      {src && !failed ? <img src={src} alt={tr("Page {0}", [index + 1])} draggable={false} onError={onError} /> : <div className="rd-ph">{failed ? <>{tr("Page illisible")}<small style={{ display: 'block', opacity: 0.6, marginTop: 6 }}>{failed}</small></> : <div className="spinner" />}</div>}
+      {src && !failed ? <img key={crop ? 'c' : 'f'} src={src} alt={tr("Page {0}", [index + 1])} draggable={false} onError={onError} onLoad={(e) => {
+        const img = e.currentTarget;
+        if (img.naturalWidth > img.naturalHeight * 1.05) onWide(index);
+        if (crop) cropImage(img);
+      }} /> : <div className="rd-ph">{failed ? <>{tr("Page illisible")}<small style={{ display: 'block', opacity: 0.6, marginTop: 6 }}>{failed}</small></> : <div className="spinner" />}</div>}
     </div>
   );
 }
@@ -86,7 +105,7 @@ function cleanChapter(html: string, base: string): string {
 }
 
 /** Chapitre d'un livre, chargé quand il approche de l'écran */
-function Chapter({ info, index }: { info: ReaderInfo; index: number }) {
+function Chapter({ load, index }: { load: (i: number) => Promise<string>; index: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [html, setHtml] = useState<string | null>(null);
@@ -100,8 +119,8 @@ function Chapter({ info, index }: { info: ReaderInfo; index: number }) {
   }, []);
   useEffect(() => {
     if (!near || html !== null) return;
-    info.book!(index).then((c) => setHtml(cleanChapter(c.html, c.base)), (e: Error) => setErr(e.message));
-  }, [near, html, info, index]);
+    load(index).then(setHtml, (e: Error) => setErr(e.message));
+  }, [near, html, load, index]);
   // Images : directes, ou via la couche native quand le serveur exige une authentification
   useEffect(() => {
     ref.current?.querySelectorAll<HTMLImageElement>('img[data-src]').forEach((img) => {
@@ -130,6 +149,30 @@ export default function ReaderPage({ refId }: { refId: string }) {
   const [ui, setUi] = useState(true);
   const [zoom, setZoom] = useState<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const tapBook = useRef<((x: number, y: number) => boolean) | null>(null);
+  /** Chapitres nettoyés : les mêmes pour l'affichage, la voix et le surlignage */
+  const chapterHtml = useMemo(() => {
+    const got = new Map<number, Promise<string>>();
+    return (i: number) => {
+      const p = got.get(i) ?? info!.book!(i).then((c) => cleanChapter(c.html, c.base));
+      got.set(i, p);
+      p.catch(() => got.delete(i));
+      return p;
+    };
+  }, [info]);
+  // Double page : écran large (tablette couchée, TV), sens de lecture horizontal
+  const [wide, setWide] = useState<ReadonlySet<number>>(new Set());
+  const onWide = (i: number) => setWide((w) => (w.has(i) ? w : new Set([...w, i])));
+  const isLarge = () => window.innerWidth >= 700 && window.innerWidth > window.innerHeight * 1.15;
+  const [large, setLarge] = useState(isLarge);
+  useEffect(() => {
+    const on = () => setLarge(isLarge());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  const double = large && !vertical && s.readerDouble;
+  const views = useMemo(() => spreads(isBook ? 0 : info?.count ?? 0, wide, double), [info, isBook, wide, double]);
+  const viewOf = (p: number) => Math.max(0, views.findIndex((x) => x.includes(p)));
   const pageRef = useRef(0);
   pageRef.current = page;
 
@@ -149,13 +192,19 @@ export default function ReaderPage({ refId }: { refId: string }) {
 
   const goTo = (i: number, smooth = true) => {
     const el = scroller.current?.querySelector<HTMLElement>(`[data-i="${i}"]`);
-    el?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start', inline: 'start' });
+    (el?.closest('.rd-spread') ?? el)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start', inline: 'start' });
   };
 
   // Position de départ (reprise) et changement de mode de lecture
   useEffect(() => {
     if (info) requestAnimationFrame(() => goTo(pageRef.current, false));
   }, [info, mode]);
+  // Planche large découverte, écran tourné : les pages se regroupent autrement, on reste sur la même
+  useEffect(() => {
+    const sc = scroller.current;
+    if (sc && !vertical && views.length && Math.round(Math.abs(sc.scrollLeft) / sc.clientWidth) !== viewOf(pageRef.current)) requestAnimationFrame(() => goTo(pageRef.current, false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [views]);
 
   // Page courante d'après le défilement
   const onScroll = () => {
@@ -166,7 +215,10 @@ export default function ReaderPage({ refId }: { refId: string }) {
       const pages = sc.querySelectorAll<HTMLElement>('.rd-page, .rd-chapter');
       i = 0;
       for (const p of pages) if (p.offsetTop <= sc.scrollTop + sc.clientHeight / 3) i = +(p.dataset.i ?? 0);
-    } else i = Math.round(Math.abs(sc.scrollLeft) / sc.clientWidth);
+    } else {
+      const v = views[Math.round(Math.abs(sc.scrollLeft) / sc.clientWidth)] ?? [0];
+      i = v.includes(pageRef.current) ? pageRef.current : v[0];
+    }
     if (i !== pageRef.current) setPage(Math.max(0, Math.min(info.count - 1, i)));
   };
 
@@ -235,13 +287,14 @@ export default function ReaderPage({ refId }: { refId: string }) {
       scroller.current?.scrollBy({ top: d * scroller.current.clientHeight * 0.85, behavior: 'smooth' });
       return;
     }
-    const target = page + d;
-    if (target >= info.count) return void next();
-    if (target >= 0) goTo(target);
+    const target = viewOf(page) + d;
+    if (target >= views.length) return void next();
+    if (target >= 0) goTo(views[target][0]);
   };
 
   const onTap = (e: MouseEvent) => {
     if (zoom !== null) return;
+    if (isBook && tapBook.current?.(e.clientX, e.clientY)) return;
     const x = e.clientX / window.innerWidth;
     if ((x > 0.3 && x < 0.7) || isBook) return setUi((u) => !u);
     const forward = x >= 0.7 ? 1 : -1;
@@ -272,9 +325,12 @@ export default function ReaderPage({ refId }: { refId: string }) {
         <div className="center" style={{ height: '100%' }}><div className="spinner" /></div>
       ) : (
         <div ref={scroller} style={isBook ? { ['--book-scale' as string]: s.bookFont / 100 } : undefined} className={`rd-scroll ${isBook ? 'book' : ''} ${vertical ? 'v' : 'h'} ${mode === 'rtl' ? 'rtl' : ''} ${zoom !== null ? 'zoomed' : ''}`} onScroll={onScroll} onClick={onTap}>
-          {Array.from({ length: info.count }, (_, i) =>
-            isBook ? <Chapter key={i} info={info} index={i} /> : <Page key={i} info={info} index={i} vertical={vertical} zoomed={zoom === i} onZoom={onZoom} />,
-          )}
+          {isBook
+            ? Array.from({ length: info.count }, (_, i) => <Chapter key={i} load={chapterHtml} index={i} />)
+            : views.map((v) => {
+                const pages = v.map((i) => <Page key={i} info={info} index={i} vertical={vertical} zoomed={zoom === i} crop={s.readerCrop} onZoom={onZoom} onWide={onWide} />);
+                return vertical ? pages : <div key={`v${v[0]}`} className={`rd-spread ${v.length > 1 ? 'two' : ''}`}>{pages}</div>;
+              })}
           {vertical && (
             <div className="rd-end">
               <button className="btn btn-accent" onClick={(e) => { e.stopPropagation(); void next(); }}>{tr("Tome suivant")} <Icon name="chevron-right" size={18} /></button>
@@ -287,7 +343,7 @@ export default function ReaderPage({ refId }: { refId: string }) {
         <button className="icon-btn glass" onClick={() => back()} aria-label={tr("Retour")}><Icon name="arrow-left" size={22} /></button>
         <div className="rd-title">
           <div className="t">{item?.title ?? tr("Lecture")}</div>
-          {info && <div className="s">{isBook ? tr("Chapitre") : tr("Page")} {page + 1} / {info.count}{tv ? ` · ${tv.name}` : ''}</div>}
+          {info && <div className="s">{isBook ? tr("Chapitre") : tr("Page")} {!isBook && (views[viewOf(page)]?.length ?? 1) > 1 ? views[viewOf(page)].map((p) => p + 1).join('-') : page + 1} / {info.count}{tv ? ` · ${tv.name}` : ''}</div>}
         </div>
         {info && castAvailable() && <button className={`icon-btn glass ${tv ? 'on' : ''}`} onClick={openCast} aria-label={tr("Lire sur un autre appareil")}><Icon name="cast" size={22} /></button>}
       </div>
@@ -310,18 +366,23 @@ export default function ReaderPage({ refId }: { refId: string }) {
             aria-label={tr("Page")}
           />
           {isBook ? (
+            <>
+            <BookTools refId={refId} item={item} info={info} page={page} scroller={scroller} chapterHtml={chapterHtml} goTo={goTo} tap={tapBook} raised={ui} />
             <div className="rd-modes">
               <button onClick={() => setSetting('bookFont', Math.max(70, s.bookFont - 10))} aria-label={tr("Texte plus petit")}>A−</button>
               <button className="on" style={{ pointerEvents: 'none' }}>{s.bookFont} %</button>
               <button onClick={() => setSetting('bookFont', Math.min(200, s.bookFont + 10))} aria-label={tr("Texte plus grand")}>A+</button>
               {page >= info.count - 1 && <button className="on" onClick={() => void next()}>{tr("Tome suivant")}</button>}
             </div>
+            </>
           ) : (
           <div className="rd-modes">
             {([['ltr', tr("Gauche → droite")], ['rtl', tr("Manga")], ['vertical', tr("Défilement")]] as const).map(([m, l]) => (
               <button key={m} className={mode === m ? 'on' : ''} onClick={() => setSetting('readerMode', m)}>{l}</button>
             ))}
-            {!vertical && page >= info.count - 1 && <button className="on" onClick={() => void next()}>{tr("Tome suivant")}</button>}
+            {large && !vertical && <button className={s.readerDouble ? 'on' : ''} aria-pressed={s.readerDouble} onClick={() => setSetting('readerDouble', !s.readerDouble)}>{tr("Double page")}</button>}
+            <button className={s.readerCrop ? 'on' : ''} aria-pressed={s.readerCrop} onClick={() => setSetting('readerCrop', !s.readerCrop)}>{tr("Rogner les bords")}</button>
+            {!vertical && views[viewOf(page)]?.includes(info.count - 1) && <button className="on" onClick={() => void next()}>{tr("Tome suivant")}</button>}
           </div>
           )}
         </div>

@@ -14,7 +14,8 @@ export type MediaType =
   | 'collection'
   | 'book'
   /** Tome ou chapitre de BD / manga (lecteur d'images) */
-  | 'comic';
+  | 'comic'
+  | 'photo';
 
 export type ProviderType = 'local' | 'jellyfin' | 'emby' | 'plex' | 'kodi' | 'streamio';
 

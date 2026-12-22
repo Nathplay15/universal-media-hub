@@ -23,6 +23,7 @@ export const SETTINGS_INDEX: [section: string, title: string, sub?: string, word
   ['appearance', "Défilement automatique de la bannière"],
   ['appearance', "Bande-annonce dans la bannière", "Lit sans le son la bande-annonce du serveur quand elle existe (en Wi-Fi seulement)"],
   ['appearance', "Économiseur d'écran", "Les images de tes bibliothèques défilent avec l'heure quand la TV reste inactive"],
+  ['appearance', "Images de l'économiseur", "Les photos viennent d'Immich ou de Nextcloud (WebDAV)", "veille diaporama"],
   ['appearance', "Afficher mes bibliothèques"],
   ['appearance', "Afficher les notes"],
   ['appearance', "Flouter les épisodes non vus", "Évite les spoilers dans les vignettes"],

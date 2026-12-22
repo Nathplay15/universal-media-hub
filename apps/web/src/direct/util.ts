@@ -98,7 +98,7 @@ export function fileToItem(sourceId: string, e: FileEntry): MediaItem {
   const isVideo = !e.isDir && VIDEO_EXTS.has(ext);
   const isAudio = !e.isDir && AUDIO_EXTS.has(ext);
   const parsed = isVideo ? parseName(e.name) : null;
-  const type: MediaItem['type'] = e.isDir ? 'folder' : isAudio ? 'track' : parsed?.season !== undefined ? 'episode' : isVideo ? 'movie' : 'video';
+  const type: MediaItem['type'] = e.isDir ? 'folder' : isPhoto(e.name) ? 'photo' : isAudio ? 'track' : parsed?.season !== undefined ? 'episode' : isVideo ? 'movie' : 'video';
   return {
     id: `${sourceId}:${encodeURIComponent(e.path)}`,
     provider: sourceId,
@@ -124,6 +124,9 @@ export function sortFileItems(items: MediaItem[]): MediaItem[] {
       String(a.extra?.fileName ?? a.title).localeCompare(String(b.extra?.fileName ?? b.title), 'fr', { numeric: true }),
   );
 }
+
+/** Photos des dossiers ; les HEIC ne s'affichent qu'à travers un serveur qui les convertit (Nextcloud) */
+export const isPhoto = (name: string): boolean => IMAGE_EXTS.has(extOf(name)) || /^(gif|avif|heic|heif)$/.test(extOf(name));
 
 export function isMediaFile(name: string): boolean {
   const e = extOf(name);

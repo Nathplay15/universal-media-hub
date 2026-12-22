@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MediaItem } from '@umh/types';
-import { homeRows } from '../direct/engine';
+import { homeRows, randomPhotos } from '../direct/engine';
 import { useImageSrc } from '../lib/nativeImage';
-import { useSettings } from '../lib/store';
+import { photoCaption } from '../lib/photos';
+import { settingsStore, useSettings } from '../lib/store';
 import { audioStore } from '../player/audioStore';
 import { locale, tr } from '../i18n';
 import { weatherFor, weatherIcon, type Weather } from '../lib/weather';
@@ -12,19 +13,22 @@ import { weatherFor, weatherIcon, type Weather } from '../lib/weather';
  * les images de tes bibliothèques défilent lentement avec l'heure. N'importe quelle touche le ferme
  * sans déclencher d'action derrière.
  */
-let pool: { at: number; items: MediaItem[] } | null = null;
+let pool: { at: number; shows: string; items: MediaItem[] } | null = null;
 async function loadPool(): Promise<MediaItem[]> {
-  if (pool && Date.now() - pool.at < 30 * 60_000) return pool.items;
-  const rows = await homeRows().catch(() => []);
+  const shows = settingsStore.get().saverShows;
+  if (pool && pool.shows === shows && Date.now() - pool.at < 30 * 60_000) return pool.items;
+  const photos = shows === 'library' ? [] : await randomPhotos(40).catch(() => []);
+  // Photos demandées mais introuvables (serveur éteint) : les affiches prennent le relais
+  const rows = shows === 'photos' && photos.length ? [] : await homeRows().catch(() => []);
   const seen = new Set<string>();
-  const items: MediaItem[] = [];
-  for (const r of rows) for (const it of r.items) if (it.backdrop && !seen.has(it.id) && it.type !== 'episode') { seen.add(it.id); items.push(it); }
+  const items: MediaItem[] = [...photos];
+  for (const r of rows) for (const it of r.items) if (it.backdrop && !seen.has(it.id) && it.type !== 'episode' && it.type !== 'photo') { seen.add(it.id); items.push(it); }
   // Ordre mélangé pour ne pas toujours revoir les mêmes
   for (let i = items.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [items[i], items[j]] = [items[j], items[i]];
   }
-  pool = { at: Date.now(), items: items.slice(0, 40) };
+  pool = { at: Date.now(), shows, items: items.slice(0, 60) };
   return pool.items;
 }
 
@@ -106,7 +110,7 @@ function Screensaver({ onClose }: { onClose: () => void }) {
       </div>
       {it && (
         <div className="saver-title">
-          <b>{it.title}</b>
+          <b>{it.type === 'photo' ? photoCaption(it) : it.title}</b>
           {it.year ? <span>{it.year}</span> : null}
         </div>
       )}
@@ -118,5 +122,5 @@ function Screensaver({ onClose }: { onClose: () => void }) {
 function SaverSlide({ item }: { item: MediaItem }) {
   const src = useImageSrc(item.backdrop);
   const [ready, setReady] = useState(false);
-  return src ? <img className={`saver-img ${ready ? 'in' : ''}`} src={src} alt="" onLoad={() => setReady(true)} /> : null;
+  return src ? <img className={`saver-img ${ready ? 'in' : ''} ${item.type === 'photo' ? 'photo' : ''}`} src={src} alt="" onLoad={() => setReady(true)} /> : null;
 }

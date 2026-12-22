@@ -2,6 +2,7 @@ import { syncRemoteServer } from './lib/tvRemote';
 import { startScrobbler } from './lib/scrobble';
 import { OpenLinkPage } from './pages/OpenLinkPage';
 import { planDigest } from './lib/digest';
+import { refreshAlarms } from './lib/alarms';
 import { startFamily } from './lib/family';
 import { startServerWatch } from './lib/serverWatch';
 import { FixItemHost } from './ui/FixItem';
@@ -59,6 +60,9 @@ const RemotePage = lazy(() => import('./pages/RemotePage'));
 const RequestsPage = lazy(() => import('./pages/RequestsPage'));
 const DownloadsPage = lazy(() => import('./pages/DownloadsPage'));
 const ReaderPage = lazy(() => import('./pages/ReaderPage'));
+const PhotoPage = lazy(() => import('./pages/PhotoPage'));
+const HeardPage = lazy(() => import('./pages/HeardPage'));
+const AlarmsPage = lazy(() => import('./pages/AlarmsPage'));
 const CalendarPage = lazy(() => import('./pages/CalendarPage'));
 const MixPage = lazy(() => import('./pages/MixPage'));
 const YoutubePage = lazy(() => import('./pages/YoutubePage'));
@@ -125,6 +129,9 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   } else if (p === '/play') {
     fullscreen = true;
     page = <PlayerPage key={key} refId={route.params.get('ref') ?? ''} start={route.params.get('start')} trailer={route.params.get('trailer') === '1'} />;
+  } else if (p === '/photo') {
+    fullscreen = true;
+    page = <PhotoPage key={key} refId={route.params.get('ref') ?? ''} show={route.params.get('show') === '1'} />;
   } else if (p === '/multi') {
     fullscreen = true;
     page = <MultiPage />;
@@ -147,6 +154,8 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   else if (p === '/spotify' && !isKids) page = <SpotifyPage params={route.params} />;
   else if (p === '/podcasts') page = <PodcastsPage initial={route.params.get('q') ?? ''} />;
   else if (p === '/big' && !isKids) page = <BigTitlesPage />;
+  else if (p === '/heard') page = <HeardPage />;
+  else if (p === '/alarms' && !isKids) page = <AlarmsPage withRef={route.params.get('with') ?? undefined} />;
   else if (p === '/choose') page = <ChoosePage />;
   else if (p === '/week') page = <WeekPage />;
   else if (p === '/challenges' && !isKids) page = <ChallengesPage />;
@@ -217,7 +226,9 @@ function MainApp() {
     const a = startServerWatch();
     const b = startFamily();
     void planDigest().catch(() => {});
+    const al = window.setTimeout(() => void refreshAlarms().catch(() => {}), 15_000);
     return () => {
+      window.clearTimeout(al);
       a();
       b();
     };
@@ -248,7 +259,7 @@ function MainApp() {
   const panes = useTwoPanes();
   const listRef = useRef<Route | null>(null);
   if (isListPage(p)) listRef.current = route;
-  else if (!['/item', '/play', '/read'].includes(p)) listRef.current = null;
+  else if (!['/item', '/play', '/read', '/photo'].includes(p)) listRef.current = null;
   const list = panes && p === '/item' ? listRef.current : null;
   const mainRoute = list ?? route;
   const key = routeKey(mainRoute);

@@ -10,6 +10,7 @@ import { Sheet, SheetItem } from '../ui/Sheet';
 import { SkeletonGrid } from '../ui/Skeleton';
 import { Empty, Notice } from '../ui/Empty';
 import { FolderView } from './BrowsePage';
+import PhotosPage from './PhotosPage';
 import { ListRow } from '../ui/ListRow';
 import { tr, locale } from '../i18n';
 import { Img } from '../ui/Img';
@@ -40,6 +41,7 @@ const PAGE = 60;
 export default function LibraryPage({ provider, libId }: { provider: string; libId: string }) {
   const { libraries } = useApp();
   const lib = libraries.find((l) => l.provider === provider && l.id === libId);
+  if (lib?.type === 'photo') return <PhotosPage provider={provider} libId={libId} title={lib.name} />;
   if (lib?.type === 'folder' && !['jellyfin', 'emby', 'plex'].includes(lib.sourceType ?? '')) {
     return <FolderView title={lib.name} load={() => listItems(provider, libId, { limit: 5000 }).then((r) => r.items)} rootRef={`${provider}:${encodeURIComponent(libId)}`} />;
   }
