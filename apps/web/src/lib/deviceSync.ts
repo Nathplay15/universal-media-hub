@@ -20,7 +20,7 @@ const DEVICE_SETTINGS: (keyof typeof DEFAULT_SETTINGS)[] = [
   'twoPanes', 'carLibrary', 'tvAddress', 'tvSync', 'phoneRemote', 'screensaverMin', 'saverShows', 'weatherCity', 'nativePlayer', 'videoPlayer', 'externalApp', 'matchFrameRate', 'audioPassthrough', 'liveRewind', 'glass', 'textSize', 'cardSize',
   'maxBitrate', 'mobileMaxBitrate', 'preferTranscode', 'downloadWifiOnly', 'downloadVolume', 'downloadQuality', 'autoDeleteWatched', 'eqEnabled', 'eqPreset', 'eqGains',
   'eqPreamp', 'eqPerDevice', 'eqByDevice', 'resumeOnHeadset', 'audioDelayMs', 'nightMode', 'backgroundPlay', 'autoPip', 'lastVolume', 'onboarded', 'haptics', 'keepScreenOn',
-  'accentFromWallpaper', 'reduceMotion', 'autoUpdateCheck', 'betaUpdates', 'settingsRev', 'newEpisodeAlerts', 'weeklyDigest',
+  'accentFromWallpaper', 'reduceMotion', 'autoUpdateCheck', 'betaUpdates', 'readerVolume', 'readerDim', 'settingsRev', 'newEpisodeAlerts', 'weeklyDigest',
 ];
 
 type Obj = Record<string, unknown>;

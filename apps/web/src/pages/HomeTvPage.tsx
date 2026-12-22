@@ -34,7 +34,7 @@ function Channel({ ch, now }: { ch: HomeChannel; now: number }) {
   };
   return (
     <div className="home-ch">
-      <button className="main" onClick={play} disabled={!cur}>
+      <button className="hc-main" onClick={play} disabled={!cur}>
         <Img src={cur && ch.sources[cur.slot.src]?.poster} fallback={<Icon name="tv" size={26} />} />
         <div className="b">
           <div className="k">{ch.name}</div>
@@ -48,9 +48,9 @@ function Channel({ ch, now }: { ch: HomeChannel; now: number }) {
           )}
         </div>
       </button>
-      <button className="icon-btn" onClick={() => navigate(`/home-tv?id=${ch.id}`)} aria-label={tr("Modifier {0}", [ch.name])}><Icon name="edit" size={19} /></button>
+      <button className="icon-btn" onClick={() => navigate(`/home-tv?id=${ch.id}`)} aria-label={tr("Modifier {0}", [ch.name])}><Icon name="settings" size={19} /></button>
       {list.length > 1 && (
-        <div className="next">
+        <div className="hc-next">
           {list.slice(1).map((x) => <button key={x.start} onClick={() => navigate(playSlot(ch.id, x.index, x.slot, 0))}><b>{clock(x.start)}</b> {x.slot.title}</button>)}
         </div>
       )}

@@ -1614,14 +1614,14 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 
 .home-chs { display: grid; gap: 12px; padding: 14px var(--pad) 0; }
 .home-ch { position: relative; border-radius: 18px; background: var(--surface-2); overflow: hidden; }
-.home-ch .main { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 54px 12px 12px; text-align: left; }
-.home-ch .main > :first-child { width: 76px; height: 108px; flex: none; border-radius: 12px; object-fit: cover; display: grid; place-items: center; background: var(--surface-3); }
+.home-ch .hc-main { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 54px 12px 12px; text-align: left; }
+.home-ch .hc-main > :first-child { width: 76px; height: 108px; flex: none; border-radius: 12px; object-fit: cover; display: grid; place-items: center; background: var(--surface-3); }
 .home-ch .b { flex: 1; min-width: 0; }
 .home-ch .k { color: var(--accent-2); font-size: .78rem; font-weight: 700; }
 .home-ch .t { font-weight: 750; font-size: 1.02rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-ch .s { color: var(--text-2); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-ch > .icon-btn { position: absolute; top: 6px; right: 6px; }
-.home-ch .next { display: grid; padding: 0 12px 10px; }
-.home-ch .next button { padding: 7px 0; min-height: 36px; text-align: left; font-size: .84rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-ch .next b { color: var(--text); margin-right: 8px; font-variant-numeric: tabular-nums; }
+.home-ch .hc-next { display: grid; padding: 0 12px 10px; }
+.home-ch .hc-next button { padding: 7px 0; min-height: 36px; text-align: left; font-size: .84rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-ch .hc-next b { color: var(--text); margin-right: 8px; font-variant-numeric: tabular-nums; }
 @media (min-width: 760px) { .home-chs { grid-template-columns: 1fr 1fr; } }

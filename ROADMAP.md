@@ -362,7 +362,7 @@ Limits
 **To check on real devices (2.2)**
 - [ ] Alarm clock, reading aloud, "Remote" tile, Immich, Nextcloud photos, Home Assistant, several devices at once
 
-## 🚧 v2.3 (being built)
+## 📖 v2.3: reader, recording and home channels
 
 **Player and live TV**
 - [x] Record an IPTV channel on the device, now or scheduled from the guide, without a server
@@ -392,3 +392,12 @@ Limits
 **Family**
 - [x] Home TV channels made of your own shows and movies
 - [x] Bedtime story: one episode or audiobook, then everything fades out
+
+**Fixed**
+- [x] IPTV channels playing without sound (seen on Canal J)
+- [x] WebDAV / Nextcloud folders listed on Android
+
+**To check and to continue**
+- [ ] To check on real devices: Canal J's sound, recording with the screen off and scheduled, private listening on Chromecast and DLNA, shortened silences, looping sounds, PDF files, volume keys in the reader, OPDS, WebDAV folders and sync, Simkl, Lidarr and Readarr with real accounts
+- [ ] Record the channels that send picture and sound separately, or in fragmented MP4 (refused with a message for now)
+- [ ] CBR and CB7 comics from the phone

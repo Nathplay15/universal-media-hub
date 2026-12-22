@@ -29,6 +29,7 @@ import app.universalmediahub.plugins.MultiviewPlugin;
 import app.universalmediahub.plugins.MusicPlugin;
 import app.universalmediahub.plugins.NativePlayerPlugin;
 import app.universalmediahub.plugins.PairPlugin;
+import app.universalmediahub.plugins.RecorderPlugin;
 import app.universalmediahub.plugins.RendererPlugin;
 import app.universalmediahub.plugins.ResumeWidget;
 import app.universalmediahub.plugins.WidgetPlugin;
