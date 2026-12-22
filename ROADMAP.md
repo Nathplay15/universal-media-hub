@@ -193,6 +193,8 @@ Limits
 ## 💡 Ideas
 
 **Watching**
+- Player choice: ExoPlayer (native) stays the main player on Android and Fire TV; the classic web player is kept as a fallback (file ExoPlayer refuses) and for the browser version
+- [ ] Music and podcasts on ExoPlayer too (needed for Android Auto, gapless playback and more reliable background play)
 - [ ] SyncPlay (watch together, synchronized, via Jellyfin): needs the Jellyfin websocket, clock sync and hooks in both players; to build and test against a real Jellyfin server
 - [ ] Per-show choice to always skip intros and credits automatically
 - [ ] Remember audio and subtitle language per show (not only globally)
@@ -239,7 +241,6 @@ Limits
 - [ ] Equalizer preset remembered per Bluetooth device
 
 **Offline**
-- [ ] Smart downloads: keep the next 2 episodes of the shows you watch downloaded, on Wi-Fi only
 - [ ] Watched status and progress made offline sent back to the server when it is reachable again (all sources, not only Jellyfin)
 - [ ] Travel mode: lower quality on mobile data, data used shown per month
 
