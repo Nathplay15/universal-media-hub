@@ -93,6 +93,14 @@ public class CastRelay extends NanoHTTPD {
         return "/c/" + token + "/index.m3u8";
     }
 
+    /** La chaîne en un flux MPEG-TS continu, sans passer par le serveur (enregistrement) */
+    InputStream stream(String url, boolean hls, Map<String, String> headers) throws IOException {
+        Entry e = new Entry();
+        e.url = url;
+        e.headers.putAll(headers);
+        return hls ? concat(e) : raw(e);
+    }
+
     private InputStream raw(Entry e) throws IOException {
         Opened o = open(e, e.url, null, false);
         if (o.status >= 400) {

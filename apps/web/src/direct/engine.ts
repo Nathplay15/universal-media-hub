@@ -250,6 +250,8 @@ export async function genres(providerId: string, libraryId: string): Promise<str
 
 export async function getItem(ref: string): Promise<MediaItem | null> {
   const { instanceId, localId } = splitRef(ref);
+  // Chaîne enregistrée sur l'appareil : aucun serveur derrière
+  if (instanceId === 'rec') return downloadOf(ref)?.item ?? null;
   const p = await providerFor(instanceId);
   try {
     const it = await p.getItem(localId);
@@ -631,6 +633,7 @@ const traktSent = new Set<string>();
 
 export async function reportPlayback(ref: string, state: PlaybackState, position: number, duration: number, ctx?: Record<string, unknown>): Promise<void> {
   const { instanceId, localId } = splitRef(ref);
+  if (instanceId === 'rec') return;
   // Film ou épisode vu (90 %) : ajouté à l'historique Trakt
   if (state === 'stop' && duration > 0 && position / duration >= 0.9 && !traktSent.has(ref)) {
     const it = cachedItem(ref);

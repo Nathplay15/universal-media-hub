@@ -15,6 +15,8 @@ import { favoritesStore, createStore, useStore } from '../lib/store';
 import { hasReminder, remindersStore, toggleReminder } from '../lib/reminders';
 import { hideChannels, liveStore, visibleChannels } from '../lib/liveTv';
 import { multiAvailable } from '../lib/multiview';
+import { useRecordsHere } from '../ui/Recordings';
+import { dropRecording, record, recorderStore, recordingOf } from '../lib/recorder';
 import { CheckSheet, TeamsSheet } from '../ui/LiveSheets';
 import { setSetting, useSettings } from '../lib/store';
 import { tr, locale } from '../i18n';
@@ -70,6 +72,7 @@ function GuideGrid({ day, provider, channels, canRecord, onProgram, version }: {
   const [error, setError] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const rem = useStore(remindersStore);
+  const recs = useStore(recorderStore, (x) => x.list);
   const ids = useMemo(() => channels.map((c) => c.id), [channels]);
 
   useEffect(() => {
@@ -138,6 +141,7 @@ function GuideGrid({ day, provider, channels, canRecord, onProgram, version }: {
                       <div key={p.id} role="button" tabIndex={0} className={`epg-prog ${live ? 'live' : ''} ${past && !p.replay ? 'past' : ''}`} style={{ left, width: w }} onClick={() => onProgram(ch, p)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onProgram(ch, p))}>
                         <span className="t">
                           {(p.timerId || p.seriesTimerId) && <span className="rec-dot" aria-label={tr("Enregistrement programmé")} />}
+                          {recordingOf(recs, ch.id, p.start) && <span className="rec-dot" />}
                           {hasReminder(rem, ch.id, p) && <Icon name="bell" size={12} />}
                           {p.replay && <Icon name="rotate-ccw" size={12} />}
                           {p.title}
@@ -164,6 +168,8 @@ function ProgramSheet({ ch, p, canRecord, onClose, onChanged, provider }: { ch: 
   const future = p.start > now;
   const rem = useStore(remindersStore);
   const reminded = hasReminder(rem, ch.id, p);
+  const here = useRecordsHere(ch.id);
+  const mine = useStore(recorderStore, (s) => recordingOf(s.list, ch.id, p.start));
   const act = async (fn: () => Promise<void>, ok: string) => {
     onClose();
     try {
@@ -195,6 +201,9 @@ function ProgramSheet({ ch, p, canRecord, onClose, onChanged, provider }: { ch: 
       {canRecord && p.stop > now && (p.timerId
         ? <SheetItem icon={<Icon name="x" size={20} />} danger label={tr("Annuler l'enregistrement")} onClick={() => void act(() => rec(false, p.timerId), tr("Enregistrement annulé"))} />
         : <SheetItem icon={<span className="rec-dot big" />} label={tr("Enregistrer")} onClick={() => void act(() => rec(false), tr("Enregistrement programmé"))} />)}
+      {here && p.stop > now && (mine
+        ? <SheetItem icon={<Icon name="x" size={20} />} danger label={mine.state === 'running' ? tr("Arrêter l'enregistrement") : tr("Annuler l'enregistrement")} onClick={() => void act(() => dropRecording(mine), mine.state === 'running' ? tr("Enregistrement gardé dans Téléchargements") : tr("Enregistrement annulé"))} />
+        : <SheetItem icon={<span className="rec-dot big" />} label={tr("Enregistrer sur cet appareil")} onClick={() => { onClose(); void record(ch, { title: p.title, from: p.start, to: p.stop, desc: p.desc, margins: true }).catch((e: Error) => toast(e.message, 'err')); }} />)}
       {canRecord && p.isSeries && (p.seriesTimerId
         ? <SheetItem icon={<Icon name="x" size={20} />} danger label={tr("Ne plus enregistrer la série")} onClick={() => void act(() => rec(true, p.seriesTimerId), tr("Enregistrement de la série annulé"))} />
         : <SheetItem icon={<Icon name="layers" size={20} />} label={tr("Enregistrer la série")} onClick={() => void act(() => rec(true), tr("Tous les épisodes seront enregistrés"))} />)}

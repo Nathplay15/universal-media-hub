@@ -58,6 +58,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TtsPlugin.class);
         registerPlugin(AlarmPlugin.class);
         registerPlugin(BooksPlugin.class);
+        registerPlugin(RecorderPlugin.class);
         super.onCreate(savedInstanceState);
         if (savedInstanceState == null) fromWidget(getIntent());
         // Retour (téléphone, télécommande Fire TV / Android TV) : on remonte dans l'historique de l'app

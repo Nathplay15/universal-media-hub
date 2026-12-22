@@ -38,7 +38,7 @@ export const castStore = createStore<CastState>('', EMPTY, false);
 
 export const castAvailable = (): boolean => Capacitor.isNativePlatform() && (Capacitor.isPluginAvailable('Cast') || Capacitor.isPluginAvailable('Renderer'));
 const renderers = () => Capacitor.isPluginAvailable('Renderer');
-const isAudioItem = (it: MediaItem) => ['track', 'book', 'podcast', 'station'].includes(it.type) || !!it.extra?.podcast || !!it.extra?.isAudio;
+export const isAudioItem = (it: MediaItem) => ['track', 'book', 'podcast', 'station'].includes(it.type) || !!it.extra?.podcast || !!it.extra?.isAudio;
 
 export async function discoverRenderers(): Promise<RendererDevice[]> {
   return renderers() ? (await Renderer.discover()).devices : [];
@@ -54,6 +54,8 @@ let trying = false;
 let offset = 0;
 let converting = false;
 let sentOpts: CastOptions = {};
+/** Piste audio demandée à la télé */
+export const sentAudio = (): number | undefined => sentOpts.audioIndex;
 let reported = 0;
 let started = false;
 const waiters = new Set<(s: RemoteStatus) => void>();

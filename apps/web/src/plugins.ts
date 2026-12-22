@@ -241,6 +241,34 @@ export interface BooksPlugin {
   pdfPage(o: { uri: string; page: number; width: number }): Promise<{ data: string }>;
 }
 export const Books = registerPlugin<BooksPlugin>('Books');
+
+/** Enregistrement d'une chaîne sur l'appareil ; heures en millisecondes */
+export interface NativeRecording {
+  id: number;
+  ref: string;
+  profile: string;
+  title: string;
+  channel: string;
+  desc?: string;
+  image?: string;
+  /** Début du programme ; `start` et `stop` comprennent les marges, `asked` = moment de la demande */
+  from: number;
+  asked: number;
+  start: number;
+  stop: number;
+  ended?: number;
+  state: 'planned' | 'running' | 'done' | 'failed';
+  error?: 'space' | 'format' | 'network' | 'blocked' | 'missed';
+  path: string;
+  bytes: number;
+}
+export interface RecorderPlugin {
+  add(r: Omit<NativeRecording, 'state' | 'path' | 'bytes'> & { url: string; hls: boolean; headers: Record<string, string>; volume: number; notice: string; stopLabel: string }): Promise<{ list: NativeRecording[]; exact: boolean }>;
+  list(): Promise<{ list: NativeRecording[]; exact: boolean }>;
+  finish(o: { id: number }): Promise<void>;
+  forget(o: { id: number; file?: boolean }): Promise<void>;
+}
+export const Recorder = registerPlugin<RecorderPlugin>('Recorder');
 export const Downloads = registerPlugin<DownloadsPlugin>('Downloads');
 export const LanFiles = registerPlugin<LanFilesPlugin>('LanFiles');
 export const Dlna = registerPlugin<DlnaPlugin>('Dlna');
@@ -323,7 +351,7 @@ export interface AudioDevicesPlugin {
 }
 export const AudioDevices = registerPlugin<AudioDevicesPlugin>('AudioDevices');
 
-export interface MusicItem { token: string; url: string; title: string; artist?: string; album?: string; artwork?: string; hls?: boolean; headers?: Record<string, string>; gain?: number; loop?: boolean }
+export interface MusicItem { token: string; url: string; title: string; artist?: string; album?: string; artwork?: string; hls?: boolean; headers?: Record<string, string>; gain?: number; loop?: boolean; /** Langue préférée quand il y a plusieurs pistes */ lang?: string }
 export interface MusicEvent {
   type: 'ready' | 'time' | 'playing' | 'waiting' | 'play' | 'pause' | 'ended' | 'error' | 'item' | 'next' | 'prev' | 'car';
   token: string;

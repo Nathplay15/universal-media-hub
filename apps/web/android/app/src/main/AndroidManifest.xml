@@ -131,6 +131,12 @@
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
 
+        <!-- Enregistrement d'une chaîne, app fermée comprise -->
+        <service
+            android:name=".plugins.RecordService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="false" />
+
         <!-- Réveil avec une radio ou une playlist -->
         <receiver
             android:name=".plugins.AlarmReceiver"

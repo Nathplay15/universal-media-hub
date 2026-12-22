@@ -156,6 +156,12 @@ final class MusicEngine {
         headers.clear();
         stopFade();
         MediaItem it = item(o);
+        // Le son seulement : un film peut être écouté ici pendant que la télé montre l'image
+        String lang = o.optString("lang");
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+            .setPreferredAudioLanguage(lang.isEmpty() ? null : lang)
+            .build());
         player.setRepeatMode(o.optBoolean("loop") ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
         player.setShuffleModeEnabled(false);
         player.setPlayWhenReady(play);

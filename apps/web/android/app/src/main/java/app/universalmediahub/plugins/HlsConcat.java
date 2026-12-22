@@ -24,6 +24,13 @@ public class HlsConcat extends InputStream {
         byte[] get(String url, String[] finalUrl) throws IOException;
     }
 
+    /** Chaîne que ce recollage ne sait pas traiter : inutile de réessayer */
+    public static final class Unsupported extends IOException {
+        Unsupported(String m) {
+            super(m);
+        }
+    }
+
     private static final class Part {
         final String url;
         final String key;
@@ -73,6 +80,7 @@ public class HlsConcat extends InputStream {
     static String variant(String text, String base) throws IOException {
         long best = -1;
         String url = null;
+        String info = "";
         String[] lines = text.split("\r?\n");
         for (int i = 0; i < lines.length; i++) {
             if (!lines[i].startsWith("#EXT-X-STREAM-INF")) continue;
@@ -82,8 +90,14 @@ public class HlsConcat extends InputStream {
             while (j < lines.length && (lines[j].trim().isEmpty() || lines[j].startsWith("#"))) j++;
             if (j < lines.length && bw > best) {
                 best = bw;
+                info = lines[i];
                 url = new URL(new URL(base), lines[j].trim()).toString();
             }
+        }
+        // Son diffusé à part de l'image : recoller l'image seule donnerait une chaîne muette
+        Matcher g = Pattern.compile("[:,]AUDIO=\"([^\"]+)\"").matcher(info);
+        if (g.find()) for (String l : lines) {
+            if (l.startsWith("#EXT-X-MEDIA:") && l.contains("TYPE=AUDIO") && l.contains("GROUP-ID=\"" + g.group(1) + "\"") && l.contains("URI=")) throw new Unsupported("son séparé de l'image");
         }
         return url;
     }
@@ -95,7 +109,7 @@ public class HlsConcat extends InputStream {
         ArrayDeque<Part> found = new ArrayDeque<>();
         ArrayDeque<Long> numbers = new ArrayDeque<>();
         ended = text.contains("#EXT-X-ENDLIST");
-        if (text.contains("#EXT-X-MAP")) throw new IOException("flux HLS en MP4 : la télé ne peut pas le recevoir ainsi");
+        if (text.contains("#EXT-X-MAP")) throw new Unsupported("flux HLS en MP4 : la télé ne peut pas le recevoir ainsi");
         for (String raw : text.split("\r?\n")) {
             String l = raw.trim();
             if (l.isEmpty()) continue;
@@ -109,7 +123,7 @@ public class HlsConcat extends InputStream {
                     if (m.find()) curKey = new URL(new URL(base), m.group(1)).toString();
                     Matcher iv = Pattern.compile("IV=0[xX]([0-9a-fA-F]+)").matcher(l);
                     if (iv.find()) curIv = hex(iv.group(1));
-                } else if (!l.contains("METHOD=NONE")) throw new IOException("chaîne protégée");
+                } else if (!l.contains("METHOD=NONE")) throw new Unsupported("chaîne protégée");
             } else if (!l.startsWith("#")) {
                 byte[] iv = curIv;
                 if (curKey != null && iv == null) {

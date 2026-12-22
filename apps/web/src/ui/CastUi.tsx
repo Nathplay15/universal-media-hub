@@ -5,6 +5,7 @@ import { Renderer, castCancelled, type RendererDevice } from '../plugins';
 import { getSources } from '../direct/engine';
 import type { DirectSource } from '../direct/vault';
 import { CHROMECAST, bringBack, castAvailable, castControl, castStore, castToKodi, discoverRenderers, groupStore, groupVolume, initCast, joinCast, leaveCast, moveCast, stopCast, type CastDevice } from '../lib/cast';
+import { privateReady, privateStore, setPrivateDelay, startPrivate, stopPrivate } from '../lib/privateAudio';
 import { sendToTv } from '../lib/tvRemote';
 import { fmtClock } from '../lib/format';
 import { navigate, routes } from '../lib/router';
@@ -124,6 +125,7 @@ function Picker({ req }: { req: CastRequest }) {
 function Panel() {
   const c = useStore(castStore);
   const group = useStore(groupStore);
+  const priv = useStore(privateStore);
   const [drag, setDrag] = useState<number | null>(null);
   const [vol, setVol] = useState<number | null>(null);
   const close = () => panel.set(false);
@@ -174,7 +176,7 @@ function Panel() {
             {c.queue > 1 && <button className="icon-btn" onClick={() => go('next')} aria-label={tr("Suivant")}><Icon name="skip-fwd" size={26} /></button>}
           </div>
         )}
-        {v !== undefined && !c.photo && (
+        {v !== undefined && !c.photo && !priv.on && (
           <div className="vol">
             <Icon name="volume" size={20} />
             <input
@@ -195,6 +197,28 @@ function Panel() {
               }}
               aria-label={tr("Volume")}
             />
+          </div>
+        )}
+        {privateReady(c.item, c.live, c.photo) && (
+          <div className={`cast-private ${priv.on ? 'on' : ''}`}>
+            <button className="btn btn-soft btn-sm" disabled={priv.busy} onClick={() => void (priv.on ? stopPrivate() : startPrivate()).catch((e: Error) => toast(e.message, 'err'))}>
+              {priv.busy ? <div className="spinner sm" /> : <Icon name={priv.on ? 'x' : 'headphones'} size={17} />} {priv.on ? tr("Remettre le son sur la télé") : tr("Écouter sur le téléphone")}
+            </button>
+            {priv.on && (
+              <>
+                {priv.langs.length > 1 && (
+                  <div className="chip-row">
+                    {priv.langs.map((l) => <button key={l.code} className={`chip ${l.code === priv.lang ? 'active' : ''}`} onClick={() => void startPrivate(l.code).catch((e: Error) => toast(e.message, 'err'))}>{l.label}</button>)}
+                  </div>
+                )}
+                <div className="row">
+                  <button className="icon-btn" onClick={() => setPrivateDelay(priv.delay - 50)} aria-label={tr("Son plus tard")}><Icon name="minus" size={18} /></button>
+                  <span>{tr("Décalage du son : {0} ms", [priv.delay > 0 ? `+${priv.delay}` : priv.delay])}</span>
+                  <button className="icon-btn" onClick={() => setPrivateDelay(priv.delay + 50)} aria-label={tr("Son plus tôt")}><Icon name="plus" size={18} /></button>
+                </div>
+                <p className="muted">{tr("Le calage prend quelques secondes. Si les lèvres et la voix ne vont pas ensemble, ajuste le décalage : il est retenu pour cette télé.")}</p>
+              </>
+            )}
           </div>
         )}
         {group.map((g) => (

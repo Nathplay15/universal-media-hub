@@ -9,8 +9,13 @@ import android.os.Build;
 public class AlarmReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
+        if (Recs.RECORD.equals(intent.getAction())) {
+            Recs.begin(c, intent.getIntExtra("id", 0));
+            return;
+        }
         if (!Alarms.RING.equals(intent.getAction())) {
             Alarms.reschedule(c);
+            Recs.reschedule(c);
             return;
         }
         int id = intent.getIntExtra("id", 0);

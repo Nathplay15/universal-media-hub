@@ -8,6 +8,8 @@ import { downloadItem } from '../lib/downloadActions';
 import { playQueue } from '../player/audioStore';
 import type { MediaItem } from '@umh/types';
 import { subLine } from '../lib/format';
+import { DeviceRecordings } from '../ui/Recordings';
+import { recorderStore } from '../lib/recorder';
 import { TopBar } from '../ui/Layout';
 import { Img } from '../ui/Img';
 import { Icon } from '../ui/icons';
@@ -62,6 +64,7 @@ function MusicOffline({ list, row }: { list: DownloadEntry[]; row: (d: DownloadE
 
 export default function DownloadsPage() {
   const all = useStore(downloadsStore);
+  const recs = useStore(recorderStore, (s) => s.list.length);
   const [cat, setCat] = useState<Cat>('all');
   const everything = Object.values(all).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
   const present = new Set(everything.map((d) => catOf(d.item)));
@@ -122,7 +125,8 @@ export default function DownloadsPage() {
       <p className="page-sub">
         {space ? tr("{0} utilisés · {1} libres", [fmtBytes(space.used), fmtBytes(space.free)]) : tr("Films, séries, musique, livres audio et BD disponibles sans connexion.")}
       </p>
-      {!list.length ? (
+      <DeviceRecordings />
+      {!list.length ? recs > 0 ? null : (
         <Empty icon="download" title={tr("Aucun téléchargement")} text={tr("Dans le menu « … » d'un film, d'une série, d'un album, d'une playlist, d'un livre audio ou d'une BD, choisis « Télécharger ».")} />
       ) : (
         <div style={{ marginTop: 14 }}>

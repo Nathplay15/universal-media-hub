@@ -13,6 +13,7 @@ import { attachSync, syncStore } from '../lib/syncplay';
 import { isKids } from '../lib/profiles';
 import { Icon } from '../ui/icons';
 import { Img } from '../ui/Img';
+import { RecordSheet, useRecordsHere } from '../ui/Recordings';
 import { Sheet, SheetItem } from '../ui/Sheet';
 import { toast, Toasts } from '../ui/toast';
 import { showCastPicker } from '../ui/CastUi';
@@ -42,7 +43,7 @@ import { addMoment, momentsOf, momentsStore, removeMoment, shareMoment } from '.
 import { langCode as appLang, locale, tr } from '../i18n';
 
 type Stream = StreamInfo & { ref: string };
-type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'os' | 'show' | 'moments' | 'audioDelay' | 'versions' | 'sync' | 'clip' | 'dialogue' | 'cast' | null;
+type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'os' | 'show' | 'moments' | 'audioDelay' | 'versions' | 'sync' | 'clip' | 'dialogue' | 'cast' | 'record' | null;
 
 interface SubOption {
   id: string;
@@ -1679,6 +1680,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   // Chaîne ou fichier sans fiche : les pistes que le lecteur a trouvées lui-même
   const found = nativeEl && !stream.audioTracks.length ? fileAudio : [];
   const audioOptions = found.length ? found.map((a, i) => ({ id: String(i), label: trackName(a, i), language: a.language })) : nativeEl ? stream.audioTracks : hlsAudio.length > 1 ? hlsAudio.map((a, i) => ({ id: String(i), label: a.name || a.lang || tr("Piste {0}", [i + 1]) })) : stream.audioTracks;
+  const recHere = useRecordsHere(item.id);
   const curAudioId = found.length ? String(Math.max(0, found.findIndex((a) => a.selected))) : nativeEl && stream.audioTracks[nativeAudio] ? stream.audioTracks[nativeAudio].id : hlsAudio.length > 1 ? String(hlsAudioIdx) : String(streamOpts.audioIndex ?? stream.audioTracks.find((a) => a.default)?.id ?? stream.audioTracks[0]?.id);
   const qualityLabel = level >= 0 && levels[level]?.height ? `${levels[level].height}p` : streamOpts.maxBitrate ? stream.qualities.find((q) => q.bitrate === streamOpts.maxBitrate)?.label ?? tr("Personnalisée") : tr("Auto");
   const allStreams = (stream.extra?.allStreams as { index: number; label: string; url: string }[] | undefined) ?? [];
@@ -1964,6 +1966,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           <SheetItem icon={<Icon name="cc" />} label={tr("Sous-titres")} right={subIdx >= 0 ? subs[subIdx]?.label : tr("Désactivés")} onClick={() => setSheet('subs')} />
           {audioOptions.length > 1 && <SheetItem icon={<Icon name="music" />} label={tr("Piste audio")} right={audioOptions.find((a) => a.id === curAudioId)?.label} onClick={() => setSheet('audio')} />}
           {!!item.extra?.catchup && <SheetItem icon={<Icon name="rotate-ccw" />} label={tr("Revoir le programme depuis le début")} onClick={() => { setSheet(null); void startOver(); }} />}
+          {isLive && recHere && <SheetItem icon={<span className="rec-dot big" />} label={tr("Enregistrer sur cet appareil")} onClick={() => setSheet('record')} />}
           {isLive && versions.current.length > 1 && <SheetItem icon={<Icon name="layers" />} label={tr("Version de la chaîne")} right={qualityName(channelQuality(item.title)) || item.title} onClick={() => setSheet('versions')} />}
           {(levels.length > 1 || stream.qualities.length > 0 || allStreams.length > 1) && <SheetItem icon={<Icon name="layers" />} label={tr("Qualité")} right={qualityLabel} onClick={() => setSheet('quality')} />}
           {!isLive && subs.some((t) => t.burn === undefined && (t.cues || t.url)) && <SheetItem icon={<Icon name="search" />} label={tr("Chercher une réplique")} onClick={() => setSheet('dialogue')} />}
@@ -2266,6 +2269,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           </div>
         </Sheet>
       )}
+      {sheet === 'record' && <RecordSheet ch={item} container={wrap.current} onClose={() => setSheet(null)} />}
       {sheet === 'sleep' && (
         <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Minuterie")}>
           <div className="sheet-title">{tr("Minuterie de sommeil")}</div>

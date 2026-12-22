@@ -42,7 +42,8 @@ export class NativeAudio extends EventTarget {
   /** File lancée depuis la voiture : l'app suit, sans la piloter */
   car = false;
 
-  constructor() {
+  /** `tag` : jetons distincts quand deux lecteurs se partagent ExoPlayer (écoute privée) */
+  constructor(private readonly tag = '') {
     super();
     void Music.addListener('event', (e) => this.onEvent(e));
     let sig = '';
@@ -196,7 +197,7 @@ export class NativeAudio extends EventTarget {
         .catch(fail);
     } else {
       this.upcoming = [];
-      this.token = `t${++this.seq}`;
+      this.token = `${this.tag}t${++this.seq}`;
       void load().catch(fail);
     }
     void Music.setRate({ rate: this._rate }).catch(() => {});
@@ -219,6 +220,16 @@ export class NativeAudio extends EventTarget {
     if (had) void Music.stop().catch(() => {});
   }
 
+  /** Un autre lecteur a pris ExoPlayer : on lâche sans rien arrêter */
+  forget(): void {
+    this._src = '';
+    this.token = '';
+    this.upcoming = [];
+    this.live = false;
+    this._paused = true;
+    this.readyState = 0;
+  }
+
   load(): void {
     /* rien : le changement de src suffit */
   }
@@ -234,7 +245,7 @@ export class NativeAudio extends EventTarget {
 
   setUpcoming(list: Upcoming[]): void {
     if (this.car || !this._src) return;
-    this.upcoming = list.map((u) => ({ ...u, token: this.upcoming.find((o) => o.id === u.id && o.url === u.url)?.token ?? `t${++this.seq}` }));
+    this.upcoming = list.map((u) => ({ ...u, token: this.upcoming.find((o) => o.id === u.id && o.url === u.url)?.token ?? `${this.tag}t${++this.seq}` }));
     void Music.setNext({ items: this.upcoming.map((u) => ({ ...u.meta, token: u.token, url: u.url })) }).catch(() => {});
   }
 

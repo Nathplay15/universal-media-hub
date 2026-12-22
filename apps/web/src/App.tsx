@@ -38,6 +38,7 @@ import { maybeTvSync } from './lib/deviceLink';
 import { GuestHost } from './ui/GuestHost';
 import { SyncAskHost } from './ui/SyncAskHost';
 import { maybeTraktSync } from './lib/trakt';
+import { startRecorder } from './lib/recorder';
 import { startCloudSync } from './lib/cloudSync';
 import { maybePlexWatchlist } from './lib/plexWatchlist';
 if (isKids) document.documentElement.classList.add('kids');
@@ -224,6 +225,8 @@ function MainApp() {
     window.setTimeout(() => void remindMatches().catch(() => {}), 25000);
     return startCloudSync();
   }, []);
+
+  useEffect(() => startRecorder(), []);
 
   useEffect(() => {
     startScrobbler();
