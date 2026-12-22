@@ -9,7 +9,7 @@ import type { Bookmark, DirectProvider, DownloadParts, GuideProgram, HomeRow, Ly
 import { httpText, withTimeout } from './http';
 import { hashStr, parseLrc } from './util';
 import { createStore, favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
-import { localStream } from '../lib/downloads';
+import { downloadOf, localStream } from '../lib/downloads';
 import { clearProgress, notePage, offlineReader, pendingProgress as pendingPages, queueProgress } from '../lib/offlineBooks';
 import { allowedByParental } from '../lib/parental';
 import { isKids } from '../lib/profiles';
@@ -267,6 +267,9 @@ export async function related(ref: string): Promise<MediaItem[]> {
 }
 
 /** Bande-annonce stockée sur le serveur, lue dans le lecteur de l'app (référence complète), ou null */
+/** Adresse audio directe, ou null si la source doit d'abord être interrogée (ou si le titre est téléchargé) */
+export const quickAudio = (ref: string) => (downloadOf(ref)?.state === 'done' ? Promise.resolve(null) : call<{ url: string } | null>(ref, (p, id) => p.quickAudio?.(id), null));
+
 /** Lecture à plusieurs : null si la source ne la propose pas */
 export const syncApi = async (sourceId: string): Promise<SyncApi | null> => (await providerFor(sourceId)).syncApi?.() ?? null;
 

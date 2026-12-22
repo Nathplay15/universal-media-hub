@@ -67,6 +67,8 @@ export interface Settings {
   heroAutoplay: boolean;
   /** Tablette : fiche ouverte à droite de la liste */
   twoPanes: boolean;
+  /** Android Auto : copie de la bibliothèque musicale gardée pour la voiture */
+  carLibrary: boolean;
   /** Aperçu muet de la bande-annonce dans la bannière (Wi-Fi) */
   heroTrailer: boolean;
   autoplayNext: boolean;
@@ -221,6 +223,7 @@ export const DEFAULT_SETTINGS: Settings = {
   blurSpoilers: false,
   heroAutoplay: true,
   twoPanes: true,
+  carLibrary: true,
   heroTrailer: true,
   autoplayNext: true,
   autoplayCountdown: 10,

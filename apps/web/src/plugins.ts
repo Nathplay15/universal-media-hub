@@ -239,6 +239,38 @@ export interface AudioDevicesPlugin {
 }
 export const AudioDevices = registerPlugin<AudioDevicesPlugin>('AudioDevices');
 
+export interface MusicItem { token: string; url: string; title: string; artist?: string; album?: string; artwork?: string; hls?: boolean; headers?: Record<string, string>; gain?: number }
+export interface MusicEvent {
+  type: 'ready' | 'time' | 'playing' | 'waiting' | 'play' | 'pause' | 'ended' | 'error' | 'item' | 'next' | 'prev' | 'car';
+  token: string;
+  position?: number;
+  duration?: number;
+  index?: number;
+  /** Titre suivant atteint de lui-même (et non par le bouton « suivant ») ; `left` = position où le précédent a été quitté */
+  auto?: boolean;
+  /** Le son sort déjà (enchaînement sans attente) */
+  playing?: boolean;
+  left?: number;
+  message?: string;
+}
+export interface CarNode { id: string; title: string; artist?: string; album?: string; art?: string; folder?: boolean; url?: string; hls?: boolean; ref?: string; kind?: string }
+export interface MusicPlugin {
+  load(o: MusicItem & { startMs: number; play: boolean }): Promise<void>;
+  setNext(o: { items: MusicItem[] }): Promise<void>;
+  advance(o: { token: string; volume: number }): Promise<{ ok: boolean }>;
+  play(): Promise<void>;
+  pause(): Promise<void>;
+  seek(o: { ms: number }): Promise<void>;
+  setRate(o: { rate: number }): Promise<void>;
+  setVolume(o: { volume: number; fadeMs?: number }): Promise<void>;
+  setEq(o: { on: boolean; gains: number[]; preamp: number }): Promise<void>;
+  stop(): Promise<void>;
+  state(): Promise<{ mode: '' | 'app' | 'car'; playing: boolean; position: number; index: number; items?: { token: string; ref?: string; title?: string; artist?: string; album?: string; art?: string; kind?: string }[] }>;
+  setLibrary(o: { tree: Record<string, CarNode[]> | null }): Promise<void>;
+  addListener(event: 'event', fn: (e: MusicEvent) => void): Promise<{ remove: () => Promise<void> }>;
+}
+export const Music = registerPlugin<MusicPlugin>('Music');
+
 /** Où lire le dernier épisode d'une série dans la réponse du serveur (chemins « a.b.c ») */
 export interface EpisodeProbe {
   url: string;

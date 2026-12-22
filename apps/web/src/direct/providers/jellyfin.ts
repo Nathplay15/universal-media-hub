@@ -367,6 +367,12 @@ export class JellyfinDirect implements DirectProvider {
     return this.userId ? `UserId=${this.userId}` : '';
   }
 
+  async quickAudio(localId: string): Promise<{ url: string }> {
+    await this.init();
+    const q = new URLSearchParams({ UserId: this.userId, DeviceId: deviceId(), Container: 'flac,mp3,aac,m4a|aac,m4a|alac,m4b|aac,ogg,oga,opus,webma,webm|opus,wav', AudioCodec: 'mp3', TranscodingContainer: 'mp3', TranscodingProtocol: 'http', MaxStreamingBitrate: '140000000', [this.keyName]: this.token });
+    return { url: `${this.base}/Audio/${localId}/universal?${q}` };
+  }
+
   async syncApi(): Promise<SyncApi> {
     if (this.source.type !== 'jellyfin') throw new Error(tr("Seul un serveur Jellyfin permet de regarder à plusieurs"));
     await this.init();

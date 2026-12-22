@@ -1,5 +1,6 @@
 import { useBackClose } from '../lib/backClose';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { MediaItem } from '@umh/types';
 import Hls, { type HlsConfig } from 'hls.js';
 import { Capacitor } from '@capacitor/core';
 import { nativeLoader } from '../lib/nativeHlsLoader';
@@ -15,11 +16,13 @@ import { Icon } from '../ui/icons';
 import { Img } from '../ui/Img';
 import { Sheet, SheetItem } from '../ui/Sheet';
 import { toast } from '../ui/toast';
-import { audioStore, closeAudio, jumpTo, onAudioCmd, peekNext, removeFromQueue, skip } from './audioStore';
+import { nativeAudio, nativeMusicAvailable, type AdvancedEvent, type TrackMeta, type Upcoming } from './nativeAudio';
+import { nativeCanPlay } from './nativeVideo';
+import { audioStore, closeAudio, jumpTo, nextIndexes, onAudioCmd, peekNext, removeFromQueue, skip } from './audioStore';
 type StreamInfo = Awaited<ReturnType<typeof getStream>>;
 import { useImageSrc } from '../lib/nativeImage';
 import { tr } from '../i18n';
-import { Cast, castCancelled } from '../plugins';
+import { Cast, castCancelled, Music } from '../plugins';
 import { Karaoke } from './Karaoke';
 import { nativeRadioAvailable, pauseNativeRadio, playNativeRadio, radioOwnsNative, resumeNativeRadio, stopNativeRadio } from './nativeRadio';
 
@@ -29,9 +32,17 @@ const SLEEP = [15, 30, 45, 60, 90];
 /** Livre audio ou podcast : sauts de 15/30 s, reprise de la position serveur */
 const spoken = (it?: { type: string; extra?: Record<string, unknown> }) => !!it && (it.type === 'book' || it.type === 'podcast' || it.type === 'episode' || !!it.extra?.podcast);
 
+/** Ce qu'affichent la notification, la montre et la voiture */
+const metaOf = (it: MediaItem, hls: boolean, headers?: Record<string, string>): TrackMeta => ({ title: it.title, artist: it.artist ?? it.seriesTitle ?? '', album: it.album ?? '', artwork: it.poster ?? it.thumb, hls, headers, gain: trackGain(it) });
+
 export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const st = useStore(audioStore);
-  const el = useRef<HTMLAudioElement>(null);
+  const web = useRef<HTMLAudioElement>(null);
+  /** Élément en service : celui du navigateur, ou ExoPlayer sur Android */
+  const el = useRef<HTMLAudioElement | null>(null);
+  const [engine, setEngine] = useState<'native' | 'web'>(() => (nativeMusicAvailable() ? 'native' : 'web'));
+  /** Titres qu'ExoPlayer n'a pas su lire : laissés au navigateur */
+  const webOnly = useRef(new Set<string>());
   const hls = useRef<Hls | null>(null);
   /** Adresses de secours du flux en cours (radios) : essayées tour à tour si le flux ne démarre pas */
   const alts = useRef<string[]>([]);
@@ -67,9 +78,25 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   };
   /** Clé de l'élément <audio> : changée pour repartir d'un élément neuf, non branché sur l'égaliseur */
   const [elKey, setElKey] = useState(0);
+  useLayoutEffect(() => {
+    el.current = engine === 'native' ? (nativeAudio() as unknown as HTMLAudioElement) : web.current;
+  }, [engine, elKey]);
+  /** Change d'élément et recharge le titre en cours sur le nouveau */
+  const switchTo = (to: 'native' | 'web') => {
+    const a = el.current;
+    a?.pause();
+    a?.removeAttribute('src');
+    a?.load();
+    hls.current?.destroy();
+    hls.current = null;
+    loadedNonce.current = -1;
+    setEngine(to);
+  };
   const [eqOpen, setEqOpen] = useState(false);
   const eqOn = useSettings().eqEnabled;
   const loadedNonce = useRef(-1);
+  const engineRef = useRef(engine);
+  engineRef.current = engine;
   const lastTick = useRef(0);
   /** Livre en plusieurs fichiers (hors ligne) : fichiers lus à la suite, positions comptées sur la durée totale */
   const parts = useRef<{ url: string; start: number; duration: number }[] | null>(null);
@@ -85,6 +112,11 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const prefetch = useRef<{ id: string; p: Promise<StreamInfo> } | null>(null);
   const ramp = (a: HTMLAudioElement, to: number, secs: number, done?: () => void) => {
     window.clearInterval(fadeTimer.current);
+    if (engineRef.current === 'native') {
+      nativeAudio().fade(to, secs);
+      fadeTimer.current = window.setTimeout(() => done?.(), secs * 1000);
+      return;
+    }
     const from = a.volume;
     const t0 = performance.now();
     fadeTimer.current = window.setInterval(() => {
@@ -170,7 +202,10 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   useEffect(() => {
     const a = el.current;
     if (!a || !cur || loadedNonce.current === st.nonce) return;
+    // Titre suivant après un repli : ExoPlayer reprend la main
+    if (engine === 'web' && nativeMusicAvailable() && !webOnly.current.has(cur.id)) return switchTo('native');
     loadedNonce.current = st.nonce;
+    const native_ = engine === 'native';
     let alive = true;
     native.current = null;
     stopNativeRadio();
@@ -182,8 +217,8 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     fadingOut.current = false;
     gain.current = trackGain(cur);
     a.volume = fadeIn.current ? 0 : gain.current;
-    (pre ?? getStream(cur.id))
-      .catch(() => getStream(cur.id))
+    (pre ?? getStream(cur.id, { native: native_ }))
+      .catch(() => getStream(cur.id, { native: native_ }))
       .then(async (stream) => {
         if (!alive || !stream.url) throw new Error(tr("Aucun flux audio"));
         if (cur.extra?.radio && nativeRadioAvailable()) {
@@ -201,10 +236,14 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
           return;
         }
         const headers = stream.extra?.headers as Record<string, string> | undefined;
+        if (native_ && !nativeCanPlay(stream.url)) {
+          webOnly.current.add(cur.id);
+          return switchTo('web');
+        }
         const isHls = stream.kind === 'hls' || /\.m3u8/i.test(stream.url);
-        const viaMse = isHls && Hls.isSupported() && (!!headers || !a.canPlayType('application/vnd.apple.mpegurl'));
+        const viaMse = !native_ && isHls && Hls.isSupported() && (!!headers || !a.canPlayType('application/vnd.apple.mpegurl'));
         // Égaliseur : seulement si le flux peut passer par Web Audio sans devenir muet
-        const wantEq = settingsStore.get().eqEnabled && !spoken(cur);
+        const wantEq = !native_ && settingsStore.get().eqEnabled && !spoken(cur);
         const safe = viaMse || ((wantEq || isRouted(a)) && (await corsOk(stream.url)));
         if (!alive) return;
         if (isRouted(a) && !safe) {
@@ -219,6 +258,8 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         hls.current?.destroy();
         hls.current = null;
         setChapters(stream.chapters ?? []);
+        const resume = audioStore.get().position;
+        const startAt = resume > 3 ? resume : stream.startPosition && spoken(cur) ? stream.startPosition : 0;
         const ps = stream.extra?.parts as { url: string; start: number; duration: number }[] | undefined;
         parts.current = ps && ps.length > 1 ? ps : null;
         part.current = 0;
@@ -235,11 +276,15 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
           h.loadSource(stream.url);
           h.attachMedia(a);
           hls.current = h;
-        } else a.src = stream.url;
+        } else {
+          if (native_) {
+            nativeAudio().meta = metaOf(cur, isHls, headers);
+            nativeAudio().startAt = parts.current ? 0 : startAt;
+          }
+          a.src = stream.url;
+        }
         alts.current = viaMse ? [] : ((stream.extra?.alts as string[] | undefined) ?? []).filter((u) => u !== stream.url);
         a.playbackRate = audioStore.get().rate;
-        const resume = audioStore.get().position;
-        const startAt = resume > 3 ? resume : stream.startPosition && spoken(cur) ? stream.startPosition : 0;
         if (startAt > 0) {
           // La position n'est prise en compte qu'une fois les métadonnées chargées
           const go = () => {
@@ -278,12 +323,96 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     return () => {
       alive = false;
     };
-  }, [cur, st.nonce, elKey]);
+  }, [cur, st.nonce, elKey, engine]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* --------------------------------------------- ExoPlayer : titres suivants */
+  // Donnés à l'avance : l'enchaînement est sans blanc, et continue même si Android endort la page
+  useEffect(() => {
+    if (engine !== 'native' || !cur || native.current || nativeAudio().car) return;
+    let alive = true;
+    const t = window.setTimeout(async () => {
+      const list: Upcoming[] = [];
+      for (const i of nextIndexes(3)) {
+        const it = audioStore.get().queue[i];
+        if (!it || spoken(it) || it.extra?.radio) break;
+        const s = await getStream(it.id, { native: true }).catch(() => null);
+        if (!alive) return;
+        if (!s?.url || !nativeCanPlay(s.url) || s.extra?.parts) break;
+        if (!list.length) prefetch.current = { id: it.id, p: Promise.resolve(s) };
+        const isHls = s.kind === 'hls' || /\.m3u8/i.test(s.url);
+        list.push({ id: it.id, index: i, url: s.url, duration: s.duration ?? it.duration, meta: metaOf(it, isHls, s.extra?.headers as Record<string, string> | undefined) });
+      }
+      if (alive && !parts.current) nativeAudio().setUpcoming(list);
+    }, 1200);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
+    };
+  }, [engine, cur, st.nonce, st.queue, st.shuffle, st.repeat]);
+
+  // Commandes de la notification, de la montre et de la voiture
+  useEffect(() => {
+    if (!nativeMusicAvailable()) return;
+    const n = nativeAudio();
+    const next = () => skip(1);
+    const prev = () => skip(-1);
+    const advanced = (e: Event) => {
+      const { next: u, auto, leftAt, leftDuration } = e as AdvancedEvent;
+      const s = audioStore.get();
+      const old = s.queue[s.index];
+      const dur = leftDuration > 0 ? leftDuration : s.duration;
+      if (old && dur > 0) {
+        const p = auto ? dur : leftAt;
+        recordProgress(old, p, dur, Math.max(0, Math.min(15, p - lastTick.current)));
+        void reportPlayback(old.id, 'stop', p, dur);
+      }
+      lastTick.current = 0;
+      fadingOut.current = false;
+      window.clearInterval(fadeTimer.current);
+      const i = s.queue[u.index]?.id === u.id ? u.index : s.queue.findIndex((q) => q.id === u.id);
+      if (i < 0) return skip(1); // retiré de la file entre-temps
+      const it = s.queue[i];
+      gain.current = trackGain(it);
+      fadeIn.current = false;
+      alts.current = [];
+      setChapters([]);
+      audioStore.set((x) => ({ ...x, index: i, position: 0, duration: u.duration ?? 0, buffering: false, error: undefined, shuffleNext: undefined }));
+      recordPlayStart(it);
+      void reportPlayback(it.id, 'start', 0, u.duration ?? 0);
+    };
+    const adopt = async () => {
+      const r = await Music.state().catch(() => null);
+      if (r?.mode !== 'car' || !r.items?.length) return;
+      stopNativeRadio();
+      native.current = null;
+      parts.current = null;
+      n.adopt(r.playing, r.position);
+      const queue = r.items.map((x) => ({ id: x.ref ?? x.token, provider: (x.ref ?? '').split(':')[0], type: (x.kind ?? 'track') as MediaItem['type'], title: x.title ?? '', artist: x.artist, album: x.album, poster: x.art }) as MediaItem);
+      loadedNonce.current = audioStore.get().nonce;
+      setEngine('native');
+      audioStore.set((x) => ({ ...x, queue, index: r.index, playing: r.playing, position: r.position, duration: 0, buffering: false, error: undefined, shuffle: false, repeat: 'off' }));
+    };
+    const carItem = (e: Event) => audioStore.set((x) => ({ ...x, index: Math.min((e as CustomEvent<number>).detail, x.queue.length - 1), position: 0, duration: 0 }));
+    const onCar = () => void adopt();
+    n.addEventListener('next', next);
+    n.addEventListener('prev', prev);
+    n.addEventListener('advanced', advanced);
+    n.addEventListener('car', onCar);
+    n.addEventListener('carItem', carItem);
+    void adopt(); // la voiture jouait déjà quand l'app s'est ouverte
+    return () => {
+      n.removeEventListener('next', next);
+      n.removeEventListener('prev', prev);
+      n.removeEventListener('advanced', advanced);
+      n.removeEventListener('car', onCar);
+      n.removeEventListener('carItem', carItem);
+    };
+  }, []);
 
   // Égaliseur activé en cours de morceau : rechargement à la même position pour le brancher
   useEffect(() => {
     const a = el.current;
-    if (eqOn && a && cur && !spoken(cur) && !isRouted(a) && a.getAttribute('src')) audioStore.set((s) => ({ ...s, nonce: s.nonce + 1 }));
+    if (engine === 'web' && eqOn && a && cur && !spoken(cur) && !isRouted(a) && a.getAttribute('src')) audioStore.set((s) => ({ ...s, nonce: s.nonce + 1 }));
   }, [eqOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Minuterie de sommeil pour une radio lue par ExoPlayer (pas d'événements de l'élément audio)
@@ -307,7 +436,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       return;
     }
     const a = el.current;
-    if (!a || !a.src) return;
+    if (!a || (!a.src && !(engine === 'native' && nativeAudio().car))) return;
     if (st.playing && a.paused) {
       resumeEq();
       void a.play().catch(() => {});
@@ -359,7 +488,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         const ni = left < 30 && s.repeat !== 'one' ? peekNext() : null;
         const next = ni !== null ? s.queue[ni] : undefined;
         if (next && prefetch.current?.id !== next.id) {
-          const p = getStream(next.id);
+          const p = getStream(next.id, { native: engine === 'native' });
           p.catch(() => {});
           prefetch.current = { id: next.id, p };
         }
@@ -444,6 +573,12 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     const onError = () => {
       if (!a.getAttribute('src') && !hls.current) return;
       if (nextAlt(a)) return;
+      const bad = audioStore.get().queue[audioStore.get().index];
+      if (engine === 'native' && bad && !nativeAudio().car && !webOnly.current.has(bad.id)) {
+        // ExoPlayer n'y arrive pas : on essaie avec le navigateur avant de baisser les bras
+        webOnly.current.add(bad.id);
+        return switchTo('web');
+      }
       audioStore.set((s) => ({ ...s, buffering: false, playing: false, error: tr("Format audio non pris en charge") }));
       toast(tr("Impossible de lire ce morceau"), 'err', { label: tr("Suivant"), run: () => skip(1) });
     };
@@ -463,7 +598,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       a.removeEventListener('pause', onPause);
       a.removeEventListener('error', onError);
     };
-  }, [elKey]);
+  }, [elKey, engine]);
 
   /* --------------------------------------------------------- Media Session */
   useEffect(() => {
@@ -560,7 +695,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
 
   return (
     <>
-      <audio key={elKey} ref={el} preload="auto" />
+      <audio key={elKey} ref={web} preload="auto" />
       {cur && !hidden && !st.expanded && (
         <div className="mini" role="region" aria-label={tr("Lecteur audio")}>
           <button style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }} onClick={() => setExpanded(true)}>

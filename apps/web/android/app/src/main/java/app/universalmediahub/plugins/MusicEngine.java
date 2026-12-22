@@ -176,10 +176,11 @@ final class MusicEngine {
     }
 
     /** Passe au titre préparé s'il s'agit bien de lui */
-    boolean advance(String token) {
+    boolean advance(String token, float volume) {
         int n = player.getCurrentMediaItemIndex() + 1;
         if (car || n >= player.getMediaItemCount() || !player.getMediaItemAt(n).mediaId.equals(token)) return false;
         stopFade();
+        gains.put(token, volume);
         player.seekToNextMediaItem();
         return true;
     }
@@ -299,6 +300,7 @@ final class MusicEngine {
             if (!car) player.setVolume(g == null ? 1f : g);
             JSObject o = time();
             o.put("index", player.getCurrentMediaItemIndex());
+            o.put("playing", player.isPlaying());
             o.put("auto", reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO);
             o.put("left", leftAt);
             emit("item", o);

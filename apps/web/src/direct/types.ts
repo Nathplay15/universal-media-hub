@@ -82,6 +82,8 @@ export interface DirectProvider {
   episodeProbe?(seriesId: string): Promise<EpisodeProbe>;
   /** Lecture à plusieurs (SyncPlay de Jellyfin) */
   syncApi?(): Promise<SyncApi>;
+  /** Adresse d'un titre audio sans interroger le serveur (préparation de la voiture) */
+  quickAudio?(localId: string): Promise<{ url: string } | null>;
   genres?(libraryId: string): Promise<string[]>;
   /** Lecteur de BD : pages d'un tome ou chapitre */
   getPages?(localId: string): Promise<ReaderInfo>;

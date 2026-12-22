@@ -55,7 +55,7 @@ public class MusicPlugin extends Plugin {
     public void advance(PluginCall call) {
         ui(call, (e) -> {
             JSObject r = new JSObject();
-            r.put("ok", e.advance(call.getString("token", "")));
+            r.put("ok", e.advance(call.getString("token", ""), (float) call.getData().optDouble("volume", 1)));
             call.resolve(r);
         });
     }

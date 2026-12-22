@@ -68,6 +68,24 @@ export function peekNext(): number | null {
   return s.repeat === 'all' ? 0 : null;
 }
 
+/** Prochains titres dans l'ordre de lecture (un seul en mode aléatoire, tiré à l'avance ; aucun si on répète le même) */
+export function nextIndexes(max: number): number[] {
+  const s = audioStore.get();
+  if (s.repeat === 'one') return [];
+  const first = peekNext();
+  if (first === null || s.shuffle) return first === null || first === s.index ? [] : [first];
+  const out: number[] = [];
+  for (let i = first; out.length < max && i !== s.index; i++) {
+    if (i >= s.queue.length) {
+      if (s.repeat !== 'all') break;
+      i = 0;
+      if (i === s.index) break;
+    }
+    out.push(i);
+  }
+  return out;
+}
+
 export function skip(delta: number): void {
   const pre = delta > 0 && audioStore.get().shuffle ? peekNext() : null;
   audioStore.set((s) => {
