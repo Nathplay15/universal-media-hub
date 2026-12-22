@@ -7,6 +7,16 @@ export const AUDIO_EXTS = new Set(['mp3', 'flac', 'm4a', 'aac', 'ogg', 'oga', 'o
 export const SUB_EXTS = new Set(['srt', 'vtt', 'ass', 'ssa']);
 export const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp']);
 
+/** Adresse d'une liste HLS, y compris passée en paramètre à un relais (« ?url=…index.m3u8 ») */
+export const isHlsUrl = (url: string): boolean => /\.m3u8(\?|&|#|$|%3F|%26)/i.test(url) || /\/hls\//i.test(url);
+/** L'adresse a-t-elle une extension de fichier (nom de domaine et paramètres mis à part) ? */
+export const hasExt = (url: string): boolean => /\.[a-z0-9]{2,5}$/i.test(url.replace(/^[a-z]+:\/\/[^/?#]*/i, '').split(/[?#]/)[0]);
+const hostOf = (url: string): string => /^[a-z]+:\/\/([^/?#]*)/i.exec(url)?.[1].toLowerCase() ?? '';
+/** Serveurs dont les adresses sans extension se sont révélées être du HLS : ouvertes comme il faut dès la chaîne suivante */
+const hlsHosts = new Set<string>();
+export const noteHlsHost = (url: string): void => void hlsHosts.add(hostOf(url));
+export const knownHlsHost = (url: string): boolean => hlsHosts.has(hostOf(url));
+
 export function extOf(p: string): string {
   const clean = p.split(/[?#]/)[0];
   const slash = clean.lastIndexOf('/');

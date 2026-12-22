@@ -3,7 +3,7 @@ import type { DirectSource } from '../vault';
 import { catchupUrl, xtreamParts } from '../catchup';
 import { fetchJson, fetchText } from '../http';
 import { normalizeBaseUrl } from '../caps';
-import { AUDIO_EXTS, extOf, hashStr, mimeFor, pageLocal, parseLrc, parseM3u, parseRss, parseXmltv, type EpgProgram, type M3uEntry, type RssFeed } from '../util';
+import { AUDIO_EXTS, extOf, hasExt, hashStr, isHlsUrl, knownHlsHost, mimeFor, pageLocal, parseLrc, parseM3u, parseRss, parseXmltv, type EpgProgram, type M3uEntry, type RssFeed } from '../util';
 import type { DirectProvider, GuideProgram, HomeRow, LyricLine, PlaylistEntry, PlaylistRef } from '../types';
 import { tr, locale } from '../../i18n';
 
@@ -279,8 +279,10 @@ export class IptvDirect implements DirectProvider {
       if (!past) throw new Error(tr("Ce programme n'est plus disponible"));
       url = past;
     }
-    const isHls = /\.m3u8(\?|$)/i.test(url) || /\/hls\//i.test(url);
-    const isTs = /\.ts(\?|$)/i.test(url) || (!isHls && this.kindOf(f.e) === 'live' && !extOf(url));
+    // Adresse sans extension : flux brut ou liste HLS, on ne le sait qu'en l'ouvrant (retenu ensuite par serveur)
+    const bare = this.kindOf(f.e) === 'live' && !/\.ts(\?|$)/i.test(url) && !isHlsUrl(url) && !hasExt(url);
+    const isHls = isHlsUrl(url) || (bare && knownHlsHost(url));
+    const isTs = /\.ts(\?|$)/i.test(url) || (bare && !isHls);
     return {
       kind: isHls ? 'hls' : 'direct',
       url,
@@ -290,7 +292,7 @@ export class IptvDirect implements DirectProvider {
       qualities: [],
       isLive: !rp && this.kindOf(f.e) === 'live',
       duration: rp ? rp.stop - rp.start : undefined,
-      fallback: isTs ? { url: url.replace(/\.ts(\?|$)/i, '.m3u8$1'), kind: 'hls', label: tr("Variante HLS") } : undefined,
+      fallback: isTs ? { url: url.replace(/\.ts(\?|$)/i, '.m3u8$1'), kind: 'hls', label: tr("Variante HLS") } : bare ? { url, kind: 'direct', label: tr("Flux direct") } : undefined,
       extra: { mpegts: isTs, headers: f.e.userAgent || f.e.referrer ? { ...(f.e.userAgent ? { 'User-Agent': f.e.userAgent } : {}), ...(f.e.referrer ? { Referer: f.e.referrer } : {}) } : undefined },
     };
   }

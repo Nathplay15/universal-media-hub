@@ -7,6 +7,7 @@ vi.hoisted(() => {
   g.addEventListener ??= () => {};
 });
 import { findLines } from '../player/dialogue';
+import { hasExt, isHlsUrl, knownHlsHost, noteHlsHost } from '../direct/util';
 import { capFor, levelFor } from './speedTest';
 
 describe('dialogue search', () => {
@@ -35,5 +36,23 @@ describe('connection test', () => {
     expect(capFor(30)).toBe(20_000_000);
     expect(capFor(12)).toBe(8_000_000);
     expect(capFor(0.5)).toBe(1_000_000);
+  });
+});
+
+describe('channel addresses', () => {
+  const relay = 'https://relay.example.dev/?url=https%3A%2F%2Ftv.example%2Fplay%2F3860';
+  it('tells lists, raw streams and unknown addresses apart', () => {
+    expect(isHlsUrl('http://a.b/x.m3u8?t=1')).toBe(true);
+    expect(isHlsUrl('https://r.dev/?url=http%3A%2F%2Fa%2Fx.m3u8&k=1')).toBe(true);
+    expect(isHlsUrl(relay)).toBe(false);
+    expect(hasExt(relay)).toBe(false);
+    expect(hasExt('http://tv.example.com:8080/live/u/p/12.ts?x=1')).toBe(true);
+    expect(hasExt('http://tv.example.com:8080/u/p/12')).toBe(false);
+  });
+  it('remembers a server that sends lists', () => {
+    expect(knownHlsHost(relay)).toBe(false);
+    noteHlsHost(relay);
+    expect(knownHlsHost('https://relay.example.dev/?url=other')).toBe(true);
+    expect(knownHlsHost('https://elsewhere.dev/1')).toBe(false);
   });
 });

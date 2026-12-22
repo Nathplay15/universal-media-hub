@@ -269,7 +269,7 @@ public class NativePlayerPlugin extends Plugin {
             // En direct, on ouvre un premier morceau avant de décider des pistes : beaucoup de chaînes
             // n'annoncent que l'image dans leur liste, et le son était alors ignoré
             return new HlsMediaSource.Factory(data)
-                    .setExtractorFactory(new DefaultHlsExtractorFactory(ts, true))
+                    .setExtractorFactory(isLive ? new LiveHlsExtractors(ts) : new DefaultHlsExtractorFactory(ts, true))
                     .setAllowChunklessPreparation(!isLive)
                     .setLoadErrorHandlingPolicy(patient);
         }

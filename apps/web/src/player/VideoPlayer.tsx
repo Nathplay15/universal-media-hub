@@ -26,6 +26,7 @@ import { Downloads } from '../plugins';
 import { applyCues, loadCues, parseSubtitles, type Cue } from './subs';
 import { NativePlayer, type NativeTrack } from '../plugins';
 import { NativeVideo, disableNativeFor, nativeCanPlay, nativePlayerEnabled } from './nativeVideo';
+import { noteHlsHost } from '../direct/util';
 import { CastSheet, DialogueSheet } from './InfoSheets';
 import { TrickThumb } from './TrickThumb';
 import { osDownload, osSearch, type OsResult } from '../lib/opensubtitles';
@@ -282,7 +283,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         if (cur.paused && cur.readyState >= 2 && Date.now() - armedAt > 3000) return; // en pause volontaire, prêt à lire
         if (stream.fallback && !usedFallback.current && url !== stream.fallback.url) {
           usedFallback.current = true;
-          toast(tr("Le fichier ne démarre pas : passage en transcodage"), 'info');
+          if (!isLive) toast(tr("Le fichier ne démarre pas : passage en transcodage"), 'info');
           void attach(stream.fallback.url, stream.fallback.kind, at || cur.currentTime);
         } else if (!cur.error && !autoTranscode.current()) {
           setLoading(false);
@@ -524,6 +525,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   );
 
   /** Dernier recours automatique (une fois par titre) : demander au serveur un transcodage complet. */
+  const muteCheck = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(muteCheck.current), []);
   const triedTranscode = useRef(false);
   const autoTranscode = useRef<() => boolean>(() => false);
   autoTranscode.current = () => {
@@ -578,7 +581,19 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       window.clearTimeout(watchdog.current);
       setLoading(false);
       setError(null);
-      if (isLive) versionWorks(item.id);
+      if (isLive) {
+        versionWorks(item.id);
+        if (usedFallback.current && stream.fallback?.kind === 'hls' && stream.fallback.url === stream.url) noteHlsHost(stream.url);
+        window.clearTimeout(muteCheck.current);
+        muteCheck.current = window.setTimeout(() => {
+          const x = v();
+          if (!x || x.paused || muteTold.current) return;
+          const silent = nativeEl ? !nativeEl.tracks.audio.length : (x as HTMLVideoElement & { webkitAudioDecodedByteCount?: number }).webkitAudioDecodedByteCount === 0;
+          if (!silent) return;
+          muteTold.current = true;
+          toast(nativeEl ? tr("Cette chaîne n'envoie aucun son en ce moment") : tr("Le son de cette chaîne n'est pas lisible par ce lecteur"), 'info', undefined, 7000);
+        }, 7000);
+      }
     };
     const onCanPlay = () => setLoading(false);
     const onError = () => {
@@ -603,7 +618,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       if (stream.fallback && !usedFallback.current) {
         usedFallback.current = true;
         const at = el.currentTime || (startAt ?? stream.startPosition ?? 0);
-        toast(tr("Format non lisible directement : passage en transcodage"), 'info');
+        // Chaîne : simple autre façon de lire la même adresse, rien n'est converti
+        if (!isLive) toast(tr("Format non lisible directement : passage en transcodage"), 'info');
         void attach(stream.fallback.url, stream.fallback.kind, at);
         return;
       }
@@ -648,7 +664,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       // Image lisible mais aucun son décodable : mieux vaut la version convertie qu'une vidéo muette
       if (stream.fallback && !usedFallback.current) {
         usedFallback.current = true;
-        toast(tr("Son non lisible directement : passage en transcodage"), 'info');
+        if (!isLive) toast(tr("Son non lisible directement : passage en transcodage"), 'info');
         void attach(stream.fallback.url, stream.fallback.kind, el.currentTime || (startAt ?? stream.startPosition ?? 0));
       } else if (!muteTold.current) {
         muteTold.current = true;
