@@ -95,6 +95,8 @@ export interface DirectProvider {
   /** Lecteur de BD : pages d'un tome ou chapitre */
   getPages?(localId: string): Promise<ReaderInfo>;
   reportPage?(localId: string, page: number, count: number): Promise<void>;
+  /** Jeu rétro : fichier, BIOS et sauvegardes */
+  game?(localId: string): Promise<GameInfo>;
   /** Quelques photos au hasard (économiseur d'écran) */
   photos?(limit: number): Promise<MediaItem[]>;
   /** Paroles d'une piste (start en secondes si synchronisées) */
@@ -218,4 +220,27 @@ export interface PlaylistEntry {
 export interface DownloadParts {
   parts: { url: string; duration: number; ext: string }[];
   chapters: { start: number; title: string }[];
+}
+
+export interface GameFile {
+  name: string;
+  size: number;
+  url: string;
+  headers: Record<string, string>;
+}
+/** Tout ce qu'il faut pour lancer un jeu, et pour ranger sa sauvegarde sur le serveur */
+export interface GameInfo {
+  item: MediaItem;
+  /** Console, telle que le serveur la nomme */
+  slug: string;
+  rom: GameFile;
+  bios: GameFile[];
+  /** Plus récentes d'abord ; `at` : date chez le serveur, `emulator` : programme qui l'a écrite */
+  saves: (GameFile & { at: string; emulator?: string })[];
+  states: (GameFile & { at: string; emulator?: string })[];
+  saveName: string;
+  /** Envoi d'une sauvegarde : rend sa date chez le serveur */
+  putSave(data: Uint8Array, core: string, fileName: string): Promise<string | undefined>;
+  putState(data: Uint8Array, core: string, fileName: string): Promise<string | undefined>;
+  played(): Promise<void>;
 }

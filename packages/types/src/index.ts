@@ -11,6 +11,7 @@ export type MediaType =
   | 'artist'
   | 'podcast'
   | 'playlist'
+  | 'game'
   | 'collection'
   | 'book'
   /** Tome ou chapitre de BD / manga (lecteur d'images) */

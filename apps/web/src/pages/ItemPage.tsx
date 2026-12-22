@@ -200,7 +200,7 @@ export default function ItemPage({ refId }: { refId: string }) {
   };
   const primaryLabel = it.type === 'show' || it.type === 'season'
     ? nextEp ? `${nextEp.progress ? tr("Reprendre") : tr("Lire")} ${epCode(nextEp) || nextEp.title}` : tr("Lire")
-    : nextComic ? `${nextComic.progress ? tr("Continuer") : tr("Lire")} · ${nextComic.title}` : it.type === 'comic' ? (resume ? tr("Continuer la lecture") : tr("Lire")) : trackLike ? tr("Tout lire") : resume ? tr("Reprendre") : tr("Lecture");
+    : nextComic ? `${nextComic.progress ? tr("Continuer") : tr("Lire")} · ${nextComic.title}` : it.type === 'game' ? tr("Jouer") : it.type === 'comic' ? (resume ? tr("Continuer la lecture") : tr("Lire")) : trackLike ? tr("Tout lire") : resume ? tr("Reprendre") : tr("Lecture");
 
   const toggleFav = async () => {
     try {
@@ -231,7 +231,7 @@ export default function ItemPage({ refId }: { refId: string }) {
     return { seen, total: vids.length, next };
   })();
 
-  const showPlay = comics || (!['artist', 'collection', 'folder'].includes(it.type) && !(isContainer && !trackLike && it.type !== 'show' && it.type !== 'season'));
+  const showPlay = comics || (it.type !== 'game' || !!it.extra?.playable) && (!['artist', 'collection', 'folder'].includes(it.type) && !(isContainer && !trackLike && it.type !== 'show' && it.type !== 'season'));
 
   return (
     <div className="detail" style={colors}>
@@ -242,7 +242,7 @@ export default function ItemPage({ refId }: { refId: string }) {
       </div>
       <div className="detail-head">
         <div className={`detail-poster ${squareArt ? 'square' : ''}`}>
-          <Img src={it.poster ?? it.thumb} fallback={<div className="card-fallback"><Icon name="film" size={30} /></div>} />
+          <Img src={it.poster ?? it.thumb} fallback={<div className="card-fallback"><Icon name={it.type === 'game' ? 'gamepad' : 'film'} size={30} /></div>} />
         </div>
         <div className="detail-titles">
           {it.type === 'episode' && it.seriesTitle && (
@@ -254,6 +254,7 @@ export default function ItemPage({ refId }: { refId: string }) {
           {it.logo && it.type !== 'episode' ? <Img className="detail-logo" src={it.logo} alt={it.title} fallback={<h1 className="detail-title">{it.title}</h1>} /> : <h1 className="detail-title">{it.title}</h1>}
           {it.originalTitle && <div className="detail-orig">{it.originalTitle}</div>}
           <div className="meta-line">
+            {it.type === 'game' && it.extra?.console ? <span className="tag solid">{String(it.extra.console)}</span> : null}
             {it.rating ? <span className="star"><Icon name="star" size={14} />{it.rating.toFixed(1)}</span> : null}
             {omdb?.imdb && <span className="ext-rating imdb" title={omdb.imdbVotes ? tr("{0} votes", [omdb.imdbVotes]) : undefined}><b>IMDb</b> {omdb.imdb}</span>}
             {omdb?.rt && <span className="ext-rating rt"><b>🍅</b> {omdb.rt}</span>}

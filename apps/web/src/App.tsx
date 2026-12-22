@@ -49,6 +49,7 @@ import Libraries from './pages/Libraries';
 const BigTitlesPage = lazy(() => import('./pages/BigTitlesPage'));
 const SleepPage = lazy(() => import('./pages/SleepPage'));
 const NightPage = lazy(() => import('./pages/SleepPage').then((m) => ({ default: m.NightPage })));
+const GamePage = lazy(() => import('./pages/GamePage'));
 const PartyPage = lazy(() => import('./pages/PartyPage'));
 const QuizPage = lazy(() => import('./pages/QuizPage'));
 const HomeTvPage = lazy(() => import('./pages/HomeTvPage'));
@@ -150,6 +151,9 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   } else if (p === '/remote') {
     fullscreen = true;
     page = <RemotePage sourceId={route.params.get('source') ?? ''} refId={route.params.get('ref') ?? undefined} />;
+  } else if (p === '/game') {
+    fullscreen = true;
+    page = <GamePage key={key} refId={route.params.get('ref') ?? ''} />;
   } else if (p === '/night') {
     fullscreen = true;
     page = <NightPage />;
@@ -284,7 +288,7 @@ function MainApp() {
   const panes = useTwoPanes();
   const listRef = useRef<Route | null>(null);
   if (isListPage(p)) listRef.current = route;
-  else if (!['/item', '/play', '/read', '/photo'].includes(p)) listRef.current = null;
+  else if (!['/item', '/play', '/read', '/photo', '/game'].includes(p)) listRef.current = null;
   const list = panes && p === '/item' ? listRef.current : null;
   const mainRoute = list ?? route;
   const key = routeKey(mainRoute);

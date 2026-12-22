@@ -24,7 +24,7 @@ const playable = (i: MediaItem) => ['movie', 'episode', 'video'].includes(i.type
 
 /** Une vidéo de la source, la plus grosse trouvée sans fouiller longtemps */
 async function sample(sourceId: string): Promise<MediaItem | null> {
-  const libs = (await listLibraries()).filter((l) => l.provider === sourceId && !['channel', 'album', 'playlist', 'comic', 'podcast'].includes(l.type));
+  const libs = (await listLibraries()).filter((l) => l.provider === sourceId && !['channel', 'album', 'playlist', 'comic', 'game', 'podcast'].includes(l.type));
   libs.sort((a, b) => Number(b.type === 'movie') - Number(a.type === 'movie'));
   for (const l of libs.slice(0, 4)) {
     let level = (await listItems(sourceId, l.id, { limit: 60 }).catch(() => ({ items: [] as MediaItem[] }))).items;

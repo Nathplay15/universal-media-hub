@@ -77,7 +77,7 @@ function Picker({ req }: { req: CastRequest }) {
   };
   const device = (d: CastDevice) => run(() => req.pick(d));
   const it = req.item;
-  const video = !!it && !['track', 'book', 'podcast', 'station', 'comic'].includes(it.type) && !it.extra?.podcast;
+  const video = !!it && !['track', 'book', 'podcast', 'station', 'comic', 'game'].includes(it.type) && !it.extra?.podcast;
   return (
     <Sheet over container={req.container} onClose={close} label={tr("Lire sur…")}>
       <div className="sheet-title cast-head">

@@ -5,7 +5,7 @@ import type { Library, ListOpts, ListResult, MediaItem, ProviderStatus, StreamIn
 import { loadSourcesCached, saveSources, loadSources, type DirectSource } from './vault';
 import { makeProvider } from './providers';
 import { awayUrlOf, pickAddress, resetAddresses } from './homeAway';
-import type { Bookmark, DirectProvider, DownloadParts, GuideProgram, HomeRow, LyricLine, CastTarget, PlaybackState, PlaylistRef, ReaderInfo } from './types';
+import type { Bookmark, DirectProvider, DownloadParts, GameInfo, GuideProgram, HomeRow, LyricLine, CastTarget, PlaybackState, PlaylistRef, ReaderInfo } from './types';
 import { httpText, withTimeout } from './http';
 import { hashStr, parseLrc } from './util';
 import { createStore, favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
@@ -516,6 +516,14 @@ export async function deletePlaylist(playlistRef: string): Promise<void> {
   const p = await providerFor(instanceId);
   if (!p.deletePlaylist) throw new Error(tr("Cette source ne permet pas de modifier les playlists"));
   await p.deletePlaylist(localId);
+}
+
+/** Jeu rétro prêt à lancer */
+export async function getGame(ref: string): Promise<GameInfo> {
+  const { instanceId, localId } = splitRef(ref);
+  const p = await providerFor(instanceId);
+  if (!p.game) throw new Error(tr("Cette source ne propose pas de jeux"));
+  return p.game(localId);
 }
 
 /* ------------------------------------------------------------ Lecteur de BD */

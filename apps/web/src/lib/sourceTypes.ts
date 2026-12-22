@@ -150,6 +150,15 @@ export const SOURCE_TYPES: SourceTypeMeta[] = [
     help: tr("EPUB, CBZ, CBR, CB7 et PDF ouverts dans la liseuse de l'app. La page où tu t'arrêtes est retenue sur cet appareil."),
   },
   {
+    type: 'romm', label: 'RomM', short: 'RM', icon: 'gamepad', color: 'linear-gradient(135deg,#371f69,#a452fe)', category: 'server',
+    desc: tr("Tes jeux rétro, à la manette ou au doigt."),
+    fields: ['baseUrl', 'username', 'password', 'token'],
+    placeholders: { baseUrl: 'http://192.168.1.10:8080', token: tr("Optionnel") },
+    labels: { token: tr("Clé API (alternative)") },
+    hints: { token: tr("RomM → ton profil → Clés API. Laisse vide avec identifiant + mot de passe.") },
+    help: tr("Le jeu tourne dans l'app. Tes sauvegardes sont rangées sur RomM : commence sur le téléphone, continue sur la télé."),
+  },
+  {
     type: 'immich', label: 'Immich', short: 'IM', icon: 'image', color: 'linear-gradient(135deg,#fa2921,#ffb400 55%,#1e83f7)', category: 'server',
     desc: tr("Photos et vidéos de famille : chronologie, albums, souvenirs."),
     fields: ['baseUrl', 'token'],

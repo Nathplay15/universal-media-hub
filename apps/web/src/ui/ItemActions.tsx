@@ -84,9 +84,9 @@ export function ItemActionsHost() {
     close();
     void Promise.resolve(f()).catch((e: Error) => toast(e.message, 'err'));
   };
-  const playable = !it.isFolder && !['show', 'season', 'artist', 'collection', 'playlist', 'podcast', 'folder', 'album'].includes(it.type);
+  const playable = !it.isFolder && (it.type !== 'game' || !!it.extra?.playable) && !['show', 'season', 'artist', 'collection', 'playlist', 'podcast', 'folder', 'album'].includes(it.type);
   const fav = !!favs[it.id] || isFavorite(it.id);
-  const shareable = playable && it.type !== 'photo' && it.type !== 'channel' && it.type !== 'comic';
+  const shareable = playable && it.type !== 'photo' && it.type !== 'channel' && it.type !== 'comic' && it.type !== 'game';
 
   return (
     <Sheet onClose={close} label={it.title}>
@@ -98,7 +98,7 @@ export function ItemActionsHost() {
         </div>
       </div>
       {playable && (
-        <SheetItem icon={<Icon name="play" />} label={it.progress ? tr("Reprendre") : tr("Lire")} onClick={run(() => playItem(it))} />
+        <SheetItem icon={<Icon name="play" />} label={it.type === 'game' ? tr("Jouer") : it.progress ? tr("Reprendre") : tr("Lire")} onClick={run(() => playItem(it))} />
       )}
       {playable && it.progress ? <SheetItem icon={<Icon name="replay" />} label={tr("Lire depuis le début")} onClick={run(() => playFromStart(it))} /> : null}
       {isAudio(it) && <SheetItem icon={<Icon name="queue" />} label={tr("Lire ensuite")} onClick={run(() => { enqueue([it], true); toast(tr("Ajouté juste après"), 'ok'); })} />}
@@ -136,7 +136,7 @@ export function ItemActionsHost() {
             hideChannels(all);
             toast(tr("Chaîne masquée"), 'ok', { label: tr("Annuler"), run: () => hideChannels(all, false) });
           })} />)}
-      {playable && it.type !== 'photo' && castAvailable() && <SheetItem icon={<Icon name="cast" />} label={tr("Lire sur un autre appareil")} onClick={run(() => castFrom(it))} />}
+      {playable && it.type !== 'photo' && it.type !== 'game' && castAvailable() && <SheetItem icon={<Icon name="cast" />} label={tr("Lire sur un autre appareil")} onClick={run(() => castFrom(it))} />}
       {together && shareable && !isAudio(it) && <SheetItem icon={<Icon name="users" />} label={tr("Regarder à plusieurs")} onClick={run(() => showTogether({ item: it, source: it.provider }))} />}
       {downloadOf(it.id) ? (
         <SheetItem icon={<Icon name="trash" />} label={downloadOf(it.id)!.state === 'done' ? tr("Supprimer le téléchargement") : tr("Annuler le téléchargement")} onClick={run(async () => { await removeDownload(it.id); toast(tr("Téléchargement supprimé"), 'ok'); })} />

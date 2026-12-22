@@ -5,7 +5,7 @@ import { playableSiblings } from '../direct/engine';
 import { haptic } from './theme';
 import { openPhoto } from './photos';
 
-const DETAIL_TYPES = new Set(['movie', 'show', 'season', 'episode', 'album', 'artist', 'collection', 'playlist', 'podcast', 'book']);
+const DETAIL_TYPES = new Set(['movie', 'show', 'season', 'episode', 'album', 'artist', 'collection', 'playlist', 'podcast', 'book', 'game']);
 
 export function isAudio(it: MediaItem): boolean {
   return it.type === 'track' || it.type === 'book' || (!!it.extra?.podcast && !it.extra?.isVideo);
@@ -34,6 +34,7 @@ export async function playItem(it: MediaItem, context?: MediaItem[]): Promise<vo
   haptic(12);
   if (it.type === 'book') return playQueue([it], 0);
   if (it.type === 'comic') return navigate(routes.read(it.id));
+  if (it.type === 'game') return navigate(routes.game(it.id));
   if (it.type === 'photo') return openPhoto(it.id);
   if (isAudio(it)) {
     let queue = context?.filter(isAudio);

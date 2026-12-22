@@ -23,11 +23,11 @@ import { partyAvailable } from '../lib/party';
 import { tr } from '../i18n';
 
 const LIB_ICON: Record<string, string> = {
-  movie: 'film', show: 'tv', album: 'disc', artist: 'user', channel: 'live', playlist: 'queue', collection: 'layers', podcast: 'podcast', book: 'headphones', folder: 'folder', video: 'film', track: 'music', photo: 'image',
+  movie: 'film', show: 'tv', album: 'disc', artist: 'user', channel: 'live', playlist: 'queue', collection: 'layers', podcast: 'podcast', book: 'headphones', folder: 'folder', video: 'film', track: 'music', photo: 'image', game: 'gamepad',
 };
 
 const LIB_LABEL: Record<string, string> = {
-  movie: tr("Films"), show: tr("Séries"), album: tr("Musique"), artist: tr("Artistes"), channel: tr("TV en direct"), playlist: tr("Playlists"), collection: tr("Collections"), podcast: tr("Podcasts"), folder: tr("Dossiers"), video: tr("Vidéos"), photo: tr("Photos"),
+  movie: tr("Films"), show: tr("Séries"), album: tr("Musique"), artist: tr("Artistes"), channel: tr("TV en direct"), playlist: tr("Playlists"), collection: tr("Collections"), podcast: tr("Podcasts"), folder: tr("Dossiers"), video: tr("Vidéos"), photo: tr("Photos"), game: tr("Jeux"),
 };
 
 export function LibTile({ lib }: { lib: Library }) {

@@ -428,4 +428,4 @@ Limits
 - [x] The same music on several phones at once
 - [x] Send a download to another phone over the Wi-Fi
 - [x] Faster start, above all on Fire TV and tablets
-- [ ] Retro games from RomM, with a gamepad
+- [x] Retro games from RomM, with a gamepad

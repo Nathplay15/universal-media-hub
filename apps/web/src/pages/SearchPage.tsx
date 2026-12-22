@@ -31,6 +31,7 @@ const GROUPS: { key: string; label: string; types: string[]; shape?: 'poster' | 
   { key: 'track', label: tr("Titres"), types: ['track'], shape: 'square' },
   { key: 'book', label: tr("Livres audio"), types: ['book'], shape: 'square' },
   { key: 'comic', label: tr("Livres et BD"), types: ['comic'] },
+  { key: 'game', label: tr("Jeux"), types: ['game'] },
   { key: 'podcast', label: tr("Podcasts"), types: ['podcast'], shape: 'square' },
   { key: 'channel', label: tr("Chaînes"), types: ['channel'], shape: 'square' },
   { key: 'file', label: tr("Fichiers & dossiers"), types: ['video', 'folder'] },

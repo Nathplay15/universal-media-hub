@@ -25,6 +25,7 @@ export type DirectSourceType =
   | 'radarr'
   | 'lidarr'
   | 'readarr'
+  | 'romm'
   | 'immich';
 
 export interface DirectSource {
