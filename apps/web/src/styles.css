@@ -1221,3 +1221,11 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .ext-rating.imdb b { background: #f5c518; color: #000; }
 .ext-rating.rt b { background: none; font-size: .95rem; padding: 0; }
 .ext-rating.meta b { background: #66cc33; color: #000; }
+
+/* Temps d'écran de la semaine (profil enfant, vu par le parent) */
+.kid-week { display: flex; gap: 8px; align-items: flex-end; height: 150px; padding: 12px 14px; background: var(--surface-2); border-radius: var(--r); }
+.kid-day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; min-width: 0; }
+.kid-bar { flex: 1; width: 100%; max-width: 28px; display: flex; align-items: flex-end; background: var(--surface-3); border-radius: 8px; overflow: hidden; }
+.kid-bar > div { width: 100%; min-height: 2px; background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #1fbf8f)); border-radius: 8px; }
+.kid-min { font-size: .66rem; color: var(--text-2); white-space: nowrap; height: 1em; }
+.kid-label { font-size: .78rem; color: var(--text-2); text-transform: uppercase; }

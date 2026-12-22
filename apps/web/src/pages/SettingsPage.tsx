@@ -19,6 +19,9 @@ import { testOmdbKey } from '../lib/omdb';
 import { lastfmLogin, testListenbrainz } from '../lib/scrobble';
 import { mobileDataStore, monthKey } from '../lib/travel';
 import { biometricAvailable } from '../lib/biometric';
+import { weekOf } from '../lib/screenTime';
+import { AdminPage } from './AdminPage';
+import { dismissAsk, kidAsksStore } from '../lib/kidAsks';
 import { KNOWN_PLAYERS, listExternalPlayers, RETURNS_POSITION } from '../player/external';
 import { traktLogin, traktLogout } from '../lib/trakt';
 import { osSaveAccount } from '../lib/opensubtitles';
@@ -42,8 +45,8 @@ import { canUseDownloads, fmtBytes } from '../lib/downloads';
 import { isLocked, relock, unlock } from '../lib/parental';
 import { tr, locale, LANGUAGES } from '../i18n';
 import { PinPad } from '../ui/PinPad';
-import { addKidsProfile, profileSettings, setProfileSetting, addProfile, currentProfile, currentProfileId, deleteProfile, listProfiles, MAIN, pkey, switchProfile, updateProfile, type Profile } from '../lib/profiles';
-import { ProfileAvatar } from '../ui/ProfilePicker';
+import { addKidsProfile, profileSettings, setProfileSetting, addProfile, currentProfile, currentProfileId, deleteProfile, isKids, listProfiles, MAIN, pkey, switchProfile, updateProfile, type Profile } from '../lib/profiles';
+import { ProfileAvatar, squarePhoto } from '../ui/ProfilePicker';
 
 const currentProfileName = () => (listProfiles().length > 1 ? currentProfile().name || tr("Principal") : undefined);
 
@@ -138,6 +141,7 @@ export default function SettingsPage({ section, params }: { section?: string; pa
   if (section === 'services') return <ServicesSection />;
   if (section === 'pair') return <PairPage />;
   if (section === 'tv') return <TvLinkPage />;
+  if (section === 'admin') return <AdminPage sourceId={params.get('id') ?? ''} />;
   if (section === 'add') return params.get('type') ? <SourceEditor key={params.toString()} type={params.get('type') as DirectSourceType} prefill={{ baseUrl: params.get('url') ?? undefined, name: params.get('name') ?? undefined }} /> : <AddSource />;
   if (section === 'edit') return <SourceEditor id={params.get('id') ?? ''} />;
   if (section === 'appearance') return <Appearance />;
@@ -597,6 +601,11 @@ function SourceEditor({ type, id, prefill }: { type?: DirectSourceType; id?: str
               )
             )}
           </div>
+        )}
+        {!isNew && src.type === 'jellyfin' && (
+          <button type="button" className="btn btn-soft btn-sm" style={{ marginBottom: 14 }} onClick={() => navigate(`/settings/admin?id=${encodeURIComponent(src.id)}`)}>
+            <Icon name="shield" size={16} /> {tr("Administration du serveur")}
+          </button>
         )}
         {src.type === 'podcast' && (
           <button type="button" className="btn btn-soft btn-sm" style={{ marginBottom: 14 }} onClick={() => navigate('/podcasts')}>
@@ -1404,6 +1413,48 @@ function About() {
 /* --------------------------------------------------------------- Profils */
 
 /** Réglages d'un profil enfant, modifiés depuis le profil parent */
+/** Temps de lecture des 7 derniers jours d'un profil enfant */
+function KidWeek({ id }: { id: string }) {
+  const week = useMemo(() => weekOf(id), [id]);
+  const max = Math.max(30, ...week.map((d) => d.minutes));
+  const total = week.reduce((a, d) => a + d.minutes, 0);
+  const fmt = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`);
+  return (
+    <div className="settings-group">
+      <h3>{tr("Cette semaine · {0}", [fmt(total)])}</h3>
+      <div className="kid-week" role="img" aria-label={tr("Temps de lecture des 7 derniers jours : {0}", [fmt(total)])}>
+        {week.map((d) => (
+          <div key={d.day.toISOString()} className="kid-day">
+            <span className="kid-min">{d.minutes ? fmt(d.minutes) : ''}</span>
+            <div className="kid-bar"><div style={{ height: `${(d.minutes / max) * 100}%` }} /></div>
+            <span className="kid-label">{d.day.toLocaleDateString(locale, { weekday: 'narrow' })}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Demandes faites par les enfants depuis leur recherche */
+function KidAsks() {
+  const asks = useStore(kidAsksStore);
+  const { sources } = useApp();
+  const hasSeerr = sources.some((x) => x.type === 'jellyseerr' && x.enabled);
+  if (!asks.length || isKids) return null;
+  return (
+    <Group title={tr("Demandes des enfants")}>
+      {asks.map((a) => (
+        <Row key={a.id} icon="sparkles" title={`« ${a.query} »`} sub={`${a.name} · ${new Date(a.at).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}`}>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button className="btn btn-sm btn-accent" onClick={() => navigate(hasSeerr ? `/requests?tab=search&q=${encodeURIComponent(a.query)}` : `/search?q=${encodeURIComponent(a.query)}`)}>{hasSeerr ? tr("Demander") : tr("Chercher")}</button>
+            <button className="icon-btn" onClick={() => dismissAsk(a.id)} aria-label={tr("Retirer")}><Icon name="x" size={18} /></button>
+          </div>
+        </Row>
+      ))}
+    </Group>
+  );
+}
+
 function KidsEditor({ p, onBack }: { p: Profile; onBack: () => void }) {
   const { libraries } = useApp();
   const [cfg, setCfg] = useState(() => profileSettings(p.id));
@@ -1451,6 +1502,7 @@ function KidsEditor({ p, onBack }: { p: Profile; onBack: () => void }) {
           {!listProfiles().some((x) => !x.kids && x.pin) && <b> {tr("Mets un code sur ton profil pour que l'enfant ne puisse pas le débloquer seul.")}</b>}
         </p>
       </div>
+      <KidWeek id={p.id} />
       <Group title={tr("Bibliothèques autorisées")}>
         {libs.map((l) => {
           const key = `${l.provider}:${l.id}`;
@@ -1539,6 +1591,16 @@ function ProfilesSection() {
           <Row title={<span style={{ display: 'flex', alignItems: 'center', gap: 12 }}><ProfileAvatar p={p} size={36} />{nameOf(p)}</span>} sub={[p.kids ? tr("Profil enfant") : '', p.pin ? tr("Protégé par un code") : ''].filter(Boolean).join(' · ') || undefined} value={p.id === currentProfileId ? undefined : tr("Ouvrir")} onClick={p.id === currentProfileId ? undefined : () => switchProfile(p.id)} />
           {p.kids && p.id !== currentProfileId && <Row icon="shield" color="linear-gradient(135deg,#1fbf8f,#0b8f6a)" title={tr("Bibliothèques, âge et temps d'écran")} onClick={() => setKidsFor(p)} />}
           <Row icon="sliders" title={tr("Renommer")} onClick={() => rename(p)} />
+          <label className="setting" style={{ cursor: 'pointer' }}>
+            <div className="ico" style={{ background: 'var(--surface-4)' }}><Icon name="image" size={19} /></div>
+            <div className="b"><div className="t">{p.photo ? tr("Changer la photo") : tr("Ajouter une photo")}</div></div>
+            <input type="file" accept="image/*" hidden onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) void squarePhoto(f).then((photo) => { updateProfile(p.id, { photo }); reload(); }).catch((err: Error) => toast(err.message, 'err'));
+            }} />
+          </label>
+          {p.photo && <Row icon="trash" title={tr("Retirer la photo")} onClick={() => { updateProfile(p.id, { photo: undefined }); reload(); }} />}
           {p.pin && bio && (
             <Row icon="fingerprint" title={tr("Ouvrir avec l'empreinte")} sub={tr("Le code reste possible. Toute empreinte enregistrée sur l'appareil pourra ouvrir ce profil.")} onClick={() => { updateProfile(p.id, { bio: !p.bio }); reload(); }}>
               <span className={`switch ${p.bio ? 'on' : ''}`} />
@@ -1548,6 +1610,7 @@ function ProfilesSection() {
           {p.id !== MAIN && p.id !== currentProfileId && <Row icon="trash" color="var(--danger, #e5484d)" title={tr("Supprimer le profil")} onClick={() => remove(p)} />}
         </Group>
       ))}
+      <KidAsks />
       <Group>
         <Row icon="plus" color="linear-gradient(135deg,#ff9a44,#fc6076)" title={tr("Ajouter un profil")} onClick={create} />
         <Row icon="sparkles" color="linear-gradient(135deg,#3a9bff,#1fbf8f)" title={tr("Ajouter un profil enfant")} sub={tr("Grandes affiches, bibliothèques choisies, pas de réglages")} onClick={createKids} />

@@ -108,10 +108,30 @@ export interface DirectProvider {
   lanDownload?(localId: string, fileName: string): Promise<{ id: string; path: string } | null>;
   /** Livre audio en plusieurs fichiers : chaque fichier à télécharger (null = un seul fichier) */
   downloadParts?(localId: string): Promise<DownloadParts | null>;
+  /** Administration du serveur (Jellyfin, comptes administrateurs) */
+  isAdmin?(): Promise<boolean>;
+  adminSessions?(): Promise<AdminSession[]>;
+  adminStop?(sessionId: string): Promise<void>;
+  adminMessage?(sessionId: string, text: string): Promise<void>;
+  adminScan?(): Promise<void>;
   /** Signets d'un livre audio */
   bookmarks?(localId: string): Promise<Bookmark[]>;
   saveBookmark?(localId: string, b: Bookmark, isNew: boolean): Promise<void>;
   deleteBookmark?(localId: string, time: number): Promise<void>;
+}
+
+export interface AdminSession {
+  id: string;
+  user: string;
+  client: string;
+  device: string;
+  /** Lecture en cours */
+  title?: string;
+  paused?: boolean;
+  position?: number;
+  duration?: number;
+  transcoding?: boolean;
+  canStop: boolean;
 }
 
 export interface LyricLine { start?: number; text: string }

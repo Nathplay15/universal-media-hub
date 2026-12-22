@@ -12,6 +12,8 @@ export interface Profile {
   pin?: string;
   /** Le code peut être remplacé par l'empreinte digitale */
   bio?: boolean;
+  /** Photo (JPEG 192 px en data URL) à la place de l'initiale */
+  photo?: string;
   /** Profil enfant : interface simplifiée, bibliothèques choisies par un parent, pas d'accès aux réglages */
   kids?: boolean;
 }
@@ -21,7 +23,7 @@ const CUR_KEY = 'umh_profile';
 const OK_KEY = 'umh_profile_ok';
 export const MAIN = 'main';
 /** Données partagées par tous les profils (fichiers téléchargés, identité de l'appareil) */
-const SHARED = new Set(['umh_downloads', 'umh_device_id', 'umh_device_key', LIST_KEY, CUR_KEY]);
+const SHARED = new Set(['umh_downloads', 'umh_device_id', 'umh_device_key', 'umh_kid_asks', LIST_KEY, CUR_KEY]);
 export const PROFILE_COLORS = ['#7c5cff', '#ff5b8a', '#1fbf8f', '#ffb020', '#3a9bff', '#ff7a45', '#b06bff', '#00c2c7'];
 
 export function listProfiles(): Profile[] {

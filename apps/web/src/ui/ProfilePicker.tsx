@@ -9,7 +9,7 @@ export function ProfileAvatar({ p, size = 96 }: { p: Profile; size?: number }) {
   const letter = (p.name || tr("Principal")).trim().charAt(0).toUpperCase();
   return (
     <span className="profile-avatar" style={{ width: size, height: size, fontSize: size * 0.42, background: `linear-gradient(135deg, ${p.color}, color-mix(in srgb, ${p.color} 55%, #000))` }}>
-      {letter}
+      {p.photo ? <img src={p.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} /> : letter}
     </span>
   );
 }
@@ -64,4 +64,24 @@ export function ProfilePicker({ onDone }: { onDone: () => void }) {
       </div>
     </div>
   );
+}
+
+/** Photo choisie → carré JPEG de 192 px (léger, gardé avec les profils) */
+export async function squarePhoto(file: File, size = 192): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, ko) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => ko(new Error(tr("Image illisible")));
+      i.src = url;
+    });
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    c.getContext('2d')!.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+    return c.toDataURL('image/jpeg', 0.85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

@@ -1,5 +1,5 @@
 import { createStore, settingsStore } from './store';
-import { isKids, listProfiles } from './profiles';
+import { isKids, keyFor, listProfiles } from './profiles';
 
 /**
  * Temps d'écran du profil enfant : minutes de lecture par jour et heure du coucher (jusqu'à 7 h).
@@ -11,6 +11,8 @@ interface Usage {
   secs: number;
   /** Fin du temps accordé par un parent (ms) */
   bonusUntil: number;
+  /** Secondes par jour, sur les 14 derniers jours (résumé de la semaine pour le parent) */
+  days?: Record<string, number>;
 }
 
 export const usageStore = createStore<Usage>('umh_screen', { day: '', secs: 0, bonusUntil: 0 });
@@ -22,6 +24,31 @@ export const today = (d = new Date()): string => `${d.getFullYear()}-${d.getMont
 
 /** Minutes depuis minuit */
 const minutesOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
+
+/** Ajoute du temps au jour d, en ne gardant que les 14 derniers jours */
+export function addDay(days: Record<string, number> | undefined, d: string, secs: number, now = new Date()): Record<string, number> {
+  const keep = new Set(Array.from({ length: 14 }, (_, i) => today(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i))));
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(days ?? {})) if (keep.has(k)) out[k] = v;
+  out[d] = (out[d] ?? 0) + secs;
+  return out;
+}
+
+/** Résumé des 7 derniers jours d'un profil enfant (lu depuis le profil du parent) */
+export function weekOf(profileId: string, now = new Date()): { day: Date; minutes: number }[] {
+  let u: Usage | null = null;
+  try {
+    u = JSON.parse(localStorage.getItem(keyFor('umh_screen', profileId)) ?? 'null') as Usage | null;
+  } catch {
+    u = null;
+  }
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i);
+    const k = today(day);
+    const secs = u?.days?.[k] ?? (u?.day === k ? u.secs : 0);
+    return { day, minutes: Math.round(secs / 60) };
+  });
+}
 
 export function parseHm(s: string): number | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(s);
@@ -72,7 +99,7 @@ export function startScreenTime(playing: () => boolean, onLock: (r: LockReason |
   if (!isKids) return () => {};
   const tick = () => {
     const d = today();
-    if (playing()) usageStore.set((u) => (u.day === d ? { ...u, secs: u.secs + TICK } : { day: d, secs: TICK, bonusUntil: u.bonusUntil }));
+    if (playing()) usageStore.set((u) => ({ ...(u.day === d ? { ...u, secs: u.secs + TICK } : { day: d, secs: TICK, bonusUntil: u.bonusUntil }), days: addDay(u.days, d, TICK) }));
     onLock(lockReason());
   };
   onLock(lockReason());

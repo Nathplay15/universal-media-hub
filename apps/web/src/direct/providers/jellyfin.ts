@@ -4,7 +4,7 @@ import type { DirectSource } from '../vault';
 import { fetchJson, httpText, shortUrl } from '../http';
 import { hashStr } from '../util';
 import { deviceId, deviceName, jellyfinDeviceProfile, normalizeBaseUrl } from '../caps';
-import type { DirectProvider, GuideProgram, PersonInfo, HomeRow, LiveTimer, LyricLine, PlaybackState, PlaylistEntry, PlaylistRef } from '../types';
+import type { AdminSession, DirectProvider, GuideProgram, PersonInfo, HomeRow, LiveTimer, LyricLine, PlaybackState, PlaylistEntry, PlaylistRef } from '../types';
 import { tr } from '../../i18n';
 
 interface JfStream {
@@ -897,6 +897,55 @@ export class JellyfinDirect implements DirectProvider {
       }
     }
     return out;
+  }
+
+  /* ---------------------------------------------------- Administration */
+
+  async isAdmin(): Promise<boolean> {
+    await this.init();
+    if (this.source.token && !this.source.username) return true;
+    try {
+      const u = (await this.get(`/Users/${this.userId}`)) as { Policy?: { IsAdministrator?: boolean } };
+      return !!u.Policy?.IsAdministrator;
+    } catch {
+      return false;
+    }
+  }
+
+  async adminSessions(): Promise<AdminSession[]> {
+    await this.init();
+    type S = { Id: string; UserName?: string; Client?: string; DeviceName?: string; SupportsRemoteControl?: boolean; PlayState?: { PositionTicks?: number; IsPaused?: boolean; PlayMethod?: string }; NowPlayingItem?: { Name?: string; SeriesName?: string; RunTimeTicks?: number } };
+    const list = ((await this.get('/Sessions?ActiveWithinSeconds=960')) as S[]) ?? [];
+    return list
+      .filter((x) => x.UserName || x.NowPlayingItem)
+      .map((x) => ({
+        id: x.Id,
+        user: x.UserName ?? '',
+        client: x.Client ?? '',
+        device: x.DeviceName ?? '',
+        title: x.NowPlayingItem ? (x.NowPlayingItem.SeriesName ? `${x.NowPlayingItem.SeriesName} · ${x.NowPlayingItem.Name ?? ''}` : x.NowPlayingItem.Name) : undefined,
+        paused: x.PlayState?.IsPaused,
+        position: x.PlayState?.PositionTicks ? x.PlayState.PositionTicks / 1e7 : undefined,
+        duration: x.NowPlayingItem?.RunTimeTicks ? x.NowPlayingItem.RunTimeTicks / 1e7 : undefined,
+        transcoding: x.PlayState?.PlayMethod === 'Transcode',
+        canStop: !!x.NowPlayingItem && x.SupportsRemoteControl !== false,
+      }))
+      .sort((a, b) => Number(!!b.title) - Number(!!a.title));
+  }
+
+  async adminStop(sessionId: string): Promise<void> {
+    await this.init();
+    await this.post(`/Sessions/${sessionId}/Playing/Stop`);
+  }
+
+  async adminMessage(sessionId: string, text: string): Promise<void> {
+    await this.init();
+    await this.post(`/Sessions/${sessionId}/Message`, { Header: 'Media Hub', Text: text, TimeoutMs: 10000 });
+  }
+
+  async adminScan(): Promise<void> {
+    await this.init();
+    await this.post('/Library/Refresh');
   }
 
   async recordings(): Promise<MediaItem[]> {

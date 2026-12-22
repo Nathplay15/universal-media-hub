@@ -12,6 +12,9 @@ import { SkeletonRow } from '../ui/Skeleton';
 import { useApp } from '../App';
 import { LibTile } from './Libraries';
 import { tr } from '../i18n';
+import { isKids } from '../lib/profiles';
+import { askParent } from '../lib/kidAsks';
+import { toast } from '../ui/toast';
 import { Capacitor } from '@capacitor/core';
 import { Voice } from '../plugins';
 
@@ -188,7 +191,12 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
       )}
       {results && results.length === 0 && pending === 0 && (
         <Empty icon="search" title={tr("Aucun résultat")} text={tr("Rien trouvé pour « {0} » dans tes sources. Vérifie l'orthographe ou essaie un autre mot.", [q.trim()])}>
-          {hasSeerr && (
+          {isKids && (
+            <button className="btn btn-accent" onClick={() => toast(askParent(q) ? tr("C'est noté ! Un parent verra ta demande.") : tr("Tu l'as déjà demandé"), 'ok')}>
+              <Icon name="sparkles" size={18} /> {tr("Demander à un parent")}
+            </button>
+          )}
+          {hasSeerr && !isKids && (
             <button className="btn btn-accent" onClick={() => navigate(`/requests?tab=search&q=${encodeURIComponent(q.trim())}`)}>
               <Icon name="sparkles" size={18} /> {tr("Demander via Jellyseerr")}
             </button>
