@@ -12,6 +12,8 @@ import { SkeletonRow } from '../ui/Skeleton';
 import { useApp } from '../App';
 import { LibTile } from './Libraries';
 import { tr } from '../i18n';
+import { Capacitor } from '@capacitor/core';
+import { Voice } from '../plugins';
 
 const GROUPS: { key: string; label: string; types: string[]; shape?: 'poster' | 'landscape' | 'square' | 'circle' }[] = [
   { key: 'movie', label: tr("Films"), types: ['movie'] },
@@ -38,6 +40,19 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
   const { libraries, sources } = useApp();
   const hasSeerr = sources.some((x) => x.type === 'jellyseerr' && x.enabled);
   const input = useRef<HTMLInputElement>(null);
+  // Recherche vocale : reconnaissance de la parole d'Android (Google), si l'appareil en a une
+  const [voice, setVoice] = useState(false);
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('Voice')) return;
+    void Voice.available()
+      .then((r) => {
+        setVoice(r.available);
+        // Arrivée par la touche micro de la télécommande : on écoute tout de suite
+        if (r.available && /[?&]voice=1/.test(window.location.hash))
+          void Voice.listen({ lang: navigator.language, prompt: tr("Que veux-tu regarder ?") }).then((x) => x.text && setQ(x.text)).catch(() => {});
+      })
+      .catch(() => {});
+  }, []);
   const gen = useRef(0);
 
   useEffect(() => {
@@ -108,6 +123,20 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
         />
         {pending > 0 && <div className="spinner sm" />}
         {q && <button className="icon-btn" style={{ width: 34, height: 34 }} onClick={() => { setQ(''); input.current?.focus(); }} aria-label={tr("Effacer")}><Icon name="x" size={18} /></button>}
+        {voice && !q && (
+          <button
+            className="icon-btn"
+            style={{ width: 34, height: 34 }}
+            aria-label={tr("Recherche vocale")}
+            onClick={() =>
+              void Voice.listen({ lang: navigator.language, prompt: tr("Que veux-tu regarder ?") })
+                .then((r) => r.text && setQ(r.text))
+                .catch(() => setVoice(false))
+            }
+          >
+            <Icon name="mic" size={19} />
+          </button>
+        )}
       </div>
 
       {srcCounts.length > 1 && (

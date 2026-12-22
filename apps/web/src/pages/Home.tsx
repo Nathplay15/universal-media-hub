@@ -1,3 +1,4 @@
+import { syncWatchNext } from '../lib/watchNext';
 import { SeerrRow } from '../ui/SeerrRow';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Library, MediaItem } from '@umh/types';
@@ -179,6 +180,7 @@ export default function Home() {
     if (loading) return;
     const resume = [...rows.filter((r) => /resume|ondeck|inprogress/.test(r.id)).flatMap((r) => r.items), ...localContinue];
     syncWidget(resume, rows.filter((r) => r.id.endsWith(':nextup')).flatMap((r) => r.items));
+    syncWatchNext(resume);
   }, [rows, localContinue, loading]);
 
   if (sourcesLoaded && sources.length === 0) return <Welcome />;

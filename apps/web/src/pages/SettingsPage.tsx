@@ -9,6 +9,8 @@ import { deleteSource, getSources, invalidateLibraries, listSourceStatuses, onSo
 import { loadSources, saveSources, type DirectSource, type DirectSourceType } from '../direct/vault';
 import PodcastsPage from './PodcastsPage';
 import PairPage from './PairPage';
+import TvLinkPage from './TvLinkPage';
+import { normalizeMac, wakeSource } from '../lib/wol';
 import { jellyfinQuickConnect } from '../direct/providers/jellyfin';
 import { plexLinkCode } from '../direct/providers/plex';
 import { openExternal } from '../lib/external';
@@ -131,6 +133,7 @@ export default function SettingsPage({ section, params }: { section?: string; pa
   if (section === 'profiles') return <ProfilesSection />;
   if (section === 'services') return <ServicesSection />;
   if (section === 'pair') return <PairPage />;
+  if (section === 'tv') return <TvLinkPage />;
   if (section === 'add') return params.get('type') ? <SourceEditor key={params.toString()} type={params.get('type') as DirectSourceType} prefill={{ baseUrl: params.get('url') ?? undefined, name: params.get('name') ?? undefined }} /> : <AddSource />;
   if (section === 'edit') return <SourceEditor id={params.get('id') ?? ''} />;
   if (section === 'appearance') return <Appearance />;
@@ -223,6 +226,11 @@ function Overview() {
         <Row icon="play" color="linear-gradient(135deg,#7c5cff,#5b7cff)" title={tr("Lecture")} sub={tr("Qualité, sous-titres, épisode suivant, intro")} onClick={() => navigate(routes.settings('playback'))} />
         <Row icon="shield" color="linear-gradient(135deg,#1fbf8f,#0b8f6a)" title={tr("Contrôle parental")} sub={tr("Code, âge maximal des contenus")} value={s.parentalMaxAge ? tr("{0} ans", [s.parentalMaxAge]) : tr("Désactivé")} onClick={() => navigate(routes.settings('parental'))} />
         <Row icon="users" color="linear-gradient(135deg,#ff9a44,#fc6076)" title={tr("Profils")} sub={tr("Plusieurs personnes sur cet appareil, chacune avec ses comptes")} value={currentProfileName()} onClick={() => navigate(routes.settings('profiles'))} />
+        {Capacitor.isNativePlatform() && (document.documentElement.classList.contains('tv') ? (
+          <Row icon="remote" color="linear-gradient(135deg,#7c5cff,#2fb5ff)" title={tr("Télécommande sur le téléphone")} sub={tr("Pilote la TV et envoie-lui des films depuis ton téléphone")} value={s.phoneRemote ? tr("Activée") : tr("Désactivée")} onClick={() => navigate(routes.settings('tv'))} />
+        ) : (
+          <Row icon="tv" color="linear-gradient(135deg,#7c5cff,#2fb5ff)" title={tr("Ma TV")} sub={tr("Envoyer un film du téléphone vers l'app sur la TV, sans Chromecast")} value={s.tvAddress ? tr("Connectée") : undefined} onClick={() => navigate(routes.settings('tv'))} />
+        ))}
         <Row icon="podcast" color="linear-gradient(135deg,#8e2de2,#c86dd7)" title={tr("Découvrir des podcasts")} sub={tr("Recherche et abonnement en un geste")} onClick={() => navigate('/podcasts')} />
       </Group>
 
@@ -545,6 +553,30 @@ function SourceEditor({ type, id, prefill }: { type?: DirectSourceType; id?: str
             </div>
           );
         })}
+        {native && (meta.category === 'server' || meta.category === 'network') && (
+          <div className="field">
+            <label htmlFor="f-mac">{tr("Réveil du serveur (Wake-on-LAN)")}</label>
+            <input
+              id="f-mac"
+              value={typeof src.options?.mac === 'string' ? src.options.mac : ''}
+              placeholder="AA:BB:CC:DD:EE:FF"
+              onChange={(e) => set({ options: { ...src.options, mac: e.target.value.trim() || undefined } })}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+            <div className="hint">{tr("Optionnel : adresse MAC du NAS ou du PC. S'il est en veille, l'app le réveille avant de s'y connecter.")}</div>
+            {typeof src.options?.mac === 'string' && src.options.mac && (
+              normalizeMac(src.options.mac) ? (
+                <button type="button" className="btn btn-soft btn-sm" style={{ marginTop: 8 }} onClick={() => void wakeSource(src, true).then((ok) => toast(ok ? tr("Signal de réveil envoyé") : tr("Envoi impossible (Wi-Fi ?)"), ok ? 'ok' : 'err'))}>
+                  <Icon name="wifi" size={16} /> {tr("Réveiller maintenant")}
+                </button>
+              ) : (
+                <div className="hint" style={{ color: 'var(--err)' }}>{tr("Adresse MAC invalide")}</div>
+              )
+            )}
+          </div>
+        )}
         {src.type === 'podcast' && (
           <button type="button" className="btn btn-soft btn-sm" style={{ marginBottom: 14 }} onClick={() => navigate('/podcasts')}>
             <Icon name="search" size={16} /> {tr("Chercher un podcast")}
@@ -763,6 +795,9 @@ function Appearance() {
       <Group title={tr("Accueil")}>
         <Row icon="sliders" color="linear-gradient(135deg,#7c5cff,#c86dd7)" title={tr("Personnaliser l'accueil")} sub={tr("Masquer, afficher et réordonner les rangées")} onClick={() => navigate('/?edit=1')} />
         <Toggle k="heroAutoplay" icon="sparkles" color="var(--accent-grad)" title={tr("Défilement automatique de la bannière")} />
+        {document.documentElement.classList.contains('tv') && (
+          <Select k="screensaverMin" icon="image" color="linear-gradient(135deg,#0f2027,#2c5364)" title={tr("Économiseur d'écran")} sub={tr("Les images de tes bibliothèques défilent avec l'heure quand la TV reste inactive")} options={[[0, tr("Jamais")], [5, tr("Après 5 min")], [10, tr("Après 10 min")], [20, tr("Après 20 min")], [30, tr("Après 30 min")]]} />
+        )}
         <Toggle k="homeShowLibraries" icon="library" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("Afficher mes bibliothèques")} />
         <Toggle k="showRatings" icon="star" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Afficher les notes")} />
         <Toggle k="blurSpoilers" icon="eye-off" color="linear-gradient(135deg,#434343,#1f1f1f)" title={tr("Flouter les épisodes non vus")} sub={tr("Évite les spoilers dans les vignettes")} />

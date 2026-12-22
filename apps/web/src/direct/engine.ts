@@ -11,6 +11,7 @@ import { clearProgress, notePage, offlineReader, pendingProgress as pendingPages
 import { allowedByParental } from '../lib/parental';
 import { isKids } from '../lib/profiles';
 import { tr } from '../i18n';
+import { wakeSource } from '../lib/wol';
 
 /* --------------------------------------------------------------- Fournisseurs */
 
@@ -169,6 +170,16 @@ export async function listLibraries(force = false): Promise<Library[]> {
         return libs.map((l) => ({ ...l, sourceName: p.source.name, sourceType: p.source.type }));
       } catch (e) {
         providerErrors.set(p.source.id, `${p.source.name} : ${(e as Error).message}`);
+        // Serveur en veille (Wake-on-LAN configuré) : on le réveille et on réessaie quand il a eu le temps de démarrer
+        void wakeSource(p.source).then((sent) => {
+          if (!sent) return;
+          window.dispatchEvent(new CustomEvent('umh-waking', { detail: p.source.name }));
+          window.setTimeout(() => {
+            libCache = null;
+            cache.delete(p.source.id);
+            bump();
+          }, 40_000);
+        });
         return [];
       }
     }),

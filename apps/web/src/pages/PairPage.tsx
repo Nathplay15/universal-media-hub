@@ -24,7 +24,8 @@ export default function PairPage() {
     }
     let alive = true;
     let sub: { remove: () => Promise<void> } | null = null;
-    void Pair.addListener('submit', async ({ fields }) => {
+    void Pair.addListener('submit', async ({ id, fields }) => {
+      if (id && id !== 'pair') return;
       const src = sourceFromPair(fields);
       if (!src) return;
       toast(tr("Source reçue du téléphone : {0}", [src.name]), 'info');
@@ -41,13 +42,13 @@ export default function PairPage() {
       if (alive) sub = h;
       else void h.remove();
     });
-    Pair.start({ page: pairPageHtml(tr("ta TV")), done: pairDoneHtml() })
+    Pair.start({ id: 'pair', page: pairPageHtml(tr("ta TV")), done: pairDoneHtml() })
       .then((r) => alive && setUrl(r.url))
       .catch((e: Error) => alive && setErr(e.message));
     return () => {
       alive = false;
       void sub?.remove();
-      void Pair.stop().catch(() => {});
+      void Pair.stop({ id: 'pair' }).catch(() => {});
     };
   }, [refresh]);
 

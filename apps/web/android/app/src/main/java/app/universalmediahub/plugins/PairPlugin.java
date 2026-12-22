@@ -18,88 +18,128 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Configuration de la TV depuis le téléphone : la TV sert une petite page web sur le Wi-Fi
- * (adresse affichée en QR code). Le téléphone la remplit, la TV reçoit les champs et ajoute la source.
- * Un jeton aléatoire dans l'adresse empêche un autre appareil du réseau d'envoyer quoi que ce soit.
+ * Petits serveurs web servis par l'appareil sur le Wi-Fi (adresse affichée en QR code) :
+ * - « pair » : le téléphone remplit un formulaire et la TV ajoute la source ;
+ * - « remote » : télécommande dans le navigateur du téléphone, et envoi d'une vidéo depuis l'app du téléphone.
+ * Un jeton dans l'adresse empêche un autre appareil du réseau d'envoyer quoi que ce soit.
  */
 @CapacitorPlugin(name = "Pair")
 public class PairPlugin extends Plugin {
-    private ServerSocket server;
-    private Thread thread;
-    private String token = "";
-    private String page = "";
-    private String done = "";
+
+    private static final class Srv {
+        ServerSocket socket;
+        String token = "";
+        String page = "";
+        String done = "";
+        String info = "{}";
+        final AtomicInteger denied = new AtomicInteger();
+    }
+
+    private final Map<String, Srv> servers = new HashMap<>();
 
     @PluginMethod
     public void start(PluginCall call) {
-        stopServer();
-        page = call.getString("page", "");
-        done = call.getString("done", "OK");
+        String id = call.getString("id", "pair");
+        stopServer(id);
         String ip = localIp();
         if (ip == null) {
             call.reject("Pas de connexion Wi-Fi");
             return;
         }
-        try {
+        Srv srv = new Srv();
+        srv.page = call.getString("page", "");
+        srv.done = call.getString("done", "OK");
+        srv.info = call.getString("info", "{}");
+        String tok = call.getString("token", "");
+        if (tok == null || tok.length() < 6) {
             byte[] b = new byte[9];
             new SecureRandom().nextBytes(b);
             StringBuilder t = new StringBuilder();
             for (byte x : b) t.append(String.format("%02x", x));
-            token = t.toString();
+            tok = t.toString();
+        }
+        srv.token = tok;
+        int[] ports = "remote".equals(id) ? new int[] {8740, 8741, 8742, 0} : new int[] {8737, 8738, 8739, 0};
+        try {
             ServerSocket s = null;
             // Port fixe si possible (adresse stable), sinon le système en choisit un
-            for (int p : new int[] {8737, 8738, 8739, 0}) {
+            for (int p : ports) {
                 try {
                     s = new ServerSocket(p);
                     break;
                 } catch (Exception ignored) {}
             }
             if (s == null) throw new Exception("port");
-            server = s;
-            final ServerSocket srv = s;
-            thread = new Thread(() -> {
-                while (!srv.isClosed()) {
+            srv.socket = s;
+            synchronized (servers) {
+                servers.put(id, srv);
+            }
+            final ServerSocket sock = s;
+            final String sid = id;
+            Thread th = new Thread(() -> {
+                while (!sock.isClosed()) {
                     try {
-                        Socket c = srv.accept();
-                        new Thread(() -> handle(c)).start();
+                        Socket c = sock.accept();
+                        new Thread(() -> handle(sid, srv, c)).start();
                     } catch (Exception e) {
                         break;
                     }
                 }
             });
-            thread.start();
+            th.setDaemon(true);
+            th.start();
             JSObject r = new JSObject();
-            r.put("url", "http://" + ip + ":" + s.getLocalPort() + "/?k=" + token);
+            r.put("url", "http://" + ip + ":" + s.getLocalPort() + "/?k=" + srv.token);
             r.put("ip", ip);
             r.put("port", s.getLocalPort());
+            r.put("token", srv.token);
             call.resolve(r);
         } catch (Exception e) {
-            call.reject("Serveur de jumelage : " + e.getMessage());
+            call.reject("Serveur Wi-Fi : " + e.getMessage());
         }
+    }
+
+    /** Met à jour l'état renvoyé par GET /info (titre en cours…) sans redémarrer le serveur */
+    @PluginMethod
+    public void setInfo(PluginCall call) {
+        String id = call.getString("id", "remote");
+        synchronized (servers) {
+            Srv s = servers.get(id);
+            if (s != null) s.info = call.getString("info", "{}");
+        }
+        call.resolve();
     }
 
     @PluginMethod
     public void stop(PluginCall call) {
-        stopServer();
+        stopServer(call.getString("id", "pair"));
         call.resolve();
     }
 
     @Override
     protected void handleOnDestroy() {
-        stopServer();
+        synchronized (servers) {
+            for (String k : servers.keySet().toArray(new String[0])) stopServer(k);
+        }
     }
 
-    private void stopServer() {
+    private void stopServer(String id) {
+        Srv s;
+        synchronized (servers) {
+            s = servers.remove(id);
+        }
+        if (s == null) return;
         try {
-            if (server != null) server.close();
+            if (s.socket != null) s.socket.close();
         } catch (Exception ignored) {}
-        server = null;
-        thread = null;
     }
 
-    private void handle(Socket c) {
+    private void handle(String id, Srv srv, Socket c) {
         try (Socket sock = c) {
             sock.setSoTimeout(15000);
             InputStream in = new BufferedInputStream(sock.getInputStream());
@@ -120,12 +160,20 @@ public class PairPlugin extends Plugin {
                 }
             }
             OutputStream out = sock.getOutputStream();
-            if (!path.contains("k=" + token)) {
+            if ("OPTIONS".equals(method)) {
+                respond(out, 204, "text/plain", "");
+                return;
+            }
+            if (!hasToken(path, srv.token)) {
+                // Essais répétés d'un mauvais code : on ralentit
+                int n = srv.denied.incrementAndGet();
+                if (n > 20) Thread.sleep(Math.min(5000, 250L * (n - 20)));
                 respond(out, 403, "text/plain; charset=utf-8", "Forbidden");
                 return;
             }
             if ("GET".equals(method)) {
-                respond(out, 200, "text/html; charset=utf-8", page);
+                if (path.startsWith("/info")) respond(out, 200, "application/json; charset=utf-8", srv.info);
+                else respond(out, 200, "text/html; charset=utf-8", srv.page);
                 return;
             }
             if ("POST".equals(method) && len > 0 && len < 65536) {
@@ -145,13 +193,24 @@ public class PairPlugin extends Plugin {
                     fields.put(k, v);
                 }
                 JSObject ev = new JSObject();
+                ev.put("id", id);
                 ev.put("fields", fields);
                 notifyListeners("submit", ev);
-                respond(out, 200, "text/html; charset=utf-8", done);
+                respond(out, 200, "text/html; charset=utf-8", srv.done);
                 return;
             }
             respond(out, 400, "text/plain; charset=utf-8", "Bad request");
         } catch (Exception ignored) {}
+    }
+
+    /** Le jeton est un paramètre exact de l'adresse (k=…), pas un simple morceau */
+    private static boolean hasToken(String path, String token) {
+        int q = path.indexOf('?');
+        if (q < 0 || token.isEmpty()) return false;
+        for (String kv : path.substring(q + 1).split("&")) {
+            if (kv.equals("k=" + token)) return true;
+        }
+        return false;
     }
 
     private static String readHead(InputStream in) throws Exception {
@@ -170,8 +229,9 @@ public class PairPlugin extends Plugin {
 
     private static void respond(OutputStream out, int code, String type, String body) throws Exception {
         byte[] data = body.getBytes(StandardCharsets.UTF_8);
-        String status = code == 200 ? "OK" : code == 403 ? "Forbidden" : "Bad Request";
+        String status = code == 200 ? "OK" : code == 204 ? "No Content" : code == 403 ? "Forbidden" : "Bad Request";
         String h = "HTTP/1.1 " + code + " " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: " + data.length
+                + "\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type"
                 + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
         out.write(h.getBytes(StandardCharsets.UTF_8));
         out.write(data);

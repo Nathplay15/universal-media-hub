@@ -1,3 +1,4 @@
+import { sendToTv } from '../lib/tvRemote';
 import { moveFocus } from '../lib/spatial';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Hls from 'hls.js';
@@ -1518,6 +1519,25 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           {nativeEl && <SheetItem icon={<Icon name="clock" />} label={tr("Décalage audio")} right={s.audioDelayMs ? `${s.audioDelayMs > 0 ? '+' : ''}${s.audioDelayMs} ms` : tr("Aucun")} onClick={() => setSheet('audioDelay')} />}
           {!isLive && <SheetItem icon={<Icon name="bookmark" />} label={tr("Garder ce moment")} right={moments.length ? (moments.length === 1 ? tr("1 gardé") : tr("{0} gardés", [moments.length])) : undefined} onClick={() => { keepMoment(); setSheet(moments.length ? 'moments' : null); }} />}
           {moments.length > 0 && <SheetItem icon={<Icon name="bookmark-fill" />} label={tr("Mes moments")} right={String(moments.length)} onClick={() => setSheet('moments')} />}
+          {!isLive && s.tvAddress && !item.extra?.trailer && (
+            <SheetItem
+              icon={<Icon name="tv" />}
+              label={tr("Continuer sur la TV")}
+              onClick={() => {
+                setSheet(null);
+                const el = v();
+                const at = el?.currentTime ?? 0;
+                // La TV reprend au même endroit ; le téléphone se met en pause et quitte la lecture
+                void sendToTv(item, at)
+                  .then(() => {
+                    el?.pause();
+                    toast(tr("Envoyé à la TV"), 'ok');
+                    onExit();
+                  })
+                  .catch((e: Error) => toast(e.message, 'err'));
+              }}
+            />
+          )}
           {sKey && <SheetItem icon={<Icon name="tv" />} label={tr("Pour cette série")} right={item.seriesTitle} onClick={() => setSheet('show')} />}
           <SheetItem icon={<Icon name="bug" />} label={tr("Statistiques de lecture")} right={showStats ? tr("Affichées") : tr("Masquées")} onClick={() => { setShowStats(!showStats); setSheet(null); }} />
         </Sheet>

@@ -132,6 +132,12 @@ export interface Settings {
   eqEnabled: boolean;
   /** Fondu enchaîné entre deux titres (secondes, 0 = désactivé) */
   crossfade: number;
+  /** TV : télécommande depuis le navigateur du téléphone (petit serveur sur le Wi-Fi) */
+  phoneRemote: boolean;
+  /** TV : économiseur d'écran après N minutes sans activité (0 = jamais) */
+  screensaverMin: number;
+  /** Téléphone : adresse de la TV pour « Lire sur la TV » (http://ip:port/?k=code) */
+  tvAddress: string;
   /** Normalisation du volume entre les titres (ReplayGain / LUFS du serveur) */
   normalizeVolume: boolean;
   /** Paroles cherchées sur LRCLIB quand le serveur n'en a pas */
@@ -224,6 +230,9 @@ export const DEFAULT_SETTINGS: Settings = {
   downloadQuality: 0,
   eqEnabled: false,
   crossfade: 0,
+  phoneRemote: true,
+  screensaverMin: 10,
+  tvAddress: '',
   normalizeVolume: true,
   onlineLyrics: true,
   eqPreset: 'flat',

@@ -143,10 +143,12 @@ export interface DownloadsPlugin {
 }
 
 export interface PairPlugin {
-  /** Démarre la page de jumelage servie par l'appareil sur le Wi-Fi */
-  start(req: { page: string; done: string }): Promise<{ url: string; ip: string; port: number }>;
-  stop(): Promise<void>;
-  addListener(event: 'submit', fn: (e: { fields: Record<string, string> }) => void): Promise<{ remove: () => Promise<void> }>;
+  /** Démarre une page servie par l'appareil sur le Wi-Fi (« pair » : ajout de source ; « remote » : télécommande) */
+  start(req: { id?: 'pair' | 'remote'; page: string; done: string; token?: string; info?: string }): Promise<{ url: string; ip: string; port: number; token: string }>;
+  /** État renvoyé par GET /info (serveur « remote ») */
+  setInfo(req: { id?: 'remote'; info: string }): Promise<void>;
+  stop(req?: { id?: 'pair' | 'remote' }): Promise<void>;
+  addListener(event: 'submit', fn: (e: { id?: string; fields: Record<string, string> }) => void): Promise<{ remove: () => Promise<void> }>;
 }
 
 export const NativePlayer = registerPlugin<NativePlayerPlugin>('NativePlayer');
@@ -208,3 +210,21 @@ export interface LiveUpdatePlugin {
 }
 
 export const LiveUpdate = registerPlugin<LiveUpdatePlugin>('LiveUpdate');
+
+export interface VoicePlugin {
+  available(): Promise<{ available: boolean }>;
+  listen(o: { lang?: string; prompt?: string }): Promise<{ text: string }>;
+}
+export const Voice = registerPlugin<VoicePlugin>('Voice');
+
+export interface WatchNextItem { key: string; title: string; subtitle: string; image?: string; route: string; kind: 'movie' | 'episode'; positionMs: number; durationMs: number; updatedAt: number }
+export interface WatchNextPlugin {
+  /** Remplace la rangée « Continuer à regarder » de l'accueil Android TV par ces titres */
+  publish(o: { items: WatchNextItem[] }): Promise<{ supported: boolean }>;
+}
+export const WatchNext = registerPlugin<WatchNextPlugin>('WatchNext');
+
+export interface WakePlugin {
+  wake(o: { mac: string; broadcast?: string }): Promise<{ sent: number }>;
+}
+export const Wake = registerPlugin<WakePlugin>('Wake');

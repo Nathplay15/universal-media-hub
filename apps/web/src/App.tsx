@@ -1,3 +1,4 @@
+import { syncRemoteServer } from './lib/tvRemote';
 import { isMixKind, type MixKind } from './lib/mixes';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { UpdateSheet } from './ui/UpdateSheet';
@@ -5,11 +6,13 @@ import type { Library } from '@umh/types';
 import { listLibraries, getSources, onSourcesChanged, providerErrors } from './direct/engine';
 import type { DirectSource } from './direct/vault';
 import { navigate, useRoute } from './lib/router';
-import { settingsStore, useStore } from './lib/store';
+import { settingsStore, useSettings, useStore } from './lib/store';
 import { audioStore } from './player/audioStore';
 import { Layout } from './ui/Layout';
-import { Toasts } from './ui/toast';
+import { Toasts, toast } from './ui/toast';
+import { tr } from './i18n';
 import { ItemActionsHost } from './ui/ItemActions';
+import { ScreensaverHost } from './ui/Screensaver';
 import { ShareSheetHost } from './ui/ShareSheet';
 import { PlaylistSheetHost } from './ui/PlaylistSheet';
 import { AudioPlayer } from './player/AudioPlayer';
@@ -104,6 +107,19 @@ function MainApp() {
     if (!isKids) maybeAutoBackup();
   }, []);
 
+  // Serveur en veille réveillé par Wake-on-LAN
+  useEffect(() => {
+    const on = (e: Event) => toast(tr("Réveil de {0}… nouvel essai dans 40 s", [String((e as CustomEvent).detail ?? '')]), 'info', undefined, 6000);
+    window.addEventListener('umh-waking', on);
+    return () => window.removeEventListener('umh-waking', on);
+  }, []);
+
+  // TV : télécommande depuis le téléphone (serveur Wi-Fi), suivie du réglage
+  const phoneRemote = useSettings().phoneRemote;
+  useEffect(() => {
+    void syncRemoteServer();
+  }, [phoneRemote]);
+
   // Profil enfant : temps de lecture du jour et heure du coucher
   const [lock, setLock] = useState<LockReason | null>(null);
   useEffect(() => startScreenTime(() => audioStore.get().playing || isVideoPlaying(), setLock), []);
@@ -169,6 +185,7 @@ function MainApp() {
       )}
       <AudioPlayer hidden={fullscreen} />
       <ItemActionsHost />
+      <ScreensaverHost />
       <ShareSheetHost />
       <PlaylistSheetHost />
       {!fullscreen && <UpdateSheet />}

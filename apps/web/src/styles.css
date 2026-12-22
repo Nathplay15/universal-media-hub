@@ -1197,3 +1197,22 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .moment-chip .chip { display: inline-flex; align-items: center; gap: 6px; }
 .moment-x { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--text-3, inherit); }
 .moment-x:hover { background: var(--surface-3); }
+.tv-code { display: flex; gap: 14px; margin-top: 18px; flex-wrap: wrap; }
+.tv-code > div { padding: 12px 18px; border-radius: 14px; background: var(--surface-2); display: flex; flex-direction: column; gap: 2px; }
+.tv-code small { color: var(--text-2); font-size: .78rem; font-weight: 650; }
+.tv-code b { font-family: ui-monospace, monospace; font-size: 1.5rem; letter-spacing: .04em; }
+/* Économiseur d'écran TV */
+.saver { position: fixed; inset: 0; z-index: 2000; background: #000; overflow: hidden; cursor: none; }
+.saver-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.6s ease; animation: saverPan 15s linear both; will-change: transform, opacity; }
+.saver-img.in { opacity: .82; }
+@keyframes saverPan { from { transform: scale(1.06) translate3d(-1.5%, 0, 0); } to { transform: scale(1.14) translate3d(1.5%, -1%, 0); } }
+.saver::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.45) 0%, transparent 28%, transparent 62%, rgba(0,0,0,.7) 100%); pointer-events: none; }
+.saver-clock { position: absolute; top: 5vh; right: 5vw; z-index: 1; text-align: right; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,.6); }
+.saver-clock b { display: block; font-size: clamp(2.6rem, 6vw, 5rem); font-weight: 300; letter-spacing: -.02em; line-height: 1; }
+.saver-clock span { display: block; font-size: 1.1rem; opacity: .85; }
+.saver-clock span::first-letter { text-transform: uppercase; }
+.saver-title { position: absolute; left: 5vw; bottom: 7vh; z-index: 1; color: #fff; display: flex; align-items: baseline; gap: 14px; text-shadow: 0 2px 18px rgba(0,0,0,.6); }
+.saver-title b { font-size: 1.7rem; font-weight: 750; }
+.saver-title span { opacity: .75; font-size: 1.1rem; }
+.saver-song { position: absolute; right: 5vw; bottom: 7vh; z-index: 1; color: #fff; opacity: .9; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .saver-img { animation: none; } }

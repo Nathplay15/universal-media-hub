@@ -187,6 +187,12 @@ export function initSpatialNav(): void {
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
     if (document.querySelector('.player') && !document.querySelector('.player .sheet')) return; // le lecteur gère ses touches
     if (document.querySelector('.remote')) return; // télécommande Kodi : les flèches pilotent Kodi
+    // Touche « Rechercher » / micro de la télécommande Android TV : page de recherche, micro lancé
+    if (e.key === 'BrowserSearch') {
+      e.preventDefault();
+      window.location.hash = '#/search?voice=1';
+      return;
+    }
     const map: Record<string, 'up' | 'down' | 'left' | 'right'> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
     const dir = map[e.key];
     if (dir) {
