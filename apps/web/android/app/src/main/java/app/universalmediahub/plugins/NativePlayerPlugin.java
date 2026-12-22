@@ -19,6 +19,7 @@ import androidx.media3.session.MediaSession;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.media.audiofx.DynamicsProcessing;
@@ -26,6 +27,8 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Display;
+import android.view.PixelCopy;
+import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -63,6 +66,18 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
+import androidx.media3.common.util.Clock;
+import androidx.media3.datasource.DataSourceBitmapLoader;
+import androidx.media3.effect.Presentation;
+import androidx.media3.transformer.Composition;
+import androidx.media3.transformer.DefaultAssetLoaderFactory;
+import androidx.media3.transformer.DefaultDecoderFactory;
+import androidx.media3.transformer.EditedMediaItem;
+import androidx.media3.transformer.EditedMediaItemSequence;
+import androidx.media3.transformer.Effects;
+import androidx.media3.transformer.ExportException;
+import androidx.media3.transformer.ExportResult;
+import androidx.media3.transformer.Transformer;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.CaptionStyleCompat;
 import androidx.media3.ui.PlayerView;
@@ -75,6 +90,9 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -123,6 +141,8 @@ public class NativePlayerPlugin extends Plugin {
     private int loadRound = 0;
     /** Chaîne en direct : reconnexion automatique, jamais de « fin » */
     private boolean live = false;
+    /** Chaîne lue avec du retard (pause ou retour en arrière) : on reste où l'on est */
+    private boolean shifted = false;
     /** Son toujours décodé par l'appareil (téléphones, ou TV si l'envoi Dolby / DTS direct est coupé) */
     private boolean pcmOnly = true;
     public static NativePlayerPlugin instance;
@@ -164,6 +184,8 @@ public class NativePlayerPlugin extends Plugin {
         final boolean audioOnly = Boolean.TRUE.equals(call.getBoolean("audioOnly", false));
         if (audioOnly) background = true;
         final boolean isLive = Boolean.TRUE.equals(call.getBoolean("live", false));
+        // Chaîne mise en pause : on repart du début de ce qui a été enregistré
+        final boolean fromStart = Boolean.TRUE.equals(call.getBoolean("fromStart", false));
         final boolean pcm = !isTv() || !Boolean.TRUE.equals(call.getBoolean("passthrough", true));
 
         getActivity().runOnUiThread(() -> {
@@ -177,7 +199,9 @@ public class NativePlayerPlugin extends Plugin {
                 }
                 pcmOnly = pcm;
                 live = isLive;
+                shifted = isLive && Boolean.TRUE.equals(call.getBoolean("shift", false));
                 ensurePlayer();
+                if (!fromStart) view.setKeepContentOnPlayerReset(false);
                 if (audioOnly) {
                     view.setVisibility(View.GONE);
                     view.setKeepScreenOn(false);
@@ -187,38 +211,7 @@ public class NativePlayerPlugin extends Plugin {
                     view.setKeepScreenOn(true);
                     getBridge().getWebView().setBackgroundColor(Color.TRANSPARENT);
                 }
-                Map<String, String> props = new HashMap<>();
-                String agent = "MediaHub/Android ExoPlayer";
-                Iterator<String> keys = headers.keys();
-                while (keys.hasNext()) {
-                    String k = keys.next();
-                    // Certains fournisseurs TV n'acceptent que l'application qu'ils ont prévue
-                    if ("user-agent".equalsIgnoreCase(k)) agent = headers.optString(k);
-                    else props.put(k, headers.optString(k));
-                }
-                DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                        .setUserAgent(agent)
-                        .setAllowCrossProtocolRedirects(true)
-                        .setConnectTimeoutMs(20000)
-                        .setReadTimeoutMs(40000)
-                        .setDefaultRequestProperties(props);
-                DefaultDataSource.Factory data = new DefaultDataSource.Factory(getContext(), http);
-                // Un transcodage lent fait attendre les segments : on insiste plus longtemps avant d'abandonner
-                DefaultLoadErrorHandlingPolicy patient = new DefaultLoadErrorHandlingPolicy(8);
-                // Télévision : images de départ sans IDR (diffusion entrelacée) et pistes DTS des fichiers M2TS
-                int ts = DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS | (isLive ? DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES : 0);
-                MediaSource.Factory factory;
-                if ("hls".equals(kind)) {
-                    // En direct, on ouvre un premier morceau avant de décider des pistes : beaucoup de chaînes
-                    // n'annoncent que l'image dans leur liste, et le son était alors ignoré
-                    factory = new HlsMediaSource.Factory(data)
-                            .setExtractorFactory(new DefaultHlsExtractorFactory(ts, true))
-                            .setAllowChunklessPreparation(!isLive)
-                            .setLoadErrorHandlingPolicy(patient);
-                } else {
-                    factory = new DefaultMediaSourceFactory(data, new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true).setTsExtractorFlags(ts))
-                            .setLoadErrorHandlingPolicy(patient);
-                }
+                MediaSource.Factory factory = sources(getContext(), kind, headers, isLive);
                 // Plusieurs langues sur une chaîne : celle du téléphone d'abord (jamais imposé aux films, qui ont leur propre choix)
                 player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                         .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
@@ -230,14 +223,13 @@ public class NativePlayerPlugin extends Plugin {
                 readyAt = 0;
                 started = false;
                 loadRound++;
-                MediaItem.Builder b = new MediaItem.Builder().setUri(Uri.parse(url));
-                if ("hls".equals(kind)) b.setMimeType(MimeTypes.APPLICATION_M3U8);
+                MediaItem.Builder b = item(url, kind);
                 MediaMetadata.Builder meta = new MediaMetadata.Builder().setTitle(title).setArtist(subtitle).setDisplayTitle(title);
                 if (artwork != null && artwork.startsWith("http")) meta.setArtworkUri(Uri.parse(artwork));
                 b.setMediaMetadata(meta.build());
                 MediaSource source = factory.createMediaSource(b.build());
                 // Chaîne : au présent, pas au début de ce que le serveur garde en mémoire
-                if (isLive) player.setMediaSource(source);
+                if (isLive && !fromStart) player.setMediaSource(source);
                 else player.setMediaSource(source, Math.max(0, startMs));
                 player.prepare();
                 player.setPlayWhenReady(true);
@@ -247,6 +239,46 @@ public class NativePlayerPlugin extends Plugin {
                 call.reject("ExoPlayer : " + e.getMessage());
             }
         });
+    }
+
+    /** Lecture d'un flux tel que l'app le décrit : en-têtes, HLS ou fichier, réglages de la télévision */
+    static MediaSource.Factory sources(Context ctx, String kind, JSObject headers, boolean isLive) {
+        Map<String, String> props = new HashMap<>();
+        String agent = "MediaHub/Android ExoPlayer";
+        Iterator<String> keys = headers.keys();
+        while (keys.hasNext()) {
+            String k = keys.next();
+            // Certains fournisseurs TV n'acceptent que l'application qu'ils ont prévue
+            if ("user-agent".equalsIgnoreCase(k)) agent = headers.optString(k);
+            else props.put(k, headers.optString(k));
+        }
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+                .setUserAgent(agent)
+                .setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(20000)
+                .setReadTimeoutMs(40000)
+                .setDefaultRequestProperties(props);
+        DefaultDataSource.Factory data = new DefaultDataSource.Factory(ctx, http);
+        // Un transcodage lent fait attendre les segments : on insiste plus longtemps avant d'abandonner
+        DefaultLoadErrorHandlingPolicy patient = new DefaultLoadErrorHandlingPolicy(8);
+        // Télévision : images de départ sans IDR (diffusion entrelacée) et pistes DTS des fichiers M2TS
+        int ts = DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS | (isLive ? DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES : 0);
+        if ("hls".equals(kind)) {
+            // En direct, on ouvre un premier morceau avant de décider des pistes : beaucoup de chaînes
+            // n'annoncent que l'image dans leur liste, et le son était alors ignoré
+            return new HlsMediaSource.Factory(data)
+                    .setExtractorFactory(new DefaultHlsExtractorFactory(ts, true))
+                    .setAllowChunklessPreparation(!isLive)
+                    .setLoadErrorHandlingPolicy(patient);
+        }
+        return new DefaultMediaSourceFactory(data, new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true).setTsExtractorFlags(ts))
+                .setLoadErrorHandlingPolicy(patient);
+    }
+
+    static MediaItem.Builder item(String url, String kind) {
+        MediaItem.Builder b = new MediaItem.Builder().setUri(Uri.parse(url));
+        if ("hls".equals(kind)) b.setMimeType(MimeTypes.APPLICATION_M3U8);
+        return b;
     }
 
     @PluginMethod
@@ -260,6 +292,165 @@ public class NativePlayerPlugin extends Plugin {
     @PluginMethod
     public void pause(PluginCall call) {
         ui(call, () -> player.pause());
+    }
+
+    /** Coupe la connexion en gardant la dernière image à l'écran (pause d'une chaîne en direct) */
+    @PluginMethod
+    public void hold(PluginCall call) {
+        ui(call, () -> {
+            loadRound++;
+            view.setKeepContentOnPlayerReset(true);
+            player.setPlayWhenReady(false);
+            player.stop();
+        });
+    }
+
+    /** Agrandit l'image (1 = normale) pour faire disparaître les bandes noires */
+    @PluginMethod
+    public void setZoom(PluginCall call) {
+        float zoom = Math.max(1f, Math.min(3f, call.getFloat("zoom", 1f)));
+        ui(call, () -> {
+            View content = view.findViewById(androidx.media3.ui.R.id.exo_content_frame);
+            if (content == null) return;
+            content.setScaleX(zoom);
+            content.setScaleY(zoom);
+        });
+    }
+
+    /** Bandes noires dessinées dans l'image elle-même : part de la hauteur et de la largeur vraiment utile */
+    @PluginMethod
+    public void measureBars(PluginCall call) {
+        shot(call, 320, bmp -> {
+            int w = bmp.getWidth();
+            int h = bmp.getHeight();
+            int[] px = new int[w * h];
+            bmp.getPixels(px, 0, w, 0, 0, w, h);
+            int top = 0;
+            while (top < h / 3 && dark(px, top * w, 1, w)) top++;
+            int bottom = 0;
+            while (bottom < h / 3 && dark(px, (h - 1 - bottom) * w, 1, w)) bottom++;
+            int left = 0;
+            while (left < w / 3 && dark(px, left, w, h)) left++;
+            int right = 0;
+            while (right < w / 3 && dark(px, w - 1 - right, w, h)) right++;
+            JSObject o = new JSObject();
+            // Une scène entièrement noire ne dit rien
+            boolean sure = top < h / 3 && bottom < h / 3 && left < w / 3 && right < w / 3;
+            o.put("sure", sure);
+            // Vraies bandes : symétriques. On garde la plus petite des deux par prudence.
+            o.put("vertical", 1 - 2.0 * Math.min(top, bottom) / h);
+            o.put("horizontal", 1 - 2.0 * Math.min(left, right) / w);
+            call.resolve(o);
+        });
+    }
+
+    private static boolean dark(int[] px, int from, int step, int count) {
+        int bad = 0;
+        for (int i = 0; i < count; i++) {
+            int c = px[from + i * step];
+            if (((c >> 16) & 0xff) + ((c >> 8) & 0xff) + (c & 0xff) > 90) bad++;
+        }
+        return bad <= count / 50;
+    }
+
+    private interface Shot {
+        void done(Bitmap b) throws Exception;
+    }
+
+    /** Copie l'image affichée par la vidéo (sans l'interface ni les sous-titres) */
+    private void shot(PluginCall call, int maxWidth, Shot then) {
+        getActivity().runOnUiThread(() -> {
+            View surface = view != null ? view.getVideoSurfaceView() : null;
+            if (player == null || !(surface instanceof SurfaceView) || Build.VERSION.SDK_INT < Build.VERSION_CODES.N || videoW <= 0 || videoH <= 0) {
+                call.reject("Capture impossible sur cet appareil");
+                return;
+            }
+            int w = Math.min(videoW, maxWidth);
+            Bitmap bmp = Bitmap.createBitmap(w, Math.max(1, Math.round(w * (float) videoH / videoW)), Bitmap.Config.ARGB_8888);
+            try {
+                PixelCopy.request((SurfaceView) surface, bmp, result -> new Thread(() -> {
+                    try {
+                        if (result != PixelCopy.SUCCESS) throw new Exception("Capture impossible (contenu protégé ?)");
+                        then.done(bmp);
+                    } catch (Exception e) {
+                        call.reject(e.getMessage() != null ? e.getMessage() : e.toString());
+                    }
+                }).start(), handler);
+            } catch (Exception e) {
+                call.reject("Capture impossible sur cet appareil");
+            }
+        });
+    }
+
+    /** Enregistre l'image affichée dans la galerie (dossier MediaHub) */
+    @PluginMethod
+    public void snapshot(PluginCall call) {
+        String name = call.getString("name", "Media Hub");
+        shot(call, 3840, bmp -> {
+            File f = new File(getContext().getCacheDir(), "capture.jpg");
+            try (FileOutputStream out = new FileOutputStream(f)) {
+                bmp.compress(Bitmap.CompressFormat.JPEG, 93, out);
+            }
+            call.resolve(DownloadsPlugin.publish(getContext(), f, name + ".jpg", "image/jpeg"));
+        });
+    }
+
+    private Transformer clipping;
+
+    /** Extrait la vidéo entre deux instants dans un petit MP4 lisible partout (galerie, dossier MediaHub) */
+    @PluginMethod
+    public void clip(PluginCall call) {
+        String url = call.getString("url", "");
+        String kind = call.getString("kind", "direct");
+        String name = call.getString("name", "Media Hub");
+        JSObject headers = call.getObject("headers", new JSObject());
+        long from = Math.max(0, Math.round(call.getData().optDouble("startMs", 0)));
+        long to = Math.min(from + 60000, Math.round(call.getData().optDouble("endMs", 0)));
+        getActivity().runOnUiThread(() -> {
+            if (clipping != null || to <= from) {
+                call.reject(clipping != null ? "Un extrait est déjà en préparation" : "Extrait vide");
+                return;
+            }
+            File out = new File(getContext().getCacheDir(), "extrait.mp4");
+            try {
+                MediaItem cut = item(url, kind).setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(from).setEndPositionMs(to).build()).build();
+                EditedMediaItem edited = new EditedMediaItem.Builder(cut)
+                        .setEffects(new Effects(Collections.emptyList(), Collections.singletonList(Presentation.createForHeight(720))))
+                        .build();
+                Composition film = new Composition.Builder(new EditedMediaItemSequence.Builder(edited).build())
+                        .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+                        .build();
+                DefaultAssetLoaderFactory loader = new DefaultAssetLoaderFactory(getContext(), new DefaultDecoderFactory.Builder(getContext()).build(), Clock.DEFAULT, sources(getContext(), kind, headers, false), new DataSourceBitmapLoader(getContext()));
+                clipping = new Transformer.Builder(getContext())
+                        .setVideoMimeType(MimeTypes.VIDEO_H264)
+                        .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                        .setAssetLoaderFactory(loader)
+                        .addListener(new Transformer.Listener() {
+                            @Override
+                            public void onCompleted(@NonNull Composition c, @NonNull ExportResult r) {
+                                clipping = null;
+                                new Thread(() -> {
+                                    try {
+                                        call.resolve(DownloadsPlugin.publish(getContext(), out, name + ".mp4", "video/mp4"));
+                                    } catch (Exception e) {
+                                        call.reject(e.getMessage());
+                                    }
+                                }).start();
+                            }
+
+                            @Override
+                            public void onError(@NonNull Composition c, @NonNull ExportResult r, @NonNull ExportException e) {
+                                clipping = null;
+                                call.reject("Extrait impossible : " + e.getErrorCodeName());
+                            }
+                        })
+                        .build();
+                clipping.start(film, out.getAbsolutePath());
+            } catch (Exception e) {
+                clipping = null;
+                call.reject("Extrait impossible : " + e.getMessage());
+            }
+        });
     }
 
     @PluginMethod
@@ -586,7 +777,8 @@ public class NativePlayerPlugin extends Plugin {
                 if (player != null) {
                     int c = error.errorCode;
                     if (c == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
-                        player.seekToDefaultPosition();
+                        if (shifted) player.seekTo(0);
+                        else player.seekToDefaultPosition();
                         player.prepare();
                         return;
                     }
@@ -670,7 +862,7 @@ public class NativePlayerPlugin extends Plugin {
         handler.postDelayed(() -> {
             if (player == null || player != mine || round != loadRound) return;
             // Au même endroit après une courte pause ; en direct, au présent
-            if (live) player.seekToDefaultPosition();
+            if (live && !shifted) player.seekToDefaultPosition();
             else player.seekTo(pos);
             player.prepare();
             if (!ended || live) player.setPlayWhenReady(true);

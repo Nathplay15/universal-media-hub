@@ -81,6 +81,39 @@ public class CastRelay extends NanoHTTPD {
         this.local = local;
     }
 
+    /** Pause et retour en arrière sur le direct : la chaîne est enregistrée au fur et à mesure dans `dir` */
+    public String addShift(String token, String url, boolean hls, Map<String, String> headers, java.io.File dir, double keepSeconds) {
+        Entry e = new Entry();
+        e.url = url;
+        e.mode = "ts2hls";
+        if (headers != null) e.headers.putAll(headers);
+        e.cutter = new TsHls(() -> hls ? concat(e) : raw(e), dir, keepSeconds);
+        e.cutter.start();
+        entries.put(token, e);
+        return "/c/" + token + "/index.m3u8";
+    }
+
+    private InputStream raw(Entry e) throws IOException {
+        Opened o = open(e, e.url, null, false);
+        if (o.status >= 400) {
+            if (o.in != null) o.in.close();
+            throw new IOException("HTTP " + o.status);
+        }
+        return o.in;
+    }
+
+    private InputStream concat(Entry e) throws IOException {
+        return new HlsConcat((u, at) -> {
+            Opened o = open(e, u, null, false);
+            if (o.status >= 400) {
+                if (o.in != null) o.in.close();
+                throw new IOException("HTTP " + o.status);
+            }
+            if (at != null) at[0] = o.finalUrl;
+            return HlsConcat.readAll(o.in);
+        }, e.url);
+    }
+
     /** mode : file (tel quel), hls (liste réécrite), ts2hls (découpage), hls2ts (recollage). Renvoie le chemin à donner à la télé. */
     public String add(String token, String url, String mode, String mime, Map<String, String> headers) {
         Entry e = new Entry();
@@ -89,11 +122,7 @@ public class CastRelay extends NanoHTTPD {
         e.mime = mime;
         if (headers != null) e.headers.putAll(headers);
         if ("ts2hls".equals(mode)) {
-            e.cutter = new TsHls(() -> {
-                Opened o = open(e, e.url, null, false);
-                if (o.status >= 400) throw new IOException("HTTP " + o.status);
-                return o.in;
-            });
+            e.cutter = new TsHls(() -> raw(e));
             e.cutter.start();
         }
         entries.put(token, e);
@@ -178,15 +207,7 @@ public class CastRelay extends NanoHTTPD {
         if ("hls2ts".equals(e.mode)) {
             Response r;
             if (head) r = newFixedLengthResponse(Response.Status.OK, "video/mp2t", "");
-            else r = newChunkedResponse(Response.Status.OK, "video/mp2t", new HlsConcat((u, at) -> {
-                Opened o = open(e, u, null, false);
-                if (o.status >= 400) {
-                    if (o.in != null) o.in.close();
-                    throw new IOException("HTTP " + o.status);
-                }
-                if (at != null) at[0] = o.finalUrl;
-                return HlsConcat.readAll(o.in);
-            }, e.url));
+            else r = newChunkedResponse(Response.Status.OK, "video/mp2t", concat(e));
             return dlna(r, true);
         }
         return pass(open(e, e.url, s.getHeaders().get("range"), head), e.mime, head);

@@ -1,5 +1,6 @@
 import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/types';
 import type { DirectSource } from '../vault';
+import { catchupUrl, xtreamParts } from '../catchup';
 import { fetchJson, fetchText } from '../http';
 import { normalizeBaseUrl } from '../caps';
 import { AUDIO_EXTS, extOf, hashStr, mimeFor, pageLocal, parseLrc, parseM3u, parseRss, parseXmltv, type EpgProgram, type M3uEntry, type RssFeed } from '../util';
@@ -46,6 +47,7 @@ export class IptvDirect implements DirectProvider {
           if (!/#EXTM3U|#EXTINF/i.test(txt.slice(0, 2000))) throw new Error(tr("Le fichier téléchargé n'est pas une playlist M3U"));
           const { entries, epgUrl } = parseM3u(txt);
           this.entries = entries;
+          void this.loadArchive(entries);
           this.epgUrl = this.source.epgUrl || epgUrl || (this.isXtream() ? `${normalizeBaseUrl(this.source.baseUrl)}/xmltv.php?username=${encodeURIComponent(this.source.username ?? '')}&password=${encodeURIComponent(this.source.password ?? '')}` : undefined);
           return entries;
         })
@@ -55,6 +57,34 @@ export class IptvDirect implements DirectProvider {
         });
     }
     return this.loading;
+  }
+
+  private archive: Promise<void> | null = null;
+  /** Décalage horaire du serveur Xtream (les adresses de replay sont à son heure) */
+  private serverOffset = 0;
+
+  /** Abonnement Xtream : chaînes dont les programmes passés restent disponibles */
+  private loadArchive(entries: M3uEntry[]): Promise<void> {
+    if (this.archive) return this.archive;
+    const x = entries.slice(0, 200).map((e) => (this.kindOf(e) === 'live' ? xtreamParts(e.url) : null)).find(Boolean);
+    const known = this.isXtream() || /\/get\.php\?/i.test(this.source.baseUrl ?? '') || entries.some((e) => e.catchup?.type === 'xc');
+    if (!x || !known) return (this.archive = Promise.resolve());
+    const api = `${this.isXtream() ? normalizeBaseUrl(this.source.baseUrl) : x.base}/player_api.php?username=${x.user}&password=${x.pass}`;
+    this.archive = (async () => {
+      const [info, streams] = await Promise.all([
+        fetchJson<{ server_info?: { time_now?: string; timestamp_now?: number } }>(api, { timeoutMs: 15000 }).catch(() => null),
+        fetchJson<{ stream_id: number | string; tv_archive?: number | string; tv_archive_duration?: number | string }[]>(`${api}&action=get_live_streams`, { timeoutMs: 40000 }).catch(() => []),
+      ]);
+      const si = info?.server_info;
+      if (si?.time_now && si.timestamp_now) this.serverOffset = Math.round((Date.parse(`${si.time_now.replace(' ', 'T')}Z`) / 1000 - Number(si.timestamp_now)) / 900) * 900 || 0;
+      const days = new Map((Array.isArray(streams) ? streams : []).filter((s) => Number(s.tv_archive) > 0).map((s) => [String(s.stream_id), Number(s.tv_archive_duration) || 1]));
+      for (const e of entries) {
+        if (this.kindOf(e) !== 'live') continue;
+        const d = days.get(xtreamParts(e.url)?.id ?? '');
+        if (d) e.catchup = { type: 'xc', days: d };
+      }
+    })();
+    return this.archive;
   }
 
   /** Charge le guide des programmes (XMLTV), une fois par session. */
@@ -93,6 +123,8 @@ export class IptvDirect implements DirectProvider {
   async guide(channels: string[], from: number, to: number): Promise<Record<string, GuideProgram[]>> {
     await this.loadEpg();
     const all = await this.load();
+    await this.archive;
+    const now = Date.now();
     const out: Record<string, GuideProgram[]> = {};
     for (const id of channels) {
       const idx = parseInt(id, 10);
@@ -100,7 +132,7 @@ export class IptvDirect implements DirectProvider {
       if (!e) continue;
       out[id] = this.nowNext(e)
         .all.filter((p) => p.stop > from && p.start < to)
-        .map((p) => ({ id: `${id}@${p.start}`, channel: id, title: p.title, start: p.start, stop: p.stop, desc: p.desc, category: p.category }));
+        .map((p) => ({ id: `${id}@${p.start}`, channel: id, title: p.title, start: p.start, stop: p.stop, desc: p.desc, category: p.category, replay: e.catchup && p.start < now && p.start > now - e.catchup.days * 86400_000 ? `${this.source.id}:${idx}-${hashStr(e.url)}~${Math.round(p.start / 1000)}~${Math.round(p.stop / 1000)}` : undefined }));
     }
     return out;
   }
@@ -125,7 +157,7 @@ export class IptvDirect implements DirectProvider {
       channelNumber: e.chno,
       overview: nn?.now ? `${fmt(nn.now.start)} – ${fmt(nn.now.stop)} · ${nn.now.title}${nn.now.desc ? `\n${nn.now.desc}` : ''}${nn.next ? tr("\n\nEnsuite ({0}) : {1}", [fmt(nn.next.start), nn.next.title]) : ''}` : undefined,
       progress: nn?.now ? (Date.now() - nn.now.start) / (nn.now.stop - nn.now.start) : undefined,
-      extra: { url: e.url, group: e.group, tvgId: e.tvgId, nowTitle: nn?.now?.title, nextTitle: nn?.next?.title, live: kind === 'live', userAgent: e.userAgent },
+      extra: { url: e.url, group: e.group, tvgId: e.tvgId, catchup: e.catchup?.days, nowTitle: nn?.now?.title, nextTitle: nn?.next?.title, live: kind === 'live', userAgent: e.userAgent },
     };
   }
 
@@ -133,6 +165,7 @@ export class IptvDirect implements DirectProvider {
     try {
       this.entries = null;
       this.loading = null;
+      this.archive = null;
       const all = await this.load();
       const groups = new Set(all.map((e) => e.group).filter(Boolean));
       return { ok: true, detail: tr("{0} chaînes · {1} groupes{2}", [all.length, groups.size, this.epgUrl ? ' · guide TV' : '']) };
@@ -172,6 +205,12 @@ export class IptvDirect implements DirectProvider {
     return out;
   }
 
+  /** Programme en différé : « chaîne~début~fin » */
+  private replayOf(localId: string): { ch: string; start: number; stop: number } | null {
+    const [ch, a, b] = localId.split('~');
+    return a && b ? { ch, start: parseInt(a, 10), stop: parseInt(b, 10) } : null;
+  }
+
   private find(localId: string): { e: M3uEntry; i: number } | null {
     const idx = parseInt(localId.split('-')[0], 10);
     const e = this.entries?.[idx];
@@ -183,7 +222,13 @@ export class IptvDirect implements DirectProvider {
 
   async getItem(localId: string): Promise<MediaItem | null> {
     await this.load();
-    const f = this.find(localId);
+    const rp = this.replayOf(localId);
+    const f = this.find(rp?.ch ?? localId);
+    if (f && rp) {
+      await Promise.race([this.loadEpg(), new Promise((r) => setTimeout(r, 4000))]);
+      const p = this.nowNext(f.e).all.find((x) => Math.round(x.start / 1000) === rp.start);
+      return { ...this.toItem(f.e, f.i), id: `${this.source.id}:${localId}`, type: 'video', title: p?.title ?? f.e.name, overview: p?.desc, duration: rp.stop - rp.start, progress: undefined, channelNumber: undefined, dateAdded: new Date(rp.start * 1000).toISOString(), extra: { replay: f.e.name } };
+    }
     return f ? this.toItem(f.e, f.i) : null;
   }
 
@@ -217,9 +262,18 @@ export class IptvDirect implements DirectProvider {
 
   async getStreamInfo(localId: string): Promise<StreamInfo> {
     await this.load();
-    const f = this.find(localId);
+    const rp = this.replayOf(localId);
+    const f = this.find(rp?.ch ?? localId);
     if (!f) throw new Error(tr("Chaîne introuvable (playlist modifiée ?)"));
-    const url = f.e.url;
+    let url = f.e.url;
+    if (rp) {
+      await this.archive;
+      const now = Math.floor(Date.now() / 1000);
+      // Une marge à la fin : les programmes débordent souvent de leur horaire
+      const past = f.e.catchup && catchupUrl(url, f.e.catchup, rp.start, Math.min(now, rp.stop + 300), now, this.serverOffset);
+      if (!past) throw new Error(tr("Ce programme n'est plus disponible"));
+      url = past;
+    }
     const isHls = /\.m3u8(\?|$)/i.test(url) || /\/hls\//i.test(url);
     const isTs = /\.ts(\?|$)/i.test(url) || (!isHls && this.kindOf(f.e) === 'live' && !extOf(url));
     return {
@@ -229,7 +283,8 @@ export class IptvDirect implements DirectProvider {
       subtitles: [],
       audioTracks: [],
       qualities: [],
-      isLive: this.kindOf(f.e) === 'live',
+      isLive: !rp && this.kindOf(f.e) === 'live',
+      duration: rp ? rp.stop - rp.start : undefined,
       fallback: isTs ? { url: url.replace(/\.ts(\?|$)/i, '.m3u8$1'), kind: 'hls', label: tr("Variante HLS") } : undefined,
       extra: { mpegts: isTs, headers: f.e.userAgent || f.e.referrer ? { ...(f.e.userAgent ? { 'User-Agent': f.e.userAgent } : {}), ...(f.e.referrer ? { Referer: f.e.referrer } : {}) } : undefined },
     };

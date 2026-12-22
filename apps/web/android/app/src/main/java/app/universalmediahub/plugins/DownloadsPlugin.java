@@ -268,6 +268,48 @@ public class DownloadsPlugin extends Plugin {
         }
     }
 
+    /** Range une image ou une vidéo dans la galerie du téléphone (dossier MediaHub) et rend de quoi la partager */
+    static JSObject publish(Context ctx, File f, String rawName, String mime) throws Exception {
+        String name = rawName.replaceAll("[\\\\/:*?\"<>|\\n\\r]+", " ").trim();
+        boolean video = mime.startsWith("video/");
+        JSObject o = new JSObject();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ContentResolver cr = ctx.getContentResolver();
+            String dir = (video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/MediaHub";
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, dir);
+            Uri uri = cr.insert(video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) throw new Exception("MediaStore");
+            try (java.io.InputStream in = new java.io.FileInputStream(f); OutputStream os = cr.openOutputStream(uri)) {
+                if (os == null) throw new Exception("MediaStore");
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            }
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+            o.put("uri", uri.toString());
+            o.put("location", dir + "/" + name);
+            return o;
+        }
+        // Avant Android 10 : dans le dossier de l'app, à partager
+        File d = new File(ctx.getExternalFilesDir(null), "captures");
+        if (!d.exists()) d.mkdirs();
+        File to = new File(d, name);
+        if (!f.renameTo(to)) {
+            try (java.io.InputStream in = new java.io.FileInputStream(f); OutputStream os = new FileOutputStream(to)) {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            }
+        }
+        o.put("uri", FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", to).toString());
+        o.put("location", to.getAbsolutePath());
+        return o;
+    }
+
     /** Ouvre un fichier enregistré par saveFile avec l'app qui sait le lire (agenda pour un .ics…) */
     @PluginMethod
     public void openFile(PluginCall call) {

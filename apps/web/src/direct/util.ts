@@ -1,3 +1,4 @@
+import { parseCatchup, type Catchup } from './catchup';
 import type { MediaItem } from '@umh/types';
 import { tr } from '../i18n';
 
@@ -143,6 +144,8 @@ export interface M3uEntry {
   userAgent?: string;
   /** Adresse d'origine exigée par certains fournisseurs */
   referrer?: string;
+  /** Programmes déjà diffusés encore disponibles */
+  catchup?: Catchup;
 }
 
 export function parseM3u(text: string): { entries: M3uEntry[]; epgUrl?: string } {
@@ -150,8 +153,9 @@ export function parseM3u(text: string): { entries: M3uEntry[]; epgUrl?: string }
   const entries: M3uEntry[] = [];
   let epgUrl: string | undefined;
   let cur: Partial<M3uEntry> | null = null;
+  let allCatchup: Catchup | undefined;
   const attr = (line: string, key: string): string | undefined => {
-    const m = line.match(new RegExp(`${key}="([^"]*)"`, 'i'));
+    const m = line.match(new RegExp(`(?:^|[\\s,])${key}="([^"]*)"`, 'i'));
     return m ? m[1].trim() || undefined : undefined;
   };
   for (const raw of lines) {
@@ -160,6 +164,7 @@ export function parseM3u(text: string): { entries: M3uEntry[]; epgUrl?: string }
     if (line.startsWith('#EXTM3U')) {
       epgUrl = attr(line, 'x-tvg-url') ?? attr(line, 'url-tvg');
       if (epgUrl) epgUrl = epgUrl.split(',')[0].trim();
+      allCatchup = parseCatchup((n) => attr(line, n));
       continue;
     }
     if (line.startsWith('#EXTINF')) {
@@ -173,6 +178,7 @@ export function parseM3u(text: string): { entries: M3uEntry[]; epgUrl?: string }
         tvgName: attr(line, 'tvg-name'),
         chno: attr(line, 'tvg-chno') ?? attr(line, 'channel-number'),
         duration: dm ? parseFloat(dm[1]) : undefined,
+        catchup: parseCatchup((n) => attr(line, n), allCatchup) ?? (/tvg-rec="0"|catchup-days="0"|catchup="(none|0)"/i.test(line) ? undefined : allCatchup),
       };
       continue;
     }
@@ -203,6 +209,7 @@ export function parseM3u(text: string): { entries: M3uEntry[]; epgUrl?: string }
       duration: cur?.duration,
       userAgent: opt('user-agent') ?? cur?.userAgent,
       referrer: opt('referer') ?? opt('referrer') ?? cur?.referrer,
+      catchup: cur?.catchup,
     };
     entries.push(entry);
     cur = null;

@@ -43,6 +43,8 @@ export interface GuideProgram {
   /** Enregistrement programmé (DVR) */
   timerId?: string;
   seriesTimerId?: string;
+  /** Déjà commencé ou terminé, et encore disponible chez le fournisseur : référence à lire */
+  replay?: string;
 }
 
 /** Enregistrement programmé sur le serveur */

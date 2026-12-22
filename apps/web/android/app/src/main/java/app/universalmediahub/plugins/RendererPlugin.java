@@ -414,18 +414,29 @@ public class RendererPlugin extends Plugin {
         String notice = call.getString("notice", "Media Hub");
         String target = call.getString("host");
         boolean service = Boolean.TRUE.equals(call.getBoolean("service", true));
+        int minutes = call.getInt("minutes", 60);
         Map<String, String> headers = headers(call);
         new Thread(() -> {
             try {
                 synchronized (this) {
                     if (relay == null || !relay.isAlive()) {
+                        // Restes d'une chaîne en pause si l'app a été fermée brutalement
+                        File[] left = getContext().getCacheDir().listFiles((d, n) -> n.startsWith("live-"));
+                        if (left != null) for (File d : left) {
+                            File[] parts = d.listFiles();
+                            if (parts != null) for (File p : parts) p.delete();
+                            d.delete();
+                        }
                         relay = new CastRelay(this::openLocal);
                         relay.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true);
                     }
                 }
                 String token = UUID.randomUUID().toString().replace("-", "");
-                String host = localAddress(target);
-                String path = relay.add(token, local(url), mode, mime, headers);
+                boolean shift = mode.startsWith("shift");
+                String host = shift ? "127.0.0.1" : localAddress(target);
+                String path = shift
+                        ? relay.addShift(token, url, "shift-hls".equals(mode), headers, new java.io.File(getContext().getCacheDir(), "live-" + token), minutes * 60.0)
+                        : relay.add(token, local(url), mode, mime, headers);
                 if (service) RelayService.start(getContext(), title, notice);
                 JSObject o = new JSObject();
                 o.put("url", "http://" + host + ":" + relay.getListeningPort() + path);
@@ -433,7 +444,13 @@ public class RendererPlugin extends Plugin {
                 TsHls cut = relay.cutter(token);
                 if (cut != null) {
                     // Les premiers morceaux disent aussi quels codecs utilise la chaîne
-                    cut.playlist("", 20000);
+                    try {
+                        cut.playlist("", 20000);
+                    } catch (Exception e) {
+                        relay.remove(token);
+                        if (relay.isEmpty()) RelayService.stop(getContext());
+                        throw e;
+                    }
                     o.put("video", cut.videoCodec());
                     o.put("audio", cut.audioCodec());
                 }
@@ -441,6 +458,57 @@ public class RendererPlugin extends Plugin {
             } catch (Throwable e) {
                 call.reject(e.getMessage() != null ? e.getMessage() : e.toString());
             }
+        }).start();
+    }
+
+    /** Une chaîne répond-elle ? Ouvre l'adresse, lit le tout début et referme. */
+    @PluginMethod
+    public void probe(PluginCall call) {
+        String url = call.getString("url", "");
+        int timeout = call.getInt("timeoutMs", 8000);
+        Map<String, String> headers = headers(call);
+        new Thread(() -> {
+            JSObject o = new JSObject();
+            java.net.HttpURLConnection c = null;
+            try {
+                String at = url;
+                byte[] head = new byte[2048];
+                int n = 0;
+                // Les redirections de http vers https (et l'inverse) ne sont pas suivies par Android
+                for (int hop = 0; hop < 6; hop++) {
+                    c = (java.net.HttpURLConnection) new java.net.URL(at).openConnection();
+                    c.setConnectTimeout(timeout);
+                    c.setReadTimeout(timeout);
+                    c.setInstanceFollowRedirects(false);
+                    c.setRequestProperty("User-Agent", "MediaHub/Android ExoPlayer");
+                    for (Map.Entry<String, String> h : headers.entrySet()) c.setRequestProperty(h.getKey(), h.getValue());
+                    int code = c.getResponseCode();
+                    String to = code >= 300 && code < 400 ? c.getHeaderField("Location") : null;
+                    if (to == null) break;
+                    at = new java.net.URL(new java.net.URL(at), to).toString();
+                    c.disconnect();
+                }
+                int status = c.getResponseCode();
+                if (status < 400) {
+                    InputStream in = c.getInputStream();
+                    while (n < head.length) {
+                        int r = in.read(head, n, head.length - n);
+                        if (r < 0) break;
+                        n += r;
+                    }
+                }
+                o.put("status", status);
+                o.put("bytes", n);
+                o.put("url", at);
+                o.put("mime", c.getContentType());
+                o.put("head", new String(head, 0, n, java.nio.charset.StandardCharsets.ISO_8859_1));
+            } catch (Exception e) {
+                o.put("status", 0);
+                o.put("error", e.getMessage() != null ? e.getMessage() : e.toString());
+            } finally {
+                if (c != null) c.disconnect();
+            }
+            call.resolve(o);
         }).start();
     }
 

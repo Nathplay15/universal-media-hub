@@ -1,6 +1,9 @@
 package app.universalmediahub.plugins;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayDeque;
@@ -10,6 +13,7 @@ import java.util.List;
 /**
  * Découpe une chaîne diffusée en MPEG-TS continu (ce que donnent beaucoup de box et d'abonnements TV) en petits
  * morceaux HLS : un Chromecast ne sait pas lire le flux continu, mais lit très bien la version découpée.
+ * Avec un dossier, les morceaux sont gardés sur le disque : c'est la pause et le retour en arrière sur le direct.
  * Rien n'est converti : image et son partent tels quels. Classe sans dépendance Android (testable seule).
  */
 public class TsHls {
@@ -28,13 +32,16 @@ public class TsHls {
     private static final class Segment {
         final long number;
         final double seconds;
+        /** En mémoire, ou null si le morceau est dans `file` */
         final byte[] data;
+        final File file;
         final boolean cut;
 
-        Segment(long number, double seconds, byte[] data, boolean cut) {
+        Segment(long number, double seconds, byte[] data, File file, boolean cut) {
             this.number = number;
             this.seconds = seconds;
             this.data = data;
+            this.file = file;
             this.cut = cut;
         }
     }
@@ -46,6 +53,11 @@ public class TsHls {
     private Thread thread;
     private volatile InputStream current;
     private long nextNumber = 0;
+    /** Pause du direct : dossier des morceaux et durée gardée (secondes) */
+    private final File dir;
+    private final double keepSeconds;
+    private final double target;
+    private double stored = 0;
 
     private int pmtPid = -1;
     private int videoPid = -1;
@@ -57,7 +69,27 @@ public class TsHls {
     private byte[] pmt;
 
     public TsHls(Source source) {
+        this(source, null, 0);
+    }
+
+    public TsHls(Source source, File dir, double keepSeconds) {
         this.source = source;
+        this.dir = dir;
+        this.keepSeconds = keepSeconds;
+        this.target = dir != null ? 2 : TARGET;
+        if (dir != null) {
+            wipe();
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+        }
+    }
+
+    private void wipe() {
+        File[] old = dir.listFiles();
+        if (old != null) for (File f : old) //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        //noinspection ResultOfMethodCallIgnored
+        dir.delete();
     }
 
     public synchronized void start() {
@@ -82,6 +114,7 @@ public class TsHls {
         }
         synchronized (segments) {
             segments.clear();
+            if (dir != null) wipe();
             segments.notifyAll();
         }
     }
@@ -99,7 +132,7 @@ public class TsHls {
     public String playlist(String prefix, long waitMs) throws IOException {
         long end = System.currentTimeMillis() + waitMs;
         synchronized (segments) {
-            while (segments.size() < 2 && !stopped && failure == null) {
+            while (segments.size() < (dir != null ? 1 : 2) && !stopped && failure == null) {
                 long left = end - System.currentTimeMillis();
                 if (left <= 0) break;
                 try {
@@ -111,8 +144,8 @@ public class TsHls {
             }
             if (segments.isEmpty()) throw new IOException(failure != null ? failure : "la chaîne n'envoie rien");
             List<Segment> list = new ArrayList<>(segments);
-            if (list.size() > LISTED) list = list.subList(list.size() - LISTED, list.size());
-            double longest = TARGET;
+            if (dir == null && list.size() > LISTED) list = list.subList(list.size() - LISTED, list.size());
+            double longest = dir != null ? MAX : TARGET;
             for (Segment s : list) longest = Math.max(longest, s.seconds);
             StringBuilder b = new StringBuilder("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:")
                     .append((int) Math.ceil(longest)).append("\n#EXT-X-MEDIA-SEQUENCE:").append(list.get(0).number).append('\n');
@@ -126,10 +159,26 @@ public class TsHls {
     }
 
     public byte[] segment(long number) {
+        File f = null;
         synchronized (segments) {
-            for (Segment s : segments) if (s.number == number) return s.data;
+            for (Segment s : segments) {
+                if (s.number != number) continue;
+                if (s.data != null) return s.data;
+                f = s.file;
+                break;
+            }
         }
-        return null;
+        if (f == null) return null;
+        // Lu hors du verrou : l'enregistrement de la suite n'attend pas
+        try (FileInputStream in = new FileInputStream(f)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream((int) f.length());
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toByteArray();
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private void run() {
@@ -207,7 +256,7 @@ public class TsHls {
                     // Saut d'horloge (boucle, publicité) : on repart sur un nouveau morceau
                     boolean jump = last >= 0 && (pts < last - 3 || pts > last + 10);
                     double length = seg == null ? 0 : (jump ? last : pts) - segStart;
-                    if (seg != null && ((key && length >= TARGET) || length >= MAX || jump || seg.size() > MAX_BYTES)) {
+                    if (seg != null && ((key && length >= target) || length >= MAX || jump || seg.size() > MAX_BYTES)) {
                         push(seg, Math.max(0.2, length), cut);
                         cut = jump;
                         seg = null;
@@ -226,11 +275,42 @@ public class TsHls {
     }
 
     private void push(ByteArrayOutputStream seg, double seconds, boolean cut) {
+        File f = null;
+        if (dir != null) {
+            f = new File(dir, nextNumber + ".ts");
+            try (FileOutputStream out = new FileOutputStream(f)) {
+                seg.writeTo(out);
+            } catch (IOException e) {
+                // Plus de place : on libère le début, ce morceau est perdu
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+                synchronized (segments) {
+                    for (int i = 0; i < 10; i++) forget();
+                }
+                nextNumber++;
+                return;
+            }
+        }
         synchronized (segments) {
-            segments.add(new Segment(nextNumber++, seconds, seg.toByteArray(), cut));
-            while (segments.size() > KEEP) segments.poll();
+            if (stopped) {
+                if (f != null) wipe();
+                return;
+            }
+            segments.add(new Segment(nextNumber++, seconds, f == null ? seg.toByteArray() : null, f, cut));
+            stored += seconds;
+            if (dir == null) while (segments.size() > KEEP) forget();
+            // Il reste toujours de la place pour le reste du téléphone
+            else while (segments.size() > 3 && (stored > keepSeconds || dir.getUsableSpace() < 400L * 1024 * 1024)) forget();
             segments.notifyAll();
         }
+    }
+
+    private void forget() {
+        Segment s = segments.poll();
+        if (s == null) return;
+        stored -= s.seconds;
+        //noinspection ResultOfMethodCallIgnored
+        if (s.file != null) s.file.delete();
     }
 
     /** Lit un paquet, en se recalant sur l'octet de synchronisation si besoin */
