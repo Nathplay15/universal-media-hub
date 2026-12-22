@@ -12,7 +12,7 @@ import { continueEntries, favoritesStore, historyStore, setSetting, useSettings,
 import { navigate, routes, useRoute } from '../lib/router';
 import { TopBar } from '../ui/Layout';
 import { Hero } from '../ui/Hero';
-import { Row, Section } from '../ui/Row';
+import { MoreCard, Row, Section } from '../ui/Row';
 import { TvNow } from '../ui/TvNow';
 import { SkeletonRow } from '../ui/Skeleton';
 import { Notice } from '../ui/Empty';
@@ -33,6 +33,7 @@ interface LibRow {
 
 /** Cache mémoire : retour instantané sur l'accueil (après le lecteur, par ex.). */
 let memo: { rows: HomeRow[]; libRows: LibRow[]; at: number } | null = null;
+let sourceMemo = '';
 let becauseMemo: { key: string; title: string; items: MediaItem[] } | null = null;
 
 function useOnline(): boolean {
@@ -61,6 +62,7 @@ export default function Home() {
   const [libRows, setLibRows] = useState<LibRow[]>(memo?.libRows ?? []);
   const [loading, setLoading] = useState(!memo);
   const [tick, setTick] = useState(0);
+  const [source, setSource] = useState(sourceMemo);
   const edit = useRoute().params.get('edit') === '1';
 
   useEffect(() => {
@@ -212,17 +214,33 @@ export default function Home() {
   if (sourcesLoaded && sources.length === 0) return <Welcome />;
 
   const hidden = new Set(s.hiddenRows);
+  // Plusieurs sources : une barre pour n'afficher que l'une d'elles, et son nom à côté des rangées
+  const rowSource = (id: string) => sources.find((x) => id.startsWith(`${x.id}:`));
+  const shown = sources.filter((x) => x.enabled && (rows.some((r) => r.id.startsWith(`${x.id}:`)) || libRows.some((r) => r.lib.provider === x.id)));
+  const only = shown.length > 1 && shown.some((x) => x.id === source) ? source : '';
+  const mine = (it: MediaItem) => !only || it.provider === only || it.id.startsWith(`${only}:`);
+  // Deux serveurs du même nom : l'adresse les distingue
+  const chipName = (x: { id: string; name: string; baseUrl?: string }) => {
+    if (shown.filter((y) => y.name === x.name).length < 2) return x.name;
+    try {
+      return `${x.name} · ${new URL(x.baseUrl ?? '').host}`;
+    } catch {
+      return x.name;
+    }
+  };
+  const nameOf = (id?: string) => (shown.length > 1 && !only ? shown.filter((x) => x.id === id).map(chipName)[0] : undefined);
   const hasSeerr = !isKids && sources.some((x) => x.type === 'jellyseerr' && x.enabled);
   const resumeRows = rows.filter((r) => /resume|ondeck|inprogress/.test(r.id));
   const otherRows = rows.filter((r) => !/resume|ondeck|inprogress/.test(r.id));
-  const continueAll = [...resumeRows.flatMap((r) => r.items), ...localContinue];
+  const continueAll = [...resumeRows.flatMap((r) => r.items), ...localContinue].filter(mine);
+  const nextUpAll = otherRows.filter((r) => r.id.endsWith(':nextup')).flatMap((r) => r.items).filter(mine);
   const nothing = !loading && !libsLoading && !rows.length && !libRows.length && !continueAll.length;
   const browsable = libraries.filter((l) => l.type !== 'channel');
 
   // Blocs de l'accueil dans l'ordre par défaut, chacun avec une clé stable (personnalisation)
   const blocks: HomeBlock[] = [
     { key: 'continue', title: tr("Reprendre la lecture"), el: <Row title={tr("Reprendre la lecture")} items={continueAll} shape="landscape" />, empty: !continueAll.length },
-    ...otherRows.filter((r) => r.id.endsWith(':nextup')).map((r) => ({ key: 'nextup', title: r.title, el: <Row title={r.title} items={r.items} shape={r.shape} /> })),
+    { key: 'nextup', title: tr("À suivre"), el: <Row title={tr("À suivre")} items={nextUpAll} shape="landscape" />, empty: !nextUpAll.length },
     { key: 'recentmusic', title: tr("Écouté récemment"), el: <Row title={tr("Écouté récemment")} items={recentMusic} shape="square" />, empty: recentMusic.length < 2 },
     { key: 'because', title: tr("Parce que tu as regardé…"), el: because ? <Row title={tr("Parce que tu as regardé {0}", [because.title])} items={because.items} /> : null, empty: !because },
     ...s.pinnedRows.map((p) => ({ key: `pin:${p.id}`, title: p.title, el: <PinnedRowView row={p} /> })),
@@ -246,22 +264,23 @@ export default function Home() {
       title: tr("Vos bibliothèques"),
       empty: !s.homeShowLibraries || !browsable.length,
       el: !s.homeShowLibraries || !browsable.length ? null : (
-        <Section title={tr("Vos bibliothèques")} more={{ label: tr("Explorer"), onClick: () => navigate('/libraries') }}>
+        <Section title={tr("Vos bibliothèques")} more={{ label: tr("Explorer"), onClick: () => navigate('/libraries') }} moreCard>
           <div className="row-scroll">
             {browsable.slice(0, 14).map((l) => (
               <div key={`${l.provider}:${l.id}`} style={{ width: 168, flex: 'none' }}>
                 <LibTile lib={l} />
               </div>
             ))}
+            <MoreCard label={tr("Explorer")} onClick={() => navigate('/libraries')} />
           </div>
         </Section>
       ),
     },
-    ...otherRows.filter((r) => !r.id.endsWith(':nextup')).map((r) => ({ key: r.id, title: r.title, el: <Row title={r.title} items={r.items} shape={r.shape} /> })),
+    ...otherRows.filter((r) => !r.id.endsWith(':nextup')).map((r) => ({ key: r.id, title: r.title, el: <Row title={r.title} items={r.items} shape={r.shape} sub={r.title.includes(rowSource(r.id)?.name ?? '\0') ? undefined : nameOf(rowSource(r.id)?.id)} /> })),
     ...libRows.map(({ lib, items }) => ({
       key: `lib:${lib.provider}:${lib.id}`,
       title: tr("Ajouts récents · {0}", [lib.name]),
-      el: <Row title={tr("Ajouts récents · {0}", [lib.name])} items={items} more={{ onClick: () => navigate(routes.library(lib.provider, lib.id)) }} />,
+      el: <Row title={tr("Ajouts récents · {0}", [lib.name])} items={items} sub={nameOf(lib.provider)} more={{ onClick: () => navigate(routes.library(lib.provider, lib.id)) }} />,
     })),
     // Seerr : ce qui n'est pas (encore) sur les serveurs, à demander en un geste
     ...(hasSeerr
@@ -272,7 +291,13 @@ export default function Home() {
         ]
       : []),
   ].filter((b, i, all) => all.findIndex((x) => x.key === b.key) === i);
-  const ordered = orderBlocks(blocks, s.homeOrder);
+  // Une seule source choisie : ses rangées, et ce qu'on y a en cours
+  const ofSource = (k: string) => k === 'continue' || k === 'nextup' || k.startsWith(`${only}:`) || k.startsWith(`lib:${only}:`);
+  const ordered = orderBlocks(blocks, s.homeOrder).filter((b) => !only || ofSource(b.key));
+  const pickSource = (id: string) => {
+    sourceMemo = id;
+    setSource(id);
+  };
 
   return (
     <div>
@@ -297,6 +322,13 @@ export default function Home() {
         }
       />
       {edit ? null : !s.homeHero ? <div style={{ height: 'calc(var(--safe-top) + 64px)' }} /> : heroItems.length > 0 ? <Hero items={heroItems} /> : loading ? <div className="hero skeleton" style={{ borderRadius: 0 }} /> : null}
+      {!edit && shown.length > 1 && (
+        <div className="chip-row home-sources" role="group" aria-label={tr("Sources")}>
+          {[{ id: '', name: tr("Tout") }, ...shown].map((x) => (
+            <button key={x.id} className={`chip ${only === x.id ? 'active' : ''}`} aria-pressed={only === x.id} onClick={() => pickSource(x.id)}>{chipName(x)}</button>
+          ))}
+        </div>
+      )}
       {!edit && <TvNow />}
 
       {offline && dlCount > 0 && !edit && (

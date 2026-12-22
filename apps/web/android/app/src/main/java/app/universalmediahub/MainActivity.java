@@ -72,13 +72,17 @@ public class MainActivity extends BridgeActivity {
                     moveTaskToBack(true);
                     return;
                 }
-                if (wv.canGoBack()) {
-                    wv.goBack();
-                    return;
-                }
-                // Plus d'historique : depuis une autre page on revient à l'accueil, depuis l'accueil l'app passe en arrière-plan
-                wv.evaluateJavascript("window.umhRootBack ? String(window.umhRootBack()) : 'false'", (r) -> {
-                    if (r == null || !r.contains("true")) moveTaskToBack(true);
+                // Télé : depuis une page du menu, Retour ramène d'abord au menu de gauche
+                wv.evaluateJavascript("window.umhBack ? String(window.umhBack()) : 'false'", (done) -> {
+                    if (done != null && done.contains("true")) return;
+                    if (wv.canGoBack()) {
+                        wv.goBack();
+                        return;
+                    }
+                    // Plus d'historique : depuis une autre page on revient à l'accueil, depuis l'accueil l'app passe en arrière-plan
+                    wv.evaluateJavascript("window.umhRootBack ? String(window.umhRootBack()) : 'false'", (r) -> {
+                        if (r == null || !r.contains("true")) moveTaskToBack(true);
+                    });
                 });
             }
         });

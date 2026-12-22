@@ -3,7 +3,7 @@
  * Les flèches déplacent le focus vers l'élément le plus proche dans la direction voulue.
  */
 
-const FOCUSABLE = 'button:not([disabled]), a[href], input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'button:not([disabled]):not([tabindex="-1"]), a[href], input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
 type CheckVis = HTMLElement & { checkVisibility?: (o?: { visibilityProperty?: boolean }) => boolean };
 
@@ -70,13 +70,84 @@ function focusContent(): boolean {
   return true;
 }
 
-export function moveFocus(dir: 'up' | 'down' | 'left' | 'right'): boolean {
+/** Rangées qui défilent sur le côté : pour haut / bas, chacune compte comme un seul grand élément */
+const LINES = '.hero-actions, .row-scroll, .chip-row, .crumbs, .who-works';
+const lineOf = (el: Element): HTMLElement | null => el.closest<HTMLElement>(LINES);
+/** Dernier élément choisi dans chaque rangée : on y revient au lieu de repartir du début */
+const lineMemory = new WeakMap<HTMLElement, HTMLElement>();
+
+const railItem = (): HTMLElement | null => {
+  const l = Array.from(document.querySelectorAll<HTMLElement>('.rail-item')).filter((e) => visible(e));
+  return l.find((e) => e.classList.contains('active')) ?? l[0] ?? null;
+};
+
+/** Menu de gauche (grand écran, sans fenêtre ouverte) */
+export function focusMenu(): boolean {
+  const el = scope() === document.body ? railItem() : null;
+  el?.focus({ preventScroll: true });
+  return !!el;
+}
+
+/** Retour du menu : exactement là où on était dans la page */
+function backToContent(): boolean {
+  const l = lastFocus;
+  if (l && l.hash === location.hash && l.el.isConnected && visible(l.el)) {
+    focusEl(l.el);
+    return true;
+  }
+  return focusContent();
+}
+
+/** Élément sur lequel arriver en entrant dans une rangée */
+function enterLine(line: HTMLElement): HTMLElement | null {
+  const els = focusables(line);
+  const mem = lineMemory.get(line);
+  if (mem && els.includes(mem)) return mem;
+  const active = line.matches('.row-scroll, .hero-actions') ? undefined : els.find((e) => e.matches('.active'));
+  const left = line.getBoundingClientRect().left - 4;
+  return active ?? els.find((e) => e.getBoundingClientRect().left >= left) ?? els[0] ?? null;
+}
+
+function show(el: HTMLElement): boolean {
+  el.focus({ preventScroll: true });
+  // Bannière : toujours visible en entier
+  if (el.closest('.hero')) {
+    document.getElementById('main')?.scrollTo({ top: 0, behavior: scrollMode() });
+    return true;
+  }
+  el.scrollIntoView({ block: 'center', inline: lineOf(el) ? 'center' : 'nearest', behavior: scrollMode() });
+  return true;
+}
+
+/** L'élément choisi a disparu (rangée rechargée) : on repart du plus proche, pas du haut de la page */
+function nearestToLast(all: HTMLElement[]): HTMLElement | null {
+  const l = lastFocus;
+  if (!l || l.hash !== location.hash || !l.rect) return null;
+  const x = l.rect.left + l.rect.width / 2;
+  const y = l.rect.top + l.rect.height / 2;
+  let best: HTMLElement | null = null;
+  let d = Infinity;
+  for (const e of all) {
+    if (region(e) === 'nav') continue;
+    const r = e.getBoundingClientRect();
+    const k = Math.abs(r.left + r.width / 2 - x) + Math.abs(r.top + r.height / 2 - y) * 2;
+    if (k < d && visible(e, r)) {
+      d = k;
+      best = e;
+    }
+  }
+  return best;
+}
+
+export function moveFocus(dir: 'up' | 'down' | 'left' | 'right', repeat = false): boolean {
   const root = scope();
   const cur = document.activeElement as HTMLElement | null;
   // Rectangles d'abord (une seule mise en page), visibilité ensuite et seulement pour les candidats retenus
-  const all = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE));
+  const all = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((e) => !e.closest('.row-arrows'));
   if (!all.length) return false;
   if (!cur || cur === document.body || !root.contains(cur)) {
+    const near = root === document.body ? nearestToLast(all) : null;
+    if (near) return show(near);
     if (focusContent()) return true;
     const vis = all.filter((e) => visible(e));
     const first = vis.find((e) => e.getBoundingClientRect().top >= 0) ?? vis[0];
@@ -84,70 +155,115 @@ export function moveFocus(dir: 'up' | 'down' | 'left' | 'right'): boolean {
     focusEl(first, 'nearest');
     return true;
   }
-  const c = cur.getBoundingClientRect();
-  const cx = c.left + c.width / 2;
-  const cy = c.top + c.height / 2;
   const vertical = dir === 'up' || dir === 'down';
+  const inRail = !!cur.closest('.rail');
+  if (inRail && dir === 'right') return backToContent();
+  if (inRail && dir === 'left') return true;
+  const line = lineOf(cur);
   const curRegion = region(cur);
-  const cands: { el: HTMLElement; score: number }[] = [];
+  // Haut / bas : on part de la rangée entière, pas de la seule carte
+  const own = cur.getBoundingClientRect();
+  const c = vertical && line ? line.getBoundingClientRect() : own;
+  const cx = own.left + own.width / 2;
+  const cy = own.top + own.height / 2;
+  const seen = new Set<HTMLElement>();
+  const cands: { el: HTMLElement; line: HTMLElement | null; score: number }[] = [];
   for (const el of all) {
     if (el === cur) continue;
-    const r = el.getBoundingClientRect();
+    const elLine = lineOf(el);
+    const other = region(el) !== curRegion;
+    // Le menu de gauche ne s'atteint que par la gauche (ou Retour), jamais en descendant trop bas
+    if (other && el.closest('.rail')) continue;
+    if (inRail && other) continue;
+    let r: DOMRect;
+    if (vertical) {
+      if (elLine && elLine === line) continue;
+      if (elLine) {
+        if (seen.has(elLine)) continue;
+        seen.add(elLine);
+        r = elLine.getBoundingClientRect();
+      } else r = el.getBoundingClientRect();
+    } else {
+      // Gauche / droite : on reste dans sa rangée
+      if (line && elLine !== line) continue;
+      r = el.getBoundingClientRect();
+    }
     if (r.width === 0 || r.height === 0) continue;
-    // Haut/bas reste dans sa zone (contenu ou barre latérale) ; gauche/droite peut en sortir
-    const crossPenalty = region(el) !== curRegion ? (vertical ? 100000 : 300) : 0;
     // Alignement : une cible qui chevauche l'élément courant dans l'axe perpendiculaire passe devant
-    const overlap = vertical ? Math.min(r.right, c.right) - Math.max(r.left, c.left) > 0 : Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top) > 0;
-    const x = r.left + r.width / 2;
+    const overlap = vertical ? Math.min(r.right, own.right) - Math.max(r.left, own.left) > 0 : Math.min(r.bottom, own.bottom) - Math.max(r.top, own.top) > 0;
+    const x = elLine && vertical ? cx : r.left + r.width / 2;
     const y = r.top + r.height / 2;
     // Distances bord à bord : un petit bouton sous un grand élément (curseur, champ) reste atteignable
+    // (les rangées débordent un peu sur leurs voisines pour laisser la place au contour)
+    const slack = vertical && (elLine || line) ? 22 : 4;
     let primary: number;
     switch (dir) {
       case 'right':
-        if (r.left < c.right - 4) continue;
-        primary = Math.max(0, r.left - c.right);
+        if (r.left < own.right - 4) continue;
+        primary = Math.max(0, r.left - own.right);
         break;
       case 'left':
-        if (r.right > c.left + 4) continue;
-        primary = Math.max(0, c.left - r.right);
+        if (r.right > own.left + 4) continue;
+        primary = Math.max(0, own.left - r.right);
         break;
       case 'down':
-        if (r.top < c.bottom - 4) continue;
+        if (r.top < c.bottom - slack) continue;
         primary = Math.max(0, r.top - c.bottom);
         break;
       default:
-        if (r.bottom > c.top + 4) continue;
+        if (r.bottom > c.top + slack) continue;
         primary = Math.max(0, c.top - r.bottom);
     }
     const center = vertical ? Math.abs(x - cx) : Math.abs(y - cy);
-    const gap = vertical ? Math.max(0, r.left - c.right, c.left - r.right) : Math.max(0, r.top - c.bottom, c.top - r.bottom);
-    const score = primary + (overlap ? center * 0.05 : gap * 2.2 + center * 0.3) + crossPenalty;
-    cands.push({ el, score });
+    const gap = vertical ? Math.max(0, r.left - own.right, own.left - r.right) : Math.max(0, r.top - own.bottom, own.top - r.bottom);
+    // Une cible très décalée en hauteur n'est ni « à gauche » ni « à droite »
+    if (!vertical && !overlap && gap > 28) continue;
+    const score = primary + (overlap ? center * 0.05 : gap * 2.2 + center * 0.3) + (other ? 100000 : 0);
+    cands.push({ el, line: vertical ? elLine : null, score });
   }
   cands.sort((a, b) => a.score - b.score);
-  let best: HTMLElement | null = cands.find((c) => visible(c.el))?.el ?? null;
-  // En entrant dans la barre latérale, on arrive sur l'onglet actif
-  if (best && dir === 'left' && curRegion === 'main' && region(best) === 'nav') {
-    const active = all.find((e) => e.matches('.rail-item.active') && visible(e));
-    if (active) best = active;
+  for (const k of cands) {
+    const el = k.line ? enterLine(k.line) : visible(k.el) ? k.el : null;
+    if (el) return show(el);
   }
-  if (best) {
-    best.focus({ preventScroll: true });
-    best.scrollIntoView({ block: 'center', inline: best.closest('.row-scroll, .rail-scroll') ? 'center' : 'nearest', behavior: scrollMode() });
-    return true;
-  }
+  // Bout de la rangée : le menu, sauf si la touche est restée enfoncée (on s'arrête d'abord sur la première carte)
+  if (dir === 'left' && curRegion === 'main' && root === document.body) return repeat || focusMenu();
   return false;
+}
+
+/** Télé : pages du menu. Retour y ramène d'abord au menu de gauche, puis à l'accueil, puis quitte. */
+const TAB_PAGES = ['/', '/libraries', '/search', '/mylist', '/settings'];
+let stayInMenu = false;
+export function tvBack(): boolean {
+  if (!document.documentElement.classList.contains('tv')) return false;
+  const path = (location.hash.slice(1) || '/').split('?')[0];
+  if (!TAB_PAGES.includes(path) || scope() !== document.body || (history.state as { umhOverlay?: string } | null)?.umhOverlay) return false;
+  if (!document.activeElement?.closest('.rail')) return focusMenu();
+  if (path === '/') return false;
+  document.body.classList.add('tv-nav');
+  stayInMenu = true;
+  location.hash = '#/';
+  window.setTimeout(focusMenu, 90);
+  return true;
 }
 
 /* Mémoire du focus par écran : au retour arrière, la télécommande retrouve l'élément quitté */
 const memory = new Map<string, number>();
 
 /** Dernier élément du contenu ayant eu le focus : son rang n'est calculé qu'au changement de page (pas à chaque flèche) */
-let lastFocus: { el: HTMLElement; hash: string } | null = null;
+let lastFocus: { el: HTMLElement; hash: string; rect?: DOMRect } | null = null;
 
 function remember(): void {
   const cur = document.activeElement as HTMLElement | null;
-  if (cur && cur.closest('#main')) lastFocus = { el: cur, hash: location.hash };
+  if (!cur || !cur.closest('#main')) return;
+  lastFocus = { el: cur, hash: location.hash };
+  const line = lineOf(cur);
+  if (line) lineMemory.set(line, cur);
+  // Position à l'écran une fois le défilement fait
+  const l = lastFocus;
+  requestAnimationFrame(() => {
+    if (l.el.isConnected) l.rect = l.el.getBoundingClientRect();
+  });
 }
 
 function saveLeaving(oldHash: string): void {
@@ -163,6 +279,7 @@ function restore(e?: HashChangeEvent): void {
     saveLeaving(i >= 0 ? e.oldURL.slice(i) : '');
   }
   if (!document.body.classList.contains('tv-nav')) return;
+  if (stayInMenu) return void (stayInMenu = false);
   const hash = location.hash;
   const want = memory.get(hash);
   const started = Date.now();
@@ -211,10 +328,14 @@ export function initSpatialNav(): void {
       }
       document.body.classList.add('tv-nav');
       // Une liste déroulante ne change jamais de valeur aux flèches (seulement avec OK)
-      if (moveFocus(dir) || t?.tagName === 'SELECT') e.preventDefault();
+      if (moveFocus(dir, e.repeat) || t?.tagName === 'SELECT') e.preventDefault();
       return;
     }
     if ((e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack' || (e.key === 'Backspace' && !typing)) && !document.querySelector('.sheet')) {
+      if (tvBack()) {
+        e.preventDefault();
+        return;
+      }
       if (window.location.hash && window.location.hash !== '#/' && window.location.hash !== '#') {
         e.preventDefault();
         window.history.back();
@@ -222,6 +343,7 @@ export function initSpatialNav(): void {
     }
   });
   window.addEventListener('pointerdown', () => document.body.classList.remove('tv-nav'), { passive: true });
+  (window as unknown as { umhBack: () => boolean }).umhBack = tvBack;
   window.addEventListener('focusin', remember);
   window.addEventListener('hashchange', restore);
 }

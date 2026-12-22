@@ -130,7 +130,9 @@ p { margin: 0; }
 
 :focus { outline: none; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: var(--r-sm); }
-.tv-nav :focus { outline: 3px solid var(--accent); outline-offset: 3px; }
+/* Télécommande : anneau dessiné avec une ombre, qui suit toujours l'arrondi (le contour simple reste carré sur les vieilles box) */
+:root { --ring: 0 0 0 3px var(--bg), 0 0 0 6px var(--accent-2); --ring-in: inset 0 0 0 3px var(--accent-2); }
+.tv-nav :focus, :root.tv :focus-visible { outline: none; box-shadow: var(--ring) !important; }
 
 .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 
@@ -244,7 +246,7 @@ p { margin: 0; }
 }
 .chip:active { transform: scale(0.95); }
 .chip.active { background: rgb(var(--accent-rgb) / 0.2); border-color: rgb(var(--accent-rgb) / 0.55); color: var(--text); }
-.chip-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px var(--pad); scrollbar-width: none; }
+.chip-row { display: flex; gap: 8px; overflow-x: auto; padding: 8px var(--pad); margin: -6px 0; scrollbar-width: none; }
 .chip-row::-webkit-scrollbar { display: none; }
 .tag {
   display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 800;
@@ -318,7 +320,7 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 20p
 .row-arrows button { width: 32px; height: 32px; border-radius: 50%; background: var(--surface-3); display: grid; place-items: center; color: var(--text-2); }
 .row-arrows button:hover { background: var(--surface-4); color: var(--text); }
 .row-scroll {
-  display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; overflow-y: hidden; padding: 4px var(--pad) 8px; scroll-snap-type: x proximity;
+  display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; overflow-y: hidden; padding: 16px var(--pad) 18px; margin: -12px 0 -10px; scroll-snap-type: x proximity;
   scroll-padding: 0 var(--pad); scrollbar-width: none; overscroll-behavior-x: contain;
 }
 .row-scroll::-webkit-scrollbar { display: none; }
@@ -348,6 +350,20 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 20p
 .card:active .card-media { transform: scale(0.965); }
 .card:focus-visible { outline: none; }
 .card:focus-visible .card-media { outline: 3px solid var(--accent); outline-offset: 3px; transform: scale(1.05); }
+.tv-nav .card:focus, :root.tv .card:focus-visible { box-shadow: none !important; }
+.tv-nav .card:focus .card-media, :root.tv .card:focus-visible .card-media { outline: none; box-shadow: var(--ring); transform: scale(1.04); }
+/* Lignes collées au bord de leur cadre : anneau à l'intérieur, jamais coupé */
+.tv-nav :is(.setting, .tv-row, .sheet-item, .epg-prog, .list-item):focus, :root.tv :is(.setting, .tv-row, .sheet-item, .epg-prog, .list-item):focus-visible { box-shadow: var(--ring-in) !important; }
+.tv-nav .epg-ch:focus, :root.tv .epg-ch:focus-visible { box-shadow: var(--ring-in) !important; }
+/* Champ de recherche : l'anneau entoure toute la barre, pas seulement le texte */
+.tv-nav .searchbar input:focus, :root.tv .searchbar input:focus-visible { box-shadow: none !important; }
+.tv-nav .searchbar:focus-within { box-shadow: var(--ring); }
+.rail .brand-badge { border-radius: 12px; }
+@media (min-width: 900px) { :root.tv .topbar .brand { visibility: hidden; } }
+.row-more { display: none; }
+:root.tv .has-more .section-more { display: none; }
+:root.tv .row-more { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; flex: none; width: 118px; align-self: stretch; min-height: 110px; border-radius: var(--r); background: var(--surface-2); color: var(--text-2); font-weight: 700; font-size: .85rem; }
+:root.tv .row-arrows { display: none; }
 .card-fallback {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 14px; text-align: center;
   font-weight: 750; font-size: 0.86rem; color: var(--text-2); line-height: 1.25;
@@ -1229,6 +1245,7 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .player.native, .player.native *, :root.lite *, :root.lite *::before, :root.lite *::after,
 :root.tv *, :root.tv *::before, :root.tv *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 :root.tv .main, :root.tv .row-scroll { scroll-behavior: auto; }
+:root.tv .row-scroll { scroll-snap-type: none; }
 :root.tv .scrim { background: rgba(0, 0, 0, 0.72); }
 :root.tv .card:focus-visible .card-media { transition-duration: .12s; }
 
@@ -1625,3 +1642,5 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .home-ch .hc-next button { padding: 7px 0; min-height: 36px; text-align: left; font-size: .84rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-ch .hc-next b { color: var(--text); margin-right: 8px; font-variant-numeric: tabular-nums; }
 @media (min-width: 760px) { .home-chs { grid-template-columns: 1fr 1fr; } }
+
+.home-sources { margin: 10px 0 0; position: relative; z-index: 1; }

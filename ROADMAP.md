@@ -401,3 +401,31 @@ Limits
 - [ ] To check on real devices: Canal J's sound, recording with the screen off and scheduled, private listening on Chromecast and DLNA, shortened silences, looping sounds, PDF files, volume keys in the reader, OPDS, WebDAV folders and sync, Simkl, Lidarr and Readarr with real accounts
 - [ ] Record the channels that send picture and sound separately, or in fragmented MP4 (refused with a message for now)
 - [ ] CBR and CB7 comics from the phone
+
+## 📺 v2.4 (being built)
+
+**TV**
+- [x] Focus ring clean and fully visible on every button, card and row
+- [x] Home with many sources: easy moves between rows and between sources
+- [x] Left menu reachable from anywhere in one or two presses
+- [x] Screen by screen review with the remote
+
+**Video and live TV**
+- [ ] Skip intro without server markers: the opening theme recognized from one episode to the next
+- [ ] Picture settings (brightness, contrast, colors), kept per show
+- [ ] Subtitles created by listening, on the device, when none exist
+- [ ] Record a whole show: each new episode of the guide records by itself
+- [ ] Skip the ads of the device's recordings
+- [ ] Record the channels that send picture and sound separately, or in fragmented MP4
+
+**Manga and books**
+- [ ] Translate the bubbles of a manga page
+- [ ] AniList / MyAnimeList progress for manga
+- [ ] Read and listen together: the EPUB follows the audiobook
+- [ ] CBR and CB7 comics from the phone
+
+**Music, comfort and games**
+- [ ] The same music on several phones at once
+- [ ] Send a download to another phone over the Wi-Fi
+- [ ] Faster start, above all on Fire TV and tablets
+- [ ] Retro games from RomM, with a gamepad

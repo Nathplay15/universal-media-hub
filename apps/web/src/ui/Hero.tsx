@@ -83,6 +83,9 @@ export function Hero({ items }: { items: MediaItem[] }) {
       }}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      // Télécommande sur un bouton : la bannière ne change plus toute seule
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
     >
       {items.map((x, k) => (
         <div key={x.id} className={`hero-slide ${k === i ? 'active' : ''}`} aria-hidden={k !== i}>
@@ -109,8 +112,8 @@ export function Hero({ items }: { items: MediaItem[] }) {
         />
       )}
       <div className="hero-shade" />
-      <div className="hero-body" key={it.id}>
-        <div className="fade-in">
+      <div className="hero-body">
+        <div className="fade-in" key={it.id}>
           <div className="hero-kicker">
             <Icon name={resume ? 'history' : 'sparkles'} size={14} />
             {resume ? tr("Reprendre") : it.type === 'episode' ? tr("Nouvel épisode") : tr("À la une")}
@@ -125,6 +128,8 @@ export function Hero({ items }: { items: MediaItem[] }) {
             {it.genres?.slice(0, 2).map((g) => <span key={g} className="tag">{g}</span>)}
           </div>
           {it.overview && <p className="hero-overview">{it.overview}</p>}
+        </div>
+        <div>
           <div className="hero-actions">
             <button className="btn btn-primary" onClick={() => (it.type === 'show' ? navigate(routes.item(it.id)) : playItem(it))}>
               <Icon name="play" size={20} /> {resume ? tr("Reprendre") : tr("Lecture")}
@@ -138,7 +143,7 @@ export function Hero({ items }: { items: MediaItem[] }) {
       {n > 1 && (
         <div className="hero-dots">
           {items.map((x, k) => (
-            <button key={x.id} className={`hero-dot ${k === i ? 'active' : ''}`} onClick={() => setI(k)} aria-label={tr("Diapositive {0}", [k + 1])} style={paused && k === i ? { ['--hero-ms' as string]: '999s' } : undefined} />
+            <button tabIndex={-1} key={x.id} className={`hero-dot ${k === i ? 'active' : ''}`} onClick={() => setI(k)} aria-label={tr("Diapositive {0}", [k + 1])} style={paused && k === i ? { ['--hero-ms' as string]: '999s' } : undefined} />
           ))}
         </div>
       )}

@@ -4,8 +4,19 @@ import { useBackClose } from '../lib/backClose';
 
 export function Sheet({ onClose, children, wide, label, container, over }: { onClose: () => void; children: ReactNode; wide?: boolean; label?: string; container?: HTMLElement | null; /** Par-dessus la liseuse et les lecteurs plein écran */ over?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const opener = useRef(document.activeElement as HTMLElement | null);
   const start = useRef<{ y: number; t: number } | null>(null);
   useBackClose(true, onClose);
+  // Télécommande : à la fermeture, on revient sur le bouton qui a ouvert la fenêtre
+  useEffect(() => {
+    const from = opener.current;
+    return () => {
+      window.setTimeout(() => {
+        const cur = document.activeElement;
+        if (document.body.classList.contains('tv-nav') && from?.isConnected && (!cur || cur === document.body)) from.focus({ preventScroll: true });
+      }, 0);
+    };
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack') {
