@@ -193,8 +193,12 @@ Limits
 ## 💡 Ideas
 
 **Watching**
-- Player choice: ExoPlayer (native) stays the main player on Android and Fire TV; the classic web player is kept as a fallback (file ExoPlayer refuses) and for the browser version
-- [ ] Music and podcasts on ExoPlayer too (needed for Android Auto, gapless playback and more reliable background play)
+- Player choice: everything on ExoPlayer on Android and Fire TV (videos, live TV, music, podcasts, audiobooks, radios); the web player only stays for the browser version and as a silent emergency fallback
+- [ ] Live TV and IPTV streams (HLS, MPEG-TS) on ExoPlayer instead of hls.js / mpegts.js in the WebView
+- [ ] Music, podcasts and audiobooks on ExoPlayer (needed for Android Auto, true gapless playback, crossfade and reliable play with the screen off)
+- [ ] Trailers and local phone files on ExoPlayer
+- [ ] Settings: replace the "ExoPlayer native player" switch with a "Video player" choice: Media Hub (recommended) or an external app; the fallback to the web player becomes automatic and invisible
+- [ ] External player (VLC, MX Player, Just Player, Kodi…): open the video with the start position, title and subtitles, read back the stop position from VLC and MX Player to keep "Continue watching" and watched status in sync; Media Hub features (skip intro, next episode, night mode, kids limits) do not apply there, and it stays unavailable in kids profiles
 - [ ] SyncPlay (watch together, synchronized, via Jellyfin): needs the Jellyfin websocket, clock sync and hooks in both players; to build and test against a real Jellyfin server
 - [ ] Per-show choice to always skip intros and credits automatically
 - [ ] Remember audio and subtitle language per show (not only globally)
