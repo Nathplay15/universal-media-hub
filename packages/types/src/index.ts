@@ -33,6 +33,8 @@ export interface MediaItem {
   logo?: string;
   duration?: number;
   genres?: string[];
+  /** Pays de production, tels que la source les nomme */
+  countries?: string[];
   rating?: number;
   progress?: number;
   libraryId?: string;

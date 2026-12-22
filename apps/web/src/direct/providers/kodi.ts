@@ -28,6 +28,7 @@ interface KVideo {
   rating?: number;
   runtime?: number;
   genre?: string[];
+  country?: string[];
   thumbnail?: string;
   fanart?: string;
   art?: KArt;
@@ -49,7 +50,7 @@ interface KVideo {
   streamdetails?: { video?: { height?: number; codec?: string; hdrtype?: string }[]; audio?: { codec?: string; channels?: number }[] };
 }
 
-const MOVIE_PROPS = ['title', 'year', 'plot', 'rating', 'runtime', 'genre', 'art', 'file', 'playcount', 'dateadded', 'resume', 'tagline', 'mpaa', 'studio', 'streamdetails', 'imdbnumber'];
+const MOVIE_PROPS = ['title', 'year', 'plot', 'rating', 'runtime', 'genre', 'country', 'art', 'file', 'playcount', 'dateadded', 'resume', 'tagline', 'mpaa', 'studio', 'streamdetails', 'imdbnumber'];
 const SHOW_PROPS = ['title', 'year', 'plot', 'rating', 'genre', 'art', 'playcount', 'dateadded', 'episode', 'watchedepisodes', 'season', 'mpaa', 'studio', 'imdbnumber'];
 const EP_PROPS = ['title', 'plot', 'rating', 'runtime', 'art', 'file', 'playcount', 'dateadded', 'resume', 'season', 'episode', 'showtitle', 'tvshowid', 'streamdetails'];
 
@@ -132,6 +133,7 @@ export class KodiDirect implements DirectProvider {
       rating: m.rating ? Math.round(m.rating * 10) / 10 : undefined,
       duration: m.runtime,
       genres: m.genre,
+      countries: m.country,
       tagline: m.tagline,
       officialRating: m.mpaa,
       studio: m.studio?.[0],

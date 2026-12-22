@@ -64,6 +64,7 @@ interface PlexMeta {
   userRating?: number;
   librarySectionID?: number;
   Genre?: { tag: string }[];
+  Country?: { tag: string }[];
   Guid?: { id: string }[];
   Role?: { id?: number; tag: string; role?: string; thumb?: string }[];
   Director?: { tag: string }[];
@@ -226,6 +227,7 @@ export class PlexDirect implements DirectProvider {
       logo: logo ? this.img(logo, 600, 240) : undefined,
       duration: m.duration ? Math.round(m.duration / 1000) : undefined,
       genres: m.Genre?.map((g) => g.tag),
+      countries: m.Country?.map((c) => c.tag),
       rating: m.audienceRating ?? m.rating,
       people: [
         ...(m.Director ?? []).map((d) => ({ name: d.tag, role: tr("Réalisation") })),

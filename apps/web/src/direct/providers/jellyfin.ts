@@ -64,6 +64,7 @@ interface JfItem {
   OfficialRating?: string;
   Taglines?: string[];
   Genres?: string[];
+  ProductionLocations?: string[];
   Studios?: { Name: string }[];
   People?: { Name: string; Id: string; Role?: string; Type?: string; PrimaryImageTag?: string }[];
   RunTimeTicks?: number;
@@ -102,7 +103,7 @@ interface JfItem {
 const FIELDS = [
   'Overview', 'Genres', 'CommunityRating', 'OfficialRating', 'ProductionYear', 'PremiereDate', 'RunTimeTicks', 'DateCreated',
   'SeriesName', 'ParentIndexNumber', 'IndexNumber', 'ImageTags', 'BackdropImageTags', 'ParentBackdropImageTags', 'ChildCount',
-  'RecursiveItemCount', 'PrimaryImageAspectRatio', 'MediaSourceCount', 'UserData', 'Path', 'ProviderIds',
+  'RecursiveItemCount', 'PrimaryImageAspectRatio', 'MediaSourceCount', 'UserData', 'Path', 'ProviderIds', 'ProductionLocations',
 ].join(',');
 
 const DETAIL_FIELDS = `${FIELDS},RemoteTrailers,People,Studios,Taglines,MediaSources,MediaStreams,Chapters,OriginalTitle,CriticRating,Trickplay`;
@@ -470,6 +471,7 @@ export class JellyfinDirect implements DirectProvider {
       logo,
       duration: runtime,
       genres: it.Genres,
+      countries: it.ProductionLocations?.length ? it.ProductionLocations : undefined,
       rating: it.CommunityRating ? Math.round(it.CommunityRating * 10) / 10 : undefined,
       officialRating: it.OfficialRating,
       tagline: it.Taglines?.[0],

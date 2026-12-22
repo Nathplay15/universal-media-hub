@@ -10,8 +10,8 @@ import { DEFAULT_SETTINGS } from './store';
 
 describe('settings search', () => {
   it('only lists settings that still exist', () => {
-    const src = readFileSync('src/pages/SettingsPage.tsx', 'utf8');
-    const free = ['Trakt', 'Last.fm et ListenBrainz', 'TMDB et OMDb', 'YouTube et Spotify', 'OpenSubtitles', 'Lecteur vidéo'];
+    const src = readFileSync(new URL('../pages/SettingsPage.tsx', import.meta.url), 'utf8');
+    const free = ['Trakt', 'Last.fm et ListenBrainz', 'TMDB et OMDb', 'YouTube et Spotify', 'OpenSubtitles', 'Lecteur vidéo', 'Does the Dog Die'];
     for (const [, t] of SETTINGS_INDEX) if (!free.includes(t)) expect(src, t).toContain(`tr("${t}")`);
   });
   it('finds without accents and puts titles first', () => {

@@ -625,6 +625,7 @@ export async function reportPlayback(ref: string, state: PlaybackState, position
     if (it && (it.type === 'movie' || it.type === 'episode')) {
       traktSent.add(ref);
       void import('../lib/trakt').then((t) => t.traktMarkWatched(it)).catch(() => traktSent.delete(ref));
+      if (it.type === 'episode') void import('../lib/anime').then((a) => a.animeMarkWatched(it)).catch((e: Error) => console.warn(e.message));
     }
   }
   try {

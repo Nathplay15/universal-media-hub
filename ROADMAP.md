@@ -323,16 +323,16 @@ Limits
 - [x] Skip the ads of TV recordings (when the server found them)
 
 **Movies and shows**
-- [ ] Duplicates grouped: one card per title, with a choice of version
-- [ ] "What do we watch?" for two, by swiping posters
-- [ ] Personal notes and a viewing diary
-- [ ] Content warnings (Does the Dog Die)
-- [ ] Recap of the previous seasons before a new one
-- [ ] Anime: AniList / MyAnimeList sync, filler episodes marked
-- [ ] Search in plain words ("action movie under 2 h from the 90s")
-- [ ] Weekly digest of what's new
-- [ ] Links map: actor → movies → director
-- [ ] Challenges: finish a saga, 10 movies from one country
+- [x] Duplicates grouped: one card per title, with a choice of version
+- [x] "What do we watch?" for two, by swiping posters
+- [x] Personal notes and a viewing diary
+- [x] Content warnings (Does the Dog Die)
+- [x] Recap of the previous seasons before a new one
+- [x] Anime: AniList / MyAnimeList sync, filler episodes marked
+- [x] Search in plain words ("action movie under 2 h from the 90s")
+- [x] Weekly digest of what's new
+- [x] Links map: actor → movies → director
+- [x] Challenges: finish a saga, 10 movies from one country
 
 **Music, books, comics and photos**
 - [ ] Books read aloud with the phone's voice

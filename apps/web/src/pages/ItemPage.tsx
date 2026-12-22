@@ -28,9 +28,15 @@ import { MomentsRow } from '../ui/MomentsRow';
 import { MyRating } from '../ui/MyRating';
 import { SagaMissing } from '../ui/SagaMissing';
 import { usePosterColors } from '../lib/posterColor';
+import { episodeKinds, type EpisodeKind } from '../lib/anime';
+import { isKids } from '../lib/profiles';
+import { PersonalNote } from '../ui/NoteEditor';
+import { SeasonRecapButton } from '../ui/SeasonRecap';
+import { Versions } from '../ui/Versions';
+import { Warnings } from '../ui/Warnings';
 import { omdbRatings, type OmdbRatings } from '../lib/omdb';
 
-function Episode({ ep, onPlay }: { ep: MediaItem; onPlay: () => void }) {
+function Episode({ ep, onPlay, kind }: { ep: MediaItem; onPlay: () => void; kind?: EpisodeKind }) {
   const press = usePress(ep, onPlay);
   const p = ep.progress && ep.progress < 0.98 ? ep.progress : undefined;
   return (
@@ -44,6 +50,7 @@ function Episode({ ep, onPlay }: { ep: MediaItem; onPlay: () => void }) {
         <div className="episode-num">
           {ep.episodeNumber !== undefined ? tr("ÉPISODE {0}", [ep.episodeNumber]) : typeLabel(ep.type).toUpperCase()}
           {ep.duration ? <span style={{ fontWeight: 600 }}>· {fmtDuration(ep.duration)}</span> : null}
+          {kind && <span className="tag filler">{kind === 'filler' ? tr("Hors histoire") : tr("Récapitulatif")}</span>}
           {ep.watched && <Icon name="check-circle" size={15} className="check" />}
         </div>
         <div className="episode-title">{ep.title}</div>
@@ -133,6 +140,18 @@ export default function ItemPage({ refId }: { refId: string }) {
     setEpisodes(null);
     getChildren(season).then(setEpisodes).catch(() => setEpisodes([]));
   }, [season]);
+
+  // Animés : épisodes hors de l'histoire
+  const [kinds, setKinds] = useState<Record<string, EpisodeKind>>({});
+  useEffect(() => {
+    setKinds({});
+    if (item?.type !== 'show' || !episodes?.length) return;
+    let off = false;
+    void episodeKinds(item, episodes).then((k) => !off && setKinds(k)).catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [episodes, item?.type, item?.genres]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const decorated = useMemo(() => {
     if (!item) return null;
@@ -354,6 +373,8 @@ export default function ItemPage({ refId }: { refId: string }) {
         </div>
       )}
 
+      <Versions it={it} />
+
       {it.tagline && <p className="detail-tagline">« {it.tagline} »</p>}
       {it.overview && (
         <>
@@ -364,6 +385,8 @@ export default function ItemPage({ refId }: { refId: string }) {
 
       {(it.type === 'movie' || it.type === 'episode') && <MomentsRow refId={it.id} />}
 
+      {(it.type === 'movie' || it.type === 'show') && !isKids && <PersonalNote it={it} />}
+
       <div className="facts">
         {it.genres?.length ? <div className="fact"><div className="k">{tr("Genres")}</div><div className="v">{it.genres.join(', ')}</div></div> : null}
         {director?.length ? <div className="fact"><div className="k">{tr("Réalisation")}</div><div className="v">{director.join(', ')}</div></div> : null}
@@ -372,6 +395,8 @@ export default function ItemPage({ refId }: { refId: string }) {
           <div className="fact"><div className="k">{tr("Technique")}</div><div className="v">{[it.mediaInfo.container, it.mediaInfo.videoCodec, it.mediaInfo.audioCodec].filter(Boolean).join(' · ')}</div></div>
         ) : null}
       </div>
+
+      {(it.type === 'movie' || it.type === 'show') && <Warnings it={it} />}
 
       {it.type === 'show' && children && children.length > 0 && (
         <section className="section">
@@ -385,10 +410,11 @@ export default function ItemPage({ refId }: { refId: string }) {
               ))}
             </div>
           </div>
+          <SeasonRecapButton show={it} seasons={children} current={season} />
           {!eps && <SkeletonList count={4} />}
           {eps && (
             <div className="episodes">
-              {eps.map((e) => <Episode key={e.id} ep={e} onPlay={() => playItem(e, eps)} />)}
+              {eps.map((e) => <Episode key={e.id} ep={e} kind={kinds[e.id]} onPlay={() => playItem(e, eps)} />)}
             </div>
           )}
         </section>

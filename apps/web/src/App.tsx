@@ -1,6 +1,7 @@
 import { syncRemoteServer } from './lib/tvRemote';
 import { startScrobbler } from './lib/scrobble';
 import { OpenLinkPage } from './pages/OpenLinkPage';
+import { planDigest } from './lib/digest';
 import { startFamily } from './lib/family';
 import { startServerWatch } from './lib/serverWatch';
 import { FixItemHost } from './ui/FixItem';
@@ -41,6 +42,10 @@ import { ProfilePicker } from './ui/ProfilePicker';
 
 import Libraries from './pages/Libraries';
 const BigTitlesPage = lazy(() => import('./pages/BigTitlesPage'));
+const ChoosePage = lazy(() => import('./pages/ChoosePage'));
+const WeekPage = lazy(() => import('./pages/WeekPage'));
+const ChallengesPage = lazy(() => import('./pages/ChallengesPage'));
+const LinksPage = lazy(() => import('./pages/LinksPage'));
 const MultiPage = lazy(() => import('./pages/MultiPage'));
 const LibraryPage = lazy(() => import('./pages/LibraryPage'));
 const ItemPage = lazy(() => import('./pages/ItemPage'));
@@ -142,6 +147,10 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   else if (p === '/spotify' && !isKids) page = <SpotifyPage params={route.params} />;
   else if (p === '/podcasts') page = <PodcastsPage initial={route.params.get('q') ?? ''} />;
   else if (p === '/big' && !isKids) page = <BigTitlesPage />;
+  else if (p === '/choose') page = <ChoosePage />;
+  else if (p === '/week') page = <WeekPage />;
+  else if (p === '/challenges' && !isKids) page = <ChallengesPage />;
+  else if (p === '/links' && !isKids) page = <LinksPage refId={route.params.get('ref') ?? ''} />;
   else if (p === '/live') page = <LiveTvPage sourceId={route.params.get('source') ?? undefined} />;
   else if (p.startsWith('/settings') && isKids) page = <Home />;
   else if (p.startsWith('/settings')) page = <SettingsPage section={route.parts[1]} params={route.params} />;
@@ -207,6 +216,7 @@ function MainApp() {
   useEffect(() => {
     const a = startServerWatch();
     const b = startFamily();
+    void planDigest().catch(() => {});
     return () => {
       a();
       b();

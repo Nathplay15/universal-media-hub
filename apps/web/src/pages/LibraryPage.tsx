@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ListOpts, MediaItem } from '@umh/types';
 import { useApp } from '../App';
 import { genres as loadGenres, listItems } from '../direct/engine';
@@ -15,6 +15,7 @@ import { tr, locale } from '../i18n';
 import { Img } from '../ui/Img';
 import { playItem } from '../lib/actions';
 import { navigate, routes } from '../lib/router';
+import { groupVersions } from '../lib/dupes';
 import { toast } from '../ui/toast';
 import { fmtDuration } from '../lib/format';
 
@@ -140,6 +141,8 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
     loadGenres(provider, libId).then(setGenreList).catch(() => {});
   }, [provider, libId]);
 
+  const dupes = useSettings().groupDuplicates;
+  const view = useMemo(() => (dupes ? groupVersions(items) : items), [items, dupes]);
   const hasMore = scanned.current < total;
   const shown = localFilter ? (hasMore ? null : items.length) : total || null;
   useEffect(() => {
@@ -212,14 +215,14 @@ function GridLibrary({ provider, libId }: { provider: string; libId: string }) {
 
       {items.length > 0 && prefs.view === 'grid' && (
         <div className={`grid ${gridCls}`}>
-          {items.map((it) => (
+          {view.map((it) => (
             <Card key={it.id} it={it} shape={shape} />
           ))}
         </div>
       )}
       {items.length > 0 && prefs.view === 'list' && (
         <div className="list">
-          {items.map((it) => (
+          {view.map((it) => (
             <ListRow key={it.id} it={it} />
           ))}
         </div>

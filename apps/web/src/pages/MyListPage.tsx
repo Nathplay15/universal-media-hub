@@ -13,6 +13,7 @@ import { toast } from '../ui/toast';
 import { tr } from '../i18n';
 import { plexToken, plexWatchlist, pullPlexWatchlist, type PlexWatch } from '../lib/plexWatchlist';
 import { setSetting } from '../lib/store';
+import { DiaryView } from '../ui/DiaryView';
 import { StatsView } from '../ui/StatsView';
 
 function TraktList() {
@@ -104,6 +105,7 @@ export default function MyListPage({ tab }: { tab: string }) {
         <div className="segmented">
           <button className={tab === 'list' ? 'active' : ''} onClick={() => set('list')}>{tr("À regarder ·")} {list.length}</button>
           <button className={tab === 'history' ? 'active' : ''} onClick={() => set('history')}>{tr("Historique")}</button>
+          <button className={tab === 'diary' ? 'active' : ''} onClick={() => set('diary')}>{tr("Journal")}</button>
           <button className={tab === 'stats' ? 'active' : ''} onClick={() => set('stats')}>{tr("Stats")}</button>
           {trakt && <button className={tab === 'trakt' ? 'active' : ''} onClick={() => set('trakt')}>Trakt</button>}
           {plex && <button className={tab === 'plex' ? 'active' : ''} onClick={() => set('plex')}>Plex</button>}
@@ -141,6 +143,7 @@ export default function MyListPage({ tab }: { tab: string }) {
         )
       )}
 
+      {tab === 'diary' && <DiaryView />}
       {tab === 'stats' && <StatsView />}
       {tab === 'trakt' && trakt && <TraktList />}
       {tab === 'plex' && plex && <PlexList />}

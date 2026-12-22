@@ -142,6 +142,7 @@ export function ItemActionsHost() {
         const on = kidTitles(k.id).some((x) => x.id === it.id);
         return <SheetItem key={k.id} icon={<Icon name={on ? 'check-circle-fill' : 'shield'} />} label={on ? tr("Ne plus autoriser pour {0}", [k.name]) : tr("Autoriser pour {0}", [k.name])} onClick={run(() => { setKidTitle(k.id, it, !on); toast(on ? tr("Retiré du profil de {0}", [k.name]) : tr("{0} peut maintenant le regarder", [k.name]), 'ok'); })} />;
       })}
+      {!isKids && (it.type === 'movie' || it.type === 'show') && <SheetItem icon={<Icon name="link" />} label={tr("Carte des liens")} onClick={run(() => navigate(`/links?ref=${encodeURIComponent(it.id)}`))} />}
       {fix && <SheetItem icon={<Icon name="sliders" />} label={tr("Corriger la fiche")} onClick={run(() => showFix(it))} />}
       {canShare(it) && <SheetItem icon={<Icon name="share" />} label={tr("Partager")} onClick={run(() => showShare(it))} />}
       {it.progress ? <SheetItem icon={<Icon name="x" />} label={tr("Retirer de « Reprendre »")} onClick={run(() => { removeHistory(it.id); toast(tr("Retiré"), 'ok'); })} /> : null}

@@ -227,6 +227,22 @@ export interface Settings {
   serverAlerts: boolean;
   /** Profil enfant : titres autorisés un par un, en plus des bibliothèques et de l'âge */
   kidsTitles: MediaItem[];
+  /** Un titre présent plusieurs fois (serveurs, qualités) : une seule affiche, versions sur la fiche */
+  groupDuplicates: boolean;
+  /** Rappel du dimanche soir : nouveautés de la semaine */
+  weeklyDigest: boolean;
+  /** Does the Dog Die : clé personnelle (avertissements de contenu) */
+  dddKey: string;
+  /** Animés : épisodes hors de l'histoire signalés, avancement envoyé à AniList et MyAnimeList */
+  animeFiller: boolean;
+  anilistClientId: string;
+  anilistToken: string;
+  anilistUser: string;
+  malClientId: string;
+  malToken: string;
+  malRefresh: string;
+  malExpires: number;
+  malUser: string;
   lastVolume: number;
   playerAspect: 'contain' | 'cover' | 'fill' | 'crop';
   /** Publicités des enregistrements TV repérées par le serveur */
@@ -352,6 +368,18 @@ export const DEFAULT_SETTINGS: Settings = {
   posterColors: true,
   serverAlerts: true,
   kidsTitles: [],
+  groupDuplicates: true,
+  weeklyDigest: true,
+  dddKey: '',
+  animeFiller: true,
+  anilistClientId: '',
+  anilistToken: '',
+  anilistUser: '',
+  malClientId: '',
+  malToken: '',
+  malRefresh: '',
+  malExpires: 0,
+  malUser: '',
   lastVolume: 1,
   playerAspect: 'contain',
   skipAds: 'auto',
@@ -416,7 +444,8 @@ export function snapshot(it: MediaItem): MediaItem {
     albumId: it.albumId,
     isFolder: it.isFolder,
     channelNumber: it.channelNumber,
-    extra: it.extra?.url ? { url: it.extra.url } : undefined,
+    // Identifiants du titre : notes, avis et recommandations le retrouvent sur un autre serveur
+    extra: it.extra?.url || it.extra?.tmdbId || it.extra?.imdbId ? { url: it.extra.url, tmdbId: it.extra.tmdbId, imdbId: it.extra.imdbId } : undefined,
   };
 }
 
@@ -597,4 +626,4 @@ export function pushRecentSearch(q: string): void {
 
 /* ---------------------------------------------- Sauvegarde / restauration */
 
-export const BACKUP_KEYS = ['umh_settings', 'umh_history', 'umh_watched', 'umh_favorites', 'umh_recent_searches', 'umh_show_prefs', 'umh_moments', 'umh_bookmarks', 'umh_ratings', 'umh_yt_channels'];
+export const BACKUP_KEYS = ['umh_settings', 'umh_history', 'umh_watched', 'umh_favorites', 'umh_recent_searches', 'umh_show_prefs', 'umh_moments', 'umh_bookmarks', 'umh_ratings', 'umh_notes', 'umh_yt_channels'];

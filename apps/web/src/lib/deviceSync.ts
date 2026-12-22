@@ -1,6 +1,7 @@
 import { favoritesStore, historyStore, watchedStore, type DEFAULT_SETTINGS, type Store } from './store';
 import { currentProfileId, keyFor, listProfiles, MAIN, type Profile } from './profiles';
 import { ratingsStore } from './ratings';
+import { notesStore } from './notes';
 import { momentsStore } from './moments';
 import { loadSources, packSources, type DirectSource } from '../direct/vault';
 import { localMarks } from '../direct/engine';
@@ -16,7 +17,7 @@ const DEVICE_SETTINGS: (keyof typeof DEFAULT_SETTINGS)[] = [
   'twoPanes', 'carLibrary', 'tvAddress', 'tvSync', 'phoneRemote', 'screensaverMin', 'weatherCity', 'nativePlayer', 'videoPlayer', 'externalApp', 'matchFrameRate', 'audioPassthrough', 'liveRewind', 'glass', 'textSize', 'cardSize',
   'maxBitrate', 'mobileMaxBitrate', 'preferTranscode', 'downloadWifiOnly', 'downloadVolume', 'downloadQuality', 'autoDeleteWatched', 'eqEnabled', 'eqPreset', 'eqGains',
   'eqPreamp', 'eqPerDevice', 'eqByDevice', 'resumeOnHeadset', 'audioDelayMs', 'nightMode', 'backgroundPlay', 'autoPip', 'lastVolume', 'onboarded', 'haptics', 'keepScreenOn',
-  'accentFromWallpaper', 'reduceMotion', 'autoUpdateCheck', 'betaUpdates', 'settingsRev', 'newEpisodeAlerts',
+  'accentFromWallpaper', 'reduceMotion', 'autoUpdateCheck', 'betaUpdates', 'settingsRev', 'newEpisodeAlerts', 'weeklyDigest',
 ];
 
 type Obj = Record<string, unknown>;
@@ -51,6 +52,7 @@ const newest = <T>(at: (x: T) => string | number) => (a: Record<string, T>, b: R
 export const MERGES: Record<string, (local: never, incoming: never) => unknown> = {
   umh_history: newest<{ updatedAt: string }>((x) => x.updatedAt),
   umh_ratings: newest<{ at: number }>((x) => x.at),
+  umh_notes: newest<{ at: number }>((x) => x.at),
   umh_watched: (a: Record<string, boolean>, b: Record<string, boolean>) => {
     const out = { ...a };
     for (const [k, v] of Object.entries(b)) if (v || out[k] === undefined) out[k] = v;
@@ -70,6 +72,7 @@ const LIVE: Record<string, Store<never>> = {
   umh_history: historyStore as unknown as Store<never>,
   umh_watched: watchedStore as unknown as Store<never>,
   umh_favorites: favoritesStore as unknown as Store<never>,
+  umh_notes: notesStore as unknown as Store<never>,
   umh_ratings: ratingsStore as unknown as Store<never>,
   umh_moments: momentsStore as unknown as Store<never>,
   umh_bookmarks: localMarks as unknown as Store<never>,
@@ -120,6 +123,8 @@ export function remap(data: Obj, map: Record<string, string>): Obj {
   for (const [k, v] of Object.entries(data)) {
     // Les notes sont rangées par identifiant TMDB / IMDb, pas par serveur
     if (k === 'umh_ratings') out[k] = v;
+    // Avis : la clé peut être un identifiant de titre, le serveur est celui de la fiche gardée
+    else if (k === 'umh_notes') out[k] = swapIds(Object.fromEntries(Object.entries(v as Record<string, { item: { id: string } }>).filter(([, n]) => known(n.item.id))), map);
     else if (Array.isArray(v)) out[k] = swapIds(v.filter((m: { ref: string }) => known(m.ref)), map);
     else out[k] = swapIds(Object.fromEntries(Object.entries(v as Obj).filter(([ref]) => known(ref))), map);
   }

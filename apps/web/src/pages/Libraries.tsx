@@ -104,6 +104,27 @@ export default function Libraries() {
             <div><div className="n">{tr("Agenda")}</div><div className="c">{tr("Prochaines sorties")}</div></div>
           </button>
         )}
+        {libraries.some((l) => l.type === 'movie' || l.type === 'show') && (
+          <>
+            <button className="lib-tile" onClick={() => navigate('/choose')}>
+              <div className="glow" style={{ background: 'linear-gradient(135deg,#ff5f8f,#ff9966)' }} />
+              <span className="ico" style={{ background: 'linear-gradient(135deg,#ff5f8f,#ff9966)' }}><Icon name="heart" size={20} /></span>
+              <div><div className="n">{tr("On regarde quoi ?")}</div><div className="c">{tr("Choisir à deux")}</div></div>
+            </button>
+            <button className="lib-tile" onClick={() => navigate('/week')}>
+              <div className="glow" style={{ background: 'linear-gradient(135deg,#36d1dc,#5b86e5)' }} />
+              <span className="ico" style={{ background: 'linear-gradient(135deg,#36d1dc,#5b86e5)' }}><Icon name="bell" size={20} /></span>
+              <div><div className="n">{tr("Cette semaine")}</div><div className="c">{tr("Les nouveautés")}</div></div>
+            </button>
+            {!isKids && (
+              <button className="lib-tile" onClick={() => navigate('/challenges')}>
+                <div className="glow" style={{ background: 'linear-gradient(135deg,#f7b733,#fc4a1a)' }} />
+                <span className="ico" style={{ background: 'linear-gradient(135deg,#f7b733,#fc4a1a)' }}><Icon name="star" size={20} /></span>
+                <div><div className="n">{tr("Défis")}</div><div className="c">{tr("Sagas, pays, décennies")}</div></div>
+              </button>
+            )}
+          </>
+        )}
         <button className="lib-tile" onClick={() => navigate('/podcasts')}>
           <div className="glow" style={{ background: 'linear-gradient(135deg,#8e2de2,#c86dd7)' }} />
           <span className="ico" style={{ background: 'linear-gradient(135deg,#8e2de2,#c86dd7)' }}><Icon name="podcast" size={20} /></span>

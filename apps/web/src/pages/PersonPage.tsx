@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { MediaItem } from '@umh/types';
 import { personWorks } from '../direct/engine';
 import { tmdbEnabled, tmdbPerson, type TmdbPerson } from '../lib/tmdb';
+import { groupVersions } from '../lib/dupes';
+import { settingsStore } from '../lib/store';
 import { useApp } from '../App';
 import { navigate, routes } from '../lib/router';
 import { TopBar } from '../ui/Layout';
@@ -27,7 +29,7 @@ export default function PersonPage({ name, src, id, img }: { name: string; src?:
   useEffect(() => {
     let off = false;
     setLib(null);
-    personWorks(name, src ? { provider: src, id } : undefined).then((r) => !off && setLib(r)).catch(() => !off && setLib({ items: [] }));
+    personWorks(name, src ? { provider: src, id } : undefined).then((r) => !off && setLib(settingsStore.get().groupDuplicates ? { ...r, items: groupVersions(r.items) } : r)).catch(() => !off && setLib({ items: [] }));
     if (tmdbEnabled()) tmdbPerson(name).then((r) => !off && setTmdb(r));
     return () => {
       off = true;

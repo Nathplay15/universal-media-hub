@@ -108,6 +108,7 @@ export const Card = memo(function Card({ it, shape, onPress, hideTitle, subtitle
         {(prog !== undefined || sh === 'landscape') && <div className="card-grad" />}
         <div className="card-badge-tl">
           {it.type === 'channel' && it.extra?.live !== false && <span className="badge live">DIRECT</span>}
+          {Array.isArray(it.extra?.versions) && <span className="badge">×{(it.extra.versions as string[]).length}</span>}
           {it.mediaInfo?.resolution === '4K' && sh !== 'square' && <span className="badge">4K</span>}
         </div>
         <div className="card-badge-tr">

@@ -4,7 +4,7 @@ import { Logo } from '../ui/Logo';
 import { canSelfUpdate, checkForUpdate, liveBundle, resetLiveBundle, updatePrefs, type UpdateInfo } from '../lib/updates';
 import { UpdateSheet } from '../ui/UpdateSheet';
 import { APP_VERSION } from '../lib/version';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { ProviderStatus } from '@umh/types';
 import { deleteSource, getSources, invalidateLibraries, listSourceStatuses, onSourcesChanged, reorderSources, saveSource } from '../direct/engine';
@@ -24,6 +24,8 @@ import { jellyfinQuickConnect } from '../direct/providers/jellyfin';
 import { plexLinkCode } from '../direct/providers/plex';
 import { openExternal } from '../lib/external';
 import { testTmdbKey } from '../lib/tmdb';
+import { testDogKey } from '../lib/dogdie';
+import { anilistAuthUrl, anilistName, malAuthUrl, malLogin, malVerifier, readToken } from '../lib/anime';
 import { testOmdbKey } from '../lib/omdb';
 import { lastfmLogin, testListenbrainz } from '../lib/scrobble';
 import { mobileDataStore, monthKey } from '../lib/travel';
@@ -888,6 +890,7 @@ function Appearance() {
         )}
         {document.documentElement.classList.contains('tv') && s.screensaverMin > 0 && <WeatherCity />}
         <Toggle k="homeShowLibraries" icon="library" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("Afficher mes bibliothèques")} />
+        <Toggle k="groupDuplicates" icon="layers" title={tr("Une seule affiche par titre")} sub={tr("Un film présent sur deux serveurs ou en deux qualités n'apparaît qu'une fois ; la version se choisit sur la fiche")} />
         <Toggle k="showRatings" icon="star" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Afficher les notes")} />
         <Toggle k="blurSpoilers" icon="eye-off" color="linear-gradient(135deg,#434343,#1f1f1f)" title={tr("Flouter les épisodes non vus")} sub={tr("Évite les spoilers dans les vignettes")} />
       </Group>
@@ -982,6 +985,7 @@ function Playback() {
       )}
       <Group title={tr("Notifications")}>
         <Toggle k="newEpisodeAlerts" icon="bell" title={tr("Nouveaux épisodes")} sub={tr("Préviens-moi quand un nouvel épisode d'une série que je regarde arrive sur mes serveurs (vérifié à l'ouverture de l'app puis toutes les 3 heures)")} />
+        <Toggle k="weeklyDigest" icon="bell" title={tr("Résumé de la semaine")} sub={tr("Chaque dimanche soir : ce qui est arrivé sur tes serveurs et les épisodes à venir")} />
         <Toggle k="serverAlerts" icon="server" title={tr("Serveur en panne ou disque presque plein")} sub={tr("Vérifié toutes les dix minutes quand l'app est ouverte")} />
         {(s.newEpisodeAlerts || s.serverAlerts) && <QuietHours />}
       </Group>
@@ -1840,6 +1844,79 @@ function WeatherCity() {
   );
 }
 
+function DogBlock() {
+  const s = useSettings();
+  const [key, setKey] = useState(s.dddKey);
+  const save = async () => {
+    setSetting('dddKey', key.trim());
+    if (!key.trim()) return toast(tr("Avertissements désactivés"), 'info');
+    await testDogKey().then(() => toast(tr("Clé valide : les avertissements s'affichent sur les fiches"), 'ok'), (e: Error) => toast(e.message, 'err'));
+  };
+  return (
+    <Group title="Does the Dog Die">
+      <div className="setting" style={{ display: 'block' }}>
+        <p className="page-sub" style={{ margin: '0 0 12px' }}>{tr("Avertissements de contenu sur les fiches : violence, animaux blessés, lumières clignotantes… Clé gratuite dans ton profil sur doesthedogdie.com.")}</p>
+        <form className="form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+          <div className="field">
+            <label htmlFor="f-ddd">{tr("Clé API")}</label>
+            <input id="f-ddd" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn btn-accent" type="submit"><Icon name="check" size={18} /> {tr("Enregistrer")}</button>
+            <button className="btn btn-soft" type="button" onClick={() => openExternal('https://www.doesthedogdie.com/api')}><Icon name="link" size={16} /> doesthedogdie.com</button>
+          </div>
+        </form>
+      </div>
+    </Group>
+  );
+}
+
+/** Animés : épisodes hors histoire (sans compte), avancement vers AniList et MyAnimeList */
+function AnimeBlock() {
+  const s = useSettings();
+  const [ani, setAni] = useState('');
+  const [mal, setMal] = useState('');
+  const verifier = useRef('');
+  const run = (f: () => Promise<string>) => void f().then((n) => toast(tr("Connecté : {0}", [n]), 'ok'), (e: Error) => toast(e.message, 'err'));
+  const field = (id: string, label: string, value: string, set: (v: string) => void) => (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} value={value} onChange={(e) => set(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+    </div>
+  );
+  return (
+    <Group title={tr("Animés")}>
+      <Toggle k="animeFiller" icon="tv" title={tr("Signaler les épisodes hors histoire")} sub={tr("Pour les séries animées japonaises, d'après AniList et MyAnimeList (le titre de la série leur est envoyé)")} />
+      {s.anilistToken ? (
+        <Row icon="check-circle-fill" color="var(--accent)" title="AniList" sub={tr("Connecté : {0}", [s.anilistUser])}><button className="btn btn-soft btn-sm" onClick={() => { setSetting('anilistToken', ''); setSetting('anilistUser', ''); }}>{tr("Déconnecter")}</button></Row>
+      ) : (
+        <div className="setting" style={{ display: 'block' }}>
+          <p className="page-sub" style={{ margin: '0 0 12px' }}>{tr("AniList : crée une application (gratuit) sur anilist.co → Settings → Developer, avec l'adresse de retour https://anilist.co/api/v2/oauth/pin, puis colle ici son identifiant et le code affiché.")}</p>
+          <div className="form">
+            {field('f-ani-id', 'Client ID AniList', s.anilistClientId, (v) => setSetting('anilistClientId', v.trim()))}
+            <button className="btn btn-soft" disabled={!s.anilistClientId} onClick={() => openExternal(anilistAuthUrl(s.anilistClientId))}><Icon name="link" size={16} /> {tr("1. Autoriser sur AniList")}</button>
+            {field('f-ani-tk', tr("2. Code affiché par AniList"), ani, setAni)}
+            <button className="btn btn-accent" disabled={!ani.trim()} onClick={() => run(async () => { const t = readToken(ani); const n = await anilistName(t); setSetting('anilistToken', t); setSetting('anilistUser', n); setAni(''); return n; })}><Icon name="check" size={18} /> {tr("Se connecter")}</button>
+          </div>
+        </div>
+      )}
+      {s.malToken ? (
+        <Row icon="check-circle-fill" color="var(--accent)" title="MyAnimeList" sub={tr("Connecté : {0}", [s.malUser])}><button className="btn btn-soft btn-sm" onClick={() => { setSetting('malToken', ''); setSetting('malRefresh', ''); setSetting('malUser', ''); }}>{tr("Déconnecter")}</button></Row>
+      ) : (
+        <div className="setting" style={{ display: 'block' }}>
+          <p className="page-sub" style={{ margin: '0 0 12px' }}>{tr("MyAnimeList : crée une application sur myanimelist.net/apiconfig (type « other », adresse de retour http://localhost). Après l'autorisation, la page ne s'ouvre pas : c'est normal, copie son adresse et colle-la ici.")}</p>
+          <div className="form">
+            {field('f-mal-id', 'Client ID MyAnimeList', s.malClientId, (v) => setSetting('malClientId', v.trim()))}
+            <button className="btn btn-soft" disabled={!s.malClientId} onClick={() => { verifier.current = malVerifier(); sessionStorage.setItem('umh_mal_v', verifier.current); openExternal(malAuthUrl(s.malClientId, verifier.current)); }}><Icon name="link" size={16} /> {tr("1. Autoriser sur MyAnimeList")}</button>
+            {field('f-mal-code', tr("2. Adresse de la page qui ne s'ouvre pas"), mal, setMal)}
+            <button className="btn btn-accent" disabled={!mal.trim()} onClick={() => run(async () => { const n = await malLogin(s.malClientId, mal, verifier.current || (sessionStorage.getItem('umh_mal_v') ?? '')); setSetting('malUser', n); setMal(''); return n; })}><Icon name="check" size={18} /> {tr("Se connecter")}</button>
+          </div>
+        </div>
+      )}
+    </Group>
+  );
+}
+
 function OmdbBlock() {
   const s = useSettings();
   const [key, setKey] = useState(s.omdbKey);
@@ -1984,6 +2061,8 @@ function ServicesSection() {
         </div>
       </Group>
       <OmdbBlock />
+      <DogBlock />
+      <AnimeBlock />
       <YoutubeBlock />
       <SpotifyBlock />
       <ScrobbleBlock />

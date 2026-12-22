@@ -2,7 +2,10 @@ import { SeerrRow } from '../ui/SeerrRow';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MediaItem } from '@umh/types';
 import { search } from '../direct/engine';
-import { pushRecentSearch, recentSearchStore, useStore } from '../lib/store';
+import { isPlain, parsePlain } from '../lib/plainSearch';
+import { groupVersions } from '../lib/dupes';
+import { PlainResults } from '../ui/PlainResults';
+import { pushRecentSearch, recentSearchStore, useSettings, useStore } from '../lib/store';
 import { navigate, routes } from '../lib/router';
 import { TopBar } from '../ui/Layout';
 import { Icon } from '../ui/icons';
@@ -97,13 +100,14 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
   }, [results, sources]);
   const srcOn = src !== 'all' && srcCounts.some((x) => x.id === src);
 
+  const dupes = useSettings().groupDuplicates;
   const grouped = useMemo(() => {
     if (!results) return [];
-    const list = srcOn ? results.filter((r) => r.provider === src) : results;
+    const list = srcOn ? results.filter((r) => r.provider === src) : dupes ? groupVersions(results) : results;
     const ql = q.trim().toLowerCase();
     const score = (i: MediaItem) => (i.title.toLowerCase() === ql ? 0 : i.title.toLowerCase().startsWith(ql) ? 1 : 2);
     return GROUPS.map((g) => ({ ...g, items: list.filter((r) => g.types.includes(r.type)).sort((a, b) => score(a) - score(b)) })).filter((g) => g.items.length);
-  }, [results, q, src, srcOn]);
+  }, [results, q, src, srcOn, dupes]);
 
   const shown = filter === 'all' ? grouped : grouped.filter((g) => g.key === filter);
 
@@ -185,11 +189,12 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
         </>
       )}
 
+      {seerrQ && q.trim().length >= 2 && <PlainResults text={seerrQ} />}
       {q.trim().length >= 2 && !results && <><SkeletonRow /><SkeletonRow shape="landscape" count={4} /></>}
       {hasSeerr && q.trim().length >= 2 && seerrQ && (filter === 'all' || filter === 'seerr') && (
         <SeerrRow key={seerrQ} title={tr("À demander")} sub="Seerr" load={(c) => c.search(seerrQ)} deps={[seerrQ]} />
       )}
-      {results && results.length === 0 && pending === 0 && (
+      {results && results.length === 0 && pending === 0 && !isPlain(parsePlain(q)) && (
         <Empty icon="search" title={tr("Aucun résultat")} text={tr("Rien trouvé pour « {0} » dans tes sources. Vérifie l'orthographe ou essaie un autre mot.", [q.trim()])}>
           {isKids && (
             <button className="btn btn-accent" onClick={() => toast(askParent(q) ? tr("C'est noté ! Un parent verra ta demande.") : tr("Tu l'as déjà demandé"), 'ok')}>
@@ -206,7 +211,7 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
       {shown.map((g) => (
         <Row key={g.key} title={g.label} sub={`${g.items.length}`} items={g.items} shape={g.shape} />
       ))}
-      {q.trim().length >= 2 && (results || pending === 0) && (
+      {q.trim().length >= 2 && (results || pending === 0) && !isPlain(parsePlain(q)) && (
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: 18 }}>
           <button className="btn btn-soft btn-sm" onClick={() => navigate(`/podcasts?q=${encodeURIComponent(q.trim())}`)}><Icon name="podcast" size={16} /> {tr("Chercher « {0} » dans les podcasts", [q.trim()])}</button>
         </div>

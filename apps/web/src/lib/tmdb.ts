@@ -186,3 +186,12 @@ export function tmdbPerson(name: string): Promise<TmdbPerson | null> {
   }
   return p;
 }
+
+/** Résumé de chaque saison (numéro → texte), quand le serveur n'en a pas */
+export async function seasonOverviews(show: MediaItem, seasons: number[]): Promise<Record<number, string>> {
+  if (!tmdbEnabled() || !seasons.length) return {};
+  const id = await findId(show, 'tv');
+  if (!id) return {};
+  const d = await api<{ seasons?: { season_number: number; overview?: string }[] }>(`/tv/${id}`);
+  return Object.fromEntries((d.seasons ?? []).filter((s) => s.overview && seasons.includes(s.season_number)).map((s) => [s.season_number, s.overview!]));
+}
