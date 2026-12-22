@@ -50,6 +50,17 @@ it("suit l'enchaînement automatique et garde les jetons déjà donnés", () => 
   expect(next()[0].token).toBe(c.token);
 });
 
+it("fige la position quand Android suspend le son (appel)", () => {
+  vi.useFakeTimers({ toFake: ['performance'] });
+  emit({ type: 'playing', token: token(), position: 10, duration: 90 });
+  vi.advanceTimersByTime(1000);
+  expect(a.currentTime).toBeCloseTo(11);
+  emit({ type: 'time', token: token(), position: 11, duration: 90, playing: false });
+  vi.advanceTimersByTime(5000);
+  expect(a.currentTime).toBe(11);
+  vi.useRealTimers();
+});
+
 it('passe au titre préparé, ou le recharge si Android ne l’a plus', async () => {
   a.setUpcoming([up('b', 1)]);
   a.src = 'http://s/b';

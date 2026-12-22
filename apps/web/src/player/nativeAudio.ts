@@ -119,6 +119,7 @@ export class NativeAudio extends EventTarget {
         break;
       }
       case 'time':
+        if (e.playing === false) this.live = false;
         if (this.readyState) this.fire('timeupdate');
         break;
       case 'playing':

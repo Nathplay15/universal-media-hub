@@ -327,7 +327,10 @@ final class MusicEngine {
                 startTicker();
             } else {
                 stopTicker();
-                emit("time", time());
+                // Son suspendu par Android (appel, GPS…) : l'app doit figer sa position
+                JSObject o = time();
+                o.put("playing", false);
+                emit("time", o);
             }
         }
 
