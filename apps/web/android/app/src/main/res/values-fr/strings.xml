@@ -13,4 +13,6 @@
     <string name="widget_now_prev">Précédent</string>
     <string name="widget_now_play">Lecture ou pause</string>
     <string name="widget_now_next">Suivant</string>
+    <string name="widget_up_name">Prochains épisodes</string>
+    <string name="widget_up_desc">Les nouveaux épisodes de tes séries, par date de sortie</string>
 </resources>

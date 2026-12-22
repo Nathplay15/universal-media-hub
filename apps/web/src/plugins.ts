@@ -185,7 +185,7 @@ export interface WidgetItem {
 
 export interface HomeWidgetPlugin {
   /** Met à jour le widget « Reprendre » de l'écran d'accueil */
-  update(req: { items: WidgetItem[]; title: string; empty: string }): Promise<void>;
+  update(req: { items: WidgetItem[]; title: string; empty: string; kind?: 'resume' | 'upcoming' }): Promise<void>;
   /** Route demandée par le widget au démarrage à froid */
   consumeLaunch(): Promise<{ route?: string }>;
   /** Couleur Material You du fond d'écran (Android 12+), absente sinon */

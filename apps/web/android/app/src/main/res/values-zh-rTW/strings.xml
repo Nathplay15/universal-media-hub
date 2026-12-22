@@ -13,4 +13,6 @@
     <string name="widget_now_prev">上一首</string>
     <string name="widget_now_play">播放或暫停</string>
     <string name="widget_now_next">下一首</string>
+    <string name="widget_up_name">即將播出</string>
+    <string name="widget_up_desc">你的影集新集數，依播出日期排列</string>
 </resources>

@@ -13,4 +13,6 @@
     <string name="widget_now_prev">Zurück</string>
     <string name="widget_now_play">Wiedergabe oder Pause</string>
     <string name="widget_now_next">Weiter</string>
+    <string name="widget_up_name">Kommende Folgen</string>
+    <string name="widget_up_desc">Neue Folgen deiner Serien, nach Erscheinungsdatum</string>
 </resources>

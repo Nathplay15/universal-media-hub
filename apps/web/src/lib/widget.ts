@@ -3,7 +3,7 @@ import type { MediaItem } from '@umh/types';
 import { HomeWidget, type WidgetItem } from '../plugins';
 import { navigate, routes } from './router';
 import { audioCmd, audioStore, skip } from '../player/audioStore';
-import { tr } from '../i18n';
+import { locale, tr } from '../i18n';
 
 const KEY = 'umh_widget_sig';
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -39,6 +39,24 @@ export function syncWidget(resume: MediaItem[], next: MediaItem[] = []): void {
     if (localStorage.getItem(KEY) === sig) return;
     void HomeWidget.update(req).then(() => localStorage.setItem(KEY, sig)).catch(() => {});
   }, 1500);
+}
+
+/** Widget « Prochains épisodes » : séries des serveurs, au plus toutes les 6 heures */
+const UP_KEY = 'umh_widget_up_at';
+export function syncUpcomingWidget(): void {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return;
+  if (Date.now() - Number(localStorage.getItem(UP_KEY) ?? 0) < 6 * 3600_000) return;
+  localStorage.setItem(UP_KEY, String(Date.now()));
+  void import('../direct/engine').then(async ({ upcomingEpisodes }) => {
+    const groups = await upcomingEpisodes();
+    const all = groups.flatMap((g) => g.items).filter((it) => Date.parse(it.premiere) >= Date.now() - 86400_000).sort((a, b) => a.premiere.localeCompare(b.premiere));
+    const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
+    const items = all.slice(0, 3).map((it) => {
+      const w = toWidget(it);
+      return { ...w, sub: `${day(it.premiere)} · ${w.sub}`, route: routes.item(it.seriesId ?? it.id), progress: 0 };
+    });
+    await HomeWidget.update({ kind: 'upcoming', items, title: tr("Prochains épisodes"), empty: tr("Aucun épisode annoncé") });
+  }).catch(() => localStorage.removeItem(UP_KEY));
 }
 
 /** Widget « En cours » : suit le lecteur audio et reçoit ses commandes */

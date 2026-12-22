@@ -96,6 +96,7 @@ public class WidgetPlugin extends Plugin {
         final JSArray items = call.getArray("items", new JSArray());
         final String title = call.getString("title", "");
         final String empty = call.getString("empty", "");
+        final String prefix = "upcoming".equals(call.getString("kind", "")) ? "up_" : "";
         final Context ctx = getContext();
         new Thread(() -> {
             try {
@@ -107,18 +108,18 @@ public class WidgetPlugin extends Plugin {
                     o.put("sub", it.optString("sub"));
                     o.put("route", it.optString("route"));
                     o.put("progress", it.optDouble("progress", 0));
-                    File f = new File(dir(ctx), "img" + i + ".jpg");
+                    File f = new File(dir(ctx), prefix + "img" + i + ".jpg");
                     f.delete();
                     String img = it.optString("image", "");
                     if (img.matches("(?i)^https?://.*") && fetchThumb(img, f)) o.put("file", f.getAbsolutePath());
                     out.put(o);
                 }
                 SharedPreferences.Editor e = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
-                e.putString("items", out.toString());
-                e.putString("title", title);
-                e.putString("empty", empty);
+                e.putString(prefix + "items", out.toString());
+                e.putString(prefix + "title", title);
+                e.putString(prefix + "empty", empty);
                 e.apply();
-                ResumeWidget.refresh(ctx);
+                ResumeWidget.refresh(ctx, prefix);
                 call.resolve();
             } catch (Exception ex) {
                 call.reject(ex.getMessage());

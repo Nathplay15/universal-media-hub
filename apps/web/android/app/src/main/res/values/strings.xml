@@ -17,4 +17,6 @@
     <string name="widget_now_prev">Previous</string>
     <string name="widget_now_play">Play or pause</string>
     <string name="widget_now_next">Next</string>
+    <string name="widget_up_name">Upcoming episodes</string>
+    <string name="widget_up_desc">New episodes of your shows, by release date</string>
 </resources>

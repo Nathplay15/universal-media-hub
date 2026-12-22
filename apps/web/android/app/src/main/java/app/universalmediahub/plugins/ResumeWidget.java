@@ -30,15 +30,17 @@ public class ResumeWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
-        RemoteViews rv = build(ctx);
+        RemoteViews rv = build(ctx, "");
         for (int id : ids) mgr.updateAppWidget(id, rv);
     }
 
-    static void refresh(Context ctx) {
+    /** prefix "" : widget « Reprendre » ; "up_" : widget « Prochains épisodes » */
+    static void refresh(Context ctx, String prefix) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
-        int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, ResumeWidget.class));
+        Class<?> cls = prefix.isEmpty() ? ResumeWidget.class : UpcomingWidget.class;
+        int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, cls));
         if (ids.length == 0) return;
-        RemoteViews rv = build(ctx);
+        RemoteViews rv = build(ctx, prefix);
         for (int id : ids) mgr.updateAppWidget(id, rv);
     }
 
@@ -50,17 +52,19 @@ public class ResumeWidget extends AppWidgetProvider {
         return PendingIntent.getActivity(ctx, 100 + code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    static RemoteViews build(Context ctx) {
+    static RemoteViews build(Context ctx, String prefix) {
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_resume);
         SharedPreferences p = ctx.getSharedPreferences(WidgetPlugin.PREFS, Context.MODE_PRIVATE);
-        String title = p.getString("title", "");
-        String empty = p.getString("empty", "");
+        String title = p.getString(prefix + "title", "");
+        String empty = p.getString(prefix + "empty", "");
+        int base = prefix.isEmpty() ? 0 : 20;
         if (!title.isEmpty()) rv.setTextViewText(R.id.w_title, title);
+        else if (!prefix.isEmpty()) rv.setTextViewText(R.id.w_title, ctx.getString(R.string.widget_up_name));
         if (!empty.isEmpty()) rv.setTextViewText(R.id.w_empty, empty);
-        rv.setOnClickPendingIntent(R.id.w_header, open(ctx, null, 9));
+        rv.setOnClickPendingIntent(R.id.w_header, open(ctx, prefix.isEmpty() ? null : "/calendar", base + 9));
         JSONArray items;
         try {
-            items = new JSONArray(p.getString("items", "[]"));
+            items = new JSONArray(p.getString(prefix + "items", "[]"));
         } catch (Exception e) {
             items = new JSONArray();
         }
@@ -84,7 +88,7 @@ public class ResumeWidget extends AppWidgetProvider {
             if (!f.isEmpty()) b = BitmapFactory.decodeFile(f);
             if (b != null) rv.setImageViewBitmap(IMG[i], b);
             else rv.setImageViewResource(IMG[i], R.mipmap.ic_launcher);
-            rv.setOnClickPendingIntent(ROW[i], open(ctx, it.optString("route"), i));
+            rv.setOnClickPendingIntent(ROW[i], open(ctx, it.optString("route"), base + i));
         }
         return rv;
     }

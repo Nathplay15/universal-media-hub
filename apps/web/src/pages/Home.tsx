@@ -20,7 +20,7 @@ import { Welcome } from './Welcome';
 import { LibTile } from './Libraries';
 import { tr } from '../i18n';
 import { downloadsStore } from '../lib/downloads';
-import { syncWidget } from '../lib/widget';
+import { syncUpcomingWidget, syncWidget } from '../lib/widget';
 import { favoriteDecadesAndGenres, MIX_KINDS, mixTracks, type MixKind } from '../lib/mixes';
 import { MixTile } from '../ui/MixTile';
 import { isKids } from '../lib/profiles';
@@ -204,6 +204,7 @@ export default function Home() {
     if (loading) return;
     const resume = [...rows.filter((r) => /resume|ondeck|inprogress/.test(r.id)).flatMap((r) => r.items), ...localContinue];
     syncWidget(resume, rows.filter((r) => r.id.endsWith(':nextup')).flatMap((r) => r.items));
+    syncUpcomingWidget();
     syncWatchNext(resume);
   }, [rows, localContinue, loading]);
 

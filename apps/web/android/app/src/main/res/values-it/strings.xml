@@ -13,4 +13,6 @@
     <string name="widget_now_prev">Precedente</string>
     <string name="widget_now_play">Riproduci o pausa</string>
     <string name="widget_now_next">Successivo</string>
+    <string name="widget_up_name">Prossimi episodi</string>
+    <string name="widget_up_desc">I nuovi episodi delle tue serie, per data di uscita</string>
 </resources>
