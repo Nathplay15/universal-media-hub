@@ -201,6 +201,10 @@ Limits
 - [ ] Autoplay muted trailer preview in the Home hero
 - [ ] Brightness and volume gestures memorized per app session
 - [ ] Live TV recordings: schedule a recording from the guide (Jellyfin DVR)
+- [ ] Audio delay setting to fix lip sync on some TVs and Bluetooth headphones
+- [ ] Save a moment of a video (bookmark) and share it with its timestamp
+- [ ] "Previously on…": short recap of the last episode watched before starting the next one (from the server or TMDB)
+- [ ] Prefer the audio description track automatically when one exists (accessibility setting)
 
 **TV and remote**
 - [ ] The phone as a remote for the app on the TV (D-pad, keyboard, play / pause over the Wi-Fi)
@@ -209,6 +213,8 @@ Limits
 - [ ] Voice search with the remote's microphone (Android speech recognition)
 - [ ] "Continue watching" row on the Android TV / Google TV home screen (Watch Next channel)
 - [ ] Number keys on the remote jump to 10 %, 20 %… of the video
+- [ ] Ambient mode on TV when idle: clock, weather and posters
+- [ ] Wake-on-LAN: wake the NAS / server before playing when it is asleep
 
 **Home and discovery**
 - [ ] "Because you watched…" from TMDB recommendations when the server has no similar titles (Kodi, files)
@@ -216,6 +222,10 @@ Limits
 - [ ] "Tonight" row on Home with what is on live TV now and next
 - [ ] Sync My List with the Plex watchlist
 - [ ] Custom Home rows from saved filters (e.g. "80s comedies not watched")
+- [ ] IMDb and Rotten Tomatoes ratings on movie pages (OMDb, with the user's own free key)
+- [ ] Actor pages with their filmography, marking what is on your servers
+- [ ] "I have 90 minutes": suggestions filtered by runtime and mood
+- [ ] Export upcoming episodes to the Android calendar
 
 **Music, podcasts and books**
 - [ ] Translated lyrics in karaoke mode
@@ -223,10 +233,15 @@ Limits
 - [ ] Android Auto for music and podcasts: needs a native media library service that can browse sources without the app open (big native rewrite of the audio player)
 - [ ] Podcasts: download new episodes automatically on Wi-Fi
 - [ ] Audiobooks: bookmarks with a note, sleep timer "at the end of the chapter"
+- [ ] Last.fm / ListenBrainz scrobbling
+- [ ] Volume normalization (ReplayGain) so all tracks play at the same loudness
+- [ ] Resume music automatically when Bluetooth headphones or the car connect
+- [ ] Equalizer preset remembered per Bluetooth device
 
 **Offline**
 - [ ] Smart downloads: keep the next 2 episodes of the shows you watch downloaded, on Wi-Fi only
 - [ ] Watched status and progress made offline sent back to the server when it is reachable again (all sources, not only Jellyfin)
+- [ ] Travel mode: lower quality on mobile data, data used shown per month
 
 **Phone and Android**
 - [ ] More widgets: "Next up" grid, "Upcoming episodes"
@@ -234,11 +249,16 @@ Limits
 - [ ] Tablet and foldable layout (two panes: list + details)
 - [ ] Quiet hours for notifications
 - [ ] Unlock a profile with the fingerprint instead of the code
+- [ ] "Open with Media Hub" from the Android share sheet for video and audio links
+- [ ] Home address and away address per server: the app picks the local one at home (faster) and the public one outside
 
 **Family, privacy and data**
 - [ ] Weekly summary of the kids' screen time for the parent
 - [ ] Sync profiles and settings between the phone and the TV (through the encrypted backup)
 - [ ] Trakt: two-way sync of watched history and ratings, not only scrobbling
+- [ ] Photos as profile avatars
+- [ ] Kids can ask for a movie (Jellyseerr request) that a parent approves
+- [ ] Import watch history from Trakt or a Plex server into a new source
 
 **Server tools**
 - [ ] Jellyfin admin shortcuts: scan a library, see who is watching, stop a stream
