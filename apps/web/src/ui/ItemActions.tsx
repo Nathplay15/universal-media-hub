@@ -21,6 +21,8 @@ import { canEditPlaylists, canInstantMix, instantMix } from '../direct/engine';
 import { playQueue } from '../player/audioStore';
 import { showTogether, useCanTogether } from './Together';
 import { isKids } from '../lib/profiles';
+import { hideChannels, liveStore, versionsOf } from '../lib/liveTv';
+import { addToMulti, multiAvailable } from '../lib/multiview';
 import { canShare, showShare } from './ShareSheet';
 
 const actionStore = createStore<MediaItem | null>('umh_action_tmp', null, false);
@@ -56,6 +58,7 @@ export async function startRadio(it: MediaItem): Promise<void> {
 export function ItemActionsHost() {
   const it = useStore(actionStore);
   const favs = useStore(favoritesStore);
+  const hiddenChannels = useStore(liveStore, (l) => l.hidden);
   const [plEdit, setPlEdit] = useState(false);
   const [mix, setMix] = useState(false);
   const together = useCanTogether(it?.provider ?? '-') && !isKids;
@@ -113,6 +116,14 @@ export function ItemActionsHost() {
           })}
         />
       )}
+      {it.type === 'channel' && multiAvailable() && <SheetItem icon={<Icon name="grid" />} label={tr("Ajouter à la mosaïque")} onClick={run(() => { addToMulti(it.id); navigate('/multi'); })} />}
+      {it.type === 'channel' && (hiddenChannels[it.id]
+        ? <SheetItem icon={<Icon name="eye" />} label={tr("Afficher à nouveau la chaîne")} onClick={run(() => hideChannels([it], false))} />
+        : <SheetItem icon={<Icon name="eye-off" />} label={tr("Masquer la chaîne")} onClick={run(() => {
+            const all = versionsOf(it).map((id) => ({ id, title: it.title }));
+            hideChannels(all);
+            toast(tr("Chaîne masquée"), 'ok', { label: tr("Annuler"), run: () => hideChannels(all, false) });
+          })} />)}
       {playable && castAvailable() && <SheetItem icon={<Icon name="cast" />} label={tr("Lire sur un autre appareil")} onClick={run(() => castFrom(it))} />}
       {together && shareable && !isAudio(it) && <SheetItem icon={<Icon name="users" />} label={tr("Regarder à plusieurs")} onClick={run(() => showTogether({ item: it, source: it.provider }))} />}
       {downloadOf(it.id) ? (

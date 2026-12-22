@@ -305,13 +305,13 @@ Limits
 - [ ] Home Assistant: run a scene when a movie starts, pauses or stops
 
 **Live TV**
-- [ ] Pause and rewind live channels
-- [ ] Catch-up TV when the IPTV subscription offers it
-- [ ] Multiview: 2 or 4 channels on screen
-- [ ] Channel check: find and hide the channels that no longer work
-- [ ] Versions of the same channel grouped (SD, HD, 4K), automatic switch when one fails
-- [ ] Previous channel in one key, channel numbers on the remote
-- [ ] Favorite teams: a reminder before the match, with the channel
+- [x] Pause and rewind live channels
+- [x] Catch-up TV when the IPTV subscription offers it
+- [x] Multiview: 2 or 4 channels on screen
+- [x] Channel check: find and hide the channels that no longer work
+- [x] Versions of the same channel grouped (SD, HD, 4K), automatic switch when one fails
+- [x] Previous channel in one key, channel numbers on the remote
+- [x] Favorite teams: a reminder before the match, with the channel
 
 **Player**
 - [ ] Picture of the current frame, short clip to share

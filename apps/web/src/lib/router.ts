@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { whenSettled } from './backClose';
 
 export interface Route {
   path: string;
@@ -27,8 +28,10 @@ export function useRoute(): Route {
 
 export function navigate(to: string, replace = false): void {
   const h = to.startsWith('#') ? to : `#${to}`;
-  if (replace) window.location.replace(h);
-  else window.location.hash = h;
+  whenSettled(() => {
+    if (replace) window.location.replace(h);
+    else window.location.hash = h;
+  });
 }
 
 /** Appelé par Android quand Retour n'a plus d'historique : revient à l'accueil s'il n'y est pas déjà */

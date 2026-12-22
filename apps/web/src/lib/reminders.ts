@@ -35,12 +35,19 @@ export async function toggleReminder(channelRef: string, channelName: string, p:
     toast(tr("Rappel supprimé"), 'info');
     return;
   }
+  if (await addReminder(channelRef, channelName, p)) toast(tr("Rappel programmé : {0} à {1}", [p.title, fmt(p.start)]), 'ok');
+}
+
+/** Programme un rappel sans rien dire de plus (faux si les notifications sont refusées ou s'il existe déjà) */
+export async function addReminder(channelRef: string, channelName: string, p: GuideProgram): Promise<boolean> {
+  const key = keyOf(channelRef, p);
+  if (remindersStore.get()[key]) return false;
   const nid = Math.floor(Math.random() * 2_000_000_000);
   if (native()) {
     const perm = await LocalNotifications.requestPermissions().catch(() => ({ display: 'denied' }));
     if (perm.display !== 'granted') {
       toast(tr("Autorise les notifications de Media Hub pour recevoir les rappels"), 'err');
-      return;
+      return false;
     }
     await LocalNotifications.schedule({
       notifications: [
@@ -56,7 +63,7 @@ export async function toggleReminder(channelRef: string, channelName: string, p:
   }
   remindersStore.set((s) => ({ ...s, [key]: { nid, channelRef, channelName, title: p.title, start: p.start } }));
   armInApp();
-  toast(tr("Rappel programmé : {0} à {1}", [p.title, fmt(p.start)]), 'ok');
+  return true;
 }
 
 /* Dans l'app ouverte (et dans le navigateur, sans notifications) : un message au bon moment */

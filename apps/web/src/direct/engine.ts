@@ -756,8 +756,16 @@ export async function playableSiblings(item: MediaItem): Promise<MediaItem[]> {
 export async function channelList(ref: string): Promise<MediaItem[]> {
   const { instanceId } = splitRef(ref);
   const p = (await providerFor(instanceId)) as DirectProvider & { channelList?: () => Promise<MediaItem[]> };
-  return p.channelList ? p.channelList() : [];
+  if (p.channelList) return p.channelList();
+  // Serveurs (Jellyfin, Emby, Plex…) : les chaînes de leurs bibliothèques de télévision
+  const kept = channelCache.get(instanceId);
+  if (kept && Date.now() - kept.at < 5 * 60_000) return kept.items;
+  const libs = (await p.listLibraries()).filter((l) => l.type === 'channel');
+  const items = (await Promise.all(libs.map((l) => p.listItems(l.id, { limit: 5000 }).then((r) => r.items).catch(() => [] as MediaItem[])))).flat();
+  if (items.length) channelCache.set(instanceId, { at: Date.now(), items });
+  return items;
 }
+const channelCache = new Map<string, { at: number; items: MediaItem[] }>();
 
 /* ------------------------------------------------------------ Personnes */
 

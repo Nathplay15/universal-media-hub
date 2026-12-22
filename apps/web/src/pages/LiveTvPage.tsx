@@ -13,6 +13,10 @@ import { Sheet, SheetItem } from '../ui/Sheet';
 import { toast } from '../ui/toast';
 import { favoritesStore, createStore, useStore } from '../lib/store';
 import { hasReminder, remindersStore, toggleReminder } from '../lib/reminders';
+import { hideChannels, liveStore, visibleChannels } from '../lib/liveTv';
+import { multiAvailable } from '../lib/multiview';
+import { CheckSheet, TeamsSheet } from '../ui/LiveSheets';
+import { setSetting, useSettings } from '../lib/store';
 import { tr, locale } from '../i18n';
 
 type View = 'list' | 'guide' | 'rec';
@@ -25,6 +29,7 @@ const dayLabel = (t: number) => {
   const diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86400000);
   if (diff === 0) return tr("Aujourd'hui");
   if (diff === 1) return tr("Demain");
+  if (diff === -1) return tr("Hier");
   return d.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'short' });
 };
 
@@ -52,9 +57,14 @@ const PX = 4.6; // pixels par minute
 const ROW = 64;
 const HOURS = 24;
 
-function GuideGrid({ provider, channels, canRecord, onProgram, version }: { provider: string; channels: MediaItem[]; canRecord: boolean; onProgram: (ch: MediaItem, p: GuideProgram) => void; version: number }) {
+function GuideGrid({ day, provider, channels, canRecord, onProgram, version }: { day: number; provider: string; channels: MediaItem[]; canRecord: boolean; onProgram: (ch: MediaItem, p: GuideProgram) => void; version: number }) {
   const [now, setNow] = useState(Date.now());
-  const origin = useMemo(() => Math.floor(Date.now() / 1800000) * 1800000 - 1800000, []);
+  const origin = useMemo(() => {
+    if (!day) return Math.floor(Date.now() / 1800000) * 1800000 - 1800000;
+    // Un autre jour : de 6 h du matin à 6 h le lendemain
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + day, 6).getTime();
+  }, [day]);
   const end = origin + HOURS * 3600000;
   const [guide, setGuide] = useState<Record<string, GuideProgram[]> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +80,7 @@ function GuideGrid({ provider, channels, canRecord, onProgram, version }: { prov
   useEffect(() => {
     let off = false;
     setError(null);
+    setGuide(null);
     tvGuide(provider, ids, origin, end)
       .then((g) => !off && setGuide(g))
       .catch((e: Error) => !off && setError(e.message));
@@ -80,9 +91,10 @@ function GuideGrid({ provider, channels, canRecord, onProgram, version }: { prov
 
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el && guide) el.scrollLeft = Math.max(0, ((now - origin) / 60000) * PX - 70);
+    // Un autre jour s'ouvre sur la soirée
+    if (el && guide) el.scrollLeft = Math.max(0, ((day ? 14 * 60 : (now - origin) / 60000)) * PX - 70);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [guide !== null]);
+  }, [guide !== null, day]);
 
   const slots = useMemo(() => Array.from({ length: HOURS * 2 }, (_, i) => origin + i * 1800000), [origin]);
   const width = HOURS * 60 * PX;
@@ -98,7 +110,7 @@ function GuideGrid({ provider, channels, canRecord, onProgram, version }: { prov
       <div className="epg" ref={scroller}>
         <div className="epg-inner" style={{ width: width + 92 }}>
           <div className="epg-head">
-            <div className="epg-corner">{dayLabel(now)}</div>
+            <div className="epg-corner">{dayLabel(day ? origin : now)}</div>
             <div className="epg-times" style={{ width }}>
               {slots.map((t) => (
                 <div key={t} className="epg-slot" style={{ left: x(t), width: 30 * PX }}>
@@ -109,7 +121,7 @@ function GuideGrid({ provider, channels, canRecord, onProgram, version }: { prov
             </div>
           </div>
           <div className="epg-body">
-            <div className="epg-now" style={{ left: 92 + x(now), height: channels.length * ROW }} />
+            {!day && <div className="epg-now" style={{ left: 92 + x(now), height: channels.length * ROW }} />}
             {channels.map((ch) => (
               <div key={ch.id} className="epg-row" style={{ height: ROW }}>
                 <button className="epg-ch" onClick={() => navigate(routes.play(ch.id))} aria-label={ch.title}>
@@ -123,10 +135,11 @@ function GuideGrid({ provider, channels, canRecord, onProgram, version }: { prov
                     const live = p.start <= now && p.stop > now;
                     const past = p.stop <= now;
                     return (
-                      <div key={p.id} role="button" tabIndex={0} className={`epg-prog ${live ? 'live' : ''} ${past ? 'past' : ''}`} style={{ left, width: w }} onClick={() => onProgram(ch, p)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onProgram(ch, p))}>
+                      <div key={p.id} role="button" tabIndex={0} className={`epg-prog ${live ? 'live' : ''} ${past && !p.replay ? 'past' : ''}`} style={{ left, width: w }} onClick={() => onProgram(ch, p)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onProgram(ch, p))}>
                         <span className="t">
                           {(p.timerId || p.seriesTimerId) && <span className="rec-dot" aria-label={tr("Enregistrement programmé")} />}
                           {hasReminder(rem, ch.id, p) && <Icon name="bell" size={12} />}
+                          {p.replay && <Icon name="rotate-ccw" size={12} />}
                           {p.title}
                         </span>
                         {w > 70 && <span className="s">{fmt(p.start)}{p.episodeTitle ? ` · ${p.episodeTitle}` : ''}</span>}
@@ -176,6 +189,8 @@ function ProgramSheet({ ch, p, canRecord, onClose, onChanged, provider }: { ch: 
       </p>
       {p.desc && <p style={{ margin: '0 20px 12px', fontSize: '.88rem', lineHeight: 1.45, color: 'var(--text-2)', maxHeight: 160, overflow: 'auto' }}>{p.desc}</p>}
       {live && <SheetItem icon={<Icon name="play" size={20} />} label={tr("Regarder")} onClick={() => { onClose(); navigate(routes.play(ch.id)); }} />}
+      {p.replay && <SheetItem icon={<Icon name="rotate-ccw" size={20} />} label={live ? tr("Revoir le programme depuis le début") : tr("Regarder en replay")} onClick={() => { onClose(); navigate(routes.play(p.replay!, live ? '&start=0' : '')); }} />}
+      {!live && !future && !p.replay && <p className="muted" style={{ margin: '0 20px 14px', fontSize: '.86rem' }}>{tr("Ce programme est terminé et cette chaîne n'offre pas le replay.")}</p>}
       {future && <SheetItem icon={<Icon name="bell" size={20} />} label={reminded ? tr("Supprimer le rappel") : tr("Me prévenir 5 min avant")} active={reminded} onClick={() => { onClose(); void toggleReminder(ch.id, ch.title, p); }} />}
       {canRecord && p.stop > now && (p.timerId
         ? <SheetItem icon={<Icon name="x" size={20} />} danger label={tr("Annuler l'enregistrement")} onClick={() => void act(() => rec(false, p.timerId), tr("Enregistrement annulé"))} />
@@ -251,6 +266,12 @@ export default function LiveTvPage({ sourceId }: { sourceId?: string }) {
   const [version, setVersion] = useState(0);
   const view = useStore(viewStore);
   const favs = useStore(favoritesStore);
+  const live = useStore(liveStore);
+  const groupOn = useSettings().groupChannels;
+  const [day, setDay] = useState(0);
+  const [tool, setTool] = useState<'menu' | 'check' | 'teams' | null>(null);
+  const channels = useMemo(() => (items ? visibleChannels(items, groupOn) : null), [items, groupOn, live]);
+  const hiddenCount = items?.filter((i) => live.hidden[i.id]).length ?? 0;
 
   useEffect(() => {
     listLibraries().then((l) => setLibs(l.filter((x) => x.type === 'channel'))).catch(() => setLibs([]));
@@ -271,15 +292,16 @@ export default function LiveTvPage({ sourceId }: { sourceId?: string }) {
   }, [lib?.provider, lib?.id]);
 
   const filtered = useMemo(() => {
-    let list = items ?? [];
-    if (group === '__fav') list = list.filter((i) => favs[i.id]);
+    let list = channels ?? [];
+    if (group === '__hidden') list = (items ?? []).filter((i) => live.hidden[i.id]);
+    else if (group === '__fav') list = list.filter((i) => favs[i.id] || (i.extra?.versions as string[] | undefined)?.some((v) => favs[v]));
     else if (group) list = list.filter((i) => i.genres?.includes(group));
     if (q) {
       const ql = q.toLowerCase();
       list = list.filter((i) => i.title.toLowerCase().includes(ql) || String(i.extra?.nowTitle ?? '').toLowerCase().includes(ql));
     }
     return list.slice(0, 600);
-  }, [items, group, q, favs]);
+  }, [items, channels, live, group, q, favs]);
   const gridChannels = useMemo(() => filtered.slice(0, 150), [filtered]);
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -297,7 +319,7 @@ export default function LiveTvPage({ sourceId }: { sourceId?: string }) {
   const v: View = view === 'rec' && !canRecord ? 'list' : view;
   return (
     <div>
-      <TopBar back title={tr("TV en direct")} />
+      <TopBar back title={tr("TV en direct")} right={<button className="icon-btn" onClick={() => setTool('menu')} aria-label={tr("Outils de la TV en direct")}><Icon name="more-v" /></button>} />
       <h1 className="page-title">{tr("TV en direct")}</h1>
       {libs && libs.length > 1 && (
         <div className="chip-row" style={{ marginTop: 10 }}>
@@ -316,9 +338,10 @@ export default function LiveTvPage({ sourceId }: { sourceId?: string }) {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Chaîne ou programme…")} />
           </div>
           <div className="chip-row" style={{ marginTop: 12, marginBottom: 8 }}>
-            <button className={`chip ${!group ? 'active' : ''}`} onClick={() => setGroup(undefined)}>{tr("Toutes ·")} {items?.length ?? '…'}</button>
+            <button className={`chip ${!group ? 'active' : ''}`} onClick={() => setGroup(undefined)}>{tr("Toutes ·")} {channels?.length ?? '…'}</button>
             <button className={`chip ${group === '__fav' ? 'active' : ''}`} onClick={() => setGroup('__fav')}><Icon name="bookmark" size={14} /> {tr("Favorites")}</button>
             {groups.slice(0, 80).map((g) => <button key={g} className={`chip ${group === g ? 'active' : ''}`} onClick={() => setGroup(g)}>{g}</button>)}
+            {hiddenCount > 0 && <button className={`chip ${group === '__hidden' ? 'active' : ''}`} onClick={() => setGroup('__hidden')}><Icon name="eye-off" size={14} /> {tr("Masquées")} {hiddenCount}</button>}
           </div>
         </>
       )}
@@ -329,10 +352,27 @@ export default function LiveTvPage({ sourceId }: { sourceId?: string }) {
       {v === 'guide' && provider && items && gridChannels.length > 0 && (
         <>
           {filtered.length > gridChannels.length && <p className="muted" style={{ fontSize: '.8rem', margin: '0 var(--pad) 8px' }}>{tr("Guide limité aux {0} premières chaînes : filtre par groupe ou recherche.", [gridChannels.length])}</p>}
-          <GuideGrid provider={provider} channels={gridChannels} canRecord={canRecord} version={version} onProgram={(ch, p) => setProg({ ch, p })} />
+          <div className="guide-days">
+            <button className="icon-btn" disabled={day <= -7} onClick={() => setDay(day - 1)} aria-label={tr("Jour précédent")}><Icon name="chevron-left" size={20} /></button>
+            <button className="chip active" onClick={() => setDay(0)}>{dayLabel(Date.now() + day * 86400_000)}</button>
+            <button className="icon-btn" disabled={day >= 7} onClick={() => setDay(day + 1)} aria-label={tr("Jour suivant")}><Icon name="chevron-right" size={20} /></button>
+          </div>
+          <GuideGrid day={day} provider={provider} channels={gridChannels} canRecord={canRecord} version={version} onProgram={(ch, p) => setProg({ ch, p })} />
         </>
       )}
       {v === 'rec' && provider && <Recordings provider={provider} version={version} onChanged={refresh} />}
+      {tool === 'menu' && (
+        <Sheet onClose={() => setTool(null)} label={tr("Outils de la TV en direct")}>
+          <div className="sheet-title">{tr("TV en direct")}</div>
+          {multiAvailable() && <SheetItem icon={<Icon name="grid" />} label={tr("Mosaïque (2 à 4 chaînes)")} onClick={() => { setTool(null); navigate('/multi'); }} />}
+          <SheetItem icon={<Icon name="star" />} label={tr("Mes équipes")} onClick={() => setTool('teams')} />
+          <SheetItem icon={<Icon name="check-circle" />} label={tr("Vérifier les chaînes")} right={String(filtered.length)} onClick={() => setTool('check')} />
+          <SheetItem icon={<Icon name="layers" />} label={tr("Réunir les versions SD, HD et 4K")} active={groupOn} right={groupOn ? tr("Activé") : tr("Désactivé")} onClick={() => setSetting('groupChannels', !groupOn)} />
+          {hiddenCount > 0 && <SheetItem icon={<Icon name="eye" />} label={tr("Réafficher toutes les chaînes masquées")} right={String(hiddenCount)} onClick={() => { setTool(null); setGroup(undefined); hideChannels((items ?? []).filter((i) => live.hidden[i.id]), false); }} />}
+        </Sheet>
+      )}
+      {tool === 'check' && <CheckSheet channels={filtered} onClose={() => setTool(null)} />}
+      {tool === 'teams' && <TeamsSheet onClose={() => setTool(null)} />}
       {prog && provider && <ProgramSheet ch={prog.ch} p={prog.p} provider={provider} canRecord={canRecord && !/@/.test(prog.p.id)} onClose={() => setProg(null)} onChanged={refresh} />}
     </div>
   );

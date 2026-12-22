@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import { Capacitor } from '@capacitor/core';
 import type { MediaItem, StreamInfo } from '@umh/types';
-import { channelList, getChildren, getStream, nextUp, reportPlayback, type StreamOpts } from '../direct/engine';
+import { channelList, getChildren, getStream, nextUp, reportPlayback, tvGuide, type StreamOpts } from '../direct/engine';
 import { recordPlayStart, recordProgress, setSetting, settingsStore, useSettings } from '../lib/store';
 import { endsAt, epCode, fmtClock } from '../lib/format';
 import { navigate, routes } from '../lib/router';
@@ -18,7 +18,8 @@ import { toast, Toasts } from '../ui/toast';
 import { showCastPicker } from '../ui/CastUi';
 import { readableError } from '../direct/http';
 import { castAvailable, castItem } from '../lib/cast';
-import { Cast } from '../plugins';
+import { Cast, Renderer } from '../plugins';
+import { channelByNumber, channelOpened, channelQuality, nextVersion, pickVersion, previousChannel, qualityName, versionsOf, versionWorks, visibleChannels } from '../lib/liveTv';
 import { applyCues, loadCues, parseSubtitles, type Cue } from './subs';
 import { NativePlayer, type NativeTrack } from '../plugins';
 import { NativeVideo, disableNativeFor, nativeCanPlay, nativePlayerEnabled } from './nativeVideo';
@@ -33,7 +34,7 @@ import { addMoment, momentsOf, momentsStore, removeMoment, shareMoment } from '.
 import { locale, tr } from '../i18n';
 
 type Stream = StreamInfo & { ref: string };
-type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'os' | 'show' | 'moments' | 'audioDelay' | null;
+type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'os' | 'show' | 'moments' | 'audioDelay' | 'versions' | null;
 
 interface SubOption {
   id: string;
@@ -170,6 +171,25 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   /** Même accès, mais stable d'un rendu à l'autre (pour les composants qui interrogent la position) */
   const getMedia = useCallback(() => (nativeEl as unknown as HTMLVideoElement | null) ?? video.current, [nativeEl]);
   const isLive = !!stream.isLive || item.type === 'channel';
+
+  /* -------------------------------------------- Direct : pause, retour en arrière */
+  /** Enregistrement de la chaîne sur l'appareil ; `loaded` : c'est lui qui est affiché, plus le direct */
+  const shift = useRef<{ token: string; url: string; loaded: boolean } | null>(null);
+  const shiftBusy = useRef(false);
+  const wantPlay = useRef(false);
+  /** Chaîne coupée par une pause sans enregistrement possible */
+  const held = useRef(false);
+  /** Au moins une minute et demie en mémoire (serveur ou appareil) : on peut s'y déplacer */
+  const movable = isLive && !!nativeEl && (!!shift.current?.loaded || dur >= 90);
+  const fixed = isLive && !movable;
+  /** Retard sur le direct, en secondes */
+  const behind = movable ? Math.max(0, dur - time) : 0;
+  const dropShift = useCallback(() => {
+    const t = shift.current?.token;
+    shift.current = null;
+    if (t) void Renderer.relayStop({ token: t }).catch(() => {});
+  }, []);
+  useEffect(() => dropShift, [dropShift]);
   const title = item.type === 'episode' && item.seriesTitle ? item.seriesTitle : item.title;
   const subtitle = item.type === 'episode' ? `${epCode(item)} · ${item.title}` : item.type === 'channel' ? (item.extra?.nowTitle as string | undefined) : item.year ? String(item.year) : undefined;
 
@@ -227,11 +247,14 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       setHlsAudio([]);
       window.clearTimeout(watchdog.current);
       const armedAt = Date.now();
+      // Retour au vrai direct : l'enregistrement de la pause ne sert plus
+      if (shift.current && url !== shift.current.url) dropShift();
       const check = () => {
         const cur = v();
         if (!cur || cur !== el) return;
         const started = cur.readyState >= 3 && (cur.currentTime > at + 0.2 || !cur.paused);
         if (started) return;
+        if (switchVersion.current()) return;
         if (cur.paused && cur.readyState >= 2 && Date.now() - armedAt > 3000) return; // en pause volontaire, prêt à lire
         if (stream.fallback && !usedFallback.current && url !== stream.fallback.url) {
           usedFallback.current = true;
@@ -242,7 +265,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           setError(tr("La lecture ne démarre pas. Le serveur est peut-être lent ou le format non pris en charge."));
         }
       };
-      watchdog.current = window.setTimeout(check, nativeEl ? 20000 : kind === 'hls' || /\.m3u8/i.test(url) ? 25000 : 9000);
+      watchdog.current = window.setTimeout(check, isLive && versions.current.length > 1 ? 12000 : nativeEl ? 20000 : kind === 'hls' || /\.m3u8/i.test(url) ? 25000 : 9000);
       const seekStart = () => {
         if (at > 0 && !isLive) {
           try {
@@ -260,6 +283,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           subtitle: item.seriesTitle ? item.title : item.year ? String(item.year) : '',
           artwork: item.backdrop ?? item.poster,
           live: isLive,
+          shift: !!shift.current,
+          fromStart: !!shift.current,
           headers: stream.extra?.headers as Record<string, string> | undefined,
         });
         return;
@@ -341,6 +366,73 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     [isLive, stream.fallback],
   );
 
+  /** Enregistre la chaîne sur l'appareil ; faux si elle ne s'y prête pas (chaîne protégée, format inconnu) */
+  const record = useCallback(async (): Promise<boolean> => {
+    const url = stream.url;
+    if (!url || shift.current) return !!shift.current;
+    const isHls = stream.kind === 'hls' || /\.m3u8(\?|$)/i.test(url);
+    const r = await Renderer.relay({
+      url,
+      mode: isHls ? 'shift-hls' : 'shift',
+      minutes: settingsStore.get().liveRewind || 60,
+      title: item.title,
+      notice: tr("Chaîne en pause : la suite est enregistrée"),
+      headers: stream.extra?.headers as Record<string, string> | undefined,
+    }).catch(() => null);
+    if (!r) return false;
+    if (gone.current) {
+      void Renderer.relayStop({ token: r.token }).catch(() => {});
+      return false;
+    }
+    shift.current = { token: r.token, url: r.url, loaded: false };
+    return true;
+  }, [item.title, stream.extra?.headers, stream.kind, stream.url]);
+  const playShift = useCallback(() => {
+    if (!shift.current) return;
+    shift.current.loaded = true;
+    void attach(shift.current.url, 'hls', 0);
+  }, [attach]);
+
+  /** Pause d'une chaîne : le flux est coupé (beaucoup d'abonnements n'acceptent qu'une connexion) puis enregistré */
+  const pauseLive = useCallback(async () => {
+    if (!nativeEl || shiftBusy.current) return;
+    shiftBusy.current = true;
+    wantPlay.current = false;
+    window.clearTimeout(watchdog.current);
+    await nativeEl.hold().catch(() => {});
+    const ok = await record();
+    shiftBusy.current = false;
+    if (gone.current) return;
+    held.current = !ok;
+    if (!ok) toast(tr("Cette chaîne ne peut pas être enregistrée : elle reprendra au direct"), 'info');
+    if (wantPlay.current) resumeLive.current();
+  }, [nativeEl, record]);
+  const resumeLive = useRef<() => void>(() => {});
+  resumeLive.current = () => {
+    if (shiftBusy.current) {
+      wantPlay.current = true;
+      setLoading(true);
+    } else if (shift.current) playShift();
+    else void attach(stream.url!, stream.kind, 0, !!stream.extra?.mpegts);
+  };
+  /** Revient au présent */
+  const goLive = useCallback(() => {
+    const el = v();
+    if (!el) return;
+    if (shift.current && !settingsStore.get().liveRewind) void attach(stream.url!, stream.kind, 0, !!stream.extra?.mpegts);
+    else {
+      el.currentTime = Math.max(0, el.duration - 7);
+      if (el.paused) void el.play();
+    }
+  }, [attach, stream.url, stream.kind, stream.extra?.mpegts]);
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
+
   // Premier chargement
   useEffect(() => {
     const el = v();
@@ -354,7 +446,11 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       if (!d || initial.startPosition < d * 0.95) start = initial.startPosition;
     }
     if (start > 0) toast(tr("Reprise à {0}", [fmtClock(start)]), 'info', { label: tr("Depuis le début"), run: () => { const x = v(); if (x) x.currentTime = 0; } }, 4000);
-    void attach(initial.url, initial.kind, start, !!initial.extra?.mpegts);
+    const direct = () => void attach(initial.url!, initial.kind, start, !!initial.extra?.mpegts);
+    if (isLive) channelOpened(item.id);
+    // Retour en arrière toujours possible (réglage) : la chaîne passe dès le départ par l'enregistrement
+    if (nativeEl && isLive && s.liveRewind) void record().then((ok) => !gone.current && (ok ? playShift() : direct()));
+    else direct();
     recordPlayStart(item);
     return () => {
       window.clearTimeout(watchdog.current);
@@ -458,6 +554,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       window.clearTimeout(watchdog.current);
       setLoading(false);
       setError(null);
+      if (isLive) versionWorks(item.id);
     };
     const onCanPlay = () => setLoading(false);
     const onError = () => {
@@ -465,6 +562,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       if (!err) return;
       // « Réessayer » repart d'ici, même si les commandes étaient cachées
       if (el.currentTime > 0) setTime(el.currentTime);
+      if (switchVersion.current()) return;
       if (nativeEl && err.code === 2 && (!stream.fallback || usedFallback.current || isLive)) {
         // Coupure réseau : le lecteur classique n'y ferait rien, et il ne sait pas lire le son de beaucoup de chaînes
         setError((err as { message?: string }).message || tr("Erreur réseau pendant la lecture"));
@@ -791,7 +889,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   /* ---------------------------------------------- Épisode suivant / chaînes */
   useEffect(() => {
     if (isLive) {
-      channelList(item.id).then(setChannels).catch(() => {});
+      channelList(item.id).then((l) => setChannels(visibleChannels(l, settingsStore.get().groupChannels))).catch(() => {});
       return;
     }
     if (!item.extra?.trailer) nextUp(item).then(setNext).catch(() => {});
@@ -815,14 +913,47 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     goNext();
   }, [goNext]);
 
+  const me = useMemo(() => channels.find((c) => c.id === item.id || versionsOf(c).includes(item.id)), [channels, item.id]);
+  /** Autres versions de la même chaîne (SD, HD, 4K…) : prises d'office quand celle-ci ne répond pas */
+  const versions = useRef<string[]>([]);
+  versions.current = me ? versionsOf(me) : [];
+  const switchVersion = useRef<() => boolean>(() => false);
+  switchVersion.current = () => {
+    if (!isLive || versions.current.length < 2) return false;
+    const n = nextVersion(item.id, versions.current);
+    if (!n) return false;
+    const names = me?.extra?.versionNames as string[] | undefined;
+    toast(tr("{0} ne répond pas : passage à {1}", [item.title, names?.[versions.current.indexOf(n)] ?? '']), 'info');
+    navigate(routes.play(n), true);
+    return true;
+  };
+  const lastChannel = isLive ? previousChannel(item.id, versions.current) : undefined;
+
+  /** Numéro tapé sur la télécommande : la chaîne s'ouvre après une courte attente ; 0 seul revient à la chaîne d'avant */
+  const [digits, setDigits] = useState('');
+  useEffect(() => {
+    if (!digits) return;
+    const t = window.setTimeout(() => {
+      setDigits('');
+      if (/^0+$/.test(digits)) {
+        if (lastChannel) navigate(routes.play(lastChannel), true);
+        return;
+      }
+      const c = channelByNumber(channels, parseInt(digits, 10));
+      if (!c) toast(tr("Aucune chaîne {0}", [digits]), 'info');
+      else if (c !== me) navigate(routes.play(c.id), true);
+    }, digits.length >= 4 ? 300 : 1500);
+    return () => window.clearTimeout(t);
+  }, [digits, channels, me, lastChannel]);
+
   const zap = useCallback(
     (d: number) => {
       if (!channels.length) return;
-      const i = channels.findIndex((c) => c.id === item.id);
+      const i = me ? channels.indexOf(me) : -1;
       const n = channels[(i + d + channels.length) % channels.length];
       if (n) navigate(routes.play(n.id), true);
     },
-    [channels, item.id],
+    [channels, me],
   );
 
   const outro = stream.segments?.find((x) => x.type === 'outro');
@@ -910,34 +1041,39 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   const togglePlay = useCallback(() => {
     const el = v();
     if (!el) return;
+    if (nativeEl && isLive && !shift.current?.loaded && !el.paused && el.readyState >= 3 && (el.duration || 0) < 90) return void pauseLive();
+    if (nativeEl && isLive && (shiftBusy.current || (el.paused && shift.current && !shift.current.loaded) || (el.paused && held.current))) {
+      held.current = false;
+      return resumeLive.current();
+    }
     if (el.paused) void el.play().catch(() => {});
     else el.pause();
-  }, []);
+  }, [isLive, nativeEl, pauseLive]);
 
   const seekTo = useCallback(
     (t: number) => {
       const el = v();
-      if (!el || isLive) return;
+      if (!el || fixed) return;
       // Durée encore inconnue (NaN côté lecteur natif au démarrage) : on ne borne pas, sinon la cible devient 0
       const d = [el.duration, dur, stream.duration, item.duration].find((x): x is number => !!x && Number.isFinite(x) && x > 0);
-      el.currentTime = Math.max(0, d ? Math.min(t, d - 0.5) : t);
+      el.currentTime = Math.max(0, d ? Math.min(t, d - (isLive ? 6 : 0.5)) : t);
       setTime(el.currentTime);
     },
-    [dur, isLive, stream.duration, item.duration],
+    [dur, isLive, fixed, stream.duration, item.duration],
   );
 
   const tapAcc = useRef<{ side: 'l' | 'r'; total: number; at: number } | null>(null);
   const seekBy = useCallback(
     (delta: number, side?: 'l' | 'r') => {
       const el = v();
-      if (!el || isLive) return;
+      if (!el || fixed) return;
       seekTo(el.currentTime + delta);
       const sd = side ?? (delta < 0 ? 'l' : 'r');
       const acc = tapAcc.current && tapAcc.current.side === sd && Date.now() - tapAcc.current.at < 900 ? tapAcc.current.total + delta : delta;
       tapAcc.current = { side: sd, total: acc, at: Date.now() };
       setFlash({ id: Date.now(), side: sd, icon: delta < 0 ? 'replay' : 'forward', text: `${acc > 0 ? '+' : ''}${acc} s` });
     },
-    [isLive, seekTo],
+    [fixed, seekTo],
   );
 
   const setVol = (nv: number) => {
@@ -1018,8 +1154,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     if (!ms) return;
     const art = item.thumb ?? item.backdrop ?? item.poster;
     ms.metadata = new MediaMetadata({ title: item.type === 'episode' ? `${epCode(item)} · ${item.title}` : item.title, artist: item.seriesTitle ?? '', album: '', artwork: art ? [{ src: art, sizes: '512x512' }] : [] });
-    ms.setActionHandler('play', () => void v()?.play());
-    ms.setActionHandler('pause', () => v()?.pause());
+    ms.setActionHandler('play', () => v()?.paused && togglePlay());
+    ms.setActionHandler('pause', () => !v()?.paused && togglePlay());
     ms.setActionHandler('seekbackward', () => seekBy(-s.seekStep));
     ms.setActionHandler('seekforward', () => seekBy(s.seekStep));
     ms.setActionHandler('seekto', (d) => d.seekTime !== undefined && seekTo(d.seekTime));
@@ -1034,7 +1170,20 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         }
       }
     };
-  }, [goNext, isLive, item, next, s.seekStep, seekBy, seekTo, zap]);
+  }, [goNext, isLive, item, next, s.seekStep, seekBy, seekTo, togglePlay, zap]);
+
+  /** Programme en cours repris depuis son début (chaînes avec replay) */
+  const startOver = async () => {
+    try {
+      const now = Date.now();
+      const g = await tvGuide(item.provider, [item.id], now - 6 * 3600_000, now);
+      const p = g[item.id]?.find((x) => x.start <= now && x.stop > now);
+      if (!p?.replay) throw new Error(tr("Le guide ne dit pas quand ce programme a commencé"));
+      navigate(routes.play(p.replay, '&start=0'), true);
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    }
+  };
 
   /* ------------------------------------------------------ Moments (signets) */
   const keepMoment = useCallback(() => {
@@ -1076,11 +1225,11 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           break;
         case 'MediaPlay':
           e.preventDefault();
-          void el?.play();
+          if (el?.paused) togglePlay();
           break;
         case 'MediaPause':
           e.preventDefault();
-          el?.pause();
+          if (el && !el.paused) togglePlay();
           break;
         case 'MediaFastForward':
           e.preventDefault();
@@ -1132,7 +1281,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           const horiz = dir === 'left' || dir === 'right';
           const onSeek = (document.activeElement as HTMLElement | null)?.classList.contains('seek');
           if (!ui || !inPlayer()) {
-            if (horiz) seekBy(dir === 'left' ? -s.seekStep : s.seekStep);
+            if (horiz && !fixed) seekBy(dir === 'left' ? -s.seekStep : s.seekStep);
             else if (isLive && !ui) zap(dir === 'up' ? -1 : 1);
             else {
               poke();
@@ -1186,8 +1335,12 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         case '7':
         case '8':
         case '9': {
-          // Touches chiffrées de la télécommande : 3 → 30 % de la vidéo
-          if (isLive || !dur) return;
+          // Touches chiffrées de la télécommande : numéro de chaîne en direct, sinon 3 → 30 % de la vidéo
+          if (isLive) {
+            setDigits((x) => (x + e.key).slice(0, 4));
+            return;
+          }
+          if (!dur) return;
           const n = parseInt(e.key, 10);
           seekTo((dur * n) / 10);
           setFlash({ id: Date.now(), side: 'c', icon: 'forward', text: `${n * 10} % · ${fmtClock((dur * n) / 10)}` });
@@ -1207,7 +1360,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dur, goNext, isLive, keepMoment, onExit, poke, s.seekStep, seekBy, seekTo, sheet, showChannels, subs.length, togglePip, togglePlay, toggleFs, ui, zap]);
+  }, [dur, fixed, goNext, isLive, keepMoment, onExit, poke, s.seekStep, seekBy, seekTo, sheet, showChannels, subs.length, togglePip, togglePlay, toggleFs, ui, zap]);
 
   /* --------------------------------------------------------------- Gestes */
   const lastTap = useRef<{ t: number; x: number } | null>(null);
@@ -1248,7 +1401,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     if (!st.moved && Math.hypot(dx, dy) > 14) {
       st.moved = true;
       window.clearTimeout(st.longTimer);
-      if (Math.abs(dx) > Math.abs(dy)) st.mode = isLive ? 'none' : 'seek';
+      if (Math.abs(dx) > Math.abs(dy)) st.mode = fixed ? 'none' : 'seek';
       else st.mode = st.x > w / 2 ? 'vol' : 'br';
     }
     if (st.mode === 'seek' && dur) {
@@ -1407,6 +1560,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         </div>
       )}
       {sync.group && sync.waiting && !error && <div className="p-gesture p-wait"><Icon name="users" size={18} /> {tr("En attente des autres…")}</div>}
+      {digits && <div className="p-gesture p-digits">{digits}</div>}
       {tempFast && <div className="p-gesture"><Icon name="forward" size={18} /> {tr("Vitesse ×2")}</div>}
       {stats && <div className="p-stats">{stats.map((l) => <div key={l}>{l}</div>)}</div>}
 
@@ -1491,10 +1645,10 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         <div className="p-channels p-ui">
           <div className="sheet-title" style={{ color: '#fff' }}>{tr("Chaînes")}</div>
           {channels.map((c) => (
-            <button key={c.id} className={`list-item ${c.id === item.id ? 'playing' : ''}`} style={{ margin: 0, width: '100%' }} onClick={() => navigate(routes.play(c.id), true)}>
+            <button key={c.id} className={`list-item ${c === me ? 'playing' : ''}`} style={{ margin: 0, width: '100%' }} onClick={() => navigate(routes.play(c.id), true)}>
               <div className="list-thumb" style={{ width: 52, height: 38, background: 'rgba(255,255,255,.08)' }}><Img src={c.poster} fallback={<Icon name="live" size={18} />} /></div>
               <div className="list-body">
-                <div className="list-title" style={{ color: c.id === item.id ? 'var(--accent-2)' : '#fff' }}>{c.channelNumber ? `${c.channelNumber}. ` : ''}{c.title}</div>
+                <div className="list-title" style={{ color: c === me ? 'var(--accent-2)' : '#fff' }}>{c.channelNumber ? `${c.channelNumber}. ` : ''}{c.title}</div>
                 {typeof c.extra?.nowTitle === 'string' && <div className="list-sub">{c.extra.nowTitle as string}</div>}
               </div>
             </button>
@@ -1524,7 +1678,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           </div>
 
           <div className="p-center p-ui">
-            {isLive ? (
+            {fixed ? (
               <button className="p-big sm" onClick={() => zap(-1)} aria-label={tr("Chaîne précédente")}><Icon name="chevron-up" size={30} /></button>
             ) : (
               <button className="p-big sm" onClick={() => seekBy(-s.seekStep)} aria-label={tr("Reculer de {0} s", [s.seekStep])}><Icon name="replay" size={28} /></button>
@@ -1532,7 +1686,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
             <button className="p-big" onClick={togglePlay} aria-label={playing ? tr("Pause") : tr("Lecture")}>
               <Icon name={playing ? 'pause' : 'play'} size={36} />
             </button>
-            {isLive ? (
+            {fixed ? (
               <button className="p-big sm" onClick={() => zap(1)} aria-label={tr("Chaîne suivante")}><Icon name="chevron-down" size={30} /></button>
             ) : (
               <button className="p-big sm" onClick={() => seekBy(s.seekStep)} aria-label={tr("Avancer de {0} s", [s.seekStep])}><Icon name="forward" size={28} /></button>
@@ -1540,9 +1694,9 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           </div>
 
           <div className="p-bottom p-ui">
-            {!isLive ? (
+            {!fixed ? (
               <div className="p-timeline">
-                <span className="t">{fmtClock(shownTime)}</span>
+                {movable ? <button className={`badge live ${behind > 25 ? 'late' : ''}`} style={{ height: 24 }} onClick={goLive} aria-label={tr("Revenir au direct")}>{tr("EN DIRECT")}</button> : <span className="t">{fmtClock(shownTime)}</span>}
                 <div
                   ref={seekRef}
                   className={`seek ${seekDrag !== null ? 'drag' : ''}`}
@@ -1590,7 +1744,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
                     </div>
                   )}
                 </div>
-                <span className="t">{dur ? `-${fmtClock(dur - shownTime)}` : '--:--'}</span>
+                <span className="t">{movable && dur - shownTime < 25 ? '' : dur ? `-${fmtClock(dur - shownTime)}` : '--:--'}</span>
               </div>
             ) : (
               <div className="p-timeline"><span className="badge live" style={{ height: 24 }}>{tr("EN DIRECT")}</span><span style={{ opacity: 0.8 }}>{(item.extra?.nowTitle as string) ?? ''}</span></div>
@@ -1601,6 +1755,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
               <button className="pbtn hide-mobile" onClick={() => { if (v()) v()!.muted = !v()!.muted; }} aria-label={tr("Muet")}><Icon name={muted || volume === 0 ? 'volume-x' : 'volume'} size={22} /></button>
               {!isLive && dur > 0 && <span style={{ fontSize: '.78rem', opacity: 0.7, marginLeft: 6, whiteSpace: 'nowrap' }}>{tr("Fin à")} {endsAt((dur - time) / (rate || 1))}</span>}
               <div className="grow" />
+              {lastChannel && <button className="pbtn" onClick={() => navigate(routes.play(lastChannel), true)} aria-label={tr("Revenir à la chaîne d'avant")}><Icon name="history" size={22} /></button>}
               {isLive && channels.length > 0 && <button className="p-pill" onClick={() => setShowChannels(true)}><Icon name="list" size={16} /> {tr("Chaînes")}</button>}
               {item.seasonId && <button className="pbtn" onClick={() => { setSheet('episodes'); if (!episodes) getChildren(item.seasonId!).then(setEpisodes).catch(() => setEpisodes([])); }} aria-label={tr("Épisodes")}><Icon name="list" size={22} /></button>}
               {stream.chapters && stream.chapters.length > 1 && <button className="pbtn" onClick={() => setSheet('chapters')} aria-label={tr("Chapitres")}><Icon name="bookmark" size={22} /></button>}
@@ -1619,6 +1774,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           <div className="sheet-title">{tr("Lecture")}</div>
           <SheetItem icon={<Icon name="cc" />} label={tr("Sous-titres")} right={subIdx >= 0 ? subs[subIdx]?.label : tr("Désactivés")} onClick={() => setSheet('subs')} />
           {audioOptions.length > 1 && <SheetItem icon={<Icon name="music" />} label={tr("Piste audio")} right={audioOptions.find((a) => a.id === curAudioId)?.label} onClick={() => setSheet('audio')} />}
+          {!!item.extra?.catchup && <SheetItem icon={<Icon name="rotate-ccw" />} label={tr("Revoir le programme depuis le début")} onClick={() => { setSheet(null); void startOver(); }} />}
+          {isLive && versions.current.length > 1 && <SheetItem icon={<Icon name="layers" />} label={tr("Version de la chaîne")} right={qualityName(channelQuality(item.title)) || item.title} onClick={() => setSheet('versions')} />}
           {(levels.length > 1 || stream.qualities.length > 0 || allStreams.length > 1) && <SheetItem icon={<Icon name="layers" />} label={tr("Qualité")} right={qualityLabel} onClick={() => setSheet('quality')} />}
           {!isLive && !sync.group && <SheetItem icon={<Icon name="gauge" />} label={tr("Vitesse")} right={rate === 1 ? tr("Normale") : `${rate}×`} onClick={() => setSheet('speed')} />}
           <SheetItem icon={<Icon name="aspect" />} label={tr("Format d'image")} right={aspect === 'contain' ? tr("Adapter") : aspect === 'cover' ? tr("Remplir (zoom)") : tr("Étirer")} onClick={() => setSheet('aspect')} />
@@ -1771,6 +1928,14 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
               ))}
             </>
           )}
+        </Sheet>
+      )}
+      {sheet === 'versions' && (
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Version de la chaîne")}>
+          <div className="sheet-title">{tr("Version de la chaîne")}</div>
+          {versions.current.map((r, i) => (
+            <SheetItem key={r} icon={<Icon name={r === item.id ? 'check' : 'tv'} />} active={r === item.id} label={(me?.extra?.versionNames as string[] | undefined)?.[i] ?? r} onClick={() => { setSheet(null); if (me) pickVersion(me, r); if (r !== item.id) navigate(routes.play(r), true); }} />
+          ))}
         </Sheet>
       )}
       {sheet === 'speed' && (

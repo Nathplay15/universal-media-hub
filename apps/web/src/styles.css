@@ -1318,3 +1318,19 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .cast-panel .vol { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
 .scrim.over { z-index: 330; }
 .sheet.over { z-index: 340; }
+
+/* TV en direct : retour au présent, numéro tapé, jours du guide, mosaïque */
+.p-timeline .badge.live.late { background: rgba(255,255,255,.22); }
+.p-digits { font-size: 1.7rem; font-weight: 800; }
+.guide-days { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 0 8px; }
+.guide-days .icon-btn:disabled { opacity: .3; }
+.progress-line { height: 6px; border-radius: 6px; background: var(--surface-4); overflow: hidden; }
+.progress-line div { height: 100%; background: var(--accent); }
+.multi-cell { position: absolute; }
+.multi-hit { position: absolute; inset: 3px; border-radius: 10px; border: 2px solid transparent; display: grid; place-items: center; color: #fff; }
+.multi-cell.on .multi-hit, .multi-hit:focus-visible { border-color: var(--accent); }
+.multi-err { display: grid; justify-items: center; gap: 8px; font-weight: 650; }
+.multi-name { position: absolute; left: 14px; top: calc(var(--safe-top) + 12px); max-width: calc(100% - 28px); display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(0,0,0,.6); font-size: .84rem; font-weight: 700; }
+.multi-name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.multi-name button { display: grid; place-items: center; width: 28px; height: 28px; color: #fff; }
+.multi-bar { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-bottom) + 18px); display: flex; justify-content: center; gap: 12px; z-index: 5; }

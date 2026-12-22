@@ -1,6 +1,7 @@
 import { syncRemoteServer } from './lib/tvRemote';
 import { startScrobbler } from './lib/scrobble';
 import { OpenLinkPage } from './pages/OpenLinkPage';
+import { remindMatches } from './lib/teams';
 import { startAudioDevices } from './lib/audioDevices';
 import { isMixKind, type MixKind } from './lib/mixes';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -34,6 +35,7 @@ if (isKids) document.documentElement.classList.add('kids');
 import { ProfilePicker } from './ui/ProfilePicker';
 
 import Libraries from './pages/Libraries';
+const MultiPage = lazy(() => import('./pages/MultiPage'));
 const LibraryPage = lazy(() => import('./pages/LibraryPage'));
 const ItemPage = lazy(() => import('./pages/ItemPage'));
 const BrowsePage = lazy(() => import('./pages/BrowsePage'));
@@ -112,6 +114,9 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   } else if (p === '/play') {
     fullscreen = true;
     page = <PlayerPage key={key} refId={route.params.get('ref') ?? ''} start={route.params.get('start')} trailer={route.params.get('trailer') === '1'} />;
+  } else if (p === '/multi') {
+    fullscreen = true;
+    page = <MultiPage />;
   } else if (p === '/remote') {
     fullscreen = true;
     page = <RemotePage sourceId={route.params.get('source') ?? ''} refId={route.params.get('ref') ?? undefined} />;
@@ -175,6 +180,7 @@ function MainApp() {
     maybeTraktSync();
     maybePlexWatchlist();
     maybeTvSync();
+    window.setTimeout(() => void remindMatches().catch(() => {}), 25000);
   }, []);
 
   useEffect(() => {

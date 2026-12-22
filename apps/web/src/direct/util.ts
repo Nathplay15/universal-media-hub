@@ -242,8 +242,8 @@ export function parseXmltvDate(s: string): number {
   return t;
 }
 
-/** Parse XMLTV par regex (léger, tolérant aux très gros fichiers). Ne garde que la fenêtre [from, to]. */
-export function parseXmltv(xml: string, from = Date.now() - 3 * 3600_000, to = Date.now() + 24 * 3600_000): Map<string, EpgProgram[]> {
+/** Parse XMLTV par regex (léger, tolérant aux très gros fichiers). Ne garde que la fenêtre [from, to] et les chaînes de `only`. */
+export function parseXmltv(xml: string, from = Date.now() - 3 * 3600_000, to = Date.now() + 24 * 3600_000, only?: Set<string>): Map<string, EpgProgram[]> {
   const out = new Map<string, EpgProgram[]>();
   const re = /<programme\b([^>]*)>([\s\S]*?)<\/programme>/g;
   const decode = (s: string) =>
@@ -263,9 +263,12 @@ export function parseXmltv(xml: string, from = Date.now() - 3 * 3600_000, to = D
     const stop = parseXmltvDate(attrs.match(/stop="([^"]+)"/)?.[1] ?? '');
     if (!isFinite(start) || !isFinite(stop) || stop < from || start > to) continue;
     const channel = decode(attrs.match(/channel="([^"]+)"/)?.[1] ?? '');
+    if (only && !only.has(channel)) continue;
     const body = m[2];
     const title = decode(body.match(/<title[^>]*>([\s\S]*?)<\/title>/)?.[1] ?? '');
-    const desc = body.match(/<desc[^>]*>([\s\S]*?)<\/desc>/)?.[1];
+    let desc = body.match(/<desc[^>]*>([\s\S]*?)<\/desc>/)?.[1];
+    // Résumés entiers pour la journée, raccourcis au-delà (guides de plusieurs dizaines de mégaoctets)
+    if (desc && desc.length > 260 && Math.abs(start - Date.now()) > 86400_000) desc = `${desc.slice(0, 240)}…`;
     const category = body.match(/<category[^>]*>([\s\S]*?)<\/category>/)?.[1];
     const p: EpgProgram = { channel, start, stop, title, desc: desc ? decode(desc) : undefined, category: category ? decode(category) : undefined };
     const arr = out.get(channel);

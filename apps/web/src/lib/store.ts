@@ -147,6 +147,9 @@ export interface Settings {
   matchFrameRate: boolean;
   /** Android TV : son Dolby / DTS envoyé tel quel à la TV ou à l'ampli */
   audioPassthrough: boolean;
+  /** TV en direct : versions d'une chaîne (SD, HD, 4K) réunies, minutes gardées pour revenir en arrière (0 = seulement en pause) */
+  groupChannels: boolean;
+  liveRewind: number;
   /** Effets de flou : automatique selon la puissance de l'appareil */
   glass: 'auto' | 'on' | 'off';
   /** Téléchargements uniquement en Wi-Fi */
@@ -286,6 +289,8 @@ export const DEFAULT_SETTINGS: Settings = {
   plexWatchlist: false,
   matchFrameRate: true,
   audioPassthrough: true,
+  groupChannels: true,
+  liveRewind: 0,
   glass: 'auto',
   downloadWifiOnly: true,
   downloadVolume: 0,

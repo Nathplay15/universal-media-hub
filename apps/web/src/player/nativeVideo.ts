@@ -182,7 +182,7 @@ export class NativeVideo extends EventTarget {
     }
   }
 
-  load(url: string, kind: string, at: number, opts: { headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; title?: string; subtitle?: string; artwork?: string; live?: boolean } = {}): void {
+  load(url: string, kind: string, at: number, opts: { headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; title?: string; subtitle?: string; artwork?: string; live?: boolean; shift?: boolean; fromStart?: boolean } = {}): void {
     this.readyState = 0;
     this.firstFrame = false;
     this.seekable = true;
@@ -190,7 +190,7 @@ export class NativeVideo extends EventTarget {
     this.error = null;
     this.pos = at;
     this.stamp = performance.now();
-    void NativePlayer.load({ url, kind, startMs: Math.round(at * 1000), headers: opts.headers, audioOrdinal: opts.audioOrdinal, textOrdinal: opts.textOrdinal, matchFrameRate: settingsStore.get().matchFrameRate, background: settingsStore.get().backgroundPlay, pip: settingsStore.get().autoPip, title: opts.title, subtitle: opts.subtitle, artwork: opts.artwork, live: opts.live, passthrough: settingsStore.get().audioPassthrough }).catch((err: Error) => {
+    void NativePlayer.load({ url, kind, startMs: Math.round(at * 1000), headers: opts.headers, audioOrdinal: opts.audioOrdinal, textOrdinal: opts.textOrdinal, matchFrameRate: settingsStore.get().matchFrameRate, background: settingsStore.get().backgroundPlay, pip: settingsStore.get().autoPip, title: opts.title, subtitle: opts.subtitle, artwork: opts.artwork, live: opts.live, shift: opts.shift, fromStart: opts.fromStart, passthrough: settingsStore.get().audioPassthrough }).catch((err: Error) => {
       this.error = { code: 4, message: err.message };
       this.fire('error');
     });
@@ -238,6 +238,12 @@ export class NativeVideo extends EventTarget {
   play(): Promise<void> {
     this._paused = false;
     return NativePlayer.play().catch(() => {});
+  }
+
+  /** Pause d'une chaîne : la connexion est libérée, la dernière image reste affichée */
+  hold(): Promise<void> {
+    this._paused = true;
+    return NativePlayer.hold();
   }
 
   pause(): void {

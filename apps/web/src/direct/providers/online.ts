@@ -105,7 +105,12 @@ export class IptvDirect implements DirectProvider {
         } else {
           xml = await fetchText(this.epgUrl, { timeoutMs: 60000 });
         }
-        this.epg = parseXmltv(xml);
+        await this.archive;
+        const list = this.entries ?? [];
+        // Plusieurs jours en arrière seulement si une chaîne propose le replay
+        const past = Math.min(7, Math.max(0, ...list.slice(0, 5000).map((e) => e.catchup?.days ?? 0)));
+        const wanted = new Set(list.flatMap((e) => [e.tvgId, e.tvgName, e.name]).filter((x): x is string => !!x));
+        this.epg = parseXmltv(xml, Date.now() - Math.max(3 * 3600_000, past * 86400_000), Date.now() + 3 * 86400_000, wanted);
       })().catch(() => {
         this.epg = new Map();
       });

@@ -100,8 +100,10 @@ export interface RendererPlugin {
   formats(req: { id: string }): Promise<{ mimes: string[] }>;
   play(req: { id: string; url: string; mime: string; title: string; image?: string; subtitles?: string; start?: number; live?: boolean; headers?: Record<string, string> }): Promise<void>;
   control(req: { action: 'play' | 'pause' | 'seek' | 'volume' | 'stop'; value?: number }): Promise<void>;
-  relay(req: { url: string; mode: 'file' | 'hls' | 'ts2hls' | 'hls2ts'; mime?: string; title?: string; notice?: string; host?: string; service?: boolean; headers?: Record<string, string> }): Promise<{ url: string; token: string; video?: string; audio?: string }>;
+  relay(req: { url: string; mode: 'file' | 'hls' | 'ts2hls' | 'hls2ts' | 'shift' | 'shift-hls'; /** Pause du direct : minutes gardées */ minutes?: number; mime?: string; title?: string; notice?: string; host?: string; service?: boolean; headers?: Record<string, string> }): Promise<{ url: string; token: string; video?: string; audio?: string }>;
   relayStop(req: { token?: string }): Promise<void>;
+  /** Une adresse répond-elle ? Lit le début puis referme (status 0 : injoignable) */
+  probe(req: { url: string; headers?: Record<string, string>; timeoutMs?: number }): Promise<{ status: number; bytes?: number; url?: string; mime?: string; head?: string; error?: string }>;
   /** Réglages Android de recopie d'écran (Miracast, Smart View…) */
   mirror(): Promise<void>;
   addListener(event: 'status', fn: (s: RemoteStatus) => void): Promise<{ remove: () => Promise<void> }>;
@@ -142,7 +144,15 @@ export interface NativePlayerEvent {
 
 export interface NativePlayerPlugin {
   isAvailable(): Promise<{ available: boolean; tv: boolean }>;
-  load(req: { url: string; kind?: string; startMs?: number; headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; matchFrameRate?: boolean; background?: boolean; pip?: boolean; title?: string; subtitle?: string; artwork?: string; audioOnly?: boolean; live?: boolean; passthrough?: boolean }): Promise<void>;
+  load(req: { url: string; kind?: string; startMs?: number; headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; matchFrameRate?: boolean; background?: boolean; pip?: boolean; title?: string; subtitle?: string; artwork?: string; audioOnly?: boolean; live?: boolean; /** Chaîne lue depuis l'enregistrement en cours (pause, retour en arrière) */ shift?: boolean; fromStart?: boolean; passthrough?: boolean }): Promise<void>;
+  /** Coupe la connexion en gardant la dernière image */
+  hold(): Promise<void>;
+  /** Agrandit l'image (1 = normale) */
+  setZoom(req: { zoom: number }): Promise<void>;
+  /** Part utile de l'image quand des bandes noires y sont dessinées (1 = aucune bande) */
+  measureBars(): Promise<{ sure: boolean; vertical: number; horizontal: number }>;
+  snapshot(req: { name: string }): Promise<{ uri: string; location: string }>;
+  clip(req: { url: string; kind: string; headers?: Record<string, string>; startMs: number; endMs: number; name: string }): Promise<{ uri: string; location: string }>;
   enterPip(): Promise<void>;
   play(): Promise<void>;
   pause(): Promise<void>;
@@ -219,6 +229,15 @@ export const LanFiles = registerPlugin<LanFilesPlugin>('LanFiles');
 export const Dlna = registerPlugin<DlnaPlugin>('Dlna');
 export const Cast = registerPlugin<CastPlugin>('Cast');
 export const Renderer = registerPlugin<RendererPlugin>('Renderer');
+
+/** Mosaïque : 2 à 4 chaînes affichées ensemble derrière l'interface */
+export interface MultiviewPlugin {
+  open(req: { items: { url: string; kind: string; headers?: Record<string, string> }[]; sound: number }): Promise<void>;
+  sound(req: { index: number }): Promise<void>;
+  close(): Promise<void>;
+  addListener(event: 'state', fn: (e: { index: number; state: 'playing' | 'waiting' | 'error'; error?: string }) => void): Promise<{ remove: () => Promise<void> }>;
+}
+export const Multiview = registerPlugin<MultiviewPlugin>('Multiview');
 
 export interface WidgetItem {
   title: string;
