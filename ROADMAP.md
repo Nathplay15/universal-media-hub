@@ -399,7 +399,7 @@ Limits
 
 **To check and to continue**
 - [ ] To check on real devices: Canal J's sound, recording with the screen off and scheduled, private listening on Chromecast and DLNA, shortened silences, looping sounds, PDF files, volume keys in the reader, OPDS, WebDAV folders and sync, Simkl, Lidarr and Readarr with real accounts
-- [ ] Record the channels that send picture and sound separately, or in fragmented MP4 (refused with a message for now)
+- [x] Record the channels that send picture and sound separately, or in fragmented MP4 (refused with a message for now)
 - [ ] CBR and CB7 comics from the phone
 
 ## 📺 v2.4 (being built)
@@ -411,11 +411,11 @@ Limits
 - [x] Screen by screen review with the remote
 
 **Video and live TV**
-- [ ] Skip intro without server markers: the opening theme recognized from one episode to the next
-- [ ] Picture settings (brightness, contrast, colors), kept per show
-- [ ] Subtitles created by listening, on the device, when none exist
-- [ ] Record a whole show: each new episode of the guide records by itself
-- [ ] Skip the ads of the device's recordings
+- [x] Skip intro without server markers: the opening theme recognized from one episode to the next
+- [x] Picture settings (brightness, contrast, colors), kept per show
+- [x] Subtitles created by listening, on the device, when none exist
+- [x] Record a whole show: each new episode of the guide records by itself
+- [x] Skip the ads of the device's recordings
 - [ ] Record the channels that send picture and sound separately, or in fragmented MP4
 
 **Manga and books**

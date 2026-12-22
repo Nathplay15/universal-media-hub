@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { NativePlayer, type NativePlayerEvent, type NativeTrack } from '../plugins';
+import { NativePlayer, type NativePlayerEvent, type NativeTrack, type Picture } from '../plugins';
 import { settingsStore } from '../lib/store';
 import { tr } from '../i18n';
 import { claimNativeForVideo, releaseNativeVideo } from './nativeRadio';
@@ -70,6 +70,12 @@ export class NativeVideo extends EventTarget {
   /** Nombre d'événements reçus du natif (diagnostic) */
   events = 0;
   inPip = false;
+  /** Réglage de l'image, appliqué à l'ouverture */
+  picture?: Picture;
+  /** Empreinte sonore reçue pendant la lecture */
+  onPrints: ((at: number, prints: number[]) => void) | null = null;
+  /** Dernier code d'erreur d'ExoPlayer */
+  code = 0;
   videoWidth = 0;
   videoHeight = 0;
   error: { code: number; message: string } | null = null;
@@ -169,11 +175,15 @@ export class NativeVideo extends EventTarget {
         this.tracks = { audio: e.audio ?? [], text: e.text ?? [], videoCodec: e.videoCodec, audioCodec: e.audioCodec };
         this.fire('tracks');
         break;
+      case 'print':
+        if (e.prints && e.position !== undefined) this.onPrints?.(e.position, e.prints);
+        break;
       case 'pip':
         this.inPip = !!e.on;
         this.fire(e.on ? 'enterpictureinpicture' : 'leavepictureinpicture');
         break;
       case 'error':
+        this.code = e.code ?? 0;
         // Codes 4xxx (décodage) et 3xxx (format) : le fichier n'est pas lisible ; 2xxx : réseau
         this.error = { code: e.code && e.code >= 2000 && e.code < 3000 ? 2 : 4, message: nativeErrorText(e.code ?? 0) };
         this._playing = false;
@@ -190,7 +200,7 @@ export class NativeVideo extends EventTarget {
     this.error = null;
     this.pos = at;
     this.stamp = performance.now();
-    void NativePlayer.load({ url, kind, startMs: Math.round(at * 1000), headers: opts.headers, audioOrdinal: opts.audioOrdinal, textOrdinal: opts.textOrdinal, matchFrameRate: settingsStore.get().matchFrameRate, background: settingsStore.get().backgroundPlay, pip: settingsStore.get().autoPip, title: opts.title, subtitle: opts.subtitle, artwork: opts.artwork, live: opts.live, shift: opts.shift, fromStart: opts.fromStart, passthrough: settingsStore.get().audioPassthrough }).catch((err: Error) => {
+    void NativePlayer.load({ url, kind, startMs: Math.round(at * 1000), headers: opts.headers, audioOrdinal: opts.audioOrdinal, textOrdinal: opts.textOrdinal, matchFrameRate: settingsStore.get().matchFrameRate, background: settingsStore.get().backgroundPlay, pip: settingsStore.get().autoPip, title: opts.title, subtitle: opts.subtitle, artwork: opts.artwork, live: opts.live, shift: opts.shift, fromStart: opts.fromStart, passthrough: settingsStore.get().audioPassthrough, picture: this.picture }).catch((err: Error) => {
       this.error = { code: 4, message: err.message };
       this.fire('error');
     });

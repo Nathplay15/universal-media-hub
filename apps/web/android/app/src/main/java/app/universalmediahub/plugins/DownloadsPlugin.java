@@ -148,7 +148,7 @@ public class DownloadsPlugin extends Plugin {
                 File f = new File(path);
                 // Seulement dans le dossier de l'app
                 String c = f.getCanonicalPath();
-                if ((Storage.inside(getContext(), f) || c.startsWith(updatesDir().getCanonicalPath())) && f.exists()) f.delete();
+                if ((Storage.inside(getContext(), f) || c.startsWith(updatesDir().getCanonicalPath())) && f.exists()) HlsSaver.delete(f);
             }
             call.resolve();
         } catch (Exception e) {

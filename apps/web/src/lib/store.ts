@@ -283,6 +283,8 @@ export interface Settings {
   playerAspect: 'contain' | 'cover' | 'fill' | 'crop';
   /** Publicités des enregistrements TV repérées par le serveur */
   skipAds: 'auto' | 'button' | 'off';
+  /** Reconnaître les génériques à l'oreille quand le serveur ne les a pas repérés */
+  learnIntros: boolean;
   /** Gestes du lecteur vidéo */
   gestureLeft: 'br' | 'vol' | 'none';
   gestureRight: 'br' | 'vol' | 'none';
@@ -442,6 +444,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastVolume: 1,
   playerAspect: 'contain',
   skipAds: 'auto',
+  learnIntros: true,
   gestureLeft: 'br',
   gestureRight: 'vol',
   gestureSwipe: true,

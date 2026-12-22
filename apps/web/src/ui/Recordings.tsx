@@ -3,6 +3,7 @@ import type { MediaItem } from '@umh/types';
 import { splitRef } from '@umh/types';
 import { tvGuide } from '../direct/engine';
 import { dropRecording, record, recorderStore, recordingError, recordingOf, recordsHere, refreshRecordings } from '../lib/recorder';
+import { forgetShow, showRulesStore } from '../lib/showRecorder';
 import { fmtBytes } from '../lib/downloads';
 import { useStore } from '../lib/store';
 import { Icon } from './icons';
@@ -37,7 +38,8 @@ export function DeviceRecordings() {
     const t = window.setInterval(() => void refreshRecordings().catch(() => {}), 3000);
     return () => window.clearInterval(t);
   }, [running]);
-  if (!list.length) return null;
+  const rules = useStore(showRulesStore);
+  if (!list.length && !rules.length) return null;
   return (
     <section className="section">
       <h2 className="section-title" style={{ padding: '0 var(--pad)' }}>{tr("Enregistrements TV")}</h2>
@@ -54,6 +56,16 @@ export function DeviceRecordings() {
           <button className="icon-btn" onClick={() => void dropRecording(r).catch(fail)} aria-label={r.state === 'running' ? tr("Arrêter l'enregistrement") : r.state === 'planned' ? tr("Annuler l'enregistrement") : tr("Supprimer")}>
             <Icon name={r.state === 'failed' ? 'trash' : r.state === 'running' ? 'check' : 'x'} size={19} />
           </button>
+        </div>
+      ))}
+      {rules.map((r) => (
+        <div key={`${r.channel.id}${r.title}`} className="list-item">
+          <span style={{ marginLeft: 'calc(var(--pad) - 4px)' }}><Icon name="layers" size={22} /></span>
+          <div className="list-body">
+            <div className="list-title">{r.title}</div>
+            <div className="list-sub">{r.channel.title} · {tr("Toute la série")}</div>
+          </div>
+          <button className="icon-btn" onClick={() => forgetShow(r)} aria-label={tr("Ne plus enregistrer la série")}><Icon name="x" size={19} /></button>
         </div>
       ))}
     </section>

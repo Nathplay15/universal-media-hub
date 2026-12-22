@@ -36,7 +36,8 @@ export function nextBatch(cues: Cue[], done: Set<number>, at: number): number[] 
  * affichée tant que sa traduction n'est pas arrivée. Renvoie de quoi arrêter.
  */
 export function translateWhilePlaying(cues: Cue[], to: string, time: () => number, on: { same: () => void; error: (e: Error) => void }): () => void {
-  const done = new Set<number>();
+  // Déjà traduits lors d'un passage précédent sur la même liste
+  const done = new Set<number>(cues.flatMap((c, i) => (c.tr === to ? [i] : [])));
   let off = false;
   let fails = 0;
   let timer: number | undefined;
@@ -57,6 +58,7 @@ export function translateWhilePlaying(cues: Cue[], to: string, time: () => numbe
         done.add(i);
         const l = lines[k]?.trim();
         if (l && l !== '…') cues[i].text = wrapLine(l);
+        cues[i].tr = to;
       });
       fails = 0;
     } catch (e) {

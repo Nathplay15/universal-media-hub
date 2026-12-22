@@ -127,7 +127,8 @@ export interface NativeTrack {
 }
 
 export interface NativePlayerEvent {
-  type: 'ready' | 'play' | 'pause' | 'playing' | 'waiting' | 'ended' | 'error' | 'time' | 'tracks' | 'size' | 'firstFrame' | 'pip' | /** Radio : titre annoncé dans le flux */ 'song';
+  type: 'ready' | 'play' | 'pause' | 'playing' | 'waiting' | 'ended' | 'error' | 'time' | 'tracks' | 'size' | 'firstFrame' | 'pip' | /** Radio : titre annoncé dans le flux */ 'song' | /** Empreinte sonore (voir lib/intro) */ 'print';
+  prints?: number[];
   title?: string;
   on?: boolean;
   position?: number;
@@ -147,9 +148,16 @@ export interface NativePlayerEvent {
   audioCodec?: string;
 }
 
+/** -1 à 1, 0 = image d'origine */
+export interface Picture {
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
+}
+
 export interface NativePlayerPlugin {
   isAvailable(): Promise<{ available: boolean; tv: boolean }>;
-  load(req: { url: string; kind?: string; startMs?: number; headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; matchFrameRate?: boolean; background?: boolean; pip?: boolean; title?: string; subtitle?: string; artwork?: string; audioOnly?: boolean; live?: boolean; /** Chaîne lue depuis l'enregistrement en cours (pause, retour en arrière) */ shift?: boolean; fromStart?: boolean; passthrough?: boolean }): Promise<void>;
+  load(req: { url: string; kind?: string; startMs?: number; headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; matchFrameRate?: boolean; background?: boolean; pip?: boolean; title?: string; subtitle?: string; artwork?: string; audioOnly?: boolean; live?: boolean; /** Chaîne lue depuis l'enregistrement en cours (pause, retour en arrière) */ shift?: boolean; fromStart?: boolean; passthrough?: boolean; picture?: Picture }): Promise<void>;
   /** Coupe la connexion en gardant la dernière image */
   hold(): Promise<void>;
   /** Agrandit l'image (1 = normale) */
@@ -169,6 +177,10 @@ export interface NativePlayerPlugin {
   selectTrack(req: { type: 'audio' | 'text'; ordinal: number }): Promise<void>;
   setResizeMode(req: { mode: 'contain' | 'cover' | 'fill' }): Promise<void>;
   setBrightness(req: { value: number }): Promise<void>;
+  /** Réglage de l'image ; `reload` : à rouvrir pour que ça s'applique */
+  setPicture(req: Picture): Promise<{ reload: boolean }>;
+  /** Empreinte sonore au fil de la lecture */
+  setPrints(req: { on: boolean }): Promise<void>;
   setSubtitleStyle(req: { scale: number; bottom: number }): Promise<void>;
   setFullscreen(req: { on: boolean }): Promise<void>;
   /** Mode nuit et voix plus claires (Android 9+) */
@@ -429,3 +441,23 @@ export interface BiometricPlugin {
   verify(o: { title: string; subtitle?: string; cancel?: string }): Promise<{ ok: boolean; error?: string }>;
 }
 export const Biometric = registerPlugin<BiometricPlugin>('Biometric');
+
+export interface HeardWord {
+  word: string;
+  start: number;
+  end: number;
+}
+export interface EarPlugin {
+  /** Volume au fil du fichier (dB sous le maximum, un octet par mesure, en base64) */
+  levels(o: { url: string; kind: string }): Promise<{ step: number; data: string }>;
+  voices(): Promise<{ list: string[] }>;
+  fetchVoice(o: { lang: string; url: string }): Promise<void>;
+  removeVoice(o: { lang: string }): Promise<void>;
+  listen(o: { url: string; kind: string; headers: Record<string, string>; track: number; lang: string; startMs: number }): Promise<void>;
+  /** Jusqu'où écouter (s) */
+  ahead(o: { to: number }): Promise<void>;
+  hush(): Promise<void>;
+  addListener(event: 'voice', fn: (e: { percent: number }) => void): Promise<{ remove: () => Promise<void> }>;
+  addListener(event: 'words', fn: (e: { from?: number; words?: HeardWord[]; over?: boolean; error?: string }) => void): Promise<{ remove: () => Promise<void> }>;
+}
+export const Ear = registerPlugin<EarPlugin>('Ear');

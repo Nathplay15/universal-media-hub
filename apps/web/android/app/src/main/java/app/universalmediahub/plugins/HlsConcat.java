@@ -78,9 +78,23 @@ public class HlsConcat extends InputStream {
 
     /** Meilleure qualité d'une liste principale, ou null si c'est déjà une liste de morceaux */
     static String variant(String text, String base) throws IOException {
-        long best = -1;
-        String url = null;
-        String info = "";
+        String best = best(text);
+        if (best == null) return null;
+        String[] lines = text.split("\r?\n");
+        String info = best.split("\n")[0];
+        String url = new URL(new URL(base), best.split("\n")[1]).toString();
+        // Son diffusé à part de l'image : recoller l'image seule donnerait une chaîne muette
+        Matcher g = Pattern.compile("[:,]AUDIO=\"([^\"]+)\"").matcher(info);
+        if (g.find()) for (String l : lines) {
+            if (l.startsWith("#EXT-X-MEDIA:") && l.contains("TYPE=AUDIO") && l.contains("GROUP-ID=\"" + g.group(1) + "\"") && l.contains("URI=")) throw new Unsupported("son séparé de l'image");
+        }
+        return url;
+    }
+
+    /** Meilleure qualité d'une liste principale : ligne d'informations, retour à la ligne, adresse */
+    static String best(String text) {
+        long top = -1;
+        String out = null;
         String[] lines = text.split("\r?\n");
         for (int i = 0; i < lines.length; i++) {
             if (!lines[i].startsWith("#EXT-X-STREAM-INF")) continue;
@@ -88,18 +102,12 @@ public class HlsConcat extends InputStream {
             long bw = m.find() ? Long.parseLong(m.group(1)) : 0;
             int j = i + 1;
             while (j < lines.length && (lines[j].trim().isEmpty() || lines[j].startsWith("#"))) j++;
-            if (j < lines.length && bw > best) {
-                best = bw;
-                info = lines[i];
-                url = new URL(new URL(base), lines[j].trim()).toString();
+            if (j < lines.length && bw > top) {
+                top = bw;
+                out = lines[i] + "\n" + lines[j].trim();
             }
         }
-        // Son diffusé à part de l'image : recoller l'image seule donnerait une chaîne muette
-        Matcher g = Pattern.compile("[:,]AUDIO=\"([^\"]+)\"").matcher(info);
-        if (g.find()) for (String l : lines) {
-            if (l.startsWith("#EXT-X-MEDIA:") && l.contains("TYPE=AUDIO") && l.contains("GROUP-ID=\"" + g.group(1) + "\"") && l.contains("URI=")) throw new Unsupported("son séparé de l'image");
-        }
-        return url;
+        return out;
     }
 
     private void parse(String text, String base) throws IOException {
@@ -147,7 +155,7 @@ public class HlsConcat extends InputStream {
         }
     }
 
-    private static byte[] hex(String h) {
+    static byte[] hex(String h) {
         byte[] out = new byte[16];
         StringBuilder b = new StringBuilder(h);
         while (b.length() < 32) b.insert(0, '0');

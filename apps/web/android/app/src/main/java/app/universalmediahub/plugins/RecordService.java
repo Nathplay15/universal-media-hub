@@ -145,7 +145,7 @@ public class RecordService extends Service {
         private final String url;
         private final boolean hls;
         private final long stop;
-        private final File file;
+        private File file;
         private final Map<String, String> headers = new HashMap<>();
         private volatile boolean ended = false;
         private volatile boolean dropped = false;
@@ -191,7 +191,8 @@ public class RecordService extends Service {
             String error = null;
             int misses = 0;
             byte[] buf = new byte[188 * 348];
-            try (FileOutputStream out = new FileOutputStream(file, true)) {
+            if (file.getName().endsWith(".m3u8")) error = split();
+            else try (FileOutputStream out = new FileOutputStream(file, true)) {
                 while (on()) {
                     long began = System.currentTimeMillis();
                     boolean got = false;
@@ -217,7 +218,10 @@ public class RecordService extends Service {
                         error = "format";
                     } catch (IOException e) {
                         // « Liste HLS illisible », son à part, flux protégé : réessayer n'y changera rien
-                        if (e instanceof HlsConcat.Unsupported) error = "format";
+                        if (e instanceof HlsConcat.Unsupported) {
+                            if (hls && file.length() == 0) error = "split";
+                            else error = "format";
+                        }
                     }
                     current = null;
                     if (error != null) break;
@@ -232,12 +236,43 @@ public class RecordService extends Service {
             } catch (IOException e) {
                 error = "space";
             }
+            if ("split".equals(error)) error = split();
             // Service arrêté par Android : reste « en cours », repris au prochain passage
             if (dropped) return;
-            boolean some = file.length() > 0;
-            if (!some) //noinspection ResultOfMethodCallIgnored
-                file.delete();
+            boolean some = HlsSaver.size(file) > 2048;
+            if (!some) HlsSaver.delete(file);
             over(this, some ? "done" : "failed", error != null ? error : some ? null : "network");
+        }
+
+        /** Son à part de l'image ou MP4 en morceaux : une liste HLS locale au lieu d'un seul fichier */
+        private String split() {
+            File index = new File(file.getParentFile(), file.getName().replace(".ts", ".m3u8"));
+            if (!index.equals(file)) {
+                //noinspection ResultOfMethodCallIgnored
+                file.delete();
+                file = index;
+                Recs.path(RecordService.this, id, index.getAbsolutePath());
+            }
+            int misses = 0;
+            HlsSaver saver = null;
+            while (on()) {
+                try {
+                    if (saver == null) saver = new HlsSaver(new CastRelay(null).fetcher(headers), url, index);
+                    if (!saver.step(this::on)) return null;
+                    misses = 0;
+                    if (index.getUsableSpace() < SPARE) return "space";
+                } catch (HlsConcat.Unsupported e) {
+                    return "format";
+                } catch (IOException e) {
+                    if (index.getUsableSpace() < SPARE) return "space";
+                    // Adresse périmée : on repart de la liste principale, à la suite
+                    if (++misses % 3 == 0) saver = null;
+                }
+                try {
+                    Thread.sleep(misses > 0 ? Math.min(20000, 1000L * misses) : saver == null ? 1000 : saver.pause());
+                } catch (InterruptedException ignored) {}
+            }
+            return null;
         }
 
         private boolean isTs(byte[] b, int len) {

@@ -111,7 +111,18 @@ public class CastRelay extends NanoHTTPD {
     }
 
     private InputStream concat(Entry e) throws IOException {
-        return new HlsConcat((u, at) -> {
+        return new HlsConcat(fetcher(e), e.url);
+    }
+
+    /** Pour enregistrer les chaînes que `stream` ne sait pas recoller */
+    HlsConcat.Fetcher fetcher(Map<String, String> headers) {
+        Entry e = new Entry();
+        e.headers.putAll(headers);
+        return fetcher(e);
+    }
+
+    private HlsConcat.Fetcher fetcher(Entry e) {
+        return (u, at) -> {
             Opened o = open(e, u, null, false);
             if (o.status >= 400) {
                 if (o.in != null) o.in.close();
@@ -119,7 +130,7 @@ public class CastRelay extends NanoHTTPD {
             }
             if (at != null) at[0] = o.finalUrl;
             return HlsConcat.readAll(o.in);
-        }, e.url);
+        };
     }
 
     /** mode : file (tel quel), hls (liste réécrite), ts2hls (découpage), hls2ts (recollage). Renvoie le chemin à donner à la télé. */

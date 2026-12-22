@@ -1,8 +1,9 @@
 import { Capacitor } from '@capacitor/core';
 import type { MediaItem } from '@umh/types';
-import { Alarm, Recorder, type NativeRecording } from '../plugins';
+import { Alarm, Ear, Recorder, type NativeRecording } from '../plugins';
 import { splitRef } from '@umh/types';
 import { getSources, getStream } from '../direct/engine';
+import { breaksStore, findBreaks } from './ads';
 import { downloadsStore } from './downloads';
 import { currentProfileId, isKids } from './profiles';
 import { createStore, settingsStore, snapshot } from './store';
@@ -56,13 +57,14 @@ export async function refreshRecordings(): Promise<void> {
     }));
     for (const r of done) {
       await Recorder.forget({ id: r.id });
+      void scanBreaks().catch(() => {});
       if (r.error === 'space') toast(tr("« {0} » : enregistrement arrêté, plus assez de place sur l'appareil", [r.title]), 'err', undefined, 7000);
     }
   }
   recorderStore.set({ exact: s.exact, list: s.list.filter((r) => r.profile === currentProfileId && r.state !== 'done') });
 }
 
-export async function record(ch: MediaItem, o: { title: string; from: number; to: number; desc?: string; margins?: boolean }): Promise<void> {
+export async function record(ch: MediaItem, o: { title: string; from: number; to: number; desc?: string; margins?: boolean; /** Sans message (programmation automatique) */ quiet?: boolean }): Promise<void> {
   const st = await getStream(ch.id, { native: true });
   if (!st.url || !/^https?:/i.test(st.url)) throw new Error(tr("Cette chaîne ne peut pas être enregistrée"));
   const now = Date.now();
@@ -86,8 +88,28 @@ export async function record(ch: MediaItem, o: { title: string; from: number; to
     stopLabel: tr("Arrêter"),
   });
   await refreshRecordings();
+  if (o.quiet) return;
   if (o.from > now && !recorderStore.get().exact) toast(tr("Autorise les alarmes pour que l'enregistrement parte à l'heure"), 'info', { label: tr("Autoriser"), run: () => void Alarm.allow() }, 9000);
   else toast(o.from > now ? tr("Enregistrement programmé") : tr("Enregistrement en cours : tu le retrouveras dans Téléchargements"), 'ok');
+}
+
+let scanning = false;
+/** Cherche les coupures pub des enregistrements qui n'ont pas encore été écoutés, un par un */
+export async function scanBreaks(): Promise<void> {
+  if (scanning || settingsStore.get().skipAds === 'off' || !Capacitor.isPluginAvailable('Ear')) return;
+  scanning = true;
+  try {
+    for (const d of Object.values(downloadsStore.get())) {
+      if (!d.ref.startsWith('rec:') || d.state !== 'done' || breaksStore.get()[d.ref]) continue;
+      const found = await Ear.levels({ url: `file://${encodeURI(d.path)}`, kind: d.path.endsWith('.m3u8') ? 'hls' : 'direct' })
+        .then((r) => findBreaks(Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0)), r.step))
+        .catch(() => []);
+      const all = downloadsStore.get();
+      breaksStore.set((cur) => ({ ...Object.fromEntries(Object.entries(cur).filter(([k]) => all[k])), [d.ref]: found }));
+    }
+  } finally {
+    scanning = false;
+  }
 }
 
 /** Arrête (le début est gardé), annule ou retire de la liste */
@@ -110,7 +132,21 @@ export const recordingError = (e?: string): string =>
 /** Programmés, en cours ou manqués : au lancement et au retour dans l'app */
 export function startRecorder(): () => void {
   if (!recorderReady()) return () => {};
-  const go = () => !document.hidden && void refreshRecordings().catch(() => {});
+  let planned = 0;
+  const go = () => {
+    if (document.hidden) return;
+    void refreshRecordings()
+      .catch(() => {})
+      .then(async () => {
+        if (Date.now() - planned < 3600_000) return;
+        planned = Date.now();
+        // Laisse d'abord l'app s'ouvrir
+        await new Promise((ok) => setTimeout(ok, 15_000));
+        await (await import('./showRecorder')).planShows();
+        await scanBreaks();
+      })
+      .catch(() => {});
+  };
   go();
   document.addEventListener('visibilitychange', go);
   return () => document.removeEventListener('visibilitychange', go);

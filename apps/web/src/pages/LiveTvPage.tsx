@@ -16,6 +16,7 @@ import { hasReminder, remindersStore, toggleReminder } from '../lib/reminders';
 import { hideChannels, liveStore, visibleChannels } from '../lib/liveTv';
 import { multiAvailable } from '../lib/multiview';
 import { useRecordsHere } from '../ui/Recordings';
+import { forgetShow, recordShow, ruleOf, showRulesStore } from '../lib/showRecorder';
 import { dropRecording, record, recorderStore, recordingOf } from '../lib/recorder';
 import { CheckSheet, TeamsSheet } from '../ui/LiveSheets';
 import { setSetting, useSettings } from '../lib/store';
@@ -170,6 +171,7 @@ function ProgramSheet({ ch, p, canRecord, onClose, onChanged, provider }: { ch: 
   const reminded = hasReminder(rem, ch.id, p);
   const here = useRecordsHere(ch.id);
   const mine = useStore(recorderStore, (s) => recordingOf(s.list, ch.id, p.start));
+  const rule = useStore(showRulesStore, (l) => ruleOf(l, ch.id, p.title));
   const act = async (fn: () => Promise<void>, ok: string) => {
     onClose();
     try {
@@ -204,6 +206,9 @@ function ProgramSheet({ ch, p, canRecord, onClose, onChanged, provider }: { ch: 
       {here && p.stop > now && (mine
         ? <SheetItem icon={<Icon name="x" size={20} />} danger label={mine.state === 'running' ? tr("Arrêter l'enregistrement") : tr("Annuler l'enregistrement")} onClick={() => void act(() => dropRecording(mine), mine.state === 'running' ? tr("Enregistrement gardé dans Téléchargements") : tr("Enregistrement annulé"))} />
         : <SheetItem icon={<span className="rec-dot big" />} label={tr("Enregistrer sur cet appareil")} onClick={() => { onClose(); void record(ch, { title: p.title, from: p.start, to: p.stop, desc: p.desc, margins: true }).catch((e: Error) => toast(e.message, 'err')); }} />)}
+      {here && p.stop > now && (rule
+        ? <SheetItem icon={<Icon name="x" size={20} />} danger label={tr("Ne plus enregistrer la série")} onClick={() => { onClose(); forgetShow(rule); toast(tr("Les épisodes déjà programmés restent dans Téléchargements"), 'info'); }} />
+        : <SheetItem icon={<Icon name="layers" size={20} />} label={tr("Enregistrer toute la série sur cet appareil")} onClick={() => { onClose(); void recordShow(ch, p.title).then((n) => toast(n > 1 ? tr("{0} épisodes programmés. Les suivants s'ajouteront à chaque ouverture de l'app.", [n]) : tr("Série suivie : les prochains épisodes s'ajouteront à chaque ouverture de l'app."), 'ok', undefined, 6000)).catch((e: Error) => toast(e.message, 'err')); }} />)}
       {canRecord && p.isSeries && (p.seriesTimerId
         ? <SheetItem icon={<Icon name="x" size={20} />} danger label={tr("Ne plus enregistrer la série")} onClick={() => void act(() => rec(true, p.seriesTimerId), tr("Enregistrement de la série annulé"))} />
         : <SheetItem icon={<Icon name="layers" size={20} />} label={tr("Enregistrer la série")} onClick={() => void act(() => rec(true), tr("Tous les épisodes seront enregistrés"))} />)}

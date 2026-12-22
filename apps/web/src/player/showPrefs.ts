@@ -1,5 +1,6 @@
 import type { AudioTrack, MediaItem } from '@umh/types';
 import { createStore } from '../lib/store';
+import type { Picture } from '../plugins';
 
 /**
  * Préférences mémorisées par série : langue audio, sous-titres et saut automatique de l'intro / du générique.
@@ -38,6 +39,17 @@ export function setShowPrefs(item: Pick<MediaItem, 'type' | 'seriesId' | 'series
     const next = { ...(all[k] ?? {}), ...patch };
     for (const key of Object.keys(next) as (keyof ShowPrefs)[]) if (next[key] === undefined) delete next[key];
     return { ...all, [k]: next };
+  });
+}
+
+/** Réglage de l'image, gardé par série (ou par film) */
+export const pictureStore = createStore<Record<string, Picture>>('umh_picture', {});
+export const pictureKey = (item: Pick<MediaItem, 'id' | 'type' | 'seriesId' | 'seriesTitle'>): string => showKey(item) ?? item.id;
+export const isPlain = (p?: Picture): boolean => !p || (!p.brightness && !p.contrast && !p.saturation);
+export function setPicture(key: string, p: Picture): void {
+  pictureStore.set((all) => {
+    const { [key]: _, ...rest } = all;
+    return Object.fromEntries([...Object.entries(rest), ...(isPlain(p) ? [] : [[key, p] as const])].slice(-300));
   });
 }
 

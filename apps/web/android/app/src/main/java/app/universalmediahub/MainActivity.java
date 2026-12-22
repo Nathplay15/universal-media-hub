@@ -12,6 +12,7 @@ import com.getcapacitor.BridgeActivity;
 import app.universalmediahub.plugins.CastPlugin;
 import app.universalmediahub.plugins.DlnaPlugin;
 import app.universalmediahub.plugins.DownloadsPlugin;
+import app.universalmediahub.plugins.EarPlugin;
 import app.universalmediahub.plugins.ExternalPlayerPlugin;
 import app.universalmediahub.plugins.MediaPickerPlugin;
 import app.universalmediahub.plugins.VoicePlugin;
@@ -60,6 +61,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AlarmPlugin.class);
         registerPlugin(BooksPlugin.class);
         registerPlugin(RecorderPlugin.class);
+        registerPlugin(EarPlugin.class);
         super.onCreate(savedInstanceState);
         if (savedInstanceState == null) fromWidget(getIntent());
         // Retour (téléphone, télécommande Fire TV / Android TV) : on remonte dans l'historique de l'app

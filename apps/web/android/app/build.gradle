@@ -46,6 +46,14 @@ android {
         }
     }
     packagingOptions {
+        // L'écoute des sous-titres n'existe que sur les vrais appareils (ARM) : 20 Mo de moins à télécharger
+        exclude 'lib/x86/libvosk.so'
+        exclude 'lib/x86_64/libvosk.so'
+        exclude 'lib/x86/libjnidispatch.so'
+        exclude 'lib/x86_64/libjnidispatch.so'
+        exclude 'lib/mips/**'
+        exclude 'lib/mips64/**'
+        exclude 'lib/armeabi/**'
         exclude 'META-INF/LICENSE'
         exclude 'META-INF/LICENSE.txt'
         exclude 'META-INF/NOTICE'
@@ -76,6 +84,8 @@ dependencies {
     implementation 'com.hierynomus:smbj:0.14.0'
     implementation 'commons-net:commons-net:3.11.1'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    // Sous-titres créés à l'écoute, sur l'appareil (Apache 2.0) ; les modèles de langue se téléchargent à la demande
+    implementation 'com.alphacephei:vosk-android:0.3.75'
     implementation 'com.hierynomus:sshj:0.40.0'
     implementation 'org.bouncycastle:bcprov-jdk18on:1.78.1'
     implementation 'com.google.android.gms:play-services-cast-framework:21.5.0'

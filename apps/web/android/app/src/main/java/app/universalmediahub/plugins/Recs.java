@@ -45,6 +45,15 @@ final class Recs {
         prefs(c).edit().putString("list", out.toString()).commit();
     }
 
+    static synchronized void path(Context c, int id, String path) {
+        JSONObject r = find(c, id);
+        if (r == null) return;
+        try {
+            r.put("path", path);
+        } catch (Exception ignored) {}
+        put(c, id, r);
+    }
+
     /** Change l'état d'un enregistrement s'il existe encore */
     static synchronized void mark(Context c, int id, String state, String error) {
         JSONObject r = find(c, id);
@@ -70,7 +79,7 @@ final class Recs {
             if (!"planned".equals(state) && !interrupted) continue;
             if (r.optLong("stop") <= now) {
                 // Appareil éteint pendant le programme : on garde ce qui a été enregistré
-                boolean some = new File(r.optString("path")).length() > 0;
+                boolean some = HlsSaver.size(new File(r.optString("path"))) > 0;
                 mark(c, id, some ? "done" : "failed", some ? null : "missed");
             } else set(c, id, Math.max(now + 1500, r.optLong("start")));
         }

@@ -5,6 +5,8 @@ export interface Cue {
   start: number;
   end: number;
   text: string;
+  /** Langue de la traduction déjà faite */
+  tr?: string;
 }
 
 /** "01:02:03,456" | "02:03.456" | "0:01:02.34" → secondes */

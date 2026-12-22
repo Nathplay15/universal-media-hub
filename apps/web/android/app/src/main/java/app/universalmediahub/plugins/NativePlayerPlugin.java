@@ -62,7 +62,6 @@ import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.audio.AudioCapabilities;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
-import androidx.media3.exoplayer.audio.ForwardingAudioSink;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
@@ -70,6 +69,10 @@ import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.common.util.Clock;
 import androidx.media3.datasource.DataSourceBitmapLoader;
+import androidx.media3.common.Effect;
+import androidx.media3.effect.Brightness;
+import androidx.media3.effect.Contrast;
+import androidx.media3.effect.HslAdjustment;
 import androidx.media3.effect.Presentation;
 import androidx.media3.transformer.Composition;
 import androidx.media3.transformer.DefaultAssetLoaderFactory;
@@ -188,11 +191,14 @@ public class NativePlayerPlugin extends Plugin {
         final boolean isLive = Boolean.TRUE.equals(call.getBoolean("live", false));
         // Chaîne mise en pause : on repart du début de ce qui a été enregistré
         final boolean fromStart = Boolean.TRUE.equals(call.getBoolean("fromStart", false));
+        final JSObject wanted = call.getObject("picture", new JSObject());
         final boolean pcm = !isTv() || !Boolean.TRUE.equals(call.getBoolean("passthrough", true));
 
         getActivity().runOnUiThread(() -> {
             try {
-                if (player != null && pcm != pcmOnly) {
+                picture = picture(wanted);
+                // Sans réglage, l'image ne passe pas par le processeur graphique : aucun coût
+                if (player != null && (pcm != pcmOnly || tuned == plain())) {
                     int a = pendingAudio;
                     int t = pendingText;
                     releaseAll();
@@ -734,6 +740,10 @@ public class NativePlayerPlugin extends Plugin {
                 .setSeekBackIncrementMs(10000)
                 .setSeekForwardIncrementMs(10000)
                 .build();
+        if (!plain()) {
+            applyPicture();
+            tuned = true;
+        }
         player.setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS);
         player.addListener(new Player.Listener() {
             @Override
@@ -899,9 +909,14 @@ public class NativePlayerPlugin extends Plugin {
      * L'horloge de lecture d'ExoPlayer est la position du son : en l'avançant, les images s'affichent plus tôt
      * par rapport au son (le son paraît plus tard) ; en la retardant, l'inverse. C'est la synchronisation des lèvres.
      */
-    static final class DelayedAudioSink extends ForwardingAudioSink {
+    static final class DelayedAudioSink extends Pcm.Tap {
         DelayedAudioSink(AudioSink sink) {
             super(sink);
+        }
+
+        @Override
+        protected Pcm.Ear ear() {
+            return prints;
         }
 
         @Override
@@ -910,6 +925,78 @@ public class NativePlayerPlugin extends Plugin {
             if (p == AudioSink.CURRENT_POSITION_NOT_SET || audioDelayUs == 0) return p;
             return Math.max(0, p + audioDelayUs);
         }
+    }
+
+    /** Écoute de l'empreinte sonore pendant la lecture (reconnaissance du générique), ou nul */
+    private static volatile Pcm.Ear prints;
+
+    /** Envoie l'empreinte sonore au fil de la lecture : événements « print » (instant du premier, valeurs) */
+    @PluginMethod
+    public void setPrints(PluginCall call) {
+        if (!Boolean.TRUE.equals(call.getBoolean("on", false))) {
+            prints = null;
+            call.resolve();
+            return;
+        }
+        final double[] at = {-1};
+        final int[] n = {0};
+        final JSArray[] batch = {new JSArray()};
+        SoundPrint p = new SoundPrint((t, h) -> {
+            double hop = SoundPrint.HOP / (double) SoundPrint.RATE;
+            boolean jump = n[0] > 0 && Math.abs(t - at[0] - n[0] * hop) > hop / 2;
+            if (n[0] >= 11 || jump) {
+                JSObject o = new JSObject();
+                o.put("position", at[0]);
+                o.put("prints", batch[0]);
+                emit("print", o);
+                batch[0] = new JSArray();
+                n[0] = 0;
+            }
+            if (n[0] == 0) at[0] = t;
+            batch[0].put(h);
+            n[0]++;
+        });
+        prints = p::add;
+        call.resolve();
+    }
+
+    /** Réglage de l'image : -1 à 1 (luminosité, contraste, couleurs), 0 = image d'origine */
+    private float[] picture = {0, 0, 0};
+    /** Le lecteur actuel fait passer l'image par le processeur graphique (choisi à sa création) */
+    private boolean tuned = false;
+
+    private static float[] picture(JSObject o) {
+        if (o == null) return new float[]{0, 0, 0};
+        return new float[]{clamp(o.optDouble("brightness", 0)), clamp(o.optDouble("contrast", 0)), clamp(o.optDouble("saturation", 0))};
+    }
+
+    private boolean plain() {
+        return picture[0] == 0 && picture[1] == 0 && picture[2] == 0;
+    }
+
+    private void applyPicture() {
+        java.util.List<Effect> l = new java.util.ArrayList<>();
+        if (picture[0] != 0) l.add(new Brightness(picture[0] * 0.35f));
+        if (picture[1] != 0) l.add(new Contrast(picture[1] * 0.5f));
+        if (picture[2] != 0) l.add(new HslAdjustment.Builder().adjustSaturation(picture[2] * 70).build());
+        player.setVideoEffects(l);
+    }
+
+    /** `reload` : la vidéo doit être rouverte pour que le réglage s'applique (seulement la première fois) */
+    @PluginMethod
+    public void setPicture(PluginCall call) {
+        float[] p = picture(call.getData());
+        getActivity().runOnUiThread(() -> {
+            picture = p;
+            if (player != null && tuned) applyPicture();
+            JSObject r = new JSObject();
+            r.put("reload", player != null && !tuned && !plain());
+            call.resolve(r);
+        });
+    }
+
+    private static float clamp(double v) {
+        return (float) Math.max(-1, Math.min(1, v));
     }
 
     @PluginMethod
@@ -988,6 +1075,7 @@ public class NativePlayerPlugin extends Plugin {
         if (player != null) {
             player.release();
             player = null;
+            tuned = false;
         }
         if (view != null) {
             ViewGroup parent = (ViewGroup) view.getParent();

@@ -3,6 +3,7 @@ import type { MediaItem, StreamInfo } from '@umh/types';
 import { Downloads, LanFiles } from '../plugins';
 import { createStore } from './store';
 import { tr } from '../i18n';
+import { breaksStore } from './ads';
 import { deleteOfflineSubs, offlineSubtitleTracks } from './offlineSubs';
 import { deletePages } from './bookPages';
 
@@ -133,7 +134,9 @@ export async function localStream(ref: string, native?: boolean): Promise<Stream
     return part;
   });
   return {
-    kind: 'direct',
+    // Chaîne enregistrée en plusieurs pistes : une petite liste HLS à côté des fichiers
+    kind: d.path.endsWith('.m3u8') ? 'hls' : 'direct',
+    segments: breaksStore.get()[ref]?.map((b) => ({ type: 'ads' as const, ...b })),
     url: parts ? parts[0].url : fileUrl(d.path),
     duration: parts ? start : d.item.duration,
     chapters: d.chapters,

@@ -45,7 +45,7 @@ public class RecorderPlugin extends Plugin {
             JSONObject r = l.optJSONObject(i);
             if (r == null) continue;
             try {
-                r.put("bytes", new File(r.optString("path")).length());
+                r.put("bytes", HlsSaver.size(new File(r.optString("path"))));
                 // L'adresse contient souvent les identifiants de l'abonnement : elle reste ici
                 r.remove("url");
                 r.remove("headers");
@@ -75,8 +75,7 @@ public class RecorderPlugin extends Plugin {
         RecordService.finish(id);
         if (r != null && Boolean.TRUE.equals(call.getBoolean("file", false))) {
             File f = new File(r.optString("path"));
-            //noinspection ResultOfMethodCallIgnored
-            if (Storage.inside(getContext(), f)) f.delete();
+            if (Storage.inside(getContext(), f)) HlsSaver.delete(f);
         }
         call.resolve();
     }
