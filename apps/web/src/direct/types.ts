@@ -56,6 +56,9 @@ export interface LiveTimer {
   status?: string;
 }
 
+/** Famille d'appareil distant (formats acceptés) */
+export type CastTarget = 'chromecast' | 'dlna' | 'fcast';
+
 export type PlaybackState = 'start' | 'progress' | 'pause' | 'stop';
 
 export interface DirectProvider {
@@ -66,7 +69,9 @@ export interface DirectProvider {
   getItem(localId: string): Promise<MediaItem | null>;
   getChildren(localId: string): Promise<MediaItem[]>;
   search(q: string, limit?: number): Promise<MediaItem[]>;
-  getStreamInfo(localId: string, opts?: { transcode?: boolean; maxBitrate?: number; audioIndex?: number; native?: boolean }): Promise<StreamInfo>;
+  /** Recherche limitée à certaines bibliothèques (profil enfant) */
+  searchIn?(q: string, limit: number, libraryIds: string[]): Promise<MediaItem[]>;
+  getStreamInfo(localId: string, opts?: { transcode?: boolean; maxBitrate?: number; audioIndex?: number; native?: boolean; cast?: CastTarget; convert?: boolean; castStart?: number }): Promise<StreamInfo>;
   control?(localId: string, action: string, value?: number | string): Promise<unknown>;
   /** Rangées spécifiques à la source pour l'accueil (Reprendre, À suivre, Ajouts récents…) */
   homeRows?(): Promise<HomeRow[]>;

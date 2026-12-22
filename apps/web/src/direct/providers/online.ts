@@ -231,7 +231,7 @@ export class IptvDirect implements DirectProvider {
       qualities: [],
       isLive: this.kindOf(f.e) === 'live',
       fallback: isTs ? { url: url.replace(/\.ts(\?|$)/i, '.m3u8$1'), kind: 'hls', label: tr("Variante HLS") } : undefined,
-      extra: { mpegts: isTs },
+      extra: { mpegts: isTs, headers: f.e.userAgent || f.e.referrer ? { ...(f.e.userAgent ? { 'User-Agent': f.e.userAgent } : {}), ...(f.e.referrer ? { Referer: f.e.referrer } : {}) } : undefined },
     };
   }
 }

@@ -388,6 +388,16 @@ export class PlexDirect implements DirectProvider {
     return r.ok ? parseLrc(r.text) : [];
   }
 
+  async searchIn(q: string, limit: number, libraryIds: string[]): Promise<MediaItem[]> {
+    await this.init();
+    const all = await Promise.all(libraryIds.map((id) => this.get(`/hubs/search?query=${encodeURIComponent(q)}&limit=${limit}&sectionId=${encodeURIComponent(id)}`)));
+    // Certains serveurs ignorent le filtre : la bibliothèque de chaque titre est revérifiée
+    return all
+      .flatMap((r) => (r.MediaContainer?.Hub ?? []).flatMap((h) => h.Metadata ?? []))
+      .filter((m) => ['movie', 'show', 'episode', 'artist', 'album', 'track'].includes(m.type) && libraryIds.includes(String((m as { librarySectionID?: number | string }).librarySectionID)))
+      .map((m) => this.toItem(m));
+  }
+
   async search(q: string, limit = 40): Promise<MediaItem[]> {
     await this.init();
     try {
@@ -441,7 +451,7 @@ export class PlexDirect implements DirectProvider {
     return i >= 0 && eps[i + 1] ? this.toItem(eps[i + 1]) : null;
   }
 
-  async getStreamInfo(localId: string, opts: { transcode?: boolean; maxBitrate?: number } = {}): Promise<StreamInfo> {
+  async getStreamInfo(localId: string, opts: { transcode?: boolean; maxBitrate?: number; cast?: string; convert?: boolean } = {}): Promise<StreamInfo> {
     await this.init();
     const m = await this.meta(localId);
     const media = m.Media?.[0];
@@ -485,7 +495,9 @@ export class PlexDirect implements DirectProvider {
     const audioTracks = streams
       .filter((s) => s.streamType === 2)
       .map((s) => ({ id: String(s.id), label: s.extendedDisplayTitle ?? s.displayTitle ?? s.language ?? tr("Audio {0}", [s.id]), language: s.languageCode, default: s.selected }));
-    const useHls = !!opts.transcode || !!opts.maxBitrate;
+    // Chromecast : seul un MP4 H.264 / AAC part tel quel, le reste est converti par Plex
+    const castOk = /mp4/.test(media?.container ?? '') && media?.videoCodec === 'h264' && /^(aac|mp3)$/.test(media?.audioCodec ?? '') && (media?.audioChannels ?? 2) <= 2;
+    const useHls = !!opts.transcode || !!opts.maxBitrate || (!isAudio && (!!opts.convert || (opts.cast === 'chromecast' && !castOk)));
     return {
       kind: useHls ? 'hls' : 'direct',
       url: useHls ? hls : direct,
@@ -501,6 +513,7 @@ export class PlexDirect implements DirectProvider {
             { id: '4000000', label: '720p · 4 Mb/s', bitrate: 4_000_000 },
             { id: '2000000', label: '480p · 2 Mb/s', bitrate: 2_000_000 },
           ],
+      extra: { container: media?.container },
       fallback: !useHls && !isAudio ? { url: hls, kind: 'hls', label: tr("Transcodage Plex") } : undefined,
       chapters: m.Chapter?.map((c) => ({ start: c.startTimeOffset / 1000, title: c.tag ?? '' })),
       segments: m.Marker?.filter((x) => x.type === 'intro' || x.type === 'credits').map((x) => ({ type: x.type === 'intro' ? 'intro' : 'outro', start: x.startTimeOffset / 1000, end: x.endTimeOffset / 1000 })),

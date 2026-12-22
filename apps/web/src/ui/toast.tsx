@@ -1,3 +1,4 @@
+import { readableError } from '../direct/http';
 import { useStore } from '../lib/store';
 import { Icon } from './icons';
 
@@ -25,7 +26,7 @@ let seq = 1;
 
 export function toast(text: string, kind: Toast['kind'] = 'info', action?: Toast['action'], ms = 3200): void {
   const id = seq++;
-  store.set((t) => [...t.slice(-2), { id, text, kind, action }]);
+  store.set((t) => [...t.slice(-2), { id, text: kind === 'err' ? readableError(text) : text, kind, action }]);
   window.setTimeout(() => store.set((t) => t.filter((x) => x.id !== id)), action ? ms + 2000 : ms);
 }
 

@@ -9,6 +9,13 @@ function hexToRgb(hex: string): string {
   return `${parseInt(m[1], 16)} ${parseInt(m[2], 16)} ${parseInt(m[3], 16)}`;
 }
 
+/** Tablette ou téléphone modeste : le flou d'arrière-plan y coûte plus cher que tout le reste de l'interface */
+export function modestDevice(): boolean {
+  if (Capacitor.getPlatform() !== 'android') return false;
+  const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
+  return mem <= 4 || (navigator.hardwareConcurrency || 8) <= 4;
+}
+
 let mq: MediaQueryList | null = null;
 
 export function applyTheme(s: Settings = settingsStore.get()): void {
@@ -26,6 +33,7 @@ export function applyTheme(s: Settings = settingsStore.get()): void {
   // Accessibilité : toute l'interface est en rem, la taille de base suffit
   root.style.fontSize = s.textSize === 'xlarge' ? '19px' : s.textSize === 'large' ? '17px' : '';
   root.classList.toggle('high-contrast', s.highContrast);
+  root.classList.toggle('lite', s.glass === 'off' || (s.glass === 'auto' && modestDevice()));
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', theme === 'light' ? '#f4f4f8' : theme === 'oled' ? '#000000' : '#0a0a11');
 }

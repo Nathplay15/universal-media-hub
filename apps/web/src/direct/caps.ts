@@ -101,6 +101,41 @@ export function jellyfinDeviceProfile(maxBitrate?: number) {
   };
 }
 
+/**
+ * Profil d'un Chromecast : le plus petit dénominateur commun de la gamme (H.264 1080p et son AAC ou MP3).
+ * Le serveur envoie le fichier tel quel s'il convient, sinon il le convertit.
+ */
+export function chromecastProfile(maxBitrate?: number) {
+  const max = Math.min(maxBitrate ?? 20_000_000, 20_000_000);
+  return {
+    Name: 'MediaHub Chromecast',
+    MaxStreamingBitrate: max,
+    MaxStaticBitrate: max,
+    MusicStreamingTranscodingBitrate: 320_000,
+    DirectPlayProfiles: [
+      { Container: 'mp4,m4v', Type: 'Video', VideoCodec: 'h264', AudioCodec: 'aac,mp3' },
+      { Container: 'mp3,flac,m4a,aac,ogg,opus,wav', Type: 'Audio' },
+    ],
+    TranscodingProfiles: [
+      { Container: 'ts', Type: 'Video', AudioCodec: 'aac,mp3', VideoCodec: 'h264', Context: 'Streaming', Protocol: 'hls', MaxAudioChannels: '2', MinSegments: 1, BreakOnNonKeyFrames: true, CopyTimestamps: false },
+      { Container: 'mp3', Type: 'Audio', AudioCodec: 'mp3', Context: 'Streaming', Protocol: 'http', MaxAudioChannels: '2' },
+    ],
+    ContainerProfiles: [],
+    CodecProfiles: [
+      { Type: 'Video', Codec: 'h264', Conditions: [
+        { Condition: 'EqualsAny', Property: 'VideoProfile', Value: 'high|main|baseline|constrained baseline', IsRequired: false },
+        { Condition: 'LessThanEqual', Property: 'VideoLevel', Value: '42', IsRequired: false },
+        { Condition: 'LessThanEqual', Property: 'VideoBitDepth', Value: '8', IsRequired: false },
+        { Condition: 'LessThanEqual', Property: 'Width', Value: '1920', IsRequired: false },
+        { Condition: 'NotEquals', Property: 'IsAnamorphic', Value: 'true', IsRequired: false },
+        { Condition: 'NotEquals', Property: 'IsInterlaced', Value: 'true', IsRequired: false },
+      ] },
+      { Type: 'VideoAudio', Codec: 'aac,mp3', Conditions: [{ Condition: 'LessThanEqual', Property: 'AudioChannels', Value: '2', IsRequired: false }] },
+    ],
+    SubtitleProfiles: ['vtt', 'srt', 'subrip', 'ass', 'ssa'].map((f) => ({ Format: f, Method: 'External' })).concat(['pgssub', 'dvdsub', 'dvbsub'].map((f) => ({ Format: f, Method: 'Encode' }))),
+  };
+}
+
 export function deviceId(): string {
   try {
     let id = localStorage.getItem('umh_device_id');

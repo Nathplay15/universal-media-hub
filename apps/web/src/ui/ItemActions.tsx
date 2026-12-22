@@ -1,19 +1,18 @@
-import { sendToTv } from '../lib/tvRemote';
+import { castAvailable, castItem, pageDeviceStore } from '../lib/cast';
+import { showCastPicker } from './CastUi';
 import { useEffect, useState } from 'react';
 import type { MediaItem } from '@umh/types';
-import { Capacitor } from '@capacitor/core';
-import { createStore, useStore, useSettings, removeHistory, isFavorite, favoritesStore } from '../lib/store';
+import { createStore, useStore, removeHistory, isFavorite, favoritesStore } from '../lib/store';
 import { Sheet, SheetItem } from './Sheet';
 import { Icon } from './icons';
 import { Img } from './Img';
 import { isAudio, playFromStart, playItem } from '../lib/actions';
 import { navigate, routes } from '../lib/router';
-import { getSources, getStream, sendToKodi, setFavorite, setWatched } from '../direct/engine';
+import { setFavorite, setWatched } from '../direct/engine';
 import { enqueue } from '../player/audioStore';
 import { subLine, typeLabel } from '../lib/format';
 import { toast } from './toast';
-import { Cast, castCancelled } from '../plugins';
-import type { DirectSource } from '../direct/vault';
+import { Cast } from '../plugins';
 import { canDownload, canDownloadAll, downloadItem } from '../lib/downloadActions';
 import { downloadOf, removeDownload } from '../lib/downloads';
 import { tr } from '../i18n';
@@ -31,21 +30,18 @@ export function showActions(it: MediaItem): void {
   actionStore.set(it);
 }
 
-/** Choix d'un appareil de lecture (Kodi, Chromecast) pour un média. */
-export async function castTo(it: MediaItem, target: { kind: 'kodi'; source: DirectSource } | { kind: 'chromecast' }): Promise<void> {
-  try {
-    const st = await getStream(it.id);
-    if (!st.url || st.url.startsWith('blob:') || /127\.0\.0\.1|localhost/.test(st.url)) throw new Error(tr("Ce média n'est pas accessible depuis un autre appareil"));
-    if (target.kind === 'kodi') {
-      await sendToKodi(target.source.id, st.url);
-      toast(tr("Lecture lancée sur {0}", [target.source.name]), 'ok', { label: tr("Télécommande"), run: () => navigate(routes.remote(target.source.id)) });
-    } else {
-      await Cast.cast({ url: st.url, contentType: st.mimeType ?? (st.kind === 'hls' ? 'application/x-mpegURL' : 'video/mp4'), title: it.title });
-      toast(tr("Envoyé au Chromecast"), 'ok');
-    }
-  } catch (e) {
-    if (!castCancelled(e)) toast((e as Error).message, 'err');
+/** « Lire sur un autre appareil » : sélecteur commun (Chromecast, DLNA, FCast, Kodi, TV) */
+function castFrom(it: MediaItem): void {
+  if (it.type === 'comic') {
+    // Une BD se montre page par page : le lecteur s'ouvre et envoie la page affichée
+    showCastPicker({ item: it, only: 'devices', pick: async (d) => {
+      if (d.kind === 'chromecast') await Cast.pick();
+      pageDeviceStore.set(d);
+      navigate(routes.read(it.id));
+    } });
+    return;
   }
+  showCastPicker({ item: it, pick: (d) => castItem(it, d) });
 }
 
 /** Radio : file de titres dans le même esprit (mix instantané du serveur) */
@@ -60,8 +56,6 @@ export async function startRadio(it: MediaItem): Promise<void> {
 export function ItemActionsHost() {
   const it = useStore(actionStore);
   const favs = useStore(favoritesStore);
-  const tvAddr = useSettings().tvAddress;
-  const [kodis, setKodis] = useState<DirectSource[]>([]);
   const [plEdit, setPlEdit] = useState(false);
   const [mix, setMix] = useState(false);
   const together = useCanTogether(it?.provider ?? '-') && !isKids;
@@ -70,7 +64,6 @@ export function ItemActionsHost() {
     setMix(false);
     if (it) void canInstantMix(it).then(setMix);
     if (it && canAddToPlaylist(it)) void canEditPlaylists(it.provider).then(setPlEdit);
-    if (it) getSources().then((s) => setKodis(s.filter((x) => x.type === 'kodi' && x.enabled))).catch(() => {});
   }, [it]);
   if (!it) return null;
   const close = () => actionStore.set(null);
@@ -80,7 +73,7 @@ export function ItemActionsHost() {
   };
   const playable = !it.isFolder && !['show', 'season', 'artist', 'collection', 'playlist', 'podcast', 'folder', 'album'].includes(it.type);
   const fav = !!favs[it.id] || isFavorite(it.id);
-  const canCast = playable && it.type !== 'channel' && it.type !== 'comic';
+  const shareable = playable && it.type !== 'channel' && it.type !== 'comic';
 
   return (
     <Sheet onClose={close} label={it.title}>
@@ -120,10 +113,8 @@ export function ItemActionsHost() {
           })}
         />
       )}
-      {canCast && kodis.map((k) => <SheetItem key={k.id} icon={<Icon name="tv" />} label={tr("Lire sur {0}", [k.name])} onClick={run(() => castTo(it, { kind: 'kodi', source: k }))} />)}
-      {canCast && tvAddr && !isAudio(it) && <SheetItem icon={<Icon name="tv" />} label={tr("Lire sur la TV")} onClick={run(async () => { await sendToTv(it); toast(tr("Envoyé à la TV"), 'ok'); })} />}
-      {canCast && Capacitor.isNativePlatform() && <SheetItem icon={<Icon name="cast" />} label={tr("Caster (Chromecast)")} onClick={run(() => castTo(it, { kind: 'chromecast' }))} />}
-      {together && canCast && !isAudio(it) && <SheetItem icon={<Icon name="users" />} label={tr("Regarder à plusieurs")} onClick={run(() => showTogether({ item: it, source: it.provider }))} />}
+      {playable && castAvailable() && <SheetItem icon={<Icon name="cast" />} label={tr("Lire sur un autre appareil")} onClick={run(() => castFrom(it))} />}
+      {together && shareable && !isAudio(it) && <SheetItem icon={<Icon name="users" />} label={tr("Regarder à plusieurs")} onClick={run(() => showTogether({ item: it, source: it.provider }))} />}
       {downloadOf(it.id) ? (
         <SheetItem icon={<Icon name="trash" />} label={downloadOf(it.id)!.state === 'done' ? tr("Supprimer le téléchargement") : tr("Annuler le téléchargement")} onClick={run(async () => { await removeDownload(it.id); toast(tr("Téléchargement supprimé"), 'ok'); })} />
       ) : canDownload(it) || canDownloadAll(it) ? (

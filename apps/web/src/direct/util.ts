@@ -141,6 +141,8 @@ export interface M3uEntry {
   chno?: string;
   duration?: number;
   userAgent?: string;
+  /** Adresse d'origine exigée par certains fournisseurs */
+  referrer?: string;
 }
 
 export function parseM3u(text: string): { entries: M3uEntry[]; epgUrl?: string } {
@@ -181,19 +183,26 @@ export function parseM3u(text: string): { entries: M3uEntry[]; epgUrl?: string }
     if (line.startsWith('#EXTVLCOPT:')) {
       const ua = line.match(/http-user-agent=(.+)$/i);
       if (cur && ua) cur.userAgent = ua[1].trim();
+      const ref = line.match(/http-referr?er=(.+)$/i);
+      if (cur && ref) cur.referrer = ref[1].trim();
       continue;
     }
     if (line.startsWith('#')) continue;
+    // Forme de Kodi : adresse|User-Agent=…&Referer=…
+    const [url, opts] = line.split('|');
+    const kodi = new URLSearchParams(opts ?? '');
+    const opt = (n: string) => [...kodi].find(([k]) => k.toLowerCase() === n)?.[1];
     const entry: M3uEntry = {
-      name: cur?.name || cur?.tvgName || line.split('/').pop() || line,
-      url: line,
+      name: cur?.name || cur?.tvgName || url.split('/').pop() || url,
+      url,
       logo: cur?.logo,
       group: cur?.group,
       tvgId: cur?.tvgId,
       tvgName: cur?.tvgName,
       chno: cur?.chno,
       duration: cur?.duration,
-      userAgent: cur?.userAgent,
+      userAgent: opt('user-agent') ?? cur?.userAgent,
+      referrer: opt('referer') ?? opt('referrer') ?? cur?.referrer,
     };
     entries.push(entry);
     cur = null;

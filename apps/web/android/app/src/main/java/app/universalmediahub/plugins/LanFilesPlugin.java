@@ -63,6 +63,7 @@ public class LanFilesPlugin extends Plugin {
     }
 
     final Map<String, RemoteResource> sessions = new ConcurrentHashMap<>();
+    private final java.util.concurrent.ConcurrentLinkedQueue<String> order = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private ProxyServer server;
 
     @Override
@@ -253,6 +254,13 @@ public class LanFilesPlugin extends Plugin {
                 r.size();
                 String id = UUID.randomUUID().toString();
                 sessions.put(id, r);
+                order.add(id);
+                // Chaque fichier ouvert garde une connexion au serveur : on referme les plus anciens
+                while (order.size() > 8) {
+                    String old = order.poll();
+                    RemoteResource o = old == null ? null : sessions.remove(old);
+                    if (o != null) o.close();
+                }
                 ensureServer();
                 JSObject res = new JSObject();
                 res.put("id", id);
@@ -390,7 +398,7 @@ public class LanFilesPlugin extends Plugin {
         int n;
         while ((n = in.read(buf)) != -1) bos.write(buf, 0, n);
         in.close();
-        return bos.toString(StandardCharsets.UTF_8);
+        return new String(bos.toByteArray(), StandardCharsets.UTF_8);
     }
 
     class ProxyServer extends NanoHTTPD {

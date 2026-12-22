@@ -13,7 +13,7 @@ import { sourceKey } from './tvRemote';
 
 /** Réglages propres à chaque appareil : jamais remplacés par ceux d'un autre */
 const DEVICE_SETTINGS: (keyof typeof DEFAULT_SETTINGS)[] = [
-  'twoPanes', 'carLibrary', 'tvAddress', 'tvSync', 'phoneRemote', 'screensaverMin', 'weatherCity', 'nativePlayer', 'videoPlayer', 'externalApp', 'matchFrameRate', 'textSize', 'cardSize',
+  'twoPanes', 'carLibrary', 'tvAddress', 'tvSync', 'phoneRemote', 'screensaverMin', 'weatherCity', 'nativePlayer', 'videoPlayer', 'externalApp', 'matchFrameRate', 'audioPassthrough', 'glass', 'textSize', 'cardSize',
   'maxBitrate', 'mobileMaxBitrate', 'preferTranscode', 'downloadWifiOnly', 'downloadVolume', 'downloadQuality', 'autoDeleteWatched', 'eqEnabled', 'eqPreset', 'eqGains',
   'eqPreamp', 'eqPerDevice', 'eqByDevice', 'resumeOnHeadset', 'audioDelayMs', 'nightMode', 'backgroundPlay', 'autoPip', 'lastVolume', 'onboarded', 'haptics', 'keepScreenOn',
   'accentFromWallpaper', 'reduceMotion', 'autoUpdateCheck', 'betaUpdates', 'settingsRev', 'newEpisodeAlerts',

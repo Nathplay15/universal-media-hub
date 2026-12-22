@@ -22,6 +22,7 @@ import app.universalmediahub.plugins.LiveUpdatePlugin;
 import app.universalmediahub.plugins.MusicPlugin;
 import app.universalmediahub.plugins.NativePlayerPlugin;
 import app.universalmediahub.plugins.PairPlugin;
+import app.universalmediahub.plugins.RendererPlugin;
 import app.universalmediahub.plugins.ResumeWidget;
 import app.universalmediahub.plugins.WidgetPlugin;
 
@@ -31,6 +32,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LanFilesPlugin.class);
         registerPlugin(DlnaPlugin.class);
         registerPlugin(CastPlugin.class);
+        registerPlugin(RendererPlugin.class);
         registerPlugin(NativePlayerPlugin.class);
         registerPlugin(DownloadsPlugin.class);
         registerPlugin(WidgetPlugin.class);

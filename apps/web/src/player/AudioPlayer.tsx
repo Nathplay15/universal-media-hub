@@ -23,6 +23,8 @@ type StreamInfo = Awaited<ReturnType<typeof getStream>>;
 import { useImageSrc } from '../lib/nativeImage';
 import { tr } from '../i18n';
 import { Cast, castCancelled, Music } from '../plugins';
+import { castAvailable, castItem, endCurrentCast } from '../lib/cast';
+import { showCastPicker } from '../ui/CastUi';
 import { Karaoke } from './Karaoke';
 import { nativeRadioAvailable, pauseNativeRadio, playNativeRadio, radioOwnsNative, resumeNativeRadio, stopNativeRadio } from './nativeRadio';
 
@@ -623,6 +625,8 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
 
   /** Envoie la file (à partir du titre en cours) au Chromecast, qui enchaîne les titres seul */
   const castQueue = async () => {
+    await Cast.pick();
+    endCurrentCast();
     const s = audioStore.get();
     const list = s.queue.slice(s.index, s.index + 40);
     toast(tr("Préparation de la file pour le Chromecast…"), 'info');
@@ -644,6 +648,14 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     } catch (e) {
       if (!castCancelled(e)) toast((e as Error).message, 'err');
     }
+  };
+  const openCast = () => {
+    if (!cur) return;
+    showCastPicker({
+      item: cur,
+      position: st.position,
+      pick: (d) => (d.kind === 'chromecast' && !spoken(cur) ? castQueue() : castItem(cur, d, { start: audioStore.get().position })),
+    });
   };
   const toggle = () => {
     haptic(10);
@@ -793,7 +805,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
             {(chapters.length > 1 || marks) && <button className="pbtn" onClick={() => setPanel('chapters')} aria-label={tr("Chapitres et signets")}><Icon name={chapters.length > 1 ? 'list' : 'bookmark'} size={24} /></button>}
             {!spoken(cur) && <button className={`pbtn ${eqOn ? 'on' : ''}`} onClick={() => setEqOpen(true)} aria-label={tr("Égaliseur")}><Icon name="sliders" size={22} /></button>}
             <button className={`pbtn ${sleepAt !== null ? 'on' : ''}`} onClick={() => setPanel('sleep')} aria-label={tr("Minuterie de sommeil")}><Icon name="moon" size={22} /></button>
-            {Capacitor.isNativePlatform() && !spoken(cur) && <button className="pbtn" onClick={() => void castQueue()} aria-label={tr("Envoyer au Chromecast")}><Icon name="cast" size={22} /></button>}
+            {castAvailable() && <button className="pbtn" onClick={openCast} aria-label={tr("Lire sur un autre appareil")}><Icon name="cast" size={22} /></button>}
             <button className="pbtn" onClick={() => setQueueOpen(true)} aria-label={tr("File d'attente")}><Icon name="queue" size={24} /></button>
           </div>
         </div>

@@ -52,6 +52,11 @@ export class NativeVideo extends EventTarget {
   private _playing = false;
   private _rate = 1;
   private _volume = 1;
+  /** Le volume est celui de l'appareil (comme ses touches) ; faux : appareil à volume fixe, réglé dans le lecteur */
+  private sys = true;
+  private volAt = 0;
+  /** Déplacements à la seconde exacte (lecture à plusieurs), sinon à l'image clé la plus proche */
+  exact = false;
   private _muted = false;
   private sub: { remove: () => Promise<void> } | null = null;
   readyState = 0;
@@ -77,6 +82,13 @@ export class NativeVideo extends EventTarget {
     claimNativeForVideo();
     void NativePlayer.addListener('event', (e) => this.onEvent(e)).then((h) => (this.sub = h));
     document.documentElement.classList.add('native-video');
+    void NativePlayer.systemVolume({})
+      .then((r) => {
+        this.sys = r.supported;
+        if (r.supported) this._volume = r.value;
+        this.fire('volumechange');
+      })
+      .catch(() => (this.sys = false));
   }
 
   private fire(type: string) {
@@ -99,6 +111,11 @@ export class NativeVideo extends EventTarget {
           this.fire('durationchange');
         }
         if (e.buffered !== undefined) this._buf = e.buffered;
+        // Touches de volume du téléphone (sauf juste après un geste, le temps qu'il soit appliqué)
+        if (this.sys && e.volume !== undefined && Math.abs(e.volume - this._volume) > 0.04 && performance.now() - this.volAt > 1200) {
+          this._volume = e.volume;
+          this.fire('volumechange');
+        }
         this.fire('timeupdate');
         break;
       case 'ready':
@@ -165,7 +182,7 @@ export class NativeVideo extends EventTarget {
     }
   }
 
-  load(url: string, kind: string, at: number, opts: { headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; title?: string; subtitle?: string; artwork?: string } = {}): void {
+  load(url: string, kind: string, at: number, opts: { headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; title?: string; subtitle?: string; artwork?: string; live?: boolean } = {}): void {
     this.readyState = 0;
     this.firstFrame = false;
     this.seekable = true;
@@ -173,12 +190,17 @@ export class NativeVideo extends EventTarget {
     this.error = null;
     this.pos = at;
     this.stamp = performance.now();
-    void NativePlayer.load({ url, kind, startMs: Math.round(at * 1000), headers: opts.headers, audioOrdinal: opts.audioOrdinal, textOrdinal: opts.textOrdinal, matchFrameRate: settingsStore.get().matchFrameRate, background: settingsStore.get().backgroundPlay, pip: settingsStore.get().autoPip, title: opts.title, subtitle: opts.subtitle, artwork: opts.artwork }).catch((err: Error) => {
+    void NativePlayer.load({ url, kind, startMs: Math.round(at * 1000), headers: opts.headers, audioOrdinal: opts.audioOrdinal, textOrdinal: opts.textOrdinal, matchFrameRate: settingsStore.get().matchFrameRate, background: settingsStore.get().backgroundPlay, pip: settingsStore.get().autoPip, title: opts.title, subtitle: opts.subtitle, artwork: opts.artwork, live: opts.live, passthrough: settingsStore.get().audioPassthrough }).catch((err: Error) => {
       this.error = { code: 4, message: err.message };
       this.fire('error');
     });
     void NativePlayer.setRate({ rate: this._rate }).catch(() => {});
-    void NativePlayer.setVolume({ volume: this._muted ? 0 : this._volume }).catch(() => {});
+    this.applyVolume();
+  }
+
+  /** Le lecteur joue toujours à plein volume quand c'est l'appareil qui règle : jamais de vidéo muette par un vieux réglage */
+  private applyVolume(): void {
+    void NativePlayer.setVolume({ volume: this._muted ? 0 : this.sys ? 1 : this._volume }).catch(() => {});
   }
 
   get currentTime(): number {
@@ -195,7 +217,7 @@ export class NativeVideo extends EventTarget {
     }
     this.pos = v;
     this.stamp = performance.now();
-    void NativePlayer.seek({ ms: Math.round(v * 1000) }).catch(() => {});
+    void NativePlayer.seek({ ms: Math.round(v * 1000), exact: this.exact }).catch(() => {});
     this.fire('seeking');
     this.fire('timeupdate');
   }
@@ -241,7 +263,16 @@ export class NativeVideo extends EventTarget {
 
   set volume(v: number) {
     this._volume = Math.max(0, Math.min(1, v));
-    void NativePlayer.setVolume({ volume: this._muted ? 0 : this._volume }).catch(() => {});
+    this.volAt = performance.now();
+    if (this.sys) {
+      void NativePlayer.systemVolume({ value: this._volume })
+        .then((r) => {
+          if (r.supported) return;
+          this.sys = false;
+          this.applyVolume();
+        })
+        .catch(() => {});
+    } else this.applyVolume();
     this.fire('volumechange');
   }
 
@@ -251,7 +282,7 @@ export class NativeVideo extends EventTarget {
 
   set muted(m: boolean) {
     this._muted = m;
-    void NativePlayer.setVolume({ volume: m ? 0 : this._volume }).catch(() => {});
+    this.applyVolume();
     this.fire('volumechange');
   }
 

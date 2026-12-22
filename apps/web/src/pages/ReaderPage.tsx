@@ -2,10 +2,13 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { MediaItem } from '@umh/types';
 import { cachedItem, getChildren, getItem, getPages, reportPage } from '../direct/engine';
 import type { ReaderInfo } from '../direct/types';
-import { setSetting, useSettings } from '../lib/store';
+import { setSetting, useSettings, useStore } from '../lib/store';
 import { back, navigate, routes } from '../lib/router';
 import { authFor, canProxyImage, proxyImage, useImageSrc } from '../lib/nativeImage';
 import { httpText } from '../direct/http';
+import { castAvailable, castPage, castStore, pageDeviceStore, stopCast } from '../lib/cast';
+import { showCastPicker } from '../ui/CastUi';
+import { Cast, Renderer, castCancelled } from '../plugins';
 import { Icon } from '../ui/icons';
 import { toast } from '../ui/toast';
 import { tr } from '../i18n';
@@ -184,6 +187,35 @@ export default function ReaderPage({ refId }: { refId: string }) {
     return () => window.clearTimeout(t);
   }, [page, info, refId]);
 
+  // Page affichée aussi sur la télé : envoyée à chaque changement (l'écran du téléphone sert de télécommande)
+  const tv = useStore(pageDeviceStore);
+  useEffect(() => {
+    if (!tv || !info || info.book) return;
+    const t = window.setTimeout(() => {
+      void castPage(item, info, pageRef.current, tv).catch((e: Error) => {
+        if (!castCancelled(e)) toast(e.message, 'err', undefined, 7000);
+      });
+    }, 150);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tv?.id, page, info]);
+  useEffect(() => () => {
+    pageDeviceStore.set(null);
+    if (castStore.get().photo) void stopCast();
+  }, []);
+  const openCast = () => {
+    if (info?.book) {
+      // Texte mis en page par le téléphone : seule la recopie d'écran peut le montrer
+      toast(tr("Un livre en texte se montre en recopiant l'écran : choisis ta télé dans la liste."), 'info', undefined, 6000);
+      void Renderer.mirror().catch((e: Error) => toast(e.message, 'err'));
+      return;
+    }
+    showCastPicker({ item, only: 'devices', pick: async (d) => {
+      if (d.kind === 'chromecast') await Cast.pick();
+      pageDeviceStore.set(d);
+    } });
+  };
+
   const next = async () => {
     const parent = item?.albumId;
     if (!parent) return back();
@@ -255,8 +287,9 @@ export default function ReaderPage({ refId }: { refId: string }) {
         <button className="icon-btn glass" onClick={() => back()} aria-label={tr("Retour")}><Icon name="arrow-left" size={22} /></button>
         <div className="rd-title">
           <div className="t">{item?.title ?? tr("Lecture")}</div>
-          {info && <div className="s">{isBook ? tr("Chapitre") : tr("Page")} {page + 1} / {info.count}</div>}
+          {info && <div className="s">{isBook ? tr("Chapitre") : tr("Page")} {page + 1} / {info.count}{tv ? ` · ${tv.name}` : ''}</div>}
         </div>
+        {info && castAvailable() && <button className={`icon-btn glass ${tv ? 'on' : ''}`} onClick={openCast} aria-label={tr("Lire sur un autre appareil")}><Icon name="cast" size={22} /></button>}
       </div>
 
       {info && (

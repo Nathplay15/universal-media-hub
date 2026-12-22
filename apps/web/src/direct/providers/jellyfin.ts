@@ -5,8 +5,8 @@ import type { Library, ListOpts, ListResult, MediaItem, Person, StreamInfo, Subt
 import type { DirectSource } from '../vault';
 import { fetchJson, httpText, shortUrl } from '../http';
 import { hashStr } from '../util';
-import { deviceId, deviceName, jellyfinDeviceProfile, normalizeBaseUrl } from '../caps';
-import type { AdminSession, DirectProvider, GuideProgram, PersonInfo, HomeRow, LiveTimer, LyricLine, PlaybackState, PlaylistEntry, PlaylistRef } from '../types';
+import { chromecastProfile, deviceId, deviceName, jellyfinDeviceProfile, normalizeBaseUrl } from '../caps';
+import type { AdminSession, CastTarget, DirectProvider, GuideProgram, PersonInfo, HomeRow, LiveTimer, LyricLine, PlaybackState, PlaylistEntry, PlaylistRef } from '../types';
 import { tr } from '../../i18n';
 
 interface JfStream {
@@ -657,7 +657,11 @@ export class JellyfinDirect implements DirectProvider {
     await this.post(`/Items/${playlistId}`, undefined, 'DELETE');
   }
 
-  async search(q: string, limit = 40): Promise<MediaItem[]> {
+  async searchIn(q: string, limit: number, libraryIds: string[]): Promise<MediaItem[]> {
+    return (await Promise.all(libraryIds.map((id) => this.search(q, limit, id)))).flat();
+  }
+
+  async search(q: string, limit = 40, parentId?: string): Promise<MediaItem[]> {
     await this.init();
     const p = new URLSearchParams({
       SearchTerm: q,
@@ -667,6 +671,7 @@ export class JellyfinDirect implements DirectProvider {
       Fields: FIELDS,
       EnableImageTypes: 'Primary,Backdrop,Thumb',
     });
+    if (parentId) p.set('ParentId', parentId);
     const res = (await this.get(`${this.items()}?${p}`)) as { Items: JfItem[] };
     return (res.Items ?? []).map((i) => this.toItem(i));
   }
@@ -765,7 +770,7 @@ export class JellyfinDirect implements DirectProvider {
     return { url: `${this.base}/Videos/${localId}/Trickplay/${w}/{i}.jpg?MediaSourceId=${msId}&${key}`, width: t.Width, height: t.Height, cols: t.TileWidth, rows: t.TileHeight, interval: t.Interval, count: t.ThumbnailCount };
   }
 
-  async getStreamInfo(localId: string, opts: { transcode?: boolean; maxBitrate?: number; audioIndex?: number; subtitleBurnIndex?: number; native?: boolean } = {}): Promise<StreamInfo> {
+  async getStreamInfo(localId: string, opts: { transcode?: boolean; maxBitrate?: number; audioIndex?: number; subtitleBurnIndex?: number; native?: boolean; cast?: CastTarget; convert?: boolean; castStart?: number } = {}): Promise<StreamInfo> {
     await this.init();
     // Fiche, infos de lecture et marqueurs d'intro sont demandés en parallèle (démarrage plus rapide)
     const itemP = this.raw(localId);
@@ -780,7 +785,7 @@ export class JellyfinDirect implements DirectProvider {
     const pbP = this.call(`/Items/${localId}/PlaybackInfo?${q}`, {
         method: 'POST',
         body: {
-          DeviceProfile: jellyfinDeviceProfile(opts.maxBitrate),
+          DeviceProfile: opts.cast === 'chromecast' || opts.convert ? chromecastProfile(opts.maxBitrate) : jellyfinDeviceProfile(opts.maxBitrate),
           EnableDirectPlay: !forceTranscode,
           EnableDirectStream: !forceTranscode,
           EnableTranscoding: true,
@@ -813,7 +818,17 @@ export class JellyfinDirect implements DirectProvider {
     let kind: StreamInfo['kind'] = 'direct';
     let url = staticUrl;
     let method = 'DirectPlay';
-    if (opts.native && !forceTranscode && !isAudio && item.Type !== 'TvChannel') {
+    if (opts.cast === 'dlna' && opts.convert && !isAudio && item.Type !== 'TvChannel') {
+      // Télé DLNA : pas de HLS, mais un flux MPEG-TS continu convient à presque toutes. Se déplacer = le redemander plus loin.
+      const q2 = new URLSearchParams({ MediaSourceId: ms.Id, DeviceId: deviceId(), PlaySessionId: pb.PlaySessionId ?? '', VideoCodec: 'h264', AudioCodec: 'ac3', VideoBitrate: String(Math.min(opts.maxBitrate ?? 12_000_000, 12_000_000)), AudioBitrate: '384000', MaxWidth: '1920', MaxVideoBitDepth: '8', MaxAudioChannels: '6', StartTimeTicks: String(Math.round((opts.castStart ?? 0) * TICKS)), CopyTimestamps: 'false' });
+      if (opts.audioIndex !== undefined) q2.set('AudioStreamIndex', String(opts.audioIndex));
+      if (opts.subtitleBurnIndex !== undefined) {
+        q2.set('SubtitleStreamIndex', String(opts.subtitleBurnIndex));
+        q2.set('SubtitleMethod', 'Encode');
+      }
+      url = `${this.base}/Videos/${localId}/stream.ts?${q2}&${key}`;
+      method = 'Transcode';
+    } else if (opts.native && !forceTranscode && !isAudio && item.Type !== 'TvChannel') {
       // ExoPlayer + FFmpeg lisent le fichier tel quel : pas de transcodage
     } else if (ms.TranscodingUrl && (forceTranscode || !ms.SupportsDirectPlay)) {
       url = `${this.base}${ms.TranscodingUrl}${/api_?key=/i.test(ms.TranscodingUrl) ? '' : `&${key}`}`;
@@ -863,7 +878,7 @@ export class JellyfinDirect implements DirectProvider {
     return {
       kind,
       url,
-      mimeType: kind === 'hls' ? 'application/vnd.apple.mpegurl' : undefined,
+      mimeType: kind === 'hls' ? 'application/vnd.apple.mpegurl' : opts.cast === 'dlna' && opts.convert && !isAudio ? 'video/mp2t' : undefined,
       duration: item.RunTimeTicks ? Math.round(item.RunTimeTicks / TICKS) : undefined,
       subtitles,
       audioTracks,
@@ -883,7 +898,7 @@ export class JellyfinDirect implements DirectProvider {
       startPosition: item.UserData?.PlaybackPositionTicks ? item.UserData.PlaybackPositionTicks / TICKS : undefined,
       isLive,
       trickplay: this.trickplay(item, localId, ms.Id, key),
-      extra: { playMethod: method, container: ms.Container },
+      extra: { playMethod: method, container: ms.Container, ...(opts.cast === 'dlna' && opts.convert && method === 'Transcode' && kind === 'direct' ? { castOffset: opts.castStart ?? 0 } : {}) },
     };
   }
 

@@ -55,15 +55,56 @@ export interface DlnaPlugin {
   discoverServers(): Promise<{ servers: { type: 'plex' | 'kodi'; name: string; address: string }[] }>;
 }
 
+/** État d'une lecture sur un autre appareil, le même pour toutes les technologies */
+export interface RemoteStatus {
+  state: 'playing' | 'paused' | 'buffering' | 'idle' | 'ended' | 'error' | 'disconnected';
+  position: number;
+  duration: number;
+  /** 0 à 1 */
+  volume?: number;
+  message?: string;
+  live?: boolean;
+  /** Chromecast : ce qu'il lit (utile quand l'app vient d'être rouverte) */
+  device?: string;
+  title?: string;
+  subtitle?: string;
+  image?: string;
+  url?: string;
+  queue?: number;
+}
+
 export interface CastPlugin {
   isAvailable(): Promise<{ available: boolean; state: number }>;
   state(): Promise<{ state: number; connected: boolean }>;
-  cast(req: { url: string; contentType?: string; title?: string }): Promise<{ ok: boolean }>;
+  cast(req: { url: string; contentType?: string; title?: string; subtitle?: string; image?: string; live?: boolean; start?: number; tracks?: { url: string; name: string; language?: string }[]; track?: number }): Promise<{ ok: boolean }>;
   /** File de titres musicaux enchaînés par le Chromecast */
   castQueue(req: { items: { url: string; contentType?: string; title: string; artist?: string; album?: string; image?: string }[]; start?: number }): Promise<{ ok: boolean }>;
+  control(req: { action: 'play' | 'pause' | 'seek' | 'volume' | 'next' | 'prev' | 'status' | 'disconnect'; value?: number }): Promise<void>;
   stop(): Promise<{ ok: boolean }>;
   /** Sélecteur d'appareils Chromecast (cast et castQueue l'ouvrent d'eux-mêmes sans connexion) */
   pick(): Promise<{ connected: boolean }>;
+  addListener(event: 'status', fn: (s: RemoteStatus) => void): Promise<{ remove: () => Promise<void> }>;
+}
+
+export interface RendererDevice {
+  id: string;
+  kind: 'dlna' | 'fcast';
+  name: string;
+  model?: string;
+  host: string;
+}
+
+/** Télés et enceintes DLNA, récepteurs FCast, et relais du téléphone (sert aussi au Chromecast) */
+export interface RendererPlugin {
+  discover(): Promise<{ devices: RendererDevice[] }>;
+  formats(req: { id: string }): Promise<{ mimes: string[] }>;
+  play(req: { id: string; url: string; mime: string; title: string; image?: string; subtitles?: string; start?: number; live?: boolean; headers?: Record<string, string> }): Promise<void>;
+  control(req: { action: 'play' | 'pause' | 'seek' | 'volume' | 'stop'; value?: number }): Promise<void>;
+  relay(req: { url: string; mode: 'file' | 'hls' | 'ts2hls' | 'hls2ts'; mime?: string; title?: string; notice?: string; host?: string; service?: boolean; headers?: Record<string, string> }): Promise<{ url: string; token: string; video?: string; audio?: string }>;
+  relayStop(req: { token?: string }): Promise<void>;
+  /** Réglages Android de recopie d'écran (Miracast, Smart View…) */
+  mirror(): Promise<void>;
+  addListener(event: 'status', fn: (s: RemoteStatus) => void): Promise<{ remove: () => Promise<void> }>;
 }
 
 /** Sélecteur Chromecast fermé sans choisir d'appareil : pas un message d'erreur */
@@ -85,6 +126,8 @@ export interface NativePlayerEvent {
   position?: number;
   duration?: number;
   buffered?: number;
+  /** Volume de l'appareil (0 à 1) */
+  volume?: number;
   seekable?: boolean;
   width?: number;
   height?: number;
@@ -99,11 +142,13 @@ export interface NativePlayerEvent {
 
 export interface NativePlayerPlugin {
   isAvailable(): Promise<{ available: boolean; tv: boolean }>;
-  load(req: { url: string; kind?: string; startMs?: number; headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; matchFrameRate?: boolean; background?: boolean; pip?: boolean; title?: string; subtitle?: string; artwork?: string; audioOnly?: boolean }): Promise<void>;
+  load(req: { url: string; kind?: string; startMs?: number; headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; matchFrameRate?: boolean; background?: boolean; pip?: boolean; title?: string; subtitle?: string; artwork?: string; audioOnly?: boolean; live?: boolean; passthrough?: boolean }): Promise<void>;
   enterPip(): Promise<void>;
   play(): Promise<void>;
   pause(): Promise<void>;
-  seek(req: { ms: number }): Promise<void>;
+  seek(req: { ms: number; exact?: boolean }): Promise<void>;
+  /** Volume de l'appareil (0 à 1) ; sans valeur : lecture seule */
+  systemVolume(req: { value?: number }): Promise<{ supported: boolean; value: number }>;
   setRate(req: { rate: number }): Promise<void>;
   setVolume(req: { volume: number }): Promise<void>;
   selectTrack(req: { type: 'audio' | 'text'; ordinal: number }): Promise<void>;
@@ -173,6 +218,7 @@ export const Downloads = registerPlugin<DownloadsPlugin>('Downloads');
 export const LanFiles = registerPlugin<LanFilesPlugin>('LanFiles');
 export const Dlna = registerPlugin<DlnaPlugin>('Dlna');
 export const Cast = registerPlugin<CastPlugin>('Cast');
+export const Renderer = registerPlugin<RendererPlugin>('Renderer');
 
 export interface WidgetItem {
   title: string;

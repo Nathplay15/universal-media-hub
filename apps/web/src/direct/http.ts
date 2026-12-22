@@ -20,6 +20,16 @@ export interface HttpResult {
   headers: Record<string, string>;
 }
 
+/**
+ * Messages bruts d'Android ou du navigateur (« timeout », « signal is aborted without reason »…)
+ * remplacés par une phrase dans la langue de l'app. Les autres textes sont rendus tels quels.
+ */
+export function readableError(text: string): string {
+  if (/^(java\.[\w.]+: )?((read|connect|connection|the (operation|request)|signal|request)? ?time[d ]*out\b.*|timeout|.*SocketTimeoutException.*|failed to connect to .* after \d+ ?ms.*|(the |this )?(signal is|operation was|user) aborted.*)$/i.test(text.trim())) return tr("Le serveur a mis trop de temps à répondre");
+  if (/^(failed to fetch|load failed|networkerror.*|unable to resolve host.*|failed to connect to .*|software caused connection abort|connection reset.*|unexpected end of stream.*|network is unreachable.*)$/i.test(text.trim())) return tr("Serveur injoignable");
+  return text;
+}
+
 /** « utilisateur:motdepasse » → en-tête Authorization */
 export const basicHeader = (userPass: string): string => 'Basic ' + btoa(unescape(encodeURIComponent(userPass)));
 

@@ -192,7 +192,7 @@ public class DlnaPlugin extends Plugin {
         int n;
         while ((n = in.read(buf)) != -1) bos.write(buf, 0, n);
         in.close();
-        return bos.toString(StandardCharsets.UTF_8);
+        return new String(bos.toByteArray(), StandardCharsets.UTF_8);
     }
 
     private static String extractTag(String xml, String tag) {

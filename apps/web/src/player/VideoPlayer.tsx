@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import { Capacitor } from '@capacitor/core';
 import type { MediaItem, StreamInfo } from '@umh/types';
-import { channelList, getChildren, getSources, getStream, nextUp, reportPlayback, sendToKodi, type StreamOpts } from '../direct/engine';
+import { channelList, getChildren, getStream, nextUp, reportPlayback, type StreamOpts } from '../direct/engine';
 import { recordPlayStart, recordProgress, setSetting, settingsStore, useSettings } from '../lib/store';
 import { endsAt, epCode, fmtClock } from '../lib/format';
 import { navigate, routes } from '../lib/router';
@@ -15,10 +15,12 @@ import { Icon } from '../ui/icons';
 import { Img } from '../ui/Img';
 import { Sheet, SheetItem } from '../ui/Sheet';
 import { toast, Toasts } from '../ui/toast';
-import { Cast, castCancelled } from '../plugins';
+import { showCastPicker } from '../ui/CastUi';
+import { readableError } from '../direct/http';
+import { castAvailable, castItem } from '../lib/cast';
+import { Cast } from '../plugins';
 import { applyCues, loadCues, parseSubtitles, type Cue } from './subs';
-import type { DirectSource } from '../direct/vault';
-import { NativePlayer } from '../plugins';
+import { NativePlayer, type NativeTrack } from '../plugins';
 import { NativeVideo, disableNativeFor, nativeCanPlay, nativePlayerEnabled } from './nativeVideo';
 import { TrickThumb } from './TrickThumb';
 import { osDownload, osSearch, type OsResult } from '../lib/opensubtitles';
@@ -28,10 +30,10 @@ import { langCode, pickAudio, pickSub as prefSub, setShowPrefs, showKey, showPre
 import { historyStore } from '../lib/store';
 import { lastEpisode, previousInSeason, shouldRecap } from '../lib/recap';
 import { addMoment, momentsOf, momentsStore, removeMoment, shareMoment } from '../lib/moments';
-import { tr } from '../i18n';
+import { locale, tr } from '../i18n';
 
 type Stream = StreamInfo & { ref: string };
-type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'cast' | 'os' | 'show' | 'moments' | 'audioDelay' | null;
+type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'os' | 'show' | 'moments' | 'audioDelay' | null;
 
 interface SubOption {
   id: string;
@@ -116,11 +118,19 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     return () => window.removeEventListener('umh-screen-lock', stop);
   }, []);
   const [time, setTime] = useState(0);
+  /** Dernière position dessinée, et ce qui doit être à l'écran à un instant donné (intro, générique, à suivre) */
+  const shown = useRef(0);
+  const quiet = useRef(false);
+  const markAt = useRef<(t: number) => string>(() => '');
+  /** Pistes audio trouvées par ExoPlayer (chaînes : le serveur ne les annonce pas) */
+  const [fileAudio, setFileAudio] = useState<NativeTrack[]>([]);
+  const muteTold = useRef(false);
   const [dur, setDur] = useState(initial.duration ?? item.duration ?? 0);
   const [buffered, setBuffered] = useState(0);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(s.lastVolume);
-  const [rate, setRate] = useState(s.defaultSpeed);
+  // Une chaîne en direct se lit toujours à vitesse normale (plus vite, elle n'a plus rien à montrer)
+  const [rate, setRate] = useState(initial.isLive || item.type === 'channel' ? 1 : s.defaultSpeed);
   const [ui, setUi] = useState(true);
   const [locked, setLocked] = useState(false);
   const [sheet, setSheet] = useState<SheetKind>(null);
@@ -153,7 +163,6 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   const [episodes, setEpisodes] = useState<MediaItem[] | null>(null);
   const [channels, setChannels] = useState<MediaItem[]>([]);
   const [showChannels, setShowChannels] = useState(false);
-  const [kodis, setKodis] = useState<DirectSource[]>([]);
   const [tempFast, setTempFast] = useState(false);
   const [nativeCues, setNativeCues] = useState<Cue[] | null>(null);
 
@@ -177,6 +186,16 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       }
     }, 4500);
   }, []);
+
+  // Les commandes réapparaissent : la position affichée n'a pas suivi pendant qu'elles étaient cachées
+  useEffect(() => {
+    const el = v();
+    if (!ui || !el) return;
+    shown.current = el.currentTime;
+    setTime(el.currentTime);
+    if (el.buffered.length) setBuffered(el.buffered.end(el.buffered.length - 1));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ui]);
 
   useEffect(() => {
     if (sheet) {
@@ -240,6 +259,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           title: item.seriesTitle ? `${item.seriesTitle}${item.seasonNumber !== undefined && item.episodeNumber !== undefined ? ` · S${item.seasonNumber}E${item.episodeNumber}` : ''}` : item.title,
           subtitle: item.seriesTitle ? item.title : item.year ? String(item.year) : '',
           artwork: item.backdrop ?? item.poster,
+          live: isLive,
+          headers: stream.extra?.headers as Record<string, string> | undefined,
         });
         return;
       }
@@ -324,8 +345,9 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   useEffect(() => {
     const el = v();
     if (!el || !initial.url) return;
-    el.volume = s.lastVolume;
-    el.playbackRate = s.defaultSpeed;
+    // Un volume laissé à zéro par un ancien geste rendait toutes les vidéos suivantes muettes
+    if (!nativeEl) el.volume = s.lastVolume < 0.05 ? 1 : s.lastVolume;
+    el.playbackRate = rate;
     let start = startAt ?? 0;
     if (startAt === undefined && initial.startPosition && s.resumeMode !== 'never' && initial.startPosition > 15) {
       const d = initial.duration ?? item.duration ?? 0;
@@ -397,7 +419,11 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     const el = v();
     if (!el) return;
     const onTime = () => {
-      setTime(el.currentTime);
+      // Commandes cachées : on ne redessine le lecteur que si quelque chose doit apparaître (intro, à suivre…)
+      const t = el.currentTime;
+      if (quiet.current && markAt.current(t) === markAt.current(shown.current) && Math.abs(t - shown.current) < 60) return;
+      shown.current = t;
+      setTime(t);
       if (el.buffered.length) setBuffered(el.buffered.end(el.buffered.length - 1));
     };
     const onDur = () => {
@@ -431,6 +457,12 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     const onError = () => {
       const err = el.error;
       if (!err) return;
+      if (nativeEl && err.code === 2 && (!stream.fallback || usedFallback.current || isLive)) {
+        // Coupure réseau : le lecteur classique n'y ferait rien, et il ne sait pas lire le son de beaucoup de chaînes
+        setError((err as { message?: string }).message || tr("Erreur réseau pendant la lecture"));
+        setLoading(false);
+        return;
+      }
       if (nativeEl && (!stream.fallback || usedFallback.current)) {
         // ExoPlayer n'y arrive pas, même en transcodage : retour au lecteur classique pour ce titre
         disableNativeFor(item.id);
@@ -479,7 +511,23 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       } else toast(tr("Impossible de se déplacer dans ce fichier"), 'err');
     };
     el.addEventListener('unseekable', onUnseekable);
+    const onTracks = () => {
+      const a = nativeEl?.tracks.audio ?? [];
+      setFileAudio(a);
+      if (!a.length || a.some((x) => x.supported)) return;
+      // Image lisible mais aucun son décodable : mieux vaut la version convertie qu'une vidéo muette
+      if (stream.fallback && !usedFallback.current) {
+        usedFallback.current = true;
+        toast(tr("Son non lisible directement : passage en transcodage"), 'info');
+        void attach(stream.fallback.url, stream.fallback.kind, el.currentTime || (startAt ?? stream.startPosition ?? 0));
+      } else if (!muteTold.current) {
+        muteTold.current = true;
+        toast(tr("Le son de cette vidéo est dans un format que cet appareil ne sait pas lire ({0})", [(a[0].mime ?? '?').replace('audio/', '')]), 'err', undefined, 7000);
+      }
+    };
+    el.addEventListener('tracks', onTracks);
     return () => {
+      el.removeEventListener('tracks', onTracks);
       el.removeEventListener('unseekable', onUnseekable);
       el.removeEventListener('timeupdate', onTime);
       el.removeEventListener('durationchange', onDur);
@@ -492,7 +540,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       el.removeEventListener('error', onError);
       el.removeEventListener('volumechange', onVol);
     };
-  }, [attach, dur, item.id, s.keepScreenOn, startAt, stream.fallback, stream.startPosition]);
+  }, [attach, dur, isLive, item.id, s.keepScreenOn, startAt, stream.fallback, stream.startPosition]);
 
   /* ------------------------------------------------ Progression / reporting */
   useEffect(() => {
@@ -567,7 +615,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
             nativeEl.selectTrack('text', opt.ordinal);
             return;
           }
-          toast(e.message, 'err');
+          // La vidéo n'a rien : on dit clairement que seuls les sous-titres manquent
+          toast(tr("Sous-titres indisponibles : {0}", [readableError(e.message)]), 'err');
         });
     return () => {
       cancelled = true;
@@ -586,7 +635,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     else if (opt.url)
       loadCues(opt.url, opt.format)
         .then((c) => !cancelled && setCues2(c))
-        .catch((e: Error) => !cancelled && toast(e.message, 'err'));
+        .catch((e: Error) => !cancelled && toast(tr("Sous-titres indisponibles : {0}", [readableError(e.message)]), 'err'));
     return () => {
       cancelled = true;
     };
@@ -665,6 +714,35 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
 
   /* --------------------------------------------------- Regarder à plusieurs */
   const sync = useStore(syncStore);
+  if (nativeEl) nativeEl.exact = !!sync.group;
+
+  /* ----------------------------------------------- Lire sur un autre appareil */
+  const openCast = () => {
+    const el = v();
+    const at = el?.currentTime ?? 0;
+    showCastPicker({
+      item,
+      position: at,
+      container: wrap.current,
+      leave: onExit,
+      pick: async (device) => {
+        // Le Chromecast se choisit avant de quitter la vidéo : renoncer ne doit rien interrompre
+        if (device.kind === 'chromecast') await Cast.pick();
+        el?.pause();
+        const track = nativeEl && nativeAudio !== defAudio ? parseInt(stream.audioTracks[nativeAudio]?.id ?? '', 10) : NaN;
+        const sub = subs[subIdx];
+        // On quitte d'abord la lecture : beaucoup d'abonnements TV n'acceptent qu'un appareil à la fois
+        onExit();
+        await new Promise((r) => window.setTimeout(r, 700));
+        await castItem(item, device, {
+          start: isLive ? undefined : at,
+          audioIndex: Number.isFinite(track) ? track : streamOpts.audioIndex,
+          subtitleBurnIndex: sub?.burn,
+          subtitle: sub && sub.burn === undefined ? sub.id : '',
+        });
+      },
+    });
+  };
   const canTogether = useCanTogether(item.provider) && !isKids && !isLive && !item.extra?.trailer;
   useEffect(() => {
     const el = getMedia();
@@ -709,7 +787,6 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       return;
     }
     if (!item.extra?.trailer) nextUp(item).then(setNext).catch(() => {});
-    getSources().then((src) => setKodis(src.filter((x) => x.type === 'kodi' && x.enabled))).catch(() => {});
   }, [item, isLive]);
 
   const goNext = useCallback(() => {
@@ -741,8 +818,10 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   );
 
   const outro = stream.segments?.find((x) => x.type === 'outro');
-  const remaining = dur - time;
-  const upNextWindow = outro ? time >= outro.start : remaining > 0 && remaining <= Math.max(25, s.autoplayCountdown + 8);
+  const upNextAt = (t: number) => (outro ? t >= outro.start : dur - t > 0 && dur - t <= Math.max(25, s.autoplayCountdown + 8));
+  const upNextWindow = upNextAt(time);
+  quiet.current = !ui && !sheet && !showStats && !loading;
+  markAt.current = (t) => `${stream.segments?.map((x) => +(t >= x.start && t < x.end - 1)).join('') ?? ''}|${+upNextAt(t)}`;
   const showUpNext = !!next && !isLive && dur > 60 && upNextWindow && !upNextDismissed && sleepAt !== 'end';
 
   useEffect(() => {
@@ -854,6 +933,12 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   );
 
   const setVol = (nv: number) => {
+    if (nativeEl) {
+      // Volume de l'appareil, comme ses touches
+      nativeEl.volume = nv;
+      if (nativeEl.muted) nativeEl.muted = false;
+      return;
+    }
     const el = v();
     if (!el) return;
     el.volume = Math.max(0, Math.min(1, nv));
@@ -1260,8 +1345,10 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showStats, time]);
 
-  const audioOptions = nativeEl ? stream.audioTracks : hlsAudio.length > 1 ? hlsAudio.map((a, i) => ({ id: String(i), label: a.name || a.lang || tr("Piste {0}", [i + 1]) })) : stream.audioTracks;
-  const curAudioId = nativeEl && stream.audioTracks[nativeAudio] ? stream.audioTracks[nativeAudio].id : hlsAudio.length > 1 ? String(hlsAudioIdx) : String(streamOpts.audioIndex ?? stream.audioTracks.find((a) => a.default)?.id ?? stream.audioTracks[0]?.id);
+  // Chaîne ou fichier sans fiche : les pistes que le lecteur a trouvées lui-même
+  const found = nativeEl && !stream.audioTracks.length ? fileAudio : [];
+  const audioOptions = found.length ? found.map((a, i) => ({ id: String(i), label: trackName(a, i), language: a.language })) : nativeEl ? stream.audioTracks : hlsAudio.length > 1 ? hlsAudio.map((a, i) => ({ id: String(i), label: a.name || a.lang || tr("Piste {0}", [i + 1]) })) : stream.audioTracks;
+  const curAudioId = found.length ? String(Math.max(0, found.findIndex((a) => a.selected))) : nativeEl && stream.audioTracks[nativeAudio] ? stream.audioTracks[nativeAudio].id : hlsAudio.length > 1 ? String(hlsAudioIdx) : String(streamOpts.audioIndex ?? stream.audioTracks.find((a) => a.default)?.id ?? stream.audioTracks[0]?.id);
   const qualityLabel = level >= 0 && levels[level]?.height ? `${levels[level].height}p` : streamOpts.maxBitrate ? stream.qualities.find((q) => q.bitrate === streamOpts.maxBitrate)?.label ?? tr("Personnalisée") : tr("Auto");
   const allStreams = (stream.extra?.allStreams as { index: number; label: string; url: string }[] | undefined) ?? [];
   const shownTime = seekDrag !== null ? seekDrag * dur : time;
@@ -1385,7 +1472,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
                   <Icon name="zap" size={16} /> {tr("Forcer le transcodage")}
                 </button>
               )}
-              {kodis.length > 0 && <button className="btn btn-glass btn-sm" onClick={() => setSheet('cast')}><Icon name="tv" size={16} /> {tr("Lire sur Kodi")}</button>}
+              {castAvailable() && <button className="btn btn-glass btn-sm" onClick={openCast}><Icon name="cast" size={16} /> {tr("Lire sur un autre appareil")}</button>}
               <button className="btn btn-glass btn-sm" onClick={onExit}>{tr("Retour")}</button>
             </div>
           </div>
@@ -1422,7 +1509,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
               {subtitle && <div className="p-subtitle">{subtitle}</div>}
             </div>
             {sleepAt !== null && <span className="sleep-badge"><Icon name="moon" size={11} /> {sleepLabel}</span>}
-            {(kodis.length > 0 || Capacitor.isNativePlatform()) && !isLive && <button className="pbtn" onClick={() => setSheet('cast')} aria-label={tr("Lire sur un autre appareil")}><Icon name="cast" size={22} /></button>}
+            {castAvailable() && !item.extra?.trailer && <button className="pbtn" onClick={openCast} aria-label={tr("Lire sur un autre appareil")}><Icon name="cast" size={22} /></button>}
             {canTogether && <button className={`pbtn ${sync.group ? 'on' : ''}`} onClick={() => showTogether({ item, source: item.provider, container: wrap.current })} aria-label={tr("Regarder à plusieurs")}><Icon name="users" size={22} />{sync.group && <span className="p-count">{sync.group.participants.length}</span>}</button>}
             <button className="pbtn" onClick={() => setLocked(true)} aria-label={tr("Verrouiller l'écran")}><Icon name="lock" size={21} /></button>
             <button className="pbtn" onClick={() => setSheet('settings')} aria-label={tr("Réglages de lecture")}><Icon name="settings" size={22} /></button>
@@ -1627,9 +1714,9 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
               label={a.label}
               onClick={() => {
                 setSheet(null);
-                const lang = nativeEl ? stream.audioTracks[i]?.language : hlsAudio.length > 1 ? hlsAudio[i]?.lang : stream.audioTracks.find((t) => t.id === a.id)?.language;
+                const lang = nativeEl ? (audioOptions[i] as { language?: string })?.language : hlsAudio.length > 1 ? hlsAudio[i]?.lang : stream.audioTracks.find((t) => t.id === a.id)?.language;
                 if (sKey) setShowPrefs(item, { audioLang: langCode(lang) || undefined, audioLabel: a.label });
-                if (nativeEl && streamOpts.native) {
+                if (nativeEl && (streamOpts.native || found.length)) {
                   nativeEl.selectTrack('audio', i);
                   setNativeAudio(i);
                   toast(tr("Piste audio : {0}", [a.label]), 'ok');
@@ -1800,49 +1887,21 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           ))}
         </Sheet>
       )}
-      {sheet === 'cast' && (
-        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Lire sur…")}>
-          <div className="sheet-title">{tr("Lire sur un autre appareil")}</div>
-          {kodis.map((k) => (
-            <SheetItem
-              key={k.id}
-              icon={<Icon name="tv" />}
-              label={k.name}
-              right="Kodi"
-              onClick={async () => {
-                setSheet(null);
-                try {
-                  if (!stream.url || /127\.0\.0\.1|localhost|^blob:/.test(stream.url)) throw new Error(tr("Ce flux n'est pas accessible depuis Kodi"));
-                  await sendToKodi(k.id, stream.url);
-                  v()?.pause();
-                  toast(tr("Lecture lancée sur {0}", [k.name]), 'ok', { label: tr("Télécommande"), run: () => navigate(routes.remote(k.id), true) });
-                } catch (e) {
-                  toast((e as Error).message, 'err');
-                }
-              }}
-            />
-          ))}
-          {Capacitor.isNativePlatform() && (
-            <SheetItem
-              icon={<Icon name="cast" />}
-              label="Chromecast"
-              onClick={async () => {
-                setSheet(null);
-                try {
-                  await Cast.cast({ url: stream.url!, contentType: stream.kind === 'hls' ? 'application/x-mpegURL' : stream.mimeType ?? 'video/mp4', title: item.title });
-                  v()?.pause();
-                  toast(tr("Envoyé au Chromecast"), 'ok');
-                } catch (e) {
-                  if (!castCancelled(e)) toast((e as Error).message, 'err');
-                }
-              }}
-            />
-          )}
-          {!kodis.length && !Capacitor.isNativePlatform() && <p className="page-sub" style={{ padding: '6px 22px 14px' }}>{tr("Ajoute une source Kodi pour envoyer la lecture vers ta TV.")}</p>}
-        </Sheet>
-      )}
     </div>
   );
+}
+
+/** « Français · 5.1 » : langue lisible d'une piste trouvée dans le flux */
+function trackName(a: NativeTrack, i: number): string {
+  let lang = a.language && a.language !== 'und' ? a.language : '';
+  try {
+    if (lang) lang = new Intl.DisplayNames([locale], { type: 'language' }).of(lang) ?? lang;
+  } catch {
+    /* code de langue inconnu (« qaa » : version originale) */
+    if (/^qa/.test(lang)) lang = tr("Version originale");
+  }
+  const ch = a.channels ? (a.channels > 5 ? '5.1' : a.channels === 1 ? 'mono' : a.channels === 2 ? tr("Stéréo") : String(a.channels)) : '';
+  return [a.label || lang.replace(/^./, (c) => c.toUpperCase()) || tr("Piste {0}", [i + 1]), ch].filter(Boolean).join(' · ');
 }
 
 /** Sous-titres texte affichés par-dessus la vidéo native (même style que ceux du lecteur classique). */

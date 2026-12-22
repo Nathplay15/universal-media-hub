@@ -844,6 +844,7 @@ function Appearance() {
       </Group>
       <Group title={tr("Confort")}>
         <Toggle k="reduceMotion" icon="zap" title={tr("Réduire les animations")} />
+        <Select k="glass" icon="layers" title={tr("Effets de transparence")} sub={tr("Les désactiver rend l'app plus fluide sur les appareils modestes")} options={[['auto', tr("Automatique")], ['on', tr("Activés")], ['off', tr("Désactivés")]]} />
         <Select k="textSize" icon="type" title={tr("Taille du texte")} options={[['normal', tr("Normale")], ['large', tr("Grande")], ['xlarge', tr("Très grande")]]} />
         <Toggle k="highContrast" icon="eye" title={tr("Contraste renforcé")} sub={tr("Textes plus blancs, bordures visibles, sans effets de transparence")} />
         <Toggle k="haptics" icon="phone" title={tr("Retour haptique")} sub={tr("Légères vibrations au toucher")} />
@@ -894,6 +895,7 @@ function Playback() {
             {s.videoPlayer !== 'external' && <Toggle k="autoPip" icon="pip" title={tr("Image dans l'image automatique")} sub={tr("En quittant l'app pendant un film, la vidéo continue dans une petite fenêtre")} />}
             {s.videoPlayer !== 'external' && <Toggle k="backgroundPlay" icon="headphones" title={tr("Lecture en arrière-plan")} sub={tr("Le son continue écran éteint ou dans une autre app, avec les commandes dans la notification")} />}
             {s.videoPlayer !== 'external' && <Toggle k="matchFrameRate" icon="tv" title={tr("Fréquence de l'écran adaptée (Android TV)")} sub={tr("Bascule la TV en 24p, 25p… selon le film")} />}
+            {s.videoPlayer !== 'external' && document.documentElement.classList.contains('tv') && <Toggle k="audioPassthrough" icon="volume" title={tr("Son Dolby / DTS d'origine")} sub={tr("Envoyé tel quel à la TV ou à l'ampli. À désactiver si certaines vidéos ou chaînes sont muettes.")} />}
           </>
         )}
         <Toggle k="preferTranscode" icon="zap" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Toujours transcoder")} sub={tr("À activer si certains fichiers ne se lisent pas")} />

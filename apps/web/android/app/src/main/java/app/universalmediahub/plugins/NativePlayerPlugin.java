@@ -1,5 +1,14 @@
 package app.universalmediahub.plugins;
 
+import android.app.ActivityManager;
+import android.media.AudioManager;
+import android.os.SystemClock;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.SeekParameters;
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory;
+import androidx.media3.exoplayer.hls.HlsMediaSource;
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory;
+import java.util.Locale;
 import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
 import android.app.UiModeManager;
@@ -106,6 +115,16 @@ public class NativePlayerPlugin extends Plugin {
     private boolean inPip = false;
     /** Reprises automatiques après une erreur réseau (transcodage trop lent, Wi-Fi qui décroche) */
     private int netRetries = 0;
+    /** Au moins une image ou un son est sorti depuis le chargement */
+    private boolean started = false;
+    /** Heure du dernier démarrage réussi : le compte des reprises repart de zéro si la lecture a tenu un moment */
+    private long readyAt = 0;
+    /** Change à chaque chargement : une reprise prévue pour la vidéo précédente est abandonnée */
+    private int loadRound = 0;
+    /** Chaîne en direct : reconnexion automatique, jamais de « fin » */
+    private boolean live = false;
+    /** Son toujours décodé par l'appareil (téléphones, ou TV si l'envoi Dolby / DTS direct est coupé) */
+    private boolean pcmOnly = true;
     public static NativePlayerPlugin instance;
 
     @Override
@@ -144,9 +163,20 @@ public class NativePlayerPlugin extends Plugin {
         // Radio : son seul, sans surface vidéo ni WebView transparente, et la lecture continue écran éteint
         final boolean audioOnly = Boolean.TRUE.equals(call.getBoolean("audioOnly", false));
         if (audioOnly) background = true;
+        final boolean isLive = Boolean.TRUE.equals(call.getBoolean("live", false));
+        final boolean pcm = !isTv() || !Boolean.TRUE.equals(call.getBoolean("passthrough", true));
 
         getActivity().runOnUiThread(() -> {
             try {
+                if (player != null && pcm != pcmOnly) {
+                    int a = pendingAudio;
+                    int t = pendingText;
+                    releaseAll();
+                    pendingAudio = a;
+                    pendingText = t;
+                }
+                pcmOnly = pcm;
+                live = isLive;
                 ensurePlayer();
                 if (audioOnly) {
                     view.setVisibility(View.GONE);
@@ -158,30 +188,57 @@ public class NativePlayerPlugin extends Plugin {
                     getBridge().getWebView().setBackgroundColor(Color.TRANSPARENT);
                 }
                 Map<String, String> props = new HashMap<>();
+                String agent = "MediaHub/Android ExoPlayer";
                 Iterator<String> keys = headers.keys();
                 while (keys.hasNext()) {
                     String k = keys.next();
-                    props.put(k, headers.optString(k));
+                    // Certains fournisseurs TV n'acceptent que l'application qu'ils ont prévue
+                    if ("user-agent".equalsIgnoreCase(k)) agent = headers.optString(k);
+                    else props.put(k, headers.optString(k));
                 }
                 DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                        .setUserAgent("MediaHub/Android ExoPlayer")
+                        .setUserAgent(agent)
                         .setAllowCrossProtocolRedirects(true)
                         .setConnectTimeoutMs(20000)
                         .setReadTimeoutMs(40000)
                         .setDefaultRequestProperties(props);
-                DefaultMediaSourceFactory factory = new DefaultMediaSourceFactory(
-                        new DefaultDataSource.Factory(getContext(), http),
-                        new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true));
+                DefaultDataSource.Factory data = new DefaultDataSource.Factory(getContext(), http);
                 // Un transcodage lent fait attendre les segments : on insiste plus longtemps avant d'abandonner
-                factory.setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(8));
+                DefaultLoadErrorHandlingPolicy patient = new DefaultLoadErrorHandlingPolicy(8);
+                // Télévision : images de départ sans IDR (diffusion entrelacée) et pistes DTS des fichiers M2TS
+                int ts = DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS | (isLive ? DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES : 0);
+                MediaSource.Factory factory;
+                if ("hls".equals(kind)) {
+                    // En direct, on ouvre un premier morceau avant de décider des pistes : beaucoup de chaînes
+                    // n'annoncent que l'image dans leur liste, et le son était alors ignoré
+                    factory = new HlsMediaSource.Factory(data)
+                            .setExtractorFactory(new DefaultHlsExtractorFactory(ts, true))
+                            .setAllowChunklessPreparation(!isLive)
+                            .setLoadErrorHandlingPolicy(patient);
+                } else {
+                    factory = new DefaultMediaSourceFactory(data, new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true).setTsExtractorFlags(ts))
+                            .setLoadErrorHandlingPolicy(patient);
+                }
+                // Plusieurs langues sur une chaîne : celle du téléphone d'abord (jamais imposé aux films, qui ont leur propre choix)
+                player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                        .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                        .setPreferredAudioLanguage(isLive ? Locale.getDefault().getLanguage() : null)
+                        .build());
+                // Reprise : l'image clé la plus proche, bien plus rapide que de tout décoder jusqu'à la seconde exacte
+                player.setSeekParameters(new SeekParameters(4_000_000, 1_000_000));
                 netRetries = 0;
+                readyAt = 0;
+                started = false;
+                loadRound++;
                 MediaItem.Builder b = new MediaItem.Builder().setUri(Uri.parse(url));
                 if ("hls".equals(kind)) b.setMimeType(MimeTypes.APPLICATION_M3U8);
                 MediaMetadata.Builder meta = new MediaMetadata.Builder().setTitle(title).setArtist(subtitle).setDisplayTitle(title);
                 if (artwork != null && artwork.startsWith("http")) meta.setArtworkUri(Uri.parse(artwork));
                 b.setMediaMetadata(meta.build());
                 MediaSource source = factory.createMediaSource(b.build());
-                player.setMediaSource(source, Math.max(0, startMs));
+                // Chaîne : au présent, pas au début de ce que le serveur garde en mémoire
+                if (isLive) player.setMediaSource(source);
+                else player.setMediaSource(source, Math.max(0, startMs));
                 player.prepare();
                 player.setPlayWhenReady(true);
                 startSession();
@@ -208,7 +265,11 @@ public class NativePlayerPlugin extends Plugin {
     @PluginMethod
     public void seek(PluginCall call) {
         long ms = Math.round(call.getData().optDouble("ms", 0));
+        boolean exact = Boolean.TRUE.equals(call.getBoolean("exact", false));
         ui(call, () -> {
+            // Une image clé toute proche suffit : la reprise est immédiate, même en 4K sur une tablette modeste
+            long margin = Math.abs(ms - player.getCurrentPosition()) > 45000 ? 4_000_000 : 1_500_000;
+            player.setSeekParameters(exact ? SeekParameters.EXACT : new SeekParameters(margin, margin));
             player.seekTo(Math.max(0, ms));
             emitTime();
         });
@@ -224,6 +285,26 @@ public class NativePlayerPlugin extends Plugin {
     public void setVolume(PluginCall call) {
         float v = call.getFloat("volume", 1f);
         ui(call, () -> player.setVolume(Math.max(0f, Math.min(1f, v))));
+    }
+
+    /** Volume de l'appareil (0 à 1), comme les touches du téléphone. Sans « value » : lecture seule. */
+    @PluginMethod
+    public void systemVolume(PluginCall call) {
+        double v = call.getData().optDouble("value", -1);
+        AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        boolean ok = max > 0 && !am.isVolumeFixed();
+        if (ok && v >= 0) {
+            try {
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, (int) Math.round(Math.min(1, v) * max), 0);
+            } catch (SecurityException e) {
+                ok = false; // mode Ne pas déranger
+            }
+        }
+        JSObject r = new JSObject();
+        r.put("supported", ok);
+        r.put("value", max > 0 ? am.getStreamVolume(AudioManager.STREAM_MUSIC) / (double) max : 1);
+        call.resolve(r);
     }
 
     /** type : "audio" ou "text" ; ordinal : rang de la piste dans le fichier (-1 = sous-titres désactivés) */
@@ -420,7 +501,7 @@ public class NativePlayerPlugin extends Plugin {
         // Sur téléphone, l'audio est toujours décodé en PCM (FFmpeg en priorité pour AC-3/E-AC-3/DTS) :
         // certains téléphones annoncent à tort une sortie Dolby « directe » et la piste reste muette.
         // Sur TV, le son Dolby/DTS peut partir tel quel vers l'ampli (passthrough).
-        final boolean tv = isTv();
+        final boolean tv = !pcmOnly;
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(ctx) {
             @Override
             @SuppressWarnings("deprecation")
@@ -435,12 +516,26 @@ public class NativePlayerPlugin extends Plugin {
             }
         }
                 .setExtensionRendererMode(tv ? DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON : DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
-                .setEnableDecoderFallback(true);
+                .setEnableDecoderFallback(true)
+                // Décodage hors du fil principal, aussi avant Android 12 : moins d'images perdues
+                .forceEnableMediaCodecAsynchronousQueueing();
         DefaultTrackSelector selector = new DefaultTrackSelector(ctx);
         // Les sous-titres texte sont affichés par l'interface web : ExoPlayer ne dessine que ceux qu'on lui demande
         selector.setParameters(selector.buildUponParameters().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true));
+        // Le tampon par défaut (144 Mo) remplit presque toute la mémoire d'une tablette moyenne : tout ralentit.
+        // On le règle sur ce dont l'appareil dispose vraiment.
+        ActivityManager am = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
+        int heap = am != null ? am.getMemoryClass() : 192;
+        int buffer = Math.max(32, Math.min(120, heap * 35 / 100)) * 1024 * 1024;
+        DefaultLoadControl load = new DefaultLoadControl.Builder()
+                .setBufferDurationsMs(30000, 50000, 1000, 2000)
+                .setTargetBufferBytes(buffer)
+                .setPrioritizeTimeOverSizeThresholds(false)
+                .setBackBuffer(heap >= 256 ? 15000 : 0, true)
+                .build();
         player = new ExoPlayer.Builder(ctx, renderers)
                 .setTrackSelector(selector)
+                .setLoadControl(load)
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
                 .setHandleAudioBecomingNoisy(true)
                 .setSeekBackIncrementMs(10000)
@@ -452,7 +547,8 @@ public class NativePlayerPlugin extends Plugin {
             public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_BUFFERING) emit("waiting", null);
                 else if (state == Player.STATE_READY) {
-                    netRetries = 0;
+                    readyAt = SystemClock.elapsedRealtime();
+                    started = true;
                     JSObject o = new JSObject();
                     o.put("duration", durationSec());
                     o.put("seekable", player.isCurrentMediaItemSeekable());
@@ -462,7 +558,11 @@ public class NativePlayerPlugin extends Plugin {
                     emit("ready", o);
                     applyPending();
                     maybeMatchFrameRate();
-                } else if (state == Player.STATE_ENDED) emit("ended", null);
+                } else if (state == Player.STATE_ENDED) {
+                    // Une chaîne ne finit pas : la connexion a été coupée, on la rouvre
+                    if (live && retry(true)) return;
+                    emit("ended", null);
+                }
             }
 
             @Override
@@ -490,23 +590,14 @@ public class NativePlayerPlugin extends Plugin {
                         player.prepare();
                         return;
                     }
+                    // Chaîne qui marchait : on insiste aussi sur une réponse en erreur ou un morceau abîmé,
+                    // fréquents au changement de programme
                     boolean net = c == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
                             || c == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
                             || c == PlaybackException.ERROR_CODE_IO_UNSPECIFIED
-                            || c == PlaybackException.ERROR_CODE_TIMEOUT;
-                    if (net && netRetries < 4) {
-                        // On reprend au même endroit après une courte pause plutôt que d'afficher une erreur
-                        netRetries++;
-                        emit("waiting", null);
-                        final long pos = player.getCurrentPosition();
-                        handler.postDelayed(() -> {
-                            if (player == null) return;
-                            player.seekTo(pos);
-                            player.prepare();
-                            player.setPlayWhenReady(true);
-                        }, 1500L * netRetries);
-                        return;
-                    }
+                            || c == PlaybackException.ERROR_CODE_TIMEOUT
+                            || (live && started && c >= 2000 && c < 4000);
+                    if (net && retry(false)) return;
                 }
                 JSObject o = new JSObject();
                 o.put("code", error.errorCode);
@@ -564,6 +655,27 @@ public class NativePlayerPlugin extends Plugin {
         ViewGroup parent = (ViewGroup) web.getParent();
         parent.addView(view, 0, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         web.setBackgroundColor(Color.TRANSPARENT);
+    }
+
+    /** Reprend après une coupure ; faux quand les essais sont épuisés */
+    private boolean retry(boolean ended) {
+        if (readyAt > 0 && SystemClock.elapsedRealtime() - readyAt > 20000) netRetries = 0;
+        readyAt = 0;
+        if (player == null || netRetries >= (live ? 8 : 4)) return false;
+        netRetries++;
+        emit("waiting", null);
+        final long pos = player.getCurrentPosition();
+        final ExoPlayer mine = player;
+        final int round = ++loadRound;
+        handler.postDelayed(() -> {
+            if (player == null || player != mine || round != loadRound) return;
+            // Au même endroit après une courte pause ; en direct, au présent
+            if (live) player.seekToDefaultPosition();
+            else player.seekTo(pos);
+            player.prepare();
+            if (!ended || live) player.setPlayWhenReady(true);
+        }, Math.min(6000, 1500L * netRetries));
+        return true;
     }
 
     /** Décalage du son (ms) : positif = le son arrive plus tard que l'image */
@@ -794,6 +906,9 @@ public class NativePlayerPlugin extends Plugin {
         o.put("position", player.getCurrentPosition() / 1000.0);
         o.put("duration", durationSec());
         o.put("buffered", player.getBufferedPosition() / 1000.0);
+        AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        if (max > 0) o.put("volume", am.getStreamVolume(AudioManager.STREAM_MUSIC) / (double) max);
         emit("time", o);
     }
 

@@ -5,7 +5,7 @@ import type { Library, ListOpts, ListResult, MediaItem, ProviderStatus, StreamIn
 import { loadSourcesCached, saveSources, loadSources, type DirectSource } from './vault';
 import { makeProvider } from './providers';
 import { awayUrlOf, pickAddress, resetAddresses } from './homeAway';
-import type { Bookmark, DirectProvider, DownloadParts, GuideProgram, HomeRow, LyricLine, PlaybackState, PlaylistRef, ReaderInfo } from './types';
+import type { Bookmark, DirectProvider, DownloadParts, GuideProgram, HomeRow, LyricLine, CastTarget, PlaybackState, PlaylistRef, ReaderInfo } from './types';
 import { httpText, withTimeout } from './http';
 import { hashStr, parseLrc } from './util';
 import { createStore, favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
@@ -286,6 +286,20 @@ export async function localTrailer(ref: string): Promise<string | null> {
 
 /* --------------------------------------------------------------- Recherche */
 
+/** Profil enfant : on ne cherche que dans les bibliothèques permises, source par source */
+async function searchAllowed(p: DirectProvider, q: string, limit: number): Promise<MediaItem[]> {
+  const allowed = isKids ? settingsStore.get().kidsLibraries : [];
+  if (!allowed.length) return p.search(q, limit);
+  const ids = allowed.filter((k) => k.startsWith(`${p.source.id}:`)).map((k) => k.slice(p.source.id.length + 1));
+  if (!ids.length) return [];
+  const found = p.searchIn
+    ? await p.searchIn(q, limit, ids)
+    : (await Promise.all(ids.map((id) => p.listItems(id, { limit: 1000 }).then((r) => r.items, () => [])))).flat().filter((i) => foldText(i.title).includes(foldText(q)));
+  return [...new Map(found.map((i) => [i.id, i])).values()].slice(0, limit);
+}
+
+const foldText = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
 export async function search(q: string, limit = 40, onPartial?: (items: MediaItem[], pending: number) => void): Promise<MediaItem[]> {
   const providers = await enabledProviders();
   const out: MediaItem[] = [];
@@ -293,7 +307,7 @@ export async function search(q: string, limit = 40, onPartial?: (items: MediaIte
   await Promise.all(
     providers.map(async (p) => {
       try {
-        const r = await withTimeout(p.search(q, limit), 20000, p.source.name);
+        const r = await withTimeout(searchAllowed(p, q, limit), 20000, p.source.name);
         out.push(...remember(r));
       } catch {
         /* source muette */
@@ -543,21 +557,37 @@ export interface StreamOpts {
   subtitleBurnIndex?: number;
   /** Lecteur natif ExoPlayer : demande le fichier d'origine (il sait tout décoder) */
   native?: boolean;
+  /** Lecture sur un autre appareil : le flux est choisi pour lui, pas pour le téléphone */
+  cast?: CastTarget;
+  /** Cet appareil ne lit pas le format d'origine : flux converti par le serveur */
+  convert?: boolean;
+  /** Position de départ d'un flux converti en continu (secondes) */
+  castStart?: number;
 }
 
 export async function getStream(ref: string, opts: StreamOpts = {}): Promise<StreamInfo & { ref: string }> {
   const { instanceId, localId } = splitRef(ref);
   // Titre téléchargé : lecture du fichier local, même sans réseau
-  const offline = !opts.transcode && !opts.maxBitrate ? await localStream(ref, opts.native).catch(() => null) : null;
-  if (offline) {
+  const downloaded = async (native?: boolean) => {
+    const f = await localStream(ref, native).catch(() => null);
     const lp = getLocalProgress(ref);
-    return { ref, ...offline, startPosition: lp && lp.duration && lp.position < lp.duration * 0.92 ? lp.position : undefined };
-  }
+    return f && { ref, ...f, startPosition: lp && lp.duration && lp.position < lp.duration * 0.92 ? lp.position : undefined };
+  };
+  // Vers un autre appareil, le serveur passe d'abord : lui seul sait convertir le format
+  const offline = !opts.transcode && !opts.maxBitrate && !opts.cast ? await downloaded(opts.native) : null;
+  if (offline) return offline;
   const s = settingsStore.get();
   const merged: StreamOpts = { ...opts };
   if (merged.maxBitrate === undefined && s.maxBitrate > 0) merged.maxBitrate = s.maxBitrate;
-  if (merged.transcode === undefined && s.preferTranscode) merged.transcode = true;
-  const info = await (await providerFor(instanceId)).getStreamInfo(localId, merged);
+  if (merged.transcode === undefined && s.preferTranscode && !merged.cast) merged.transcode = true;
+  let info: StreamInfo;
+  try {
+    info = await (await providerFor(instanceId)).getStreamInfo(localId, merged);
+  } catch (e) {
+    const f = opts.cast ? await downloaded(true) : null;
+    if (f) return f;
+    throw e;
+  }
   const local = getLocalProgress(ref);
   if (local && local.position > 20 && local.duration && local.position < local.duration * 0.92 && (!info.startPosition || new Date(local.updatedAt).getTime() > Date.now() - 7 * 86400_000)) {
     info.startPosition = Math.max(info.startPosition ?? 0, local.position);

@@ -82,6 +82,12 @@
             </intent-filter>
         </service>
 
+        <!-- Le téléphone transmet lui-même un média à la télé : Wi-Fi et app gardés éveillés -->
+        <service
+            android:name=".plugins.RelayService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="false" />
+
         <!-- Musique, podcasts, livres audio : écran éteint, montre, Android Auto -->
         <service
             android:name=".plugins.MusicService"

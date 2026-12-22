@@ -11,11 +11,12 @@ export interface Store<T> {
   subscribe(fn: () => void): () => void;
 }
 
+/** Clé vide : état gardé en mémoire seulement, jamais écrit sur l'appareil */
 export function createStore<T>(rawKey: string, initial: T, merge = true): Store<T> {
   const key = pkey(rawKey);
   let state: T = initial;
   try {
-    const raw = localStorage.getItem(key);
+    const raw = rawKey ? localStorage.getItem(key) : null;
     if (raw) {
       const parsed = JSON.parse(raw) as T;
       state = merge && typeof initial === 'object' && !Array.isArray(initial) && initial !== null ? { ...initial, ...parsed } : parsed;
@@ -29,14 +30,16 @@ export function createStore<T>(rawKey: string, initial: T, merge = true): Store<
     get: () => state,
     set(next) {
       state = typeof next === 'function' ? (next as (p: T) => T)(state) : next;
-      window.clearTimeout(saveTimer);
-      saveTimer = window.setTimeout(() => {
-        try {
-          localStorage.setItem(key, JSON.stringify(state));
-        } catch {
-          /* quota dépassé */
-        }
-      }, 150);
+      if (rawKey) {
+        window.clearTimeout(saveTimer);
+        saveTimer = window.setTimeout(() => {
+          try {
+            localStorage.setItem(key, JSON.stringify(state));
+          } catch {
+            /* quota dépassé */
+          }
+        }, 150);
+      }
       subs.forEach((f) => f());
     },
     subscribe(fn) {
@@ -142,6 +145,10 @@ export interface Settings {
   settingsRev: number;
   /** Android TV : caler la fréquence de l'écran sur celle du film */
   matchFrameRate: boolean;
+  /** Android TV : son Dolby / DTS envoyé tel quel à la TV ou à l'ampli */
+  audioPassthrough: boolean;
+  /** Effets de flou : automatique selon la puissance de l'appareil */
+  glass: 'auto' | 'on' | 'off';
   /** Téléchargements uniquement en Wi-Fi */
   downloadWifiOnly: boolean;
   /** Emplacement des téléchargements : 0 = téléphone, 1+ = carte SD */
@@ -278,6 +285,8 @@ export const DEFAULT_SETTINGS: Settings = {
   traktTwoWay: false,
   plexWatchlist: false,
   matchFrameRate: true,
+  audioPassthrough: true,
+  glass: 'auto',
   downloadWifiOnly: true,
   downloadVolume: 0,
   autoDeleteWatched: 0,

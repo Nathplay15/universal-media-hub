@@ -15,6 +15,7 @@ import { Layout } from './ui/Layout';
 import { Toasts, toast } from './ui/toast';
 import { tr } from './i18n';
 import { ItemActionsHost } from './ui/ItemActions';
+import { CastHost } from './ui/CastUi';
 import { TogetherHost } from './ui/Together';
 import { ScreensaverHost } from './ui/Screensaver';
 import { ShareSheetHost } from './ui/ShareSheet';
@@ -248,6 +249,7 @@ function MainApp() {
         </Layout>
       )}
       <AudioPlayer hidden={fullscreen} />
+      <CastHost hidden={fullscreen} />
       <ItemActionsHost />
       {!isKids && <TogetherHost inPlayer={p === '/play'} />}
       <ScreensaverHost />
