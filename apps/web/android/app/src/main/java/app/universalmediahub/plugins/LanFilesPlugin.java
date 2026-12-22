@@ -635,7 +635,7 @@ public class LanFilesPlugin extends Plugin {
         public long size() throws IOException {
             HttpURLConnection conn = openConn(null);
             try {
-                long len = conn.getContentLengthLong();
+                long len = DownloadsPlugin.length(conn);
                 if (len <= 0) {
                     String cr = conn.getHeaderField("Content-Range");
                     if (cr != null && cr.contains("/")) len = Long.parseLong(cr.substring(cr.indexOf('/') + 1).trim());

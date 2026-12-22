@@ -34,6 +34,16 @@ import java.util.Iterator;
  */
 @CapacitorPlugin(name = "Downloads")
 public class DownloadsPlugin extends Plugin {
+    /** Taille annoncée par le serveur (-1 si inconnue) ; getContentLengthLong n'existe qu'à partir d'Android 7 */
+    static long length(java.net.URLConnection c) {
+        try {
+            String v = c.getHeaderField("Content-Length");
+            return v == null ? -1 : Long.parseLong(v.trim());
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
 
     private DownloadManager dm() {
         return (DownloadManager) getContext().getSystemService(Context.DOWNLOAD_SERVICE);

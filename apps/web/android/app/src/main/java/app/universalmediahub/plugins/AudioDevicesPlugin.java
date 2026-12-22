@@ -25,7 +25,7 @@ public class AudioDevicesPlugin extends Plugin {
 
     static boolean isHeadset(int t) {
         return t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == AudioDeviceInfo.TYPE_WIRED_HEADSET
-            || t == AudioDeviceInfo.TYPE_USB_HEADSET || t == 26 /* BLE_HEADSET */ || t == 27 /* BLE_SPEAKER */;
+            || t == AudioDeviceInfo.TYPE_USB_HEADSET || t == AudioDeviceInfo.TYPE_BLE_HEADSET || t == AudioDeviceInfo.TYPE_BLE_SPEAKER;
     }
 
     private static JSArray list(AudioDeviceInfo[] devs) {
@@ -35,7 +35,7 @@ public class AudioDevicesPlugin extends Plugin {
             JSObject o = new JSObject();
             CharSequence n = d.getProductName();
             o.put("name", n != null ? n.toString() : "");
-            o.put("bluetooth", d.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || d.getType() == 26 || d.getType() == 27);
+            o.put("bluetooth", d.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || d.getType() == AudioDeviceInfo.TYPE_BLE_HEADSET || d.getType() == AudioDeviceInfo.TYPE_BLE_SPEAKER);
             a.put(o);
         }
         return a;

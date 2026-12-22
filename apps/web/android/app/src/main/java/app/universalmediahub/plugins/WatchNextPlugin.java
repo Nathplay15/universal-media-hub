@@ -1,5 +1,6 @@
 package app.universalmediahub.plugins;
 
+import android.annotation.SuppressLint;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -31,6 +32,8 @@ import app.universalmediahub.MainActivity;
  * L'app y publie ses titres en cours ; un appui relance la lecture dans l'app.
  * Fire TV et les téléphones n'ont pas ce fournisseur : l'appel répond simplement supported = false.
  */
+// Bibliothèque faite pour être appelée ainsi : ses méthodes sont marquées « privées » par erreur
+@SuppressLint("RestrictedApi")
 @CapacitorPlugin(name = "WatchNext")
 public class WatchNextPlugin extends Plugin {
 

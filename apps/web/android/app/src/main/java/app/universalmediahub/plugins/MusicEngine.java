@@ -33,6 +33,7 @@ import androidx.media3.session.LibraryResult;
 import androidx.media3.session.MediaLibraryService.LibraryParams;
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession;
 import androidx.media3.session.MediaSession;
+import androidx.media3.session.SessionError;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -466,7 +467,7 @@ final class MusicEngine {
         @Override
         public ListenableFuture<LibraryResult<MediaItem>> onGetItem(@NonNull MediaLibrarySession s, @NonNull MediaSession.ControllerInfo b, @NonNull String id) {
             JSONObject o = CarLibrary.find(ctx, id);
-            return Futures.immediateFuture(o == null ? LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE) : LibraryResult.ofItem(CarLibrary.browse(ctx, o), null));
+            return Futures.immediateFuture(o == null ? LibraryResult.ofError(SessionError.ERROR_BAD_VALUE) : LibraryResult.ofItem(CarLibrary.browse(ctx, o), null));
         }
 
         @NonNull

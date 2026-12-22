@@ -133,7 +133,7 @@ public class LiveUpdatePlugin extends Plugin {
         try {
             int code = c.getResponseCode();
             if (code / 100 != 2) throw new Exception("HTTP " + code);
-            long total = c.getContentLengthLong();
+            long total = DownloadsPlugin.length(c);
             long done = 0;
             long last = 0;
             try (InputStream in = c.getInputStream(); OutputStream os = new FileOutputStream(out)) {

@@ -1,8 +1,10 @@
 package app.universalmediahub;
 
+import android.app.SearchManager;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
@@ -82,6 +84,13 @@ public class MainActivity extends BridgeActivity {
         if (intent == null) return;
         // Lien partagé (texte) ou lien vidéo / audio ouvert avec l'app
         String shared = null;
+        // « Lance … sur Media Hub » (Assistant, Android Auto) : la recherche s'ouvre avec les mots prononcés
+        if (MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH.equals(intent.getAction())) {
+            String q = intent.getStringExtra(SearchManager.QUERY);
+            intent.setAction(Intent.ACTION_MAIN);
+            if (q != null && !q.trim().isEmpty()) WidgetPlugin.deliver("/search?q=" + android.net.Uri.encode(q.trim()));
+            return;
+        }
         if (Intent.ACTION_SEND.equals(intent.getAction())) shared = intent.getStringExtra(Intent.EXTRA_TEXT);
         else if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
             String sc = intent.getData().getScheme();
