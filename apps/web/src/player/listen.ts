@@ -36,7 +36,7 @@ export function pickVoices(list: { lang?: string; name?: string; type?: string; 
 }
 
 export async function voices(): Promise<Voice[]> {
-  const r = await CapacitorHttp.get({ url: `${HOME}model-list.json`, connectTimeout: 15000, readTimeout: 20000 });
+  const r = await CapacitorHttp.request({ method: 'GET', url: `${HOME}model-list.json`, connectTimeout: 15000, readTimeout: 20000 });
   if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
   return pickVoices(typeof r.data === 'string' ? JSON.parse(r.data) : r.data);
 }

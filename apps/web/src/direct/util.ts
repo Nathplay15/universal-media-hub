@@ -6,7 +6,7 @@ export const VIDEO_EXTS = new Set(['mkv', 'mp4', 'avi', 'mov', 'wmv', 'flv', 'we
 export const AUDIO_EXTS = new Set(['mp3', 'flac', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'wma', 'alac', 'aiff', 'ape', 'mka']);
 export const SUB_EXTS = new Set(['srt', 'vtt', 'ass', 'ssa']);
 /** Livres et BD en un seul fichier (CBR : souvent un ZIP mal nommé) */
-export const BOOK_EXTS = new Set(['epub', 'cbz', 'cbr', 'pdf']);
+export const BOOK_EXTS = new Set(['epub', 'cbz', 'cbr', 'cb7', 'pdf']);
 export const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp']);
 
 /** Adresse d'une liste HLS, y compris passée en paramètre à un relais (« ?url=…index.m3u8 ») */

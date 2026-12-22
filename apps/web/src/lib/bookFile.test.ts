@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { strToU8 as enc, zipSync } from 'fflate';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { blobSource, inside, openBook, openZip } from './bookFile';
 import { parseOpds } from '../direct/providers/opds';
 
@@ -46,8 +46,23 @@ describe('livres en un fichier', () => {
     expect((await r.book!(0)).html).toMatch(/src="blob:\d+"/);
   });
   it('formats refusés clairement', async () => {
-    await expect(openBook({ key: 'x', blob: file(strToU8('Rar!\u001a\u0007xxxxxxxxxxxxxxxxxxxxxxxx')) })).rejects.toThrow(/CBR/);
+    await expect(openBook({ key: 'x', blob: file(strToU8('PKxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx')) })).rejects.toThrow(/illisible/);
     await expect(openBook({ key: 'x', blob: file(strToU8('n’importe quoi')) })).rejects.toThrow();
+  });
+  it('CBR : pages dans l’ordre, archive chiffrée refusée, mémoire rendue', async () => {
+    const rar = file(strToU8('Rar!\u001a\u0007xxxxxxxxxxxxxxxxxxxxxxxx'));
+    let locked = false;
+    const close = vi.fn(async () => {});
+    const page = (name: string) => ({ path: 'T1/', file: { name, extract: async () => { if (locked) throw new Error('crypt'); return new File([name], name); } } });
+    vi.doMock('libarchive.js', () => ({ Archive: { init: () => {}, open: async () => ({ close, getFilesArray: async () => [page('10.jpg'), page('2.jpg'), page('lisez.txt')] }) } }));
+    const b = await openBook({ key: 'x', blob: rar });
+    expect(b.count).toBe(2);
+    b.close!();
+    expect(close).toHaveBeenCalledTimes(1);
+    locked = true;
+    await expect(openBook({ key: 'x', blob: rar })).rejects.toThrow(/mot de passe/);
+    expect(close).toHaveBeenCalledTimes(2);
+    vi.doUnmock('libarchive.js');
   });
   it('chemins relatifs', () => expect(inside('OEBPS/t/a b.xhtml', '../img/%C3%A9.jpg')).toBe('OEBPS/img/é.jpg'));
 });

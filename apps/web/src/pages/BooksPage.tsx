@@ -60,10 +60,10 @@ export default function BooksPage() {
           <button className="btn btn-accent" onClick={add}><Icon name="plus" size={18} /> {tr("Ajouter des livres")}</button>
           {phone.length > 0 && <button className="btn btn-soft" aria-pressed={edit} onClick={() => setEdit(!edit)}>{edit ? tr("Terminé") : tr("Retirer")}</button>}
         </div>
-        {phone.length ? grid(phone, true) : <Empty icon="book-open" title={tr("Aucun livre pour l'instant")}>{tr("Choisis des fichiers EPUB, PDF ou CBZ de ton téléphone : ils restent à leur place et s'ouvrent ici.")}</Empty>}
+        {phone.length ? grid(phone, true) : <Empty icon="book-open" title={tr("Aucun livre pour l'instant")}>{tr("Choisis des fichiers EPUB, PDF, CBZ, CBR ou CB7 de ton téléphone : ils restent à leur place et s'ouvrent ici.")}</Empty>}
         {going.length > 0 && <><h2 className="section-title" style={{ margin: '26px var(--pad) 12px' }}>{tr("Commencés ailleurs")}</h2>{grid(going, false)}</>}
       </div>
-      <input ref={input} type="file" multiple hidden accept=".epub,.pdf,.cbz,.cbr,application/epub+zip,application/pdf" onChange={(e) => {
+      <input ref={input} type="file" multiple hidden accept=".epub,.pdf,.cbz,.cbr,.cb7,application/epub+zip,application/pdf" onChange={(e) => {
         const f = [...(e.target.files ?? [])].filter((x) => isBook(x.name));
         e.target.value = '';
         added(addDeviceFiles(f));

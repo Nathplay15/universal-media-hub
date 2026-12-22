@@ -1,5 +1,5 @@
 /**
- * Livres et BD en un seul fichier (CBZ, EPUB, PDF) : ouverts sans tout charger en mémoire, morceau par morceau.
+ * Livres et BD en un seul fichier (CBZ, CBR, CB7, EPUB, PDF) : ouverts sans tout charger en mémoire, morceau par morceau.
  * Les PDF sont dessinés par Android ; le reste est lu ici, d'où qu'il vienne (téléphone, partage réseau, catalogue).
  */
 import { Capacitor } from '@capacitor/core';
@@ -73,6 +73,62 @@ export async function openZip(src: ByteSource): Promise<{ names: string[]; data:
   };
 }
 
+/** Fichier entier : servi directement par Android quand c'est possible, sinon lu par morceaux */
+async function wholeFile(src: ByteSource, uri: string, blob?: Blob): Promise<Blob> {
+  if (blob) return blob;
+  const direct = await fetch(Capacitor.convertFileSrc(uri)).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+  if (direct?.size === src.size) return direct;
+  const parts: BlobPart[] = [];
+  for (let at = 0; at < src.size; at += 4e6) parts.push((await src.read(at, Math.min(4e6, src.size - at))) as BlobPart);
+  return new Blob(parts);
+}
+
+/** Archive RAR (CBR) ou 7z (CB7). `whole` : tout sortir d'un coup, car un 7z relit tout depuis le début à chaque page. */
+async function openArchive(file: Blob, whole: boolean): Promise<Zip> {
+  const { Archive } = await import('libarchive.js');
+  const bad = () => new Error(tr("Archive illisible, incomplète ou protégée par un mot de passe"));
+  let stop: (e: Error) => void = () => {};
+  const broken = new Promise<never>((_, no) => (stop = no));
+  broken.catch(() => {});
+  Archive.init({
+    getWorker: () => {
+      const w = new Worker(new URL('archive/worker-bundle.js', document.baseURI), { type: 'module' });
+      w.addEventListener('error', () => stop(bad()));
+      // Une erreur dans l'archive ne revient pas par le chemin normal
+      w.addEventListener('messageerror', () => stop(bad()));
+      return w;
+    },
+  });
+  const timed = <T>(p: Promise<T>, ms: number) => Promise.race([p, broken, new Promise<never>((_, no) => window.setTimeout(() => no(bad()), ms))]);
+  const ar = await timed(Archive.open(new File([file], 'livre')), 60_000);
+  const files = new Map<string, { extract?: () => Promise<File> } | File>();
+  try {
+    if (whole && file.size < 150e6) await timed(ar.extractFiles(), 120_000);
+    for (const f of (await timed(ar.getFilesArray(), 60_000)) as { file: File; path: string }[]) if (f.file?.name) files.set(f.path + f.file.name, f.file);
+    // Une archive chiffrée se laisse souvent lister : la première page dit la vérité
+    const first = [...files.values()][0];
+    if (!first) throw bad();
+    if (!(first instanceof Blob)) await timed(first.extract!(), 60_000);
+  } catch {
+    void ar.close();
+    throw bad();
+  }
+  // Une page à la fois : le lecteur d'archives n'a qu'une position
+  let turn: Promise<unknown> = Promise.resolve();
+  return {
+    names: [...files.keys()],
+    // L'archive entière est en mémoire tant que le livre est ouvert
+    close: () => void ar.close().catch(() => {}),
+    data: (name) => {
+      const f = files.get(name);
+      if (!f) return Promise.reject(new Error(tr("{0} manque dans ce fichier", [name.split('/').pop()])));
+      const p = turn.then(async () => new Uint8Array(await (f instanceof Blob ? f : await timed(f.extract!(), 60_000)).arrayBuffer()));
+      turn = p.catch(() => {});
+      return p;
+    },
+  };
+}
+
 /** Adresses locales d'images : les plus anciennes sont libérées (un tome fait vite plusieurs centaines de Mo) */
 function imageUrls(load: (key: string) => Promise<Blob>, max = 60) {
   const urls = new Map<string, Promise<string>>();
@@ -96,7 +152,7 @@ function imageUrls(load: (key: string) => Promise<Blob>, max = 60) {
   };
 }
 
-type Zip = Awaited<ReturnType<typeof openZip>>;
+type Zip = Awaited<ReturnType<typeof openZip>> & { close?: () => void };
 const asBlob = async (zip: Zip, name: string): Promise<Blob> => new Blob([(await zip.data(name)) as BlobPart], { type: MIME[name.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream' });
 
 async function comic(zip: Zip): Promise<ReaderInfo> {
@@ -105,7 +161,7 @@ async function comic(zip: Zip): Promise<ReaderInfo> {
   const meta = zip.names.find((n) => /(^|\/)ComicInfo\.xml$/i.test(n));
   const manga = meta ? /<Manga>\s*([^<]*?)\s*<\/Manga>/i.exec(await zip.data(meta).then(text, () => ''))?.[1] : undefined;
   const url = imageUrls((n) => asBlob(zip, n));
-  return { count: pages.length, start: 0, pageUrl: () => '', resolveUrl: (i) => url(pages[i]), direction: /RightToLeft/i.test(manga ?? '') ? 'rtl' : /^no$/i.test(manga ?? '') ? 'ltr' : undefined };
+  return { count: pages.length, start: 0, close: zip.close, pageUrl: () => '', resolveUrl: (i) => url(pages[i]), direction: /RightToLeft/i.test(manga ?? '') ? 'rtl' : /^no$/i.test(manga ?? '') ? 'ltr' : undefined };
 }
 
 /** Chemin d'un fichier cité par un autre à l'intérieur de l'archive */
@@ -182,8 +238,7 @@ export async function openBook(o: BookOrigin): Promise<ReaderInfo> {
     if (!uri) throw new Error(tr("Les PDF s'ouvrent dans l'application Android"));
     return pdf(uri);
   }
-  if (magic.startsWith('Rar!')) throw new Error(tr("Archive RAR (CBR) non prise en charge : convertis-la en CBZ"));
-  if (magic.startsWith('7z')) throw new Error(tr("Archive 7z non prise en charge : convertis-la en CBZ"));
+  if (magic.startsWith('Rar!') || magic.startsWith('7z')) return comic(await openArchive(await wholeFile(src, uri, o.blob), magic.startsWith('7z')));
   if (!magic.startsWith('PK')) throw new Error(tr("Format de livre non reconnu"));
   const zip = await openZip(src);
   return zip.names.includes('META-INF/container.xml') ? epub(zip) : comic(zip);

@@ -461,3 +461,17 @@ export interface EarPlugin {
   addListener(event: 'words', fn: (e: { from?: number; words?: HeardWord[]; over?: boolean; error?: string }) => void): Promise<{ remove: () => Promise<void> }>;
 }
 export const Ear = registerPlugin<EarPlugin>('Ear');
+
+export interface OcrBlock {
+  text: string;
+  lines: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface OcrPlugin {
+  /** Texte d'une image JPEG (base64). « model » : le modèle est en cours d'installation */
+  read(o: { image: string; script: string }): Promise<{ blocks: OcrBlock[] }>;
+}
+export const Ocr = registerPlugin<OcrPlugin>('Ocr');

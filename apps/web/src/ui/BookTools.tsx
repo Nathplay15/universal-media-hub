@@ -15,19 +15,11 @@ import { lang as uiLang, tr } from '../i18n';
 import { Icon } from './icons';
 import { Sheet, SheetItem } from './Sheet';
 import { toast } from './toast';
+import { ReadAlong } from './ReadAlong';
+import { articleOf, firstVisible, useSaid } from './useSaid';
 
 const COLORS: HlColor[] = ['yellow', 'green', 'pink'];
 const RATES = [0.8, 1, 1.2, 1.5, 1.8];
-
-const articleOf = (box: HTMLElement | null, ch: number) => box?.querySelector<HTMLElement>(`.rd-chapter[data-i="${ch}"] article`) ?? null;
-
-/** Premier paragraphe visible à l'écran */
-function firstVisible(box: HTMLElement | null, ch: number): number {
-  const a = articleOf(box, ch);
-  if (!a) return 0;
-  const i = blockEls(a).findIndex((b) => b.getBoundingClientRect().bottom > 90);
-  return Math.max(0, i);
-}
 
 interface Pick { ch: number; from: Spot; to: Spot; text: string }
 
@@ -169,6 +161,8 @@ export function BookTools({ refId, item, info, page, scroller, chapterHtml, goTo
 
   /* ---------------------------------------------------------- À voix haute */
   const [voice, setVoice] = useState<{ on: boolean; ch: number; b: number } | null>(null);
+  /** Livre audio suivi dans le texte */
+  const [along, setAlong] = useState(false);
   const v = useRef(voice);
   v.current = voice;
   /** Numéro de la lecture en cours : les événements d'une lecture arrêtée sont ignorés */
@@ -250,28 +244,7 @@ export function BookTools({ refId, item, info, page, scroller, chapterHtml, goTo
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refId]);
-  // Paragraphe lu : mis en valeur, et suivi à l'écran
-  useEffect(() => {
-    if (!voice) return;
-    let el: HTMLElement | undefined;
-    let n = 0;
-    const mark = () => {
-      const a = articleOf(scroller.current, voice.ch);
-      el = a ? blockEls(a)[voice.b] : undefined;
-      if (!el) return false;
-      el.classList.add('rd-said');
-      const r = el.getBoundingClientRect();
-      if (r.top < 80 || r.bottom > window.innerHeight - 150) el.scrollIntoView({ block: r.height > window.innerHeight / 2 ? 'start' : 'center', behavior: 'smooth' });
-      return true;
-    };
-    if (!mark()) goTo(voice.ch, false);
-    const t = window.setInterval(() => (el || mark() || ++n > 40) && window.clearInterval(t), 200);
-    return () => {
-      window.clearInterval(t);
-      el?.classList.remove('rd-said');
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voice?.ch, voice?.b, !voice]);
+  useSaid(scroller, voice, goTo);
   const speed = () => {
     const next = RATES[(RATES.indexOf(s.bookVoiceRate) + 1) % RATES.length];
     setSetting('bookVoiceRate', next);
@@ -283,9 +256,11 @@ export function BookTools({ refId, item, info, page, scroller, chapterHtml, goTo
   return (
     <>
       <div className="rd-modes">
-        {speechAvailable() && !voice && <button onClick={() => void startAt(page, firstVisible(scroller.current, page))}><Icon name="headphones" size={16} /> {tr("Lire à voix haute")}</button>}
+        {speechAvailable() && !voice && !along && <button onClick={() => void startAt(page, firstVisible(scroller.current, page))}><Icon name="headphones" size={16} /> {tr("Lire à voix haute")}</button>}
+        {!along && <button onClick={() => { stop(); setAlong(true); }}><Icon name="book-open" size={16} /> {tr("Lire et écouter")}</button>}
         <button onClick={() => setList(true)}><Icon name="bookmark" size={16} /> {tr("Passages")}{mine.length ? ` · ${mine.length}` : ''}</button>
       </div>
+      {along && <ReadAlong refId={refId} title={title} count={info.count} page={page} scroller={scroller} chapterHtml={chapterHtml} goTo={goTo} raised={raised} langOf={langOf} onClose={() => setAlong(false)} />}
       {voice && !pick && createPortal(
         <div className={`rd-voice ${raised ? 'raised' : ''}`} role="toolbar" aria-label={tr("Lecture à voix haute")} onClick={(e) => e.stopPropagation()}>
           <button onClick={() => jump(-1)} aria-label={tr("Paragraphe précédent")}><Icon name="skip-back" size={22} /></button>

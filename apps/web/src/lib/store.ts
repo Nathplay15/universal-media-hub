@@ -236,6 +236,8 @@ export interface Settings {
   readerAnim: boolean;
   /** Case par case */
   readerPanels: boolean;
+  /** Mangas lus envoyés à AniList et MyAnimeList (s'ils sont connectés) */
+  mangaSync: boolean;
   /** Défilement : largeur des pages en %, et espace entre elles */
   readerWidth: number;
   readerGap: boolean;
@@ -410,6 +412,7 @@ export const DEFAULT_SETTINGS: Settings = {
   readerTaps: 'sides',
   readerAnim: true,
   readerPanels: false,
+  mangaSync: true,
   readerWidth: 100,
   readerGap: false,
   readerVolume: false,

@@ -2026,6 +2026,7 @@ function AnimeBlock() {
   return (
     <Group title={tr("Animés")}>
       <Toggle k="animeFiller" icon="tv" title={tr("Signaler les épisodes hors histoire")} sub={tr("Pour les séries animées japonaises, d'après AniList et MyAnimeList (le titre de la série leur est envoyé)")} />
+      <Toggle k="mangaSync" icon="book-open" title={tr("Envoyer les mangas lus")} sub={tr("Un tome ou un chapitre lu jusqu'au bout avance sur AniList et MyAnimeList, s'ils sont connectés")} />
       {s.anilistToken ? (
         <Row icon="check-circle-fill" color="var(--accent)" title="AniList" sub={tr("Connecté : {0}", [s.anilistUser])}><button className="btn btn-soft btn-sm" onClick={() => { setSetting('anilistToken', ''); setSetting('anilistUser', ''); }}>{tr("Déconnecter")}</button></Row>
       ) : (

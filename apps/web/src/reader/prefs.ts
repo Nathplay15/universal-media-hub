@@ -1,9 +1,10 @@
 import type { ReaderInfo } from '../direct/types';
+import type { Script } from './bubbles';
 import { createStore, type Settings } from '../lib/store';
 
 export type ReadMode = Settings['readerMode'];
 /** Choix gardés pour chaque série : un manga reste un manga, une BD reste une BD */
-interface SeriesPrefs { mode?: ReadMode; /** Pages associées à partir de la première (décalage d'une page) */ shift?: boolean; /** EPUB : forcé en images ou en texte */ as?: 'images' | 'text' }
+interface SeriesPrefs { mode?: ReadMode; /** Pages associées à partir de la première (décalage d'une page) */ shift?: boolean; /** EPUB : forcé en images ou en texte */ as?: 'images' | 'text'; /** Bulles traduites, depuis cette écriture */ script?: Script }
 export const readerPrefs = createStore<Record<string, SeriesPrefs>>('umh_reader_series', {}, false);
 export const setSeriesPrefs = (key: string, p: SeriesPrefs): void => readerPrefs.set((s) => ({ ...s, [key]: { ...s[key], ...p } }));
 

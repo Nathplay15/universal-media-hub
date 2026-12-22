@@ -6,6 +6,7 @@ import { Sheet } from '../ui/Sheet';
 import { Icon } from '../ui/icons';
 import { tr } from '../i18n';
 import { Thumb } from './Pages';
+import { bubblesReady, type Script } from './bubbles';
 
 function Line({ label, children }: { label: string; children: ReactNode }) {
   return <div className="rd-line"><div className="rd-label">{label}</div><div className="chip-row">{children}</div></div>;
@@ -16,12 +17,14 @@ function Pick<K extends keyof Settings>({ k, options }: { k: K; options: [Settin
 }
 
 /** Tous les réglages de la liseuse : BD et mangas, ou livres en texte */
-export function ReaderSettings({ book, vertical, large, shift, onShift, other, onOther, onClose }: {
+export function ReaderSettings({ book, vertical, large, shift, onShift, script, onScript, other, onOther, onClose }: {
   book: boolean;
   vertical: boolean;
   large: boolean;
   shift: boolean;
   onShift: (v: boolean) => void;
+  script?: Script;
+  onScript: (s: Script | undefined) => void;
   /** EPUB : peut aussi se lire de l'autre façon */
   other: boolean;
   onOther: () => void;
@@ -57,6 +60,13 @@ export function ReaderSettings({ book, vertical, large, shift, onShift, other, o
           )}
           {vertical && <Line label={tr("Largeur")}><Pick k="readerWidth" options={[[50, '50 %'], [70, '70 %'], [85, '85 %'], [100, '100 %']]} /></Line>}
           {vertical && <Line label={tr("Espace entre les pages")}><Pick k="readerGap" options={[[false, no], [true, yes]]} /></Line>}
+          {bubblesReady() && (
+            <Line label={tr("Traduire les bulles depuis")}>
+              {([[undefined, tr("Non")], ['ja', tr("Japonais")], ['zh', tr("Chinois")], ['ko', tr("Coréen")], ['latin', tr("Anglais et autres")]] as const).map(([k, l]) => (
+                <button key={String(k)} className={`chip ${script === k ? 'active' : ''}`} aria-pressed={script === k} onClick={() => onScript(k)}>{l}</button>
+              ))}
+            </Line>
+          )}
           <Line label={tr("Rogner les bords")}><Pick k="readerCrop" options={[[false, no], [true, yes]]} /></Line>
           <Line label={tr("Fond")}><Pick k="readerBg" options={[['black', tr("Noir")], ['gray', tr("Gris")], ['white', tr("Blanc")]]} /></Line>
           <Line label={tr("Couleurs")}><Pick k="readerFilter" options={[['none', tr("D'origine")], ['sepia', tr("Chaudes")], ['night', tr("Inversées")], ['gray', tr("Noir et blanc")]]} /></Line>

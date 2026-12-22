@@ -181,6 +181,8 @@ export interface Bookmark { time: number; title: string }
 
 export interface ReaderInfo {
   count: number;
+  /** Libère ce que le livre ouvert garde en mémoire */
+  close?: () => void;
   /** Adresse de la page (0 = première) */
   pageUrl: (i: number) => string;
   /** Page où reprendre (0 = début) */

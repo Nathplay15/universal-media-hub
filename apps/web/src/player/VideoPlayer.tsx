@@ -2303,7 +2303,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           <SheetItem icon={<Icon name={isPlain(pic) ? 'check' : 'rotate-ccw'} />} active={isPlain(pic)} label={tr("Image d'origine")} onClick={() => setPicture(picKey, {})} />
           <SheetItem icon={<Icon name="moon" />} label={tr("Éclaircir les scènes sombres")} onClick={() => setPicture(picKey, { brightness: 0.4, contrast: 0.1, saturation: 0.1 })} />
           <SheetItem icon={<Icon name="sparkles" />} label={tr("Couleurs vives")} onClick={() => setPicture(picKey, { brightness: 0, contrast: 0.2, saturation: 0.5 })} />
-          <div className="form">
+          <div className="form see-through">
             {([['brightness', tr("Luminosité")], ['contrast', tr("Contraste")], ['saturation', tr("Couleurs")]] as const).map(([k, l]) => (
               <div key={k} className="field">
                 <label>{l} · {Math.round((pic[k] ?? 0) * 100)}</label>

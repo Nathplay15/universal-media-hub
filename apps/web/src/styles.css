@@ -552,6 +552,8 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 20p
 /* ------------------------------------------------- Feuilles / overlays ---- */
 
 .scrim { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: fadeIn 0.2s; }
+.player .scrim:has(+ .sheet .see-through) { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.sheet .see-through { padding-top: 12px; }
 @keyframes fadeIn { from { opacity: 0; } }
 .sheet {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 201; max-height: 88vh; overflow-y: auto; overscroll-behavior: contain;

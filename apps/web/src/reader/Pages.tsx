@@ -6,6 +6,18 @@ import { cropImage } from '../lib/pageLayout';
 import { Icon } from '../ui/icons';
 import { tr } from '../i18n';
 import { panelsOf, type Panel } from './panels';
+import { translatedPage, type Script } from './bubbles';
+import { readableError } from '../direct/http';
+import { toast } from '../ui/toast';
+
+const tellInstall = () => toast(tr("Première fois : l'appareil installe la lecture de cette écriture…"), 'info', undefined, 6000);
+let told = 0;
+/** Une seule alerte, même si plusieurs pages échouent ensemble */
+const tellFailed = (e: string) => {
+  if (Date.now() - told < 30_000) return;
+  told = Date.now();
+  toast(tr("Bulles non traduites : {0}", [/model|play|service/i.test(e) ? tr("cet appareil n'a pas les services Google Play nécessaires") : readableError(e)]), 'err', undefined, 6000);
+};
 
 interface PageProps {
   info: ReaderInfo;
@@ -14,12 +26,14 @@ interface PageProps {
   crop: boolean;
   /** Lire les cases (sens manga ou non) ; sinon rien à analyser */
   panels: 'ltr' | 'rtl' | null;
+  /** Bulles traduites depuis cette écriture */
+  script?: Script;
   onWide: (i: number) => void;
   onPanels: (i: number, p: Panel[]) => void;
 }
 
 /** Page chargée seulement quand elle approche de l'écran */
-export const Page = memo(function Page({ info, index, vertical, crop, panels, onWide, onPanels }: PageProps) {
+export const Page = memo(function Page({ info, index, vertical, crop, panels, script, onWide, onPanels }: PageProps) {
   const ref = useRef<HTMLDivElement>(null);
   // En pages, seules les voisines existent : elles se chargent d'avance. En défilement, à l'approche de l'écran.
   const [near, setNear] = useState(!vertical);
@@ -57,7 +71,7 @@ export const Page = memo(function Page({ info, index, vertical, crop, panels, on
   }, [vertical]);
   const shown = useImageSrc(near && !failed ? url : undefined);
   // Bords rognés, cases : il faut une copie locale de l'image pour en lire les pixels
-  const local = crop || !!panels;
+  const local = crop || !!panels || !!script;
   const [copy, setCopy] = useState<string | undefined>();
   useEffect(() => {
     setCopy(undefined);
@@ -69,11 +83,22 @@ export const Page = memo(function Page({ info, index, vertical, crop, panels, on
       alive = false;
     };
   }, [local, shown, url]);
-  const src = local ? copy : shown;
+  // La page d'origine reste affichée tant que sa traduction n'est pas prête
+  const [done, setDone] = useState<string | undefined>();
+  useEffect(() => {
+    setDone(undefined);
+    if (!script || !copy || !url) return;
+    let alive = true;
+    void translatedPage(url, copy, script, tellInstall).then((u) => alive && setDone(u), (e: Error) => alive && tellFailed(e.message));
+    return () => {
+      alive = false;
+    };
+  }, [script, copy, url]);
+  const src = local ? done ?? copy : shown;
   return (
     <div ref={ref} className="rd-page" data-i={index}>
       {src && !failed ? (
-        <img key={`${crop}${panels}`} src={src} alt={tr("Page {0}", [index + 1])} draggable={false} decoding="async" onError={onError} onLoad={(e) => {
+        <img key={`${crop}${panels}${done ? 't' : ''}`} src={src} alt={tr("Page {0}", [index + 1])} draggable={false} decoding="async" onError={onError} onLoad={(e) => {
           const img = e.currentTarget;
           img.classList.add('in');
           if (img.naturalWidth > img.naturalHeight * 1.05) onWide(index);

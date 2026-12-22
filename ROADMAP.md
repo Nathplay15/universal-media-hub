@@ -400,7 +400,7 @@ Limits
 **To check and to continue**
 - [ ] To check on real devices: Canal J's sound, recording with the screen off and scheduled, private listening on Chromecast and DLNA, shortened silences, looping sounds, PDF files, volume keys in the reader, OPDS, WebDAV folders and sync, Simkl, Lidarr and Readarr with real accounts
 - [x] Record the channels that send picture and sound separately, or in fragmented MP4 (refused with a message for now)
-- [ ] CBR and CB7 comics from the phone
+- [x] CBR and CB7 comics from the phone
 
 ## 📺 v2.4 (being built)
 
@@ -416,12 +416,12 @@ Limits
 - [x] Subtitles created by listening, on the device, when none exist
 - [x] Record a whole show: each new episode of the guide records by itself
 - [x] Skip the ads of the device's recordings
-- [ ] Record the channels that send picture and sound separately, or in fragmented MP4
+- [x] Record the channels that send picture and sound separately, or in fragmented MP4
 
 **Manga and books**
-- [ ] Translate the bubbles of a manga page
-- [ ] AniList / MyAnimeList progress for manga
-- [ ] Read and listen together: the EPUB follows the audiobook
+- [x] Translate the bubbles of a manga page
+- [x] AniList / MyAnimeList progress for manga
+- [x] Read and listen together: the EPUB follows the audiobook
 - [ ] CBR and CB7 comics from the phone
 
 **Music, comfort and games**

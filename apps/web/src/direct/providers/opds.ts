@@ -11,7 +11,7 @@ import { tr } from '../../i18n';
 interface BookId { u: string; n?: number }
 export interface Feed { title: string; items: MediaItem[]; next?: string; search?: string }
 
-const READS = [/epub/i, /cbz|comicbook\+zip|\bzip\b/i, /pdf/i];
+const READS = [/epub/i, /cbz|cbr|cb7|comicbook|\bzip\b|x-rar|7z/i, /pdf/i];
 const rank = (type: string, href: string) => {
   const i = READS.findIndex((r) => r.test(type) || r.test(href.split('?')[0].slice(-5)));
   return i < 0 ? 9 : i;

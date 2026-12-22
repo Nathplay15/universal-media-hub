@@ -24,7 +24,7 @@ export function isAnime(show: MediaItem): boolean {
   return /\banim[eé]s?\b/.test(g) || /\banim[eé]s?\b/i.test(show.libraryName ?? '') || (/animation|animaci|anima[cç]|zeichentrick/.test(g) && CJK.test(show.originalTitle ?? ''));
 }
 
-async function anilist<T>(query: string, variables: Record<string, unknown>, token?: string): Promise<T> {
+export async function anilist<T>(query: string, variables: Record<string, unknown>, token?: string): Promise<T> {
   const r = await httpText('https://graphql.anilist.co', { method: 'POST', body: { query, variables }, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, timeoutMs: 15000 });
   if (r.status === 401 || (r.status === 400 && /invalid token/i.test(r.text))) throw new Error(tr("AniList : connexion expirée, reconnecte-toi"));
   if (!r.ok) throw new Error(`AniList : HTTP ${r.status}`);
@@ -176,7 +176,7 @@ async function malTokens(body: Record<string, string>): Promise<void> {
   settingsStore.set((s) => ({ ...s, malToken: t.access_token, malRefresh: t.refresh_token, malExpires: Date.now() + t.expires_in * 1000 }));
 }
 
-async function malCall(path: string, method: 'GET' | 'PATCH', body?: Record<string, string>): Promise<Record<string, unknown>> {
+export async function malCall(path: string, method: 'GET' | 'PATCH', body?: Record<string, string>): Promise<Record<string, unknown>> {
   const s = cfg();
   if (s.malExpires && Date.now() > s.malExpires - 86400_000 && s.malRefresh) await malTokens({ client_id: s.malClientId, grant_type: 'refresh_token', refresh_token: s.malRefresh });
   const r = await httpText(`https://api.myanimelist.net/v2${path}`, { method, headers: { Authorization: `Bearer ${cfg().malToken}`, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) }, rawBody: body ? form(body) : undefined, timeoutMs: 15000 });

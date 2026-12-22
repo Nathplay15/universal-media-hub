@@ -102,14 +102,22 @@ export default function ReaderPage({ refId }: { refId: string }) {
   /* --------------------------------------------------------------- Chargement */
   useEffect(() => {
     if (!item) void getItem(refId).then((i) => i && setItem(i));
+    let gone = false;
+    let close: (() => void) | undefined;
     getPages(refId)
       .then((i) => {
+        if (gone) return i.close?.();
+        close = i.close;
         if (!i.count) throw new Error(tr("Aucune page dans ce tome"));
         setRaw(i);
         // Livres : position mémorisée sur l'appareil (chapitre)
         setPage(Math.min(i.book ? bookPositions()[refId] || i.start : i.start, i.count - 1));
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => !gone && setError(e.message));
+    return () => {
+      gone = true;
+      close?.();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refId]);
   const parent = item?.albumId;
@@ -126,7 +134,7 @@ export default function ReaderPage({ refId }: { refId: string }) {
     if (!nearEnd || !after) return;
     void getPages(after.id)
       .then(async (n) => {
-        if (n.book) return;
+        if (n.book || n.close) return n.close?.();
         const u = n.resolveUrl ? await n.resolveUrl(n.start) : n.pageUrl(n.start);
         if (canProxyImage(u)) await proxyImage(u);
         else new Image().src = u;
@@ -230,6 +238,14 @@ export default function ReaderPage({ refId }: { refId: string }) {
     }, 1200);
     return () => window.clearTimeout(t);
   }, [page, lastShown, info, refId]);
+
+  // Dernière page atteinte : le tome compte comme lu sur AniList et MyAnimeList
+  const readSent = useRef('');
+  useEffect(() => {
+    if (!info || info.book || !item || lastShown < info.count - 1 || info.count < 3 || readSent.current === refId) return;
+    readSent.current = refId;
+    void import('../lib/mangaSync').then((m) => m.mangaMarkRead(item, info.count)).catch((e: Error) => console.warn(e.message));
+  }, [lastShown, info, item, refId]);
 
   // Page affichée aussi sur la télé : envoyée à chaque changement (l'écran du téléphone sert de télécommande)
   const tv = useStore(pageDeviceStore);
@@ -405,7 +421,7 @@ export default function ReaderPage({ refId }: { refId: string }) {
 
   const shownPages = !isBook && (views[current]?.length ?? 1) > 1 ? views[current].map((p) => p + 1).join('-') : page + 1;
   const scrollCls = isBook ? `book t-${s.bookTheme} f-${s.bookFace}` : `bg-${s.readerBg} c-${s.readerFilter} fit-${panelMode ? 'page' : s.readerFit} ${s.readerGap ? 'gap' : ''}`;
-  const pageOf = (i: number) => <Page key={i} info={info!} index={i} vertical={vertical} crop={s.readerCrop && !panelMode} panels={panelMode ? (rtl ? 'rtl' : 'ltr') : null} onWide={onWide} onPanels={onPanels} />;
+  const pageOf = (i: number) => <Page key={i} info={info!} index={i} vertical={vertical} crop={s.readerCrop && !panelMode} panels={panelMode ? (rtl ? 'rtl' : 'ltr') : null} script={prefs?.script} onWide={onWide} onPanels={onPanels} />;
   const slider = drag ?? page;
   return (
     <div className={`reader ${ui ? '' : 'ui-hidden'}`}>
@@ -541,6 +557,8 @@ export default function ReaderPage({ refId }: { refId: string }) {
           large={large}
           shift={shift}
           onShift={(v) => setSeriesPrefs(series, { shift: v })}
+          script={prefs?.script}
+          onScript={(v) => setSeriesPrefs(series, { script: v })}
           other={!!raw?.other}
           onOther={() => {
             setSheet(null);
