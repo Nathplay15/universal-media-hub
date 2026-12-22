@@ -9,6 +9,7 @@ import VideoPlayer from '../player/VideoPlayer';
 import { audioCmd, audioStore } from '../player/audioStore';
 import { useImageSrc } from '../lib/nativeImage';
 import { tr } from '../i18n';
+import { playExternal, useExternalFor } from '../player/external';
 
 type Loaded = { item: MediaItem; stream: Awaited<ReturnType<typeof getStream>> };
 
@@ -24,7 +25,9 @@ export default function PlayerPage({ refId, start }: { refId: string; start: str
     if (audioStore.get().playing) audioCmd({ type: 'toggle' });
     (async () => {
       try {
-        const [item, stream] = await Promise.all([getItem(refId), getStream(refId, nativePlayerEnabled(refId, downloadOf(refId)?.state === 'done') ? { native: true } : {})]);
+        const offline = downloadOf(refId)?.state === 'done';
+        const external = useExternalFor(offline);
+        const [item, stream] = await Promise.all([getItem(refId), getStream(refId, external || nativePlayerEnabled(refId, offline) ? { native: true } : {})]);
         if (!alive) return;
         const it = item ?? cached;
         if (!it) throw new Error(tr("Élément introuvable"));
@@ -33,6 +36,12 @@ export default function PlayerPage({ refId, start }: { refId: string; start: str
           return;
         }
         if (!stream.url) throw new Error(tr("Aucun flux disponible pour cet élément"));
+        if (external && !stream.isLive) {
+          // Lecteur externe (VLC, MX Player…) : la page attend son retour puis revient en arrière
+          await playExternal(it, stream, start !== null && start !== '' ? Math.max(0, parseFloat(start) || 0) : undefined);
+          if (alive) back();
+          return;
+        }
         setData({ item: it, stream });
       } catch (e) {
         if (alive) setError((e as Error).message);

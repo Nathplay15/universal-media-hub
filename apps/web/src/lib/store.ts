@@ -83,6 +83,9 @@ export interface Settings {
   preferTranscode: boolean;
   /** Lecteur natif ExoPlayer (app Android uniquement, bêta) */
   nativePlayer: boolean;
+  /** Lecteur vidéo : Media Hub (ExoPlayer) ou une application externe (VLC, MX Player…) ; `externalApp` vide = choisir à chaque fois */
+  videoPlayer: 'app' | 'external';
+  externalApp: string;
   /** Lecteur natif : lecture qui continue en arrière-plan (notification), image dans l'image en quittant l'app */
   backgroundPlay: boolean;
   autoPip: boolean;
@@ -183,9 +186,11 @@ export const DEFAULT_SETTINGS: Settings = {
   maxBitrate: 0,
   preferTranscode: false,
   nativePlayer: true,
+  videoPlayer: 'app',
+  externalApp: '',
   backgroundPlay: false,
   autoPip: true,
-  settingsRev: 1,
+  settingsRev: 2,
   tmdbKey: '',
   bookFont: 100,
   traktClientId: '',
@@ -237,6 +242,8 @@ export const DEFAULT_SETTINGS: Settings = {
 export const settingsStore = createStore<Settings>('umh_settings', DEFAULT_SETTINGS);
 // 1.1 : le lecteur natif ExoPlayer devient le lecteur par défaut
 if ((settingsStore.get().settingsRev ?? 0) < 1) settingsStore.set((s) => ({ ...s, nativePlayer: true, settingsRev: 1 }));
+// 2.0 : l'interrupteur ExoPlayer disparaît, ExoPlayer est toujours utilisé sur Android (le lecteur web reste un secours automatique)
+if ((settingsStore.get().settingsRev ?? 0) < 2) settingsStore.set((s) => ({ ...s, nativePlayer: true, settingsRev: 2 }));
 
 export function useSettings(): Settings {
   return useStore(settingsStore);

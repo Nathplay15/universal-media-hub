@@ -149,6 +149,12 @@ export interface PairPlugin {
 
 export const NativePlayer = registerPlugin<NativePlayerPlugin>('NativePlayer');
 export const Pair = registerPlugin<PairPlugin>('Pair');
+
+export interface ExternalPlayerPlugin {
+  list(): Promise<{ apps: { id: string; name: string }[] }>;
+  open(o: { url: string; app?: string; title?: string; positionMs?: number; subtitles?: { url: string; name: string }[]; headers?: Record<string, string> }): Promise<{ positionMs: number; durationMs: number; endBy: string; ok: boolean }>;
+}
+export const ExternalPlayer = registerPlugin<ExternalPlayerPlugin>('ExternalPlayer');
 export const Downloads = registerPlugin<DownloadsPlugin>('Downloads');
 export const LanFiles = registerPlugin<LanFilesPlugin>('LanFiles');
 export const Dlna = registerPlugin<DlnaPlugin>('Dlna');

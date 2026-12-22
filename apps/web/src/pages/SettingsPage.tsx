@@ -13,6 +13,7 @@ import { jellyfinQuickConnect } from '../direct/providers/jellyfin';
 import { plexLinkCode } from '../direct/providers/plex';
 import { openExternal } from '../lib/external';
 import { testTmdbKey } from '../lib/tmdb';
+import { KNOWN_PLAYERS, listExternalPlayers, RETURNS_POSITION } from '../player/external';
 import { traktLogin, traktLogout } from '../lib/trakt';
 import { osSaveAccount } from '../lib/opensubtitles';
 import { Dlna, Downloads } from '../plugins';
@@ -803,14 +804,14 @@ function Playback() {
         />
  {Capacitor.isNativePlatform() && (
           <>
-            <Toggle k="nativePlayer" icon="sparkles" color="linear-gradient(135deg,#00c6ff,#0072ff)" title={tr("Lecteur natif ExoPlayer")} sub={tr("Lit MKV, EAC3, DTS, TrueHD, PGS, HDR et Dolby Vision sans transcodage. Repasse sur le lecteur classique en cas d'échec.")} />
+            <VideoPlayerChoice />
             {canUseDownloads() && <Toggle k="downloadWifiOnly" icon="download" title={tr("Télécharger uniquement en Wi-Fi")} sub={tr("Les téléchargements attendent le Wi-Fi pour ne pas consommer tes données mobiles")} />}
             {canUseDownloads() && <Select k="downloadQuality" icon="layers" title={tr("Qualité des téléchargements")} sub={tr("Une qualité réduite prend bien moins de place (convertie par Jellyfin, Emby ou Plex). Les sous-titres sont gardés hors ligne.")} options={[[0, tr("Original")], [8_000_000, '1080p · 8 Mb/s'], [4_000_000, '720p · 4 Mb/s'], [2_000_000, '480p · 2 Mb/s'], [1_000_000, '360p · 1 Mb/s']]} />}
             {canUseDownloads() && <StorageSelect />}
             {canUseDownloads() && <Select k="autoDeleteWatched" icon="trash" title={tr("Supprimer les vidéos vues")} sub={tr("Films et épisodes téléchargés effacés automatiquement après les avoir regardés")} options={[[0, tr("Jamais")], [1, tr("Après 1 jour")], [7, tr("Après {0} jours", [7])], [14, tr("Après {0} jours", [14])], [30, tr("Après {0} jours", [30])]]} />}
-            {s.nativePlayer && <Toggle k="autoPip" icon="pip" title={tr("Image dans l'image automatique")} sub={tr("En quittant l'app pendant un film, la vidéo continue dans une petite fenêtre")} />}
-            {s.nativePlayer && <Toggle k="backgroundPlay" icon="headphones" title={tr("Lecture en arrière-plan")} sub={tr("Le son continue écran éteint ou dans une autre app, avec les commandes dans la notification")} />}
-            {s.nativePlayer && <Toggle k="matchFrameRate" icon="tv" title={tr("Fréquence de l'écran adaptée (Android TV)")} sub={tr("Bascule la TV en 24p, 25p… selon le film")} />}
+            {s.videoPlayer !== 'external' && <Toggle k="autoPip" icon="pip" title={tr("Image dans l'image automatique")} sub={tr("En quittant l'app pendant un film, la vidéo continue dans une petite fenêtre")} />}
+            {s.videoPlayer !== 'external' && <Toggle k="backgroundPlay" icon="headphones" title={tr("Lecture en arrière-plan")} sub={tr("Le son continue écran éteint ou dans une autre app, avec les commandes dans la notification")} />}
+            {s.videoPlayer !== 'external' && <Toggle k="matchFrameRate" icon="tv" title={tr("Fréquence de l'écran adaptée (Android TV)")} sub={tr("Bascule la TV en 24p, 25p… selon le film")} />}
           </>
         )}
         <Toggle k="preferTranscode" icon="zap" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Toujours transcoder")} sub={tr("À activer si certains fichiers ne se lisent pas")} />
@@ -1132,6 +1133,47 @@ function WebdavBlock() {
         </>
       )}
     </Group>
+  );
+}
+
+/** Lecteur vidéo : Media Hub (ExoPlayer) ou une application externe installée (VLC, MX Player…) */
+function VideoPlayerChoice() {
+  const s = useSettings();
+  const [apps, setApps] = useState<{ id: string; name: string }[] | null>(null);
+  useEffect(() => {
+    if (s.videoPlayer === 'external' && apps === null) void listExternalPlayers().then(setApps);
+  }, [s.videoPlayer, apps]);
+  const known = new Set(KNOWN_PLAYERS.map((p) => p.id));
+  const installed = apps ?? [];
+  // Les lecteurs connus d'abord, puis les autres applications installées
+  const sorted = [...installed.filter((a) => known.has(a.id)).sort((a, b) => KNOWN_PLAYERS.findIndex((p) => p.id === a.id) - KNOWN_PLAYERS.findIndex((p) => p.id === b.id)), ...installed.filter((a) => !known.has(a.id))];
+  return (
+    <>
+      <Select
+        k="videoPlayer"
+        icon="sparkles"
+        color="linear-gradient(135deg,#00c6ff,#0072ff)"
+        title={tr("Lecteur vidéo")}
+        sub={s.videoPlayer === 'external' ? tr("Passer l'intro, épisode suivant, mode nuit et limites du profil enfant ne fonctionnent que dans le lecteur Media Hub. La TV en direct et les téléchargements restent dans Media Hub.") : tr("Lit MKV, DTS, TrueHD, PGS, HDR et Dolby Vision sans transcodage, avec un repli automatique si un fichier pose problème.")}
+        options={[['app', tr("Media Hub (recommandé)")], ['external', tr("Application externe")]]}
+      />
+      {s.videoPlayer === 'external' && (
+        <label className="setting">
+          <div className="ico" style={{ background: 'var(--surface-4)' }}><Icon name="film" size={19} /></div>
+          <div className="b">
+            <div className="t">{tr("Application")}</div>
+            {apps !== null && installed.length === 0 ? <div className="s">{tr("Aucun lecteur vidéo installé. Installe VLC ou MX Player.")}</div> : s.externalApp && !RETURNS_POSITION.has(s.externalApp) ? <div className="s">{tr("Cette application ne renvoie pas la position : « Reprendre la lecture » ne sera pas mis à jour.")}</div> : null}
+          </div>
+          <select value={s.externalApp} onChange={(e) => setSetting('externalApp', e.target.value)}>
+            <option value="">{tr("Demander à chaque fois")}</option>
+            {sorted.map((a) => (
+              <option key={a.id} value={a.id}>{a.name}</option>
+            ))}
+            {s.externalApp && !installed.some((a) => a.id === s.externalApp) && <option value={s.externalApp}>{KNOWN_PLAYERS.find((p) => p.id === s.externalApp)?.name ?? s.externalApp}</option>}
+          </select>
+        </label>
+      )}
+    </>
   );
 }
 
