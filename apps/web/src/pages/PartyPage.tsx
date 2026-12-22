@@ -59,7 +59,7 @@ export default function PartyPage() {
           </>
         ) : open ? (
           <>
-            <NearDoor door={host} wait={tr("Sur l'autre appareil : Bibliothèques, Écouter à plusieurs, Rejoindre.")} />
+            <NearDoor door={host} wait={tr("Sur l'autre appareil : Explorer, Écouter à plusieurs, Rejoindre.")} />
             {!cur && <p className="muted">{tr("Lance une musique : tous la suivront.")}</p>}
             <button className="btn btn-soft" onClick={() => void stopHost()}><Icon name="x" size={18} /> {tr("Arrêter")}</button>
           </>

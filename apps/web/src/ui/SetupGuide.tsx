@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { ACCENTS, setSetting, useSettings, type Settings } from '../lib/store';
 import { navigate } from '../lib/router';
+import { useBackClose } from '../lib/backClose';
 import { Icon } from './icons';
 import { tr } from '../i18n';
 
@@ -74,6 +75,17 @@ export function SetupGuide({ onDone }: { onDone: () => void }) {
     },
   ];
   const cur = steps[step];
+  // Retour : étape précédente, au lieu de quitter l'app ou d'agir sur l'accueil caché derrière
+  useBackClose(step > 0, () => setStep(step - 1));
+  const main = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!tv) return;
+    document.body.classList.add('tv-nav');
+    main.current?.focus({ preventScroll: true });
+    // L'accueil finit de se charger derrière et peut reprendre la main un instant
+    const t = window.setTimeout(() => !document.activeElement?.closest('.setup') && main.current?.focus({ preventScroll: true }), 400);
+    return () => window.clearTimeout(t);
+  }, [step, tv]);
   const last = step === steps.length - 1;
   const next = () => {
     // L'autorisation est demandée au moment où l'utilisateur vient de dire oui aux alertes
@@ -93,7 +105,7 @@ export function SetupGuide({ onDone }: { onDone: () => void }) {
         <div style={{ display: 'flex', gap: 10 }}>
           {step > 0 ? <button className="btn btn-soft" onClick={() => setStep(step - 1)}>{tr("Retour")}</button> : <button className="btn btn-soft" onClick={finish}>{tr("Passer")}</button>}
           {last && <button className="btn btn-soft" onClick={() => { finish(); navigate('/settings/add'); }}><Icon name="plus" size={18} /> {tr("Autre source")}</button>}
-          <button className="btn btn-accent" autoFocus={tv} onClick={next}>{last ? tr("C'est parti") : tr("Suivant")}</button>
+          <button ref={main} className="btn btn-accent" onClick={next}>{last ? tr("C'est parti") : tr("Suivant")}</button>
         </div>
       </div>
     </div>

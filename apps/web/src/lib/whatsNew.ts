@@ -5,16 +5,16 @@ export interface News { icon: string; title: string; text: string; route?: strin
 
 /** Nouveautés de la version, montrées une fois après la mise à jour (les notes complètes sont sur GitHub) */
 export const news = (): News[] => [
-  { icon: 'live', title: tr("Enregistrer une chaîne sur l'appareil"), text: tr("Tout de suite ou depuis le guide, sans serveur."), route: '/live' },
-  { icon: 'book-open', title: tr("Liseuse refaite, mode manga retrouvé"), text: tr("Sens de lecture par série, zoom, case par case, grille des pages, luminosité.") },
-  { icon: 'book-open', title: tr("EPUB, PDF, BD du téléphone et catalogues OPDS"), text: tr("Dans Explorer → Mes livres."), route: '/books' },
-  { icon: 'headphones', title: tr("L'image sur la télé, le son au casque"), text: tr("Pendant une diffusion, touche « Écouter sur le téléphone ».") },
-  { icon: 'tv', title: tr("Tes propres chaînes TV"), text: tr("Tes séries et tes films passent comme à la télé."), route: '/home-tv' },
-  { icon: 'refresh', title: tr("Tes appareils restent à jour"), text: tr("Par ton Nextcloud ou un dossier WebDAV, chiffré."), route: '/settings/data' },
-  { icon: 'history', title: tr("Simkl et Letterboxd"), text: tr("Et Lidarr et Readarr dans l'agenda."), route: '/settings/services' },
-  { icon: 'user', title: tr("« C'est qui, cet acteur ? » et recherche de répliques"), text: tr("En pause, ou dans les réglages du lecteur. Et un mode cinéma avec bandes-annonces.") },
-  { icon: 'moon', title: tr("Pour dormir"), text: tr("Pluie, vagues, histoire du soir : tout s'éteint doucement."), route: '/sleep' },
-  { icon: 'disc', title: tr("Quiz musical et playlists importées"), text: tr("Depuis Spotify, Deezer ou une simple liste de titres."), route: '/quiz' },
+  { icon: 'tv', title: tr("Bien plus simple à la télécommande"), text: tr("Contour net sur chaque bouton, accueil facile à parcourir avec beaucoup de sources, menu de gauche toujours à portée.") },
+  { icon: 'gamepad', title: tr("Jeux rétro avec RomM"), text: tr("Game Boy, Super Nintendo, PlayStation… à la manette ou au doigt, avec tes sauvegardes partout."), route: '/settings/add?type=romm' },
+  { icon: 'users', title: tr("La même musique sur plusieurs téléphones"), text: tr("Au même moment, sur le même Wi-Fi."), route: '/party' },
+  { icon: 'skip', title: tr("Passer l'intro, même sans serveur"), text: tr("Le générique est reconnu à l'oreille d'un épisode à l'autre.") },
+  { icon: 'cc', title: tr("Des sous-titres quand il n'y en a pas"), text: tr("Créés en écoutant la vidéo, sur l'appareil. Et des réglages d'image pour chaque série.") },
+  { icon: 'live', title: tr("Enregistrer toute une série à la télé"), text: tr("Depuis le guide, et les pubs des enregistrements se passent."), route: '/live' },
+  { icon: 'book-open', title: tr("Bulles de manga traduites"), text: tr("Dans la liseuse. Et tes lectures avancent sur AniList et MyAnimeList.") },
+  { icon: 'headphones', title: tr("Lire et écouter en même temps"), text: tr("Le livre suit la voix du livre audio. Et les BD en CBR et CB7 s'ouvrent."), route: '/books' },
+  { icon: 'phone', title: tr("Envoyer un téléchargement par le Wi-Fi"), text: tr("Vers un autre appareil de la maison, sans serveur."), route: '/downloads' },
+  { icon: 'zap', title: tr("Démarrage plus rapide"), text: tr("Surtout sur Fire TV et tablette.") },
 ];
 
 const KEY = 'umh_seen_version';

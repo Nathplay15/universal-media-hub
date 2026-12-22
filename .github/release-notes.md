@@ -2,32 +2,32 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
-## What's new in 2.3: a new reader, TV recording and your own channels
+## What's new in 2.4: made for the TV remote, retro games and music in every room
 
-**Reader**
-- **Manga mode is back**: manga EPUBs from Kavita were taken for text books. Manga, comic or scroll is one tap away, kept for each series and taken from Kavita / Komga
-- Pinch zoom, **panel by panel**, page grid, next volume ready, fit, colors, brightness, volume keys
-- **EPUB, PDF and CBZ files from your phone**, and OPDS catalogs (Calibre-Web, COPS…)
+**TV**
+- **First setup fixed**: the remote was moving on the home screen hidden behind the welcome guide
+- Clean, complete outline on every button and card
+- Home with many sources: moves row by row, a source picker, and the left menu one press away
 
-**Live TV**
-- **Record a channel on the device**, now or from the guide, without a server
-- IPTV channels that played without sound are fixed
-- **Your own TV channels**: your shows and movies play like on TV
+**Video and live TV**
+- **Skip intro without a server**: the opening theme is recognized from one episode to the next
+- **Subtitles created by listening**, on the device, when there are none
+- Picture settings (dark scenes, colors, contrast), kept for each show
+- **Record a whole show** from the guide, skip the ads of recordings, and more channels can be recorded
 
-**Player**
-- **Private listening**: the picture on the TV, the sound on your phone
-- "Who's that?" while paused, search for a line of dialogue, cinema mode with trailers from your library
-- Connection test per server, with the quality to pick
+**Games**
+- **Retro games from RomM**: NES, Super Nintendo, Game Boy, Mega Drive, PlayStation, N64, arcade… with a gamepad or by touch. Saves are kept on your server: start on the phone, continue on the TV
 
-**Music and sleep**
-- Import playlists from Spotify, Deezer, Apple Music… (exported file) or a simple list
-- Music quiz with your own tracks, shortened silences in podcasts
-- Ambient sounds and bedtime story, then everything fades out
+**Music and sharing**
+- **The same music on several phones and the TV**, at the same moment
+- **Send downloads to another device** over the Wi-Fi
 
-**Accounts and servers**
-- **Your devices stay up to date** through your Nextcloud or a WebDAV folder, encrypted
-- Simkl, Letterboxd import, Lidarr and Readarr in the Calendar
-- WebDAV / Nextcloud folders fixed on Android
+**Books**
+- Manga bubbles translated in the reader, reading progress sent to AniList and MyAnimeList
+- Read and listen together: the book follows the audiobook
+- CBR and CB7 comics
+
+The app also starts faster, above all on Fire TV and tablets.
 
 This update is a full APK (it adds native code): install it once, quick updates come back with the next version.
 
@@ -41,6 +41,7 @@ This update is a full APK (it adds native code): install it once, quick updates 
 - Audiobookshelf: audiobooks and podcasts with chapters, bookmarks, synced progress and a sleep timer
 - Kavita, Komga, OPDS catalogs and phone files: comic, manga, EPUB and PDF reader (manga mode, webtoon scroll, panel by panel, double page, zoom, synced progress)
 - Immich and Nextcloud: family photos
+- RomM: retro games played in the app, saves synced
 - Jellyseerr / Overseerr: trending, requests, "Where to watch"
 
 **Player**

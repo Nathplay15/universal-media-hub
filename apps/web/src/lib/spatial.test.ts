@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it } from 'vitest';
-import { focusMenu, moveFocus } from './spatial';
+import { focusMenu, initSpatialNav, moveFocus } from './spatial';
 
 /** Écran posé à la main : jsdom ne calcule pas de mise en page */
 const put = (el: Element, x: number, y: number, w: number, h: number) => {
@@ -54,4 +54,28 @@ it('le menu se rejoint aussi directement', () => {
   document.getElementById('c2')!.focus();
   expect(focusMenu()).toBe(true);
   expect(at()).toBe('m2');
+});
+
+it('fenêtre ouverte par-dessus : les flèches y entrent, et OK n’appuie jamais sur la page cachée', () => {
+  initSpatialNav();
+  let clicked = '';
+  const box = document.createElement('div');
+  box.className = 'setup';
+  box.innerHTML = '<button id="s1"></button><button id="s2" class="btn-accent"></button>';
+  document.body.append(box);
+  put(box, 0, 0, 960, 540);
+  put(document.getElementById('s1')!, 300, 400, 100, 40);
+  put(document.getElementById('s2')!, 420, 400, 100, 40);
+  document.getElementById('a1')!.focus();
+  document.getElementById('a1')!.onclick = () => (clicked = 'a1');
+  document.body.classList.add('tv-nav');
+  const e = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+  document.activeElement!.dispatchEvent(e);
+  expect(e.defaultPrevented).toBe(true);
+  expect(clicked).toBe('');
+  expect(at()).toBe('s2');
+  moveFocus('left');
+  expect(at()).toBe('s1');
+  moveFocus('up');
+  expect(at()).toBe('s1');
 });

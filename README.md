@@ -22,13 +22,14 @@ audiobooks and comics behind one interface and one player. No middle server, no 
 | **Jellyfin / Emby** | Libraries, direct play or automatic transcoding, synced resume, Next Up, synced favorites and watched state, intro skipping (server markers), chapters, trickplay thumbnails on the seek bar, song lyrics (synced when available), editable playlists, audio and subtitle tracks, quality selection, live TV with guide and recordings |
 | **Plex** | Sign in with a code (plex.tv/link), server found automatically, libraries, On Deck, HLS transcoding, synced resume and scrobbling, subtitles, lyrics, editable playlists |
 | **Kodi** | Movie and TV library, playback on the phone, **full remote control** (D-pad, volume, tracks), send a video to the TV |
-| **Live TV / IPTV** | M3U/M3U8 playlists and Xtream Codes accounts, pause and rewind, catch-up when the subscription offers it, 2 to 4 channels at once, SD / HD / 4K versions grouped, channel check, match reminders for your teams, recording on the device now or from the guide (Android app; not for channels that send picture and sound separately), XMLTV guide (`.gz` too), channel zapping, `.ts` streams via mpegts.js; free and legal channel lists (iptv-org) in one tap |
+| **Live TV / IPTV** | M3U/M3U8 playlists and Xtream Codes accounts, pause and rewind, catch-up when the subscription offers it, 2 to 4 channels at once, SD / HD / 4K versions grouped, channel check, match reminders for your teams, recording on the device now or from the guide (Android app), XMLTV guide (`.gz` too), channel zapping, `.ts` streams via mpegts.js; free and legal channel lists (iptv-org) in one tap |
 | **Radio** | 40,000+ stations worldwide (Radio Browser directory), no account: stations from your country and the most popular ones |
 | **Navidrome / Subsonic** | Artists, albums, tracks, audio player with a queue, synced lyrics, editable playlists |
 | **Audiobookshelf** | Audiobooks and podcasts: progress synced across devices, chapters, bookmarks, speed, sleep timer (including "end of chapter"), automatic download of new podcast episodes |
 | **Kavita / Komga** | Comics, manga and BD: page-by-page reader (manga right-to-left mode) or continuous scroll (webtoon), panel by panel, zoom, synced progress, next volume |
 | **OPDS catalogs** | Calibre-Web, COPS and other book libraries: EPUB, CBZ and PDF opened in the app's reader |
-| **Books on the phone** | EPUB, CBZ and PDF files (PDF in the Android app) |
+| **Books on the phone** | EPUB, CBZ, CBR, CB7 and PDF files (PDF in the Android app) |
+| **RomM** | Retro games played in the app with a gamepad or by touch (NES to PlayStation and N64, arcade…), saves kept on the server. The program of each console (EmulatorJS, 4 to 33 MB) is downloaded the first time; no PSP or DOS |
 | **Podcasts** | RSS feeds, one-tap search and subscribe (iTunes directory), per-episode resume |
 | **Stremio addons** | Addon catalogs and HTTP streams |
 | **Direct links** | Any video, HLS or audio URL |
@@ -62,6 +63,7 @@ These services offer **no public API** that would let another app play their con
 - **Profiles**: several people on one device, each with their own accounts (Jellyfin, Plex…), history, My List and settings. "Who's watching?" screen at startup, optional 4-digit code per profile (Settings → Profiles).
 - **Parental controls**: maximum age (FR, US, UK… ratings), option to hide unrated titles, 4-digit PIN to lock the settings.
 - **Kids profile**: big posters, only the libraries a parent allows, an age limit, no access to settings, and optionally a daily watch time and a bedtime after which a parent's code is needed (Settings → Profiles → Add a kids profile).
+- **Listen together**: the same music at the same moment on the phones and the TV of the house, on the same Wi-Fi (Explore → Listen together).
 - Interface in English, French, Spanish, Portuguese, German, Italian and Chinese (Simplified and Traditional), following the phone's language or chosen in the settings.
 - Dark, OLED, light or automatic themes, custom accent color or the wallpaper's color (Material You, Android 12+), three poster sizes.
 - **Surprise me** in every library: a random pick that follows the current filter and genre.
@@ -127,11 +129,13 @@ On a movie, an episode or an audiobook, tap **Download** (or "Download season" i
 
 Almost everything can be downloaded: movies, episodes, music, podcasts, audiobooks (even when Audiobookshelf splits them into several files), comics, manga and EPUB books from Kavita and Komga (reading progress is sent back when the server is reachable again), and files from network shares (SMB, FTP, SFTP, WebDAV, DLNA). **Download all** on an album, a playlist, a season or a show grabs everything in one tap. The Downloads page sorts them by category and groups offline music by album. Plex can also download in a lower quality. Downloads can go to an SD card, and watched movies and episodes can be deleted automatically after a few days (Settings → Playback).
 
+**Send to a device** (Downloads page) copies downloads to another phone, tablet or TV over the Wi-Fi, without a server.
+
 Watched progress recorded without a connection is kept on the phone and sent to the server as soon as the network is back.
 
 ### Privacy
 
-The app talks **directly** to your servers. Credentials are encrypted (AES-GCM) on the phone and go nowhere else, except to your own TV if you choose to send it your profiles. A few optional features contact a public service: lyrics (LRCLIB: artist and title), translated lyrics (Google Translate: the lyrics text, only when you tap Translate), translated subtitles (Google Translate: the subtitle text, only when you ask for it), dictionary (Wiktionary: the word), weather on the screensaver (Open-Meteo: the city you typed), filler episodes (AniList and Jikan / MyAnimeList: the show's title, can be turned off), content warnings (doesthedogdie.com: the title, only with your key), Simkl (what you watch, only if you sign in). Letterboxd files are read on the phone. Automatic sync between your devices goes through your own WebDAV / Nextcloud folder, encrypted with your password. Backups (settings, history, My List, sources) can be encrypted with a password and saved to a file or a WebDAV / Nextcloud folder, by hand or automatically once a week (Settings → Data).
+The app talks **directly** to your servers. Credentials are encrypted (AES-GCM) on the phone and go nowhere else, except to your own TV if you choose to send it your profiles. A few optional features contact a public service: lyrics (LRCLIB: artist and title), translated lyrics (Google Translate: the lyrics text, only when you tap Translate), translated subtitles (Google Translate: the subtitle text, only when you ask for it), manga bubbles (read on the device, then Google Translate: their text, only when you ask for it), dictionary (Wiktionary: the word), weather on the screensaver (Open-Meteo: the city you typed), filler episodes (AniList and Jikan / MyAnimeList: the show's title, can be turned off), content warnings (doesthedogdie.com: the title, only with your key), Simkl (what you watch, only if you sign in). Letterboxd files are read on the phone. Two downloads happen only when you use the feature: the program of a game console (npm registry) and the language model for subtitles created by listening (Vosk). Automatic sync between your devices goes through your own WebDAV / Nextcloud folder, encrypted with your password. Backups (settings, history, My List, sources) can be encrypted with a password and saved to a file or a WebDAV / Nextcloud folder, by hand or automatically once a week (Settings → Data).
 
 ---
 
@@ -159,6 +163,10 @@ Add an **Audiobookshelf** source with its address (port 13378 by default) and yo
 ### Connecting to Kavita or Komga
 
 Add a **Kavita** source with its address and your username + password (or the API key from your Kavita account), or a **Komga** source with its address and your email + password (or an API key). Series show up in Libraries; open one and tap Read.
+
+### Connecting to RomM
+
+Add a **RomM** source with its address and your username + password, or an API key (RomM → your profile). Open a game and tap **Play**. Android's Back button, or Select + Start on a gamepad, opens the game menu. Consoles with discs (Mega CD, Saturn, 3DO…) need their BIOS added in RomM.
 
 ### Connecting to Seerr (Jellyseerr / Overseerr)
 

@@ -26,7 +26,7 @@ function scrollMode(): ScrollBehavior {
 }
 
 /** Fenêtres et écrans plein écran : la télécommande reste dedans au lieu d'aller sur la page cachée derrière */
-const OVERLAYS = '.sheet, .p-channels, .np, .karaoke, .reader, .profile-picker, .screen-lock';
+const OVERLAYS = '[aria-modal="true"], .sheet, .p-channels, .np, .karaoke, .reader, .profile-picker, .screen-lock, .setup, .game';
 
 function scope(): HTMLElement {
   let best: HTMLElement | null = null;
@@ -312,6 +312,16 @@ export function initSpatialNav(): void {
     }
     const map: Record<string, 'up' | 'down' | 'left' | 'right'> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
     const dir = map[e.key];
+    // OK ne doit jamais appuyer sur un bouton caché derrière une fenêtre
+    if (e.key === 'Enter' && document.body.classList.contains('tv-nav')) {
+      const top = scope();
+      const cur = document.activeElement;
+      if (top !== document.body && cur !== top && !top.contains(cur)) {
+        e.preventDefault();
+        focusContent();
+        return;
+      }
+    }
     if (dir) {
       if (typing && t?.tagName !== 'SELECT' && (dir === 'left' || dir === 'right')) {
         // Dans un champ texte, gauche / droite déplacent le curseur ; arrivé au bout, on sort du champ

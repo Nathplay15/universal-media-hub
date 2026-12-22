@@ -402,7 +402,7 @@ Limits
 - [x] Record the channels that send picture and sound separately, or in fragmented MP4 (refused with a message for now)
 - [x] CBR and CB7 comics from the phone
 
-## 📺 v2.4 (being built)
+## 📺 v2.4: TV, games and music everywhere
 
 **TV**
 - [x] Focus ring clean and fully visible on every button, card and row
@@ -422,10 +422,18 @@ Limits
 - [x] Translate the bubbles of a manga page
 - [x] AniList / MyAnimeList progress for manga
 - [x] Read and listen together: the EPUB follows the audiobook
-- [ ] CBR and CB7 comics from the phone
+- [x] CBR and CB7 comics from the phone
 
 **Music, comfort and games**
 - [x] The same music on several phones at once
 - [x] Send a download to another phone over the Wi-Fi
 - [x] Faster start, above all on Fire TV and tablets
 - [x] Retro games from RomM, with a gamepad
+
+**Fixed**
+- [x] First setup on a TV: the remote moved on the home screen hidden behind the guide (seen on a new Fire TV Stick)
+
+**To check and to continue**
+- [ ] To check on real devices: setup and Back button on a Fire TV, picture settings, subtitles by listening, opening themes, ads in recordings, separate picture and sound, manga bubbles, music on several devices, sending over the Wi-Fi, games (gamepad, sound, big discs, saves with a real RomM), equalizer and car after the faster start
+- [ ] New episodes of a recorded show are found when the app opens, not while it is closed
+- Known limits: PSP and DOS games (they need features Android's web view does not give), bubbles without Google Play services (Fire TV), sending comics saved page by page or subtitles over the Wi-Fi, sharing a live radio, very old RAR files (1.5 / 2)
