@@ -20,7 +20,9 @@ import { canAddToPlaylist, showAddToPlaylist } from './PlaylistSheet';
 import { canEditPlaylists, canInstantMix, instantMix } from '../direct/engine';
 import { playQueue } from '../player/audioStore';
 import { showTogether, useCanTogether } from './Together';
-import { isKids } from '../lib/profiles';
+import { isKids, listProfiles, type Profile } from '../lib/profiles';
+import { kidTitles, setKidTitle } from '../lib/kidTitles';
+import { canFix, showFix } from './FixItem';
 import { hideChannels, liveStore, versionsOf } from '../lib/liveTv';
 import { addToMulti, multiAvailable } from '../lib/multiview';
 import { canShare, showShare } from './ShareSheet';
@@ -61,10 +63,15 @@ export function ItemActionsHost() {
   const hiddenChannels = useStore(liveStore, (l) => l.hidden);
   const [plEdit, setPlEdit] = useState(false);
   const [mix, setMix] = useState(false);
+  const [fix, setFix] = useState(false);
+  const [kids, setKids] = useState<Profile[]>([]);
   const together = useCanTogether(it?.provider ?? '-') && !isKids;
   useEffect(() => {
     setPlEdit(false);
     setMix(false);
+    setFix(false);
+    setKids(isKids || !it || !['movie', 'show', 'collection'].includes(it.type) ? [] : listProfiles().filter((p) => p.kids));
+    if (it && !isKids) void canFix(it).then(setFix).catch(() => {});
     if (it) void canInstantMix(it).then(setMix);
     if (it && canAddToPlaylist(it)) void canEditPlaylists(it.provider).then(setPlEdit);
   }, [it]);
@@ -131,6 +138,11 @@ export function ItemActionsHost() {
       ) : canDownload(it) || canDownloadAll(it) ? (
         <SheetItem icon={<Icon name="download" />} label={it.type === 'season' ? tr("Télécharger la saison") : canDownloadAll(it) ? tr("Tout télécharger") : tr("Télécharger")} onClick={run(() => downloadItem(it))} />
       ) : null}
+      {kids.map((k) => {
+        const on = kidTitles(k.id).some((x) => x.id === it.id);
+        return <SheetItem key={k.id} icon={<Icon name={on ? 'check-circle-fill' : 'shield'} />} label={on ? tr("Ne plus autoriser pour {0}", [k.name]) : tr("Autoriser pour {0}", [k.name])} onClick={run(() => { setKidTitle(k.id, it, !on); toast(on ? tr("Retiré du profil de {0}", [k.name]) : tr("{0} peut maintenant le regarder", [k.name]), 'ok'); })} />;
+      })}
+      {fix && <SheetItem icon={<Icon name="sliders" />} label={tr("Corriger la fiche")} onClick={run(() => showFix(it))} />}
       {canShare(it) && <SheetItem icon={<Icon name="share" />} label={tr("Partager")} onClick={run(() => showShare(it))} />}
       {it.progress ? <SheetItem icon={<Icon name="x" />} label={tr("Retirer de « Reprendre »")} onClick={run(() => { removeHistory(it.id); toast(tr("Retiré"), 'ok'); })} /> : null}
     </Sheet>

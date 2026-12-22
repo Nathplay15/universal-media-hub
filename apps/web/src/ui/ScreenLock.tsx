@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { askTime, canAskRemotely } from '../lib/family';
+import { toast } from './toast';
 import { grantBonus, parentPins, usedMinutes, type LockReason } from '../lib/screenTime';
 import { openPicker } from '../lib/profiles';
 import { settingsStore } from '../lib/store';
@@ -10,6 +12,16 @@ import { tr } from '../i18n';
 export function ScreenLock({ reason, onUnlock }: { reason: LockReason; onUnlock: () => void }) {
   const [pin, setPin] = useState(false);
   const pins = parentPins();
+  const [remote, setRemote] = useState(false);
+  const [asked, setAsked] = useState(false);
+  useEffect(() => void canAskRemotely().then(setRemote), []);
+  const ask = () => {
+    setAsked(true);
+    askTime().catch((e: Error) => {
+      setAsked(false);
+      toast(e.message, 'err');
+    });
+  };
   if (pin) {
     return (
       <div className="screen-lock">
@@ -38,6 +50,7 @@ export function ScreenLock({ reason, onUnlock }: { reason: LockReason; onUnlock:
       </p>
       <div className="screen-lock-actions">
         {pins.length > 0 && <button className="btn btn-accent" onClick={() => setPin(true)}><Icon name="lock" size={18} /> {tr("Encore 30 minutes (code parent)")}</button>}
+        {remote && <button className="btn btn-soft" disabled={asked} onClick={ask}><Icon name="bell" size={18} /> {asked ? tr("Demande envoyée, attends la réponse…") : tr("Demander plus de temps")}</button>}
         <button className="btn btn-soft" onClick={openPicker}><Icon name="users" size={18} /> {tr("Changer de profil")}</button>
       </div>
     </div>

@@ -1,6 +1,11 @@
 import { syncRemoteServer } from './lib/tvRemote';
 import { startScrobbler } from './lib/scrobble';
 import { OpenLinkPage } from './pages/OpenLinkPage';
+import { startFamily } from './lib/family';
+import { startServerWatch } from './lib/serverWatch';
+import { FixItemHost } from './ui/FixItem';
+import { WhatsNewHost } from './ui/WhatsNew';
+import { SetupGuide, setupPending } from './ui/SetupGuide';
 import { remindMatches } from './lib/teams';
 import { startAudioDevices } from './lib/audioDevices';
 import { isMixKind, type MixKind } from './lib/mixes';
@@ -35,6 +40,7 @@ if (isKids) document.documentElement.classList.add('kids');
 import { ProfilePicker } from './ui/ProfilePicker';
 
 import Libraries from './pages/Libraries';
+const BigTitlesPage = lazy(() => import('./pages/BigTitlesPage'));
 const MultiPage = lazy(() => import('./pages/MultiPage'));
 const LibraryPage = lazy(() => import('./pages/LibraryPage'));
 const ItemPage = lazy(() => import('./pages/ItemPage'));
@@ -135,6 +141,7 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   else if (p === '/youtube' && !isKids) page = <YoutubePage params={route.params} />;
   else if (p === '/spotify' && !isKids) page = <SpotifyPage params={route.params} />;
   else if (p === '/podcasts') page = <PodcastsPage initial={route.params.get('q') ?? ''} />;
+  else if (p === '/big' && !isKids) page = <BigTitlesPage />;
   else if (p === '/live') page = <LiveTvPage sourceId={route.params.get('source') ?? undefined} />;
   else if (p.startsWith('/settings') && isKids) page = <Home />;
   else if (p.startsWith('/settings')) page = <SettingsPage section={route.parts[1]} params={route.params} />;
@@ -196,6 +203,15 @@ function MainApp() {
   }, []);
 
   // TV : télécommande depuis le téléphone (serveur Wi-Fi), suivie du réglage
+  const [, setSetup] = useState(0);
+  useEffect(() => {
+    const a = startServerWatch();
+    const b = startFamily();
+    return () => {
+      a();
+      b();
+    };
+  }, []);
   const phoneRemote = useSettings().phoneRemote;
   useEffect(() => {
     void syncRemoteServer();
@@ -262,6 +278,9 @@ function MainApp() {
       <SyncAskHost />
       <ShareSheetHost />
       <PlaylistSheetHost />
+      {!isKids && <FixItemHost />}
+      {!isKids && !fullscreen && <WhatsNewHost />}
+      {p === '/' && sources.length > 0 && setupPending() && <SetupGuide onDone={() => setSetup((n) => n + 1)} />}
       {!fullscreen && <UpdateSheet />}
       <Toasts />
       {lock && <ScreenLock reason={lock} onUnlock={() => setLock(null)} />}

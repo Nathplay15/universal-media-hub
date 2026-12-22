@@ -1,0 +1,140 @@
+/**
+ * Réglages trouvables par la recherche : page, titre et description, tels qu'ils sont écrits dans SettingsPage ;
+ * puis d'autres mots qui y mènent (en français).
+ * Le test vérifie que chaque titre existe encore ; en cas d'ajout, une ligne ici suffit.
+ */
+export const SETTINGS_INDEX: [section: string, title: string, sub?: string, words?: string][] = [
+  ['playback', "Emplacement des téléchargements", "Les prochains téléchargements iront à cet endroit"],
+  ['appearance', "Apparence", "Thème, couleur, taille des affiches"],
+  ['playback', "Lecture", "Qualité, sous-titres, épisode suivant, intro"],
+  ['parental', "Contrôle parental", "Code, âge maximal des contenus"],
+  ['profiles', "Profils", "Plusieurs personnes sur cet appareil, chacune avec ses comptes"],
+  ['tv', "Télécommande sur le téléphone", "Pilote la TV et envoie-lui des films depuis ton téléphone"],
+  ['tv', "Ma TV", "Envoyer un film du téléphone vers l'app sur la TV, sans Chromecast"],
+  ['podcasts', "Découvrir des podcasts", "Recherche et abonnement en un geste"],
+  ['services', "Services", "TMDB, OMDb, Trakt, Last.fm, ListenBrainz"],
+  ['data', "Sauvegarde et restauration", "Exporter réglages, historique, Ma liste et sources"],
+  ['about', "À propos"],
+  ['services', "Envoyer les films et épisodes vus", "Ajoutés à ton historique Trakt à la fin de la lecture"],
+  ['services', "Synchroniser dans les deux sens", "Ce que tu vois ou notes ailleurs arrive ici, et ce que tu marques vu, non vu ou notes ici part sur Trakt"],
+  ['services', "Copier tout l'historique", "Trakt vers un serveur, ou un serveur vers Trakt"],
+  ['appearance', "Personnaliser l'accueil", "Masquer, afficher et réordonner les rangées"],
+  ['appearance', "Deux colonnes sur grand écran", "Tablette ou téléphone pliant : la fiche s'ouvre à droite de la liste"],
+  ['appearance', "Défilement automatique de la bannière"],
+  ['appearance', "Bande-annonce dans la bannière", "Lit sans le son la bande-annonce du serveur quand elle existe (en Wi-Fi seulement)"],
+  ['appearance', "Économiseur d'écran", "Les images de tes bibliothèques défilent avec l'heure quand la TV reste inactive"],
+  ['appearance', "Afficher mes bibliothèques"],
+  ['appearance', "Afficher les notes"],
+  ['appearance', "Flouter les épisodes non vus", "Évite les spoilers dans les vignettes"],
+  ['appearance', "Réduire les animations"],
+  ['appearance', "Effets de transparence", "Les désactiver rend l'app plus fluide sur les appareils modestes", "lent fluide flou performance"],
+  ['appearance', "Taille du texte", undefined, "police zoom accessibilité"],
+  ['appearance', "Contraste renforcé", "Textes plus blancs, bordures visibles, sans effets de transparence"],
+  ['appearance', "Retour haptique", "Légères vibrations au toucher"],
+  ['playback', "Musique"],
+  ['playback', "Égaliseur"],
+  ['playback', "Fondu enchaîné", "La fin d'un titre se fond dans le début du suivant"],
+  ['playback', "Reprendre au branchement du casque", "La musique coupée il y a moins d'une heure repart quand le casque Bluetooth ou la voiture se reconnecte"],
+  ['playback', "Égaliseur par appareil", "Chaque casque ou enceinte garde son propre réglage d'égaliseur"],
+  ['playback', "Android Auto", "Playlists, albums récents, podcasts, radios et téléchargements dans la voiture, sans ouvrir l'app. App installée hors du Play Store : dans Android Auto, active d'abord « Sources inconnues » dans les paramètres pour les développeurs."],
+  ['playback', "Volume égal entre les titres", "Baisse les morceaux trop forts grâce à l'analyse du serveur (Jellyfin 10.9 et plus)"],
+  ['playback', "Paroles depuis LRCLIB", "Quand le serveur n'a pas les paroles, elles sont cherchées sur lrclib.net (seuls l'artiste et le titre sont envoyés)"],
+  ['playback', "Qualité"],
+  ['playback', "Mode voyage : qualité en données mobiles", undefined, "4G 5G forfait"],
+  ['playback', "Télécharger uniquement en Wi-Fi", "Les téléchargements attendent le Wi-Fi pour ne pas consommer tes données mobiles"],
+  ['playback', "Qualité des téléchargements", "Une qualité réduite prend bien moins de place (convertie par Jellyfin, Emby ou Plex). Les sous-titres sont gardés hors ligne."],
+  ['playback', "Image dans l'image automatique", "En quittant l'app pendant un film, la vidéo continue dans une petite fenêtre"],
+  ['playback', "Lecture en arrière-plan", "Le son continue écran éteint ou dans une autre app, avec les commandes dans la notification", "écran éteint"],
+  ['playback', "Revenir en arrière sur la TV en direct", "La pause marche toujours. Pour remonter avant la pause, l'app garde en permanence les dernières minutes sur l'appareil."],
+  ['playback', "Fréquence de l'écran adaptée (Android TV)", "Bascule la TV en 24p, 25p… selon le film", "24p saccades"],
+  ['playback', "Son Dolby / DTS d'origine", "Envoyé tel quel à la TV ou à l'ampli. À désactiver si certaines vidéos ou chaînes sont muettes."],
+  ['playback', "Toujours transcoder", "À activer si certains fichiers ne se lisent pas", "conversion"],
+  ['playback', "Reprise de lecture"],
+  ['playback', "Garder l'écran allumé"],
+  ['playback', "Enchaînement"],
+  ['playback', "Épisode suivant automatique"],
+  ['playback', "Compte à rebours"],
+  ['playback', "Tu regardes toujours ?", "Mise en pause après plusieurs épisodes enchaînés sans toucher l'écran"],
+  ['playback', "Génériques d'ouverture", "Selon les marqueurs du serveur (Jellyfin 10.10+). Chaque série peut avoir son propre choix : lecteur → Réglages → Pour cette série.", "intro passer sauter résumé"],
+  ['playback', "Publicités des enregistrements TV", "Quand le serveur les a repérées (Jellyfin avec une extension de détection, Plex DVR)", "pub"],
+  ['playback', "Précédemment", "Après quelques jours sans regarder une série, le résumé de l'épisode précédent s'affiche au lancement du suivant"],
+  ['playback', "Saut avant / arrière"],
+  ['playback', "Vitesse par défaut"],
+  ['playback', "Gestes du lecteur"],
+  ['playback', "Glisser à gauche, de haut en bas"],
+  ['playback', "Glisser à droite, de haut en bas"],
+  ['playback', "Glisser sur le côté pour avancer ou reculer"],
+  ['playback', "Garder le doigt appuyé"],
+  ['playback', "Toucher deux fois au milieu"],
+  ['playback', "Langue audio préférée"],
+  ['playback', "Langue des sous-titres"],
+  ['playback', "Audiodescription", "Choisir automatiquement la piste d'audiodescription quand le film ou l'épisode en a une"],
+  ['playback', "Son des films"],
+  ['playback', "Mode nuit", "Réduit l'écart entre les explosions et les dialogues, pour regarder sans réveiller toute la maison"],
+  ['playback', "Voix plus claires", "Renforce les fréquences de la voix et atténue les basses"],
+  ['playback', "Notifications"],
+  ['playback', "Nouveaux épisodes", "Préviens-moi quand un nouvel épisode d'une série que je regarde arrive sur mes serveurs (vérifié à l'ouverture de l'app puis toutes les 3 heures)"],
+  ['about', "Mises à jour"],
+  ['about', "Rechercher une mise à jour"],
+  ['about', "Vérifier automatiquement", "Une fois par jour, depuis les versions publiées sur GitHub"],
+  ['about', "Versions bêta", "Recevoir aussi les versions de test, plus tôt"],
+  ['data', "Sauvegarde"],
+  ['data', "Exporter une sauvegarde", "Réglages, historique, Ma liste"],
+  ['data', "Historique"],
+  ['data', "Copier l'historique", "D'un serveur à un autre, ou avec Trakt : films et épisodes déjà vus"],
+  ['data', "Nettoyage"],
+  ['data', "Vider le cache des bibliothèques"],
+  ['data', "Effacer l'historique local"],
+  ['data', "Tout réinitialiser", "Supprime sources, réglages et historique de cet appareil"],
+  ['data', "Sauvegarde WebDAV (Nextcloud, NAS…)", undefined, "backup"],
+  ['data', "Sauvegarder maintenant"],
+  ['data', "Restaurer depuis WebDAV"],
+  ['parental', "Masquer les titres sans classification", "Plus strict : certains titres n'ont pas d'âge renseigné sur le serveur"],
+  ['about', "Mise à jour rapide"],
+  ['about', "Décodage sur cet appareil"],
+  ['about', "Code source"],
+  ['about', "Dernière version (APK)"],
+  ['profiles', "Bibliothèques, âge et temps d'écran"],
+  ['profiles', "Ouvrir avec l'empreinte", "Le code reste possible. Toute empreinte enregistrée sur l'appareil pourra ouvrir ce profil."],
+  ['profiles', "Ajouter un profil"],
+  ['profiles', "Ajouter un profil enfant", "Grandes affiches, bibliothèques choisies, pas de réglages"],
+  ['services', "Scrobbling"],
+  ['playback', "Heures calmes", "Pas de notification pendant la nuit : elles arrivent le matin"],
+  ['appearance', "Thème", undefined, "sombre clair nuit noir"],
+  ['appearance', "Couleur d'accent", undefined, "palette"],
+  ['appearance', "Taille des affiches"],
+  ['appearance', "Langue"],
+  ['appearance', "Page au démarrage"],
+  ['parental', "Âge maximal"],
+  ['services', "Trakt", "Historique, liste de suivi et agenda de tes séries"],
+  ['services', "Last.fm et ListenBrainz", "Morceaux écoutés"],
+  ['services', "TMDB et OMDb", "Bandes-annonces, distribution, notes IMDb et Rotten Tomatoes"],
+  ['services', "YouTube et Spotify"],
+  ['playback', "OpenSubtitles", "Compte et recherche de sous-titres"],
+  ['playback', "Lecteur vidéo", "ExoPlayer, lecteur intégré ou application externe"],
+  ['appearance', "Partager mon apparence", "Un code à coller dans l'app d'un autre"],
+  ['appearance', "Couleurs de l'affiche", "Les fiches prennent la couleur dominante de l'affiche"],
+  ['playback', "Serveur en panne ou disque presque plein", "Vérifié toutes les dix minutes quand l'app est ouverte"],
+  ['diagnostic', "Diagnostic", "État des serveurs, erreurs récentes, rapport à partager", "bug problème aide"],
+  ['add', "Ajouter une source", "Jellyfin, Plex, Kodi, IPTV, NAS, podcasts…"],
+];
+
+const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Tous les mots tapés doivent être trouvés ; un mot trouvé dans le titre compte plus que dans la description */
+export function searchSettings(q: string, tr: (s: string) => string): { section: string; title: string; sub?: string }[] {
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return SETTINGS_INDEX.map(([section, t, d, more]) => {
+    const title = tr(t);
+    const sub = d ? tr(d) : undefined;
+    const a = fold(title);
+    const b = fold(`${sub ?? ''} ${more ?? ''}`);
+    const score = words.every((w) => a.includes(w) || b.includes(w)) ? words.reduce((n, w) => n + (a.startsWith(w) ? 4 : a.includes(` ${w}`) ? 3 : a.includes(w) ? 2 : 1), 0) : 0;
+    return { section, title, sub, score };
+  })
+    .filter((x) => x.score > 0)
+    .sort((x, y) => y.score - x.score)
+    .slice(0, 12);
+}
+

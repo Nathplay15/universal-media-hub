@@ -6,7 +6,7 @@ import type { DirectSource } from '../vault';
 import { httpText, shortUrl } from '../http';
 import { hashStr } from '../util';
 import { chromecastProfile, deviceId, deviceName, jellyfinDeviceProfile, normalizeBaseUrl } from '../caps';
-import type { AdminSession, CastTarget, DirectProvider, GuideProgram, PersonInfo, HomeRow, LiveTimer, LyricLine, PlaybackState, PlaylistEntry, PlaylistRef } from '../types';
+import type { DiskSpace, FamilyBox, ItemFixer, SizedItem, AdminSession, CastTarget, DirectProvider, GuideProgram, PersonInfo, HomeRow, LiveTimer, LyricLine, PlaybackState, PlaylistEntry, PlaylistRef } from '../types';
 import { tr } from '../../i18n';
 
 interface JfStream {
@@ -997,6 +997,88 @@ export class JellyfinDirect implements DirectProvider {
   async adminScan(): Promise<void> {
     await this.init();
     await this.post('/Library/Refresh');
+  }
+
+  fixer(): ItemFixer {
+    const json = async (path: string, body: unknown) => {
+      await this.init();
+      return JSON.parse((await this.call(path, { method: 'POST', body, timeoutMs: 40000 })) || 'null') as unknown;
+    };
+    return {
+      identify: async (id, kind, name, year) => {
+        type Hit = { Name?: string; ProductionYear?: number; ImageUrl?: string; Overview?: string };
+        const r = (await json(`/Items/RemoteSearch/${kind === 'movie' ? 'Movie' : 'Series'}`, { ItemId: id, SearchInfo: { Name: name, Year: year, ProviderIds: {} } })) as Hit[] | null;
+        return (r ?? []).map((h) => ({ name: h.Name ?? '?', year: h.ProductionYear, image: h.ImageUrl, overview: h.Overview, raw: h }));
+      },
+      apply: async (id, hit) => this.post(`/Items/RemoteSearch/Apply/${id}?ReplaceAllImages=true`, hit.raw),
+      images: async (id) => {
+        await this.init();
+        const r = (await this.get(`/Items/${id}/RemoteImages?type=Primary&limit=60&includeAllLanguages=true`, 30000)) as { Images?: { Url: string; ThumbnailUrl?: string; Language?: string }[] };
+        return (r?.Images ?? []).map((i) => ({ url: i.Url, thumb: i.ThumbnailUrl || i.Url, lang: i.Language }));
+      },
+      setImage: async (id, url) => this.post(`/Items/${id}/RemoteImages/Download?type=Primary&imageUrl=${encodeURIComponent(url)}`),
+      rename: async (id, title, year) => {
+        // Le serveur remplace toute la fiche : on renvoie la fiche complète avec le champ corrigé et verrouillé
+        const full = (await this.get(`/Users/${this.userId}/Items/${id}`)) as Record<string, unknown> & { LockedFields?: string[] };
+        await this.post(`/Items/${id}`, { ...full, Name: title, ProductionYear: year ?? full.ProductionYear, LockedFields: [...new Set([...(full.LockedFields ?? []), 'Name'])] });
+      },
+      refresh: async (id) => this.post(`/Items/${id}/Refresh?metadataRefreshMode=FullRefresh&imageRefreshMode=FullRefresh&replaceAllMetadata=true&replaceAllImages=false`),
+    };
+  }
+
+  /** Jellyfin 10.11 et plus (les versions d'avant ne donnent pas l'espace disque) */
+  async disks(): Promise<DiskSpace[]> {
+    await this.init();
+    type F = { Path?: string; FreeSpace?: number; UsedSpace?: number };
+    const r = (await this.get('/System/Info/Storage', 10000).catch(() => null)) as { ProgramDataFolder?: F; Libraries?: { Folders?: F[] }[] } | null;
+    const all = [r?.ProgramDataFolder, ...(r?.Libraries ?? []).flatMap((l) => l.Folders ?? [])].filter((f): f is F => !!f && (f.FreeSpace ?? -1) >= 0 && (f.UsedSpace ?? 0) > 0);
+    // Plusieurs dossiers sur le même disque : une seule ligne
+    const seen = new Map<string, DiskSpace>();
+    for (const f of all) seen.set(`${f.FreeSpace}|${f.UsedSpace}`, seen.get(`${f.FreeSpace}|${f.UsedSpace}`) ?? { path: f.Path ?? '', free: f.FreeSpace!, total: f.FreeSpace! + f.UsedSpace! });
+    return [...seen.values()];
+  }
+
+  async unwatchedSizes(onPage?: (done: number) => void): Promise<SizedItem[]> {
+    await this.init();
+    const out: SizedItem[] = [];
+    const series = new Map<string, SizedItem>();
+    for (let start = 0; start < 20000; start += 500) {
+      const r = (await this.get(`/Users/${this.userId}/Items?Recursive=true&IncludeItemTypes=Movie,Episode&IsPlayed=false&IsMissing=false&Fields=MediaSources,DateCreated&EnableTotalRecordCount=false&SortBy=SortName&StartIndex=${start}&Limit=500`, 60000)) as { Items?: JfItem[] };
+      const items = r.Items ?? [];
+      for (const it of items) {
+        const bytes = Math.max(0, ...(it.MediaSources ?? []).map((m) => (m as { Size?: number }).Size ?? 0));
+        if (!bytes || it.UserData?.PlaybackPositionTicks) continue;
+        const item = this.toItem(it);
+        if (item.type !== 'episode' || !item.seriesId) {
+          out.push({ item, bytes, addedAt: (it as { DateCreated?: string }).DateCreated });
+          continue;
+        }
+        const s = series.get(item.seriesId);
+        if (s) {
+          s.bytes += bytes;
+          s.count!++;
+        } else series.set(item.seriesId, { item: { id: item.seriesId, provider: item.provider, type: 'show', title: item.seriesTitle ?? item.title, poster: it.SeriesId && it.SeriesPrimaryImageTag ? this.imgUrl(it.SeriesId, 'Primary', it.SeriesPrimaryImageTag, 400) : undefined }, bytes, count: 1 });
+      }
+      onPage?.(start + items.length);
+      if (items.length < 500) break;
+    }
+    return [...out, ...series.values()].sort((a, b) => b.bytes - a.bytes);
+  }
+
+  familyBox(): FamilyBox {
+    const path = () => `/DisplayPreferences/mediahub-family?userId=${this.userId}&client=mediahub`;
+    type Prefs = Record<string, unknown> & { CustomPrefs?: Record<string, string | null> };
+    const load = async () => {
+      await this.init();
+      return ((await this.get(path(), 8000)) as Prefs) ?? {};
+    };
+    return {
+      read: async () => Object.fromEntries(Object.entries((await load()).CustomPrefs ?? {}).filter((e): e is [string, string] => typeof e[1] === 'string')),
+      write: async (key, value) => {
+        const p = await load();
+        await this.post(path(), { ...p, CustomPrefs: { ...(p.CustomPrefs ?? {}), [key]: value } });
+      },
+    };
   }
 
   async recordings(): Promise<MediaItem[]> {

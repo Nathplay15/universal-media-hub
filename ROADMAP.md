@@ -344,16 +344,16 @@ Limits
 - [ ] Family photos (Immich, Nextcloud), also on the screensaver
 
 **Comfort, servers and family**
-- [ ] First-start assistant
-- [ ] What's new after each update
-- [ ] Search in the settings
-- [ ] Diagnostics page with a report to share
-- [ ] Themes to share, colors taken from the poster
-- [ ] Alert when a server is down or its disk is almost full
-- [ ] Fix a Jellyfin title from the app (poster, title, identification)
-- [ ] Biggest titles never watched, to free space
-- [ ] Kids profile: titles picked one by one
-- [ ] Extra screen time granted remotely by the parent
+- [x] First-start assistant
+- [x] What's new after each update
+- [x] Search in the settings
+- [x] Diagnostics page with a report to share
+- [x] Themes to share, colors taken from the poster
+- [x] Alert when a server is down or its disk is almost full
+- [x] Fix a Jellyfin title from the app (poster, title, identification)
+- [x] Biggest titles never watched, to free space
+- [x] Kids profile: titles picked one by one
+- [x] Extra screen time granted remotely by the parent
 
 **Platforms**
 - Not planned: iOS (no Apple developer account)

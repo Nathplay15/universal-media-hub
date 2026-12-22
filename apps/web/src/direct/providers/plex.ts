@@ -3,7 +3,7 @@ import type { EpisodeProbe } from '../../plugins';
 import type { DirectSource } from '../vault';
 import { fetchJson, httpText } from '../http';
 import { deviceId, deviceName, normalizeBaseUrl } from '../caps';
-import type { DirectProvider, HomeRow, LyricLine, PersonInfo, PlaybackState, PlaylistEntry, PlaylistRef } from '../types';
+import type { SizedItem, DirectProvider, HomeRow, LyricLine, PersonInfo, PlaybackState, PlaylistEntry, PlaylistRef } from '../types';
 import { parseLrc } from '../util';
 import { tr } from '../../i18n';
 
@@ -276,6 +276,33 @@ export class PlexDirect implements DirectProvider {
     const res = await this.get(`/library/sections/${libraryId}/all?${p}`);
     const mc = res.MediaContainer;
     return { items: (mc?.Metadata ?? []).map((m) => this.toItem(m)), total: mc?.totalSize ?? mc?.size ?? mc?.Metadata?.length ?? 0 };
+  }
+
+  async unwatchedSizes(onPage?: (done: number) => void): Promise<SizedItem[]> {
+    const out: SizedItem[] = [];
+    const series = new Map<string, SizedItem>();
+    let done = 0;
+    for (const lib of (await this.listLibraries()).filter((l) => l.type === 'movie' || l.type === 'show')) {
+      for (let start = 0; start < 20000; start += 500) {
+        const r = await this.get(`/library/sections/${lib.id}/all?type=${lib.type === 'movie' ? 1 : 4}&unwatched=1&X-Plex-Container-Start=${start}&X-Plex-Container-Size=500`);
+        const metas = r.MediaContainer?.Metadata ?? [];
+        for (const m of metas) {
+          const bytes = Math.max(0, ...(m.Media ?? []).map((x) => (x.Part ?? []).reduce((a, p) => a + (p.size ?? 0), 0)));
+          if (!bytes || m.viewOffset) continue;
+          const item = this.toItem(m);
+          const s = item.seriesId ? series.get(item.seriesId) : undefined;
+          if (s) {
+            s.bytes += bytes;
+            s.count!++;
+          } else if (item.type === 'episode' && item.seriesId) series.set(item.seriesId, { item: { id: item.seriesId, provider: item.provider, type: 'show', title: item.seriesTitle ?? item.title, poster: item.poster }, bytes, count: 1 });
+          else out.push({ item, bytes, addedAt: item.dateAdded });
+        }
+        done += metas.length;
+        onPage?.(done);
+        if (metas.length < 500) break;
+      }
+    }
+    return [...out, ...series.values()].sort((a, b) => b.bytes - a.bytes);
   }
 
   async genres(libraryId: string): Promise<string[]> {

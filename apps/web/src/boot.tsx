@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter';
 import App from './App';
 import { initTheme } from './lib/theme';
+import { startErrorLog } from './lib/diag';
 import { initSpatialNav } from './lib/spatial';
 import { initProgressSync } from './direct/engine';
 import { initAutoPodcasts } from './lib/downloadActions';
@@ -32,6 +33,7 @@ if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('NativePlayer'))
     .catch(() => {});
 }
 
+startErrorLog();
 initTheme();
 initSpatialNav();
 initProgressSync();

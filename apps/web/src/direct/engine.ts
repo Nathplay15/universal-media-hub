@@ -302,13 +302,14 @@ const foldText = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, ''
 
 export async function search(q: string, limit = 40, onPartial?: (items: MediaItem[], pending: number) => void): Promise<MediaItem[]> {
   const providers = await enabledProviders();
-  const out: MediaItem[] = [];
+  const picked = isKids ? settingsStore.get().kidsTitles.filter((i) => foldText(i.title).includes(foldText(q))) : [];
+  const out: MediaItem[] = [...picked];
   let pending = providers.length;
   await Promise.all(
     providers.map(async (p) => {
       try {
         const r = await withTimeout(searchAllowed(p, q, limit), 20000, p.source.name);
-        out.push(...remember(r));
+        out.push(...remember(r).filter((i) => !picked.some((k) => k.id === i.id)));
       } catch {
         /* source muette */
       } finally {
@@ -342,6 +343,8 @@ export async function homeRows(onPartial?: (rows: HomeRow[]) => void): Promise<H
       }
     }),
   );
+  const picked = isKids ? settingsStore.get().kidsTitles : [];
+  if (picked.length) rows.push({ id: 'kids:picked', title: tr("Choisi pour toi"), items: picked.map(decorate), priority: -1 });
   return rows.filter(kidsRow).sort((a, b) => (a.priority ?? 5) - (b.priority ?? 5));
 }
 

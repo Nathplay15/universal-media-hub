@@ -129,10 +129,35 @@ export interface DirectProvider {
   adminStop?(sessionId: string): Promise<void>;
   adminMessage?(sessionId: string, text: string): Promise<void>;
   adminScan?(): Promise<void>;
+  /** Corriger une fiche (titre, affiche, identification) */
+  fixer?(): ItemFixer;
+  /** Espace des disques du serveur */
+  disks?(): Promise<DiskSpace[]>;
+  /** Films et épisodes jamais vus avec leur taille */
+  unwatchedSizes?(onPage?: (done: number) => void): Promise<SizedItem[]>;
+  /** Petite boîte aux lettres partagée par les appareils du même compte (temps d'écran des enfants) */
+  familyBox?(): FamilyBox;
   /** Signets d'un livre audio */
   bookmarks?(localId: string): Promise<Bookmark[]>;
   saveBookmark?(localId: string, b: Bookmark, isNew: boolean): Promise<void>;
   deleteBookmark?(localId: string, time: number): Promise<void>;
+}
+
+export interface DiskSpace { path: string; free: number; total: number }
+export interface SizedItem { item: MediaItem; bytes: number; /** Épisodes regroupés */ count?: number; addedAt?: string }
+export interface FamilyBox {
+  read(): Promise<Record<string, string>>;
+  write(key: string, value: string): Promise<void>;
+}
+/** Résultat d'identification proposé par le serveur */
+export interface IdentifyHit { name: string; year?: number; image?: string; overview?: string; raw: unknown }
+export interface ItemFixer {
+  identify(localId: string, kind: 'movie' | 'show', name: string, year?: number): Promise<IdentifyHit[]>;
+  apply(localId: string, hit: IdentifyHit): Promise<void>;
+  images(localId: string): Promise<{ url: string; thumb: string; lang?: string }[]>;
+  setImage(localId: string, url: string): Promise<void>;
+  rename(localId: string, title: string, year?: number): Promise<void>;
+  refresh(localId: string): Promise<void>;
 }
 
 export interface AdminSession {

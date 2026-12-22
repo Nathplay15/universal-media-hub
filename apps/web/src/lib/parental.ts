@@ -1,5 +1,6 @@
 import type { MediaItem } from '@umh/types';
 import { settingsStore } from './store';
+import { isKids } from './profiles';
 
 /** Contrôle parental : âge minimal déduit de la classification (France, États-Unis, Royaume-Uni, PEGI…). */
 const NAMED: Record<string, number> = {
@@ -23,6 +24,7 @@ export function ratingAge(rating?: string): number | null {
 /** Faux si le titre dépasse l'âge maximal réglé (le filtre est désactivé à 0). */
 export function allowedByParental(it: MediaItem): boolean {
   const s = settingsStore.get();
+  if (isKids && s.kidsTitles.some((k) => k.id === it.id || k.id === it.seriesId)) return true;
   if (!s.parentalMaxAge) return true;
   // Les dossiers, chaînes, musiques et podcasts n'ont généralement pas de classification
   if (['folder', 'track', 'album', 'artist', 'channel', 'podcast', 'playlist', 'book'].includes(it.type)) return true;

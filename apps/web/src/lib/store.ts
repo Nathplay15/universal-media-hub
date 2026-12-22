@@ -221,6 +221,12 @@ export interface Settings {
   startPage: 'home' | 'libraries' | 'mylist' | 'live' | 'downloads' | 'requests';
   homeShowLibraries: boolean;
   onboarded: boolean;
+  /** Couleurs de la fiche tirées de l'affiche */
+  posterColors: boolean;
+  /** Prévenir quand un serveur ne répond plus ou que son disque est presque plein */
+  serverAlerts: boolean;
+  /** Profil enfant : titres autorisés un par un, en plus des bibliothèques et de l'âge */
+  kidsTitles: MediaItem[];
   lastVolume: number;
   playerAspect: 'contain' | 'cover' | 'fill' | 'crop';
   /** Publicités des enregistrements TV repérées par le serveur */
@@ -343,6 +349,9 @@ export const DEFAULT_SETTINGS: Settings = {
   startPage: 'home',
   homeShowLibraries: true,
   onboarded: false,
+  posterColors: true,
+  serverAlerts: true,
+  kidsTitles: [],
   lastVolume: 1,
   playerAspect: 'contain',
   skipAds: 'auto',

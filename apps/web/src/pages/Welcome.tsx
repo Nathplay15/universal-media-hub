@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { markSetup } from '../ui/SetupGuide';
 import { Logo } from '../ui/Logo';
 import { navigate, routes } from '../lib/router';
 import { SOURCE_TYPES } from '../lib/sourceTypes';
@@ -5,6 +7,7 @@ import { Icon } from '../ui/icons';
 import { tr } from '../i18n';
 
 export function Welcome() {
+  useEffect(markSetup, []);
   return (
     <div className="welcome">
       <div className="welcome-bg" />

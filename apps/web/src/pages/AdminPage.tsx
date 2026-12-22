@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { providerFor } from '../direct/engine';
-import type { AdminSession, DirectProvider } from '../direct/types';
+import { fullDisk } from '../lib/serverWatch';
+import { fmtBytes } from '../lib/downloads';
+import { navigate } from '../lib/router';
+import type { AdminSession, DirectProvider, DiskSpace } from '../direct/types';
 import { TopBar } from '../ui/Layout';
 import { Empty } from '../ui/Empty';
 import { Icon } from '../ui/icons';
@@ -20,6 +23,10 @@ export function AdminPage({ sourceId }: { sourceId: string }) {
   const [state, setState] = useState<'loading' | 'denied' | 'ok' | string>('loading');
   const [sessions, setSessions] = useState<AdminSession[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [disks, setDisks] = useState<DiskSpace[]>([]);
+  useEffect(() => {
+    if (p?.disks) void p.disks().then(setDisks).catch(() => {});
+  }, [p]);
 
   useEffect(() => {
     let off = false;
@@ -92,6 +99,23 @@ export function AdminPage({ sourceId }: { sourceId: string }) {
             <button className="btn btn-soft" style={{ width: '100%' }} disabled={busy === 'scan'} onClick={() => void scan()}>
               {busy === 'scan' ? <div className="spinner sm" /> : <Icon name="refresh" size={18} />} {tr("Scanner toutes les bibliothèques")}
             </button>
+          </div>
+          {disks.length > 0 && (
+            <div className="settings-group">
+              <h3>{tr("Disques")}</h3>
+              {disks.map((d) => (
+                <div key={d.path} className="setting">
+                  <div className="b">
+                    <div className="t">{d.path}</div>
+                    <div className="s">{tr("{0} libres sur {1}", [fmtBytes(d.free), fmtBytes(d.total)])}</div>
+                    <div className="progress-line" style={{ marginTop: 8 }}><div style={{ width: `${Math.round((1 - d.free / d.total) * 100)}%`, background: fullDisk([d]) ? 'var(--err)' : undefined }} /></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="settings-group">
+            <button className="btn btn-soft" style={{ width: '100%' }} onClick={() => navigate('/big')}><Icon name="folder" size={18} /> {tr("Titres lourds jamais vus")}</button>
           </div>
           <div className="settings-group">
             <h3>{tr("En lecture · {0}", [playing.length])}</h3>

@@ -27,6 +27,7 @@ import { tr } from '../i18n';
 import { MomentsRow } from '../ui/MomentsRow';
 import { MyRating } from '../ui/MyRating';
 import { SagaMissing } from '../ui/SagaMissing';
+import { usePosterColors } from '../lib/posterColor';
 import { omdbRatings, type OmdbRatings } from '../lib/omdb';
 
 function Episode({ ep, onPlay }: { ep: MediaItem; onPlay: () => void }) {
@@ -85,6 +86,13 @@ export default function ItemPage({ refId }: { refId: string }) {
       off = true;
     };
   }, [omdbKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const colors = usePosterColors(item?.poster ?? item?.thumb);
+  // Fiche corrigée sur le serveur : relue
+  useEffect(() => {
+    const on = (e: Event) => (e as CustomEvent).detail === refId && void getItem(refId).then((x) => x && setItem(x));
+    window.addEventListener('umh-item-fixed', on);
+    return () => window.removeEventListener('umh-item-fixed', on);
+  }, [refId]);
   const favs = useStore(favoritesStore);
   const watchedMap = useStore(watchedStore);
 
@@ -207,7 +215,7 @@ export default function ItemPage({ refId }: { refId: string }) {
   const showPlay = comics || (!['artist', 'collection', 'folder'].includes(it.type) && !(isContainer && !trackLike && it.type !== 'show' && it.type !== 'season'));
 
   return (
-    <div className="detail">
+    <div className="detail" style={colors}>
       <TopBar back overlay title={it.title} right={<button className="icon-btn glass" onClick={() => showActions(it)} aria-label={tr("Plus d'actions")}><Icon name="more-v" size={20} /></button>} />
       {/* Sans image de fond (albums, livres…), la pochette floutée sert d'ambiance */}
       <div className={`detail-backdrop ${!it.backdrop && !it.thumb ? 'from-poster' : ''}`}>

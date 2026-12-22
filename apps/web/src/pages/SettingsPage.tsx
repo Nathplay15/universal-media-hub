@@ -11,6 +11,13 @@ import { deleteSource, getSources, invalidateLibraries, listSourceStatuses, onSo
 import { saveSources, type DirectSource, type DirectSourceType } from '../direct/vault';
 import PodcastsPage from './PodcastsPage';
 import PairPage from './PairPage';
+import DiagnosticPage from './DiagnosticPage';
+import { searchSettings } from '../lib/settingsIndex';
+import { applyThemeCode, themeCode } from '../lib/themeShare';
+import { shareText } from '../lib/share';
+import { giveTime } from '../lib/family';
+import { kidTitles, setKidTitle } from '../lib/kidTitles';
+import { showNews } from '../ui/WhatsNew';
 import TvLinkPage from './TvLinkPage';
 import { normalizeMac, wakeSource } from '../lib/wol';
 import { jellyfinQuickConnect } from '../direct/providers/jellyfin';
@@ -138,6 +145,22 @@ function SourceIcon({ meta, size = 46 }: { meta: SourceTypeMeta; size?: number }
 
 export default function SettingsPage({ section, params }: { section?: string; params: URLSearchParams }) {
   const [, setOpen] = useState(0);
+  const hl = params.get('hl');
+  // Venu de la recherche : le réglage est amené à l'écran et clignote
+  useEffect(() => {
+    if (!hl) return;
+    let tries = 0;
+    const t = window.setInterval(() => {
+      const el = [...document.querySelectorAll<HTMLElement>('#main .t, #main h3')].find((x) => x.textContent?.trim() === hl);
+      if (!el && ++tries < 20) return;
+      window.clearInterval(t);
+      const box = el?.closest<HTMLElement>('.setting') ?? el;
+      box?.scrollIntoView({ block: 'center' });
+      box?.classList.add('found-setting');
+      if (box?.matches('button')) box.focus({ preventScroll: true });
+    }, 100);
+    return () => window.clearInterval(t);
+  }, [hl, section]);
   if (isLocked()) return <PinGate onOk={() => setOpen((n) => n + 1)} />;
   if (section === 'parental') return <Parental />;
   if (section === 'profiles') return <ProfilesSection />;
@@ -153,6 +176,7 @@ export default function SettingsPage({ section, params }: { section?: string; pa
   if (section === 'watched') return <HistoryCopyPage />;
   if (section === 'podcasts') return <PodcastsPage />;
   if (section === 'about') return <About />;
+  if (section === 'diagnostic') return <DiagnosticPage />;
   return <Overview />;
 }
 
@@ -161,6 +185,8 @@ function Overview() {
   const [sources, setSources] = useState<DirectSource[]>([]);
   const [status, setStatus] = useState<Record<string, ProviderStatus>>({});
   const [reorder, setReorder] = useState(false);
+  const [q, setQ] = useState('');
+  const found = useMemo(() => searchSettings(q, tr), [q]);
 
   useEffect(() => {
     const load = () => {
@@ -191,6 +217,19 @@ function Overview() {
       <TopBar title={tr("Réglages")} />
       <div className="page-head">
         <h1 className="page-title">{tr("Réglages")}</h1>
+      </div>
+
+      <div className="settings-group">
+        <div className="searchbar" style={{ margin: 0 }}>
+          <Icon name="search" size={19} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Chercher un réglage")} aria-label={tr("Chercher un réglage")} type="search" />
+        </div>
+        {q.trim() && (
+          <div className="settings-card" style={{ marginTop: 10 }}>
+            {found.map((x) => <Row key={x.section + x.title} title={x.title} sub={x.sub} onClick={() => navigate(`${routes.settings(x.section)}?hl=${encodeURIComponent(x.title)}`)} />)}
+            {!found.length && <Row title={tr("Aucun réglage trouvé")} />}
+          </div>
+        )}
       </div>
 
       <div className="settings-group">
@@ -249,6 +288,7 @@ function Overview() {
       <Group title={tr("Données")}>
         <Row icon="link" color="linear-gradient(135deg,#01b4e4,#90cea1)" title={tr("Services")} sub={tr("TMDB, OMDb, Trakt, Last.fm, ListenBrainz")} value={[s.tmdbKey && 'TMDB', s.omdbKey && 'OMDb', s.traktToken && 'Trakt', s.lastfmSession && 'Last.fm', s.listenbrainzToken && 'ListenBrainz'].filter(Boolean).join(' · ') || undefined} onClick={() => navigate(routes.settings('services'))} />
         <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Sauvegarde et restauration")} sub={tr("Exporter réglages, historique, Ma liste et sources")} onClick={() => navigate(routes.settings('data'))} />
+        <Row icon="bug" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Diagnostic")} sub={tr("État des serveurs, erreurs récentes, rapport à partager")} onClick={() => navigate(routes.settings('diagnostic'))} />
         <Row icon="info" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("À propos")} value={`v${APP_VERSION}`} onClick={() => navigate(routes.settings('about'))} />
       </Group>
       <div style={{ height: 40 }} />
@@ -804,6 +844,16 @@ function Appearance() {
           </div>
         </div>
       </div>
+      <Group>
+        <Toggle k="posterColors" icon="palette" color="var(--accent-grad)" title={tr("Couleurs de l'affiche")} sub={tr("Les fiches prennent la couleur dominante de l'affiche")} />
+        <Row icon="share" title={tr("Partager mon apparence")} sub={tr("Un code à coller dans l'app d'un autre")} onClick={() => void shareText(tr("Mon apparence Media Hub : {0}", [themeCode()]), 'Media Hub').then((r) => r === 'copied' && toast(tr("Copié"), 'ok'))} />
+        <Row icon="download" title={tr("Coller une apparence reçue")} onClick={() => {
+          const code = window.prompt(tr("Colle ici le message ou le code reçu"));
+          if (!code) return;
+          const ok = applyThemeCode(code);
+          toast(ok ? tr("Apparence appliquée") : tr("Ce code n'est pas valable"), ok ? 'ok' : 'err');
+        }} />
+      </Group>
       <div className="settings-group">
         <h3>{tr("Taille des affiches")}</h3>
         <div className="segmented" style={{ width: '100%' }}>
@@ -932,7 +982,8 @@ function Playback() {
       )}
       <Group title={tr("Notifications")}>
         <Toggle k="newEpisodeAlerts" icon="bell" title={tr("Nouveaux épisodes")} sub={tr("Préviens-moi quand un nouvel épisode d'une série que je regarde arrive sur mes serveurs (vérifié à l'ouverture de l'app puis toutes les 3 heures)")} />
-        {s.newEpisodeAlerts && <QuietHours />}
+        <Toggle k="serverAlerts" icon="server" title={tr("Serveur en panne ou disque presque plein")} sub={tr("Vérifié toutes les dix minutes quand l'app est ouverte")} />
+        {(s.newEpisodeAlerts || s.serverAlerts) && <QuietHours />}
       </Group>
       <OpenSubtitlesBlock />
       <SubPreview />
@@ -1414,6 +1465,7 @@ function About() {
         <div className="about-logo"><Logo size={84} /></div>
         <h1 className="page-title" style={{ fontSize: '1.6rem' }}>{tr("Media Hub")}</h1>
         <p className="page-sub">Version {APP_VERSION}</p>
+        <button className="btn btn-soft btn-sm" style={{ marginTop: 10 }} onClick={showNews}><Icon name="sparkles" size={16} /> {tr("Nouveautés")}</button>
         <p className="page-sub" style={{ maxWidth: 420, margin: '10px auto 0' }}>{tr("Un seul lecteur pour Jellyfin, Plex, Kodi, la TV, tes NAS et tes podcasts. Sans serveur intermédiaire, sans compte, sans pub.")}</p>
       </div>
       {live && (
@@ -1485,6 +1537,7 @@ function KidsEditor({ p, onBack }: { p: Profile; onBack: () => void }) {
   const { libraries } = useApp();
   const [cfg, setCfg] = useState(() => profileSettings(p.id));
   const allowed = (cfg.kidsLibraries as string[] | undefined) ?? [];
+  const [titles, setTitles] = useState(() => kidTitles(p.id));
   const age = (cfg.parentalMaxAge as number | undefined) ?? 0;
   const set = (k: string, v: unknown) => {
     setProfileSetting(p.id, k, v);
@@ -1492,7 +1545,7 @@ function KidsEditor({ p, onBack }: { p: Profile; onBack: () => void }) {
   };
   const libs = libraries.filter((l) => l.type !== 'channel');
   const toggle = (key: string) => {
-    const base = allowed.length ? allowed : libs.map((l) => `${l.provider}:${l.id}`);
+    const base = allowed[0] === 'none' ? [] : allowed.length ? allowed : libs.map((l) => `${l.provider}:${l.id}`);
     const next = base.includes(key) ? base.filter((x) => x !== key) : [...base, key];
     set('kidsLibraries', next.length ? next : ['none']);
   };
@@ -1528,6 +1581,17 @@ function KidsEditor({ p, onBack }: { p: Profile; onBack: () => void }) {
           {!listProfiles().some((x) => !x.kids && x.pin) && <b> {tr("Mets un code sur ton profil pour que l'enfant ne puisse pas le débloquer seul.")}</b>}
         </p>
       </div>
+      <Group title={tr("Donner du temps à distance")}>
+        <div className="setting" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {[15, 30, 60].map((m) => <button key={m} className="btn btn-soft btn-sm" onClick={() => void giveTime(p.name, m).then(() => toast(tr("{0} minutes accordées à {1}", [m, p.name]), 'ok')).catch((e: Error) => toast(e.message, 'err'))}><Icon name="plus" size={16} /> {m} min</button>)}
+          <div className="s" style={{ width: '100%' }}>{tr("Fonctionne sur tous ses appareils qui utilisent le même serveur Jellyfin ou Emby, avec un profil du même prénom. Tu es aussi prévenu quand l'enfant demande.")}</div>
+        </div>
+      </Group>
+      <Group title={tr("Titres autorisés un par un")}>
+        {titles.map((t) => <Row key={t.id} icon="film" title={t.title} sub={t.year}><button className="icon-btn" aria-label={tr("Retirer")} onClick={() => { setKidTitle(p.id, t, false); setTitles(kidTitles(p.id)); }}><Icon name="x" size={18} /></button></Row>)}
+        <Row title={titles.length ? tr("Pour en ajouter : appui long sur une affiche") : tr("Aucun pour l'instant")} sub={tr("Appui long sur un film ou une série → Autoriser pour {0}. Ces titres passent avant l'âge et les bibliothèques.", [p.name])} />
+        <Row icon={allowed[0] === 'none' ? 'check-circle-fill' : 'check-circle'} color={allowed[0] === 'none' ? 'var(--accent)' : undefined} title={tr("Seulement ces titres")} sub={tr("Aucune bibliothèque entière")} onClick={() => set('kidsLibraries', allowed[0] === 'none' ? [] : ['none'])} />
+      </Group>
       <KidWeek id={p.id} />
       <Group title={tr("Bibliothèques autorisées")}>
         {libs.map((l) => {

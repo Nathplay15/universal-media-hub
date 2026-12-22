@@ -1,8 +1,7 @@
-import { Capacitor } from '@capacitor/core';
 import type { MediaItem } from '@umh/types';
 import { createStore } from './store';
 import { fmtClock } from './format';
-import { HomeWidget } from '../plugins';
+import { shareText } from './share';
 import { tr } from '../i18n';
 
 /** Un moment gardé dans une vidéo (signet) */
@@ -58,25 +57,4 @@ export function momentText(m: Moment): string {
   return [tr("{0} — à {1}", [name, fmtClock(m.t)]), link].filter(Boolean).join('\n');
 }
 
-export async function shareMoment(m: Moment): Promise<'shared' | 'copied' | 'failed'> {
-  const text = momentText(m);
-  try {
-    if (Capacitor.isNativePlatform()) {
-      await HomeWidget.share({ text, title: m.title });
-      return 'shared';
-    }
-    if (navigator.share) {
-      await navigator.share({ text, title: m.title });
-      return 'shared';
-    }
-  } catch (e) {
-    // Partage annulé par l'utilisateur : rien d'autre à faire
-    if ((e as Error).name === 'AbortError') return 'failed';
-  }
-  try {
-    await navigator.clipboard.writeText(text);
-    return 'copied';
-  } catch {
-    return 'failed';
-  }
-}
+export const shareMoment = (m: Moment) => shareText(momentText(m), m.title);
