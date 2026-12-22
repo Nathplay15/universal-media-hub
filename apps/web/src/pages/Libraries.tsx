@@ -1,3 +1,4 @@
+import { spotifyAuth } from '../lib/spotify';
 import { useRef } from 'react';
 import type { Library } from '@umh/types';
 import { useApp } from '../App';
@@ -65,6 +66,7 @@ export default function Libraries() {
   const hasIptv = sources.some((s) => s.type === 'iptv' && s.enabled);
   const hasSeerr = sources.some((s) => s.type === 'jellyseerr' && s.enabled);
   const hasArr = sources.some((s) => ['sonarr', 'radarr', 'jellyfin', 'emby'].includes(s.type) && s.enabled) || traktConnected();
+  const hasSpotify = useStore(spotifyAuth, (a) => !!a);
   const hasDownloads = useStore(downloadsStore, (d) => Object.values(d).filter((x) => x.state === 'done').length);
 
   return (
@@ -107,6 +109,20 @@ export default function Libraries() {
           <span className="ico" style={{ background: 'linear-gradient(135deg,#8e2de2,#c86dd7)' }}><Icon name="podcast" size={20} /></span>
           <div><div className="n">{tr("Podcasts")}</div><div className="c">{tr("Découvrir et s'abonner")}</div></div>
         </button>
+        {!isKids && (
+          <button className="lib-tile" onClick={() => navigate('/youtube')}>
+            <div className="glow" style={{ background: 'linear-gradient(135deg,#ff4e45,#c3002f)' }} />
+            <span className="ico" style={{ background: 'linear-gradient(135deg,#ff4e45,#c3002f)' }}><Icon name="play" size={20} /></span>
+            <div><div className="n">YouTube</div><div className="c">{tr("Chaînes suivies et recherche")}</div></div>
+          </button>
+        )}
+        {!isKids && hasSpotify && (
+          <button className="lib-tile" onClick={() => navigate('/spotify')}>
+            <div className="glow" style={{ background: 'linear-gradient(135deg,#1ed760,#0f7f3f)' }} />
+            <span className="ico" style={{ background: 'linear-gradient(135deg,#1ed760,#0f7f3f)' }}><Icon name="music" size={20} /></span>
+            <div><div className="n">Spotify</div><div className="c">{tr("Playlists, albums et podcasts")}</div></div>
+          </button>
+        )}
         <button
           className="lib-tile"
           onClick={() => {

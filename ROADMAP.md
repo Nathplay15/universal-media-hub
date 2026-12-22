@@ -65,8 +65,8 @@ This roadmap lists what has shipped and what is planned next, in priority order.
 - [x] "Where to watch" on every detail page without Jellyseerr (TMDB API key in Settings → Services)
 - [x] Richer detail pages via TMDB: trailer, cast, recommendations outside the library
 - [x] **Sonarr / Radarr**: upcoming releases calendar, add movies and shows in one tap
-- [ ] YouTube (official embedded player, search, subscriptions; Google key required)
-- [ ] Spotify: browse your library and start playback in the Spotify app
+- [x] YouTube (official embedded player, search, followed channels; Google key only needed to search), done in 2.1
+- [x] Spotify: browse your library and start playback in the Spotify app (own free Client ID), done in 2.1
 
 > Netflix, Prime Video, Disney+, Crunchyroll, Max, Paramount+: in-app playback is impossible
 > (protected video, no open API). The app shows where to watch and opens their app directly.
@@ -181,7 +181,7 @@ New
 - [x] Kids profile: daily watch time limit and bedtime, a parent's code grants 30 more minutes
 
 Limits
-- New episodes are only checked while the app is running (at launch, when it comes back, every 30 min, at most every 3 h); no background job yet
+- New episodes are only checked while the app is running (at launch, when it comes back, every 30 min, at most every 3 h); no background job yet (added in 2.1)
 - Only playback time counts toward the kids' limit, not browsing
 - [ ] To check on real devices: Chromecast, ExoPlayer radios, TV setup by QR, Plex / Kodi discovery, night mode, the "Now playing" widget, notifications
 
@@ -244,10 +244,43 @@ Limits
 - [x] Larger text and high-contrast option
 
 Limits
-- Phone files and trailers on ExoPlayer, but music, podcasts and audiobooks still use the in-app audio engine (equalizer, crossfade, karaoke rely on it)
+- Music, podcasts and audiobooks still use the in-app audio engine (moved to ExoPlayer in 2.1)
 - "Stop" in the admin page only works for clients that accept remote control (most Jellyfin apps)
 - Data used in travel mode is an estimate from the bitrate, not a measure
 - [ ] To check on real devices: remote over Wi-Fi, Play on TV, Watch Next, Wake-on-LAN, fingerprint, headphone reconnection, "Open with", widgets
+
+## 🎶 v2.1: the rest of the roadmap
+
+**Music and car**
+- [x] Music, podcasts and audiobooks on ExoPlayer: gapless playback, next tracks prepared ahead so playback goes on with the screen off, native equalizer and crossfade; falls back to the in-app engine if a file fails
+- [x] Android Auto: playlists, recent albums, recently played, podcasts, radios and downloads, voice search, without opening the app (Settings → Playback)
+- [x] Translated lyrics, line by line under the original
+
+**Watching**
+- [x] Watch together (Jellyfin SyncPlay): create or join a group, same play / pause / seek and next episode for everyone, also with the other Jellyfin apps
+- [x] Muted trailer in the Home banner (server trailers, Wi-Fi only, can be turned off)
+- [x] Weather on the TV screensaver
+- [x] YouTube and Spotify pages (see v1.2)
+
+**Phone, tablet and TV**
+- [x] Two panes on tablets and foldables: the list stays on the left, details open on the right
+- [x] New episode checks and weekly backups with the app closed (WorkManager)
+- [x] Same profiles, servers, settings and history on the phone and the TV, over the Wi-Fi, encrypted, confirmed with a code
+
+**History and lists**
+- [x] Trakt in both directions: watched, unwatched and ratings
+- [x] Copy watched history from one server to another, or from / to Trakt
+- [x] "My rating" on movies, shows and episodes
+- [x] My List in sync with the Plex watchlist
+
+Fixes
+- [x] Jellyfin 12: music, downloads and transcoded videos were refused (the server no longer accepts the old form of the key)
+
+Limits
+- Android Auto hides apps that don't come from the Play Store until "Unknown sources" is turned on in Android Auto's developer settings
+- The car library is refreshed by the app about twice a day; audiobooks split into several files are not in it
+- Spotify plays in the Spotify app only (their rule); a Premium account is needed to create the Client ID
+- [ ] To check on real devices: Android Auto, music with the screen off for a long time, gapless and equalizer by ear, notifications with the app closed, SyncPlay on the Android player, Trakt and Plex watchlist with real accounts, YouTube and Spotify sign-in
 
 ## 🔜 Next version
 
@@ -255,27 +288,7 @@ Limits
 
 ## 💡 Ideas
 
-**Watching**
-- [ ] SyncPlay (watch together, synchronized, via Jellyfin): needs the Jellyfin websocket, clock sync and hooks in both players; to build and test against a real Jellyfin server
-- [ ] Autoplay muted trailer preview in the Home hero
-- [ ] Ambient mode on TV with the weather (needs a weather service)
-
-**Home and discovery**
-- [ ] Sync My List with the Plex watchlist (needs the plex.tv account API)
-
-**Music, podcasts and books**
-- [ ] Music, podcasts and audiobooks on ExoPlayer: true gapless playback, reliable play with the screen off, and the base for Android Auto (big native rewrite of the audio player)
-- [ ] Android Auto for music and podcasts: needs a native media library service that can browse sources without the app open
-- [ ] Translated lyrics in karaoke mode (needs a translation service)
-
-**Phone and Android**
-- [ ] Background jobs with Android WorkManager: new episode checks and weekly backups even when the app is closed (the source code runs in the WebView, so this needs a native copy of the checks)
-- [ ] Tablet and foldable layout with two panes (list + details)
-
-**Family, privacy and data**
-- [ ] Sync profiles and settings between the phone and the TV (through the encrypted backup or the Wi-Fi link)
-- [ ] Trakt: two-way sync of watched history and ratings, not only scrobbling
-- [ ] Import watch history from Trakt or a Plex server into a new source
+- Nothing left from the previous list; new ideas go here
 
 **Platforms**
 - Not planned: iOS (no Apple developer account)

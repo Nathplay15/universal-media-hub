@@ -128,6 +128,9 @@ export interface Settings {
   tmdbKey: string;
   /** Clé OMDb (notes IMDb, Rotten Tomatoes, Metacritic) */
   omdbKey: string;
+  /** YouTube : clé Google personnelle (recherche) ; Spotify : Client ID de l'application personnelle */
+  youtubeKey: string;
+  spotifyClientId: string;
   /** Scrobbling Last.fm (clé et secret de l'application créée par l'utilisateur, session) */
   lastfmKey: string;
   lastfmSecret: string;
@@ -248,6 +251,8 @@ export const DEFAULT_SETTINGS: Settings = {
   settingsRev: 2,
   tmdbKey: '',
   omdbKey: '',
+  youtubeKey: '',
+  spotifyClientId: '',
   lastfmKey: '',
   lastfmSecret: '',
   lastfmSession: '',
@@ -555,4 +560,4 @@ export function pushRecentSearch(q: string): void {
 
 /* ---------------------------------------------- Sauvegarde / restauration */
 
-export const BACKUP_KEYS = ['umh_settings', 'umh_history', 'umh_watched', 'umh_favorites', 'umh_recent_searches', 'umh_show_prefs', 'umh_moments', 'umh_bookmarks', 'umh_ratings'];
+export const BACKUP_KEYS = ['umh_settings', 'umh_history', 'umh_watched', 'umh_favorites', 'umh_recent_searches', 'umh_show_prefs', 'umh_moments', 'umh_bookmarks', 'umh_ratings', 'umh_yt_channels'];

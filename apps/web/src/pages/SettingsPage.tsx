@@ -1,3 +1,5 @@
+import { SPOTIFY_REDIRECT, spotifyAuth, spotifyLogin, spotifyLogout } from '../lib/spotify';
+import { testYoutubeKey } from '../lib/youtube';
 import { Logo } from '../ui/Logo';
 import { canSelfUpdate, checkForUpdate, liveBundle, resetLiveBundle, updatePrefs, type UpdateInfo } from '../lib/updates';
 import { UpdateSheet } from '../ui/UpdateSheet';
@@ -1800,6 +1802,72 @@ function OmdbBlock() {
   );
 }
 
+function YoutubeBlock() {
+  const s = useSettings();
+  const [key, setKey] = useState(s.youtubeKey);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setSetting('youtubeKey', key.trim());
+    if (!key.trim()) return toast(tr("Recherche YouTube désactivée"), 'info');
+    setBusy(true);
+    try {
+      await testYoutubeKey();
+      toast(tr("Clé YouTube valide : la recherche est prête"), 'ok');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Group title="YouTube">
+      <div className="setting" style={{ display: 'block' }}>
+        <p className="page-sub" style={{ margin: '0 0 12px' }}>{tr("Suivre des chaînes marche sans clé. Pour chercher, crée une clé gratuite sur Google Cloud et active « YouTube Data API v3 » (environ 100 recherches par jour).")}</p>
+        <form className="form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+          <div className="field">
+            <label htmlFor="f-yt">{tr("Clé API YouTube")}</label>
+            <input id="f-yt" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn btn-accent" type="submit" disabled={busy}>{busy ? <div className="spinner sm" /> : <Icon name="check" size={18} />} {tr("Enregistrer")}</button>
+            <button className="btn btn-soft" type="button" onClick={() => openExternal('https://console.cloud.google.com/apis/library/youtube.googleapis.com')}><Icon name="link" size={16} /> Google Cloud</button>
+          </div>
+        </form>
+      </div>
+    </Group>
+  );
+}
+
+function SpotifyBlock() {
+  const s = useSettings();
+  const on = useStore(spotifyAuth, (a) => !!a);
+  const [id, setId] = useState(s.spotifyClientId);
+  if (!Capacitor.isNativePlatform()) return null; // le retour de connexion passe par l'app Android
+  const login = async () => {
+    setSetting('spotifyClientId', id.trim());
+    await spotifyLogin().catch((e: Error) => toast(e.message, 'err'));
+  };
+  return (
+    <Group title="Spotify">
+      <div className="setting" style={{ display: 'block' }}>
+        <p className="page-sub" style={{ margin: '0 0 12px' }}>{on ? tr("Connecté. Ta bibliothèque est dans Explorer → Spotify.") : tr("Crée une application sur developer.spotify.com (compte Premium demandé par Spotify), ajoute l'adresse de retour {0} et coche « Web API », puis colle ici son Client ID.", [SPOTIFY_REDIRECT])}</p>
+        {on ? <button className="btn btn-soft" onClick={spotifyLogout}>{tr("Déconnecter")}</button> : (
+          <form className="form" onSubmit={(e) => { e.preventDefault(); void login(); }}>
+            <div className="field">
+              <label htmlFor="f-spotify">Client ID</label>
+              <input id="f-spotify" value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn btn-accent" type="submit"><Icon name="link" size={18} /> {tr("Connecter Spotify")}</button>
+              <button className="btn btn-soft" type="button" onClick={() => openExternal('https://developer.spotify.com/dashboard')}>developer.spotify.com</button>
+            </div>
+          </form>
+        )}
+      </div>
+    </Group>
+  );
+}
+
 function ServicesSection() {
   const s = useSettings();
   const [key, setKey] = useState(s.tmdbKey);
@@ -1842,6 +1910,8 @@ function ServicesSection() {
         </div>
       </Group>
       <OmdbBlock />
+      <YoutubeBlock />
+      <SpotifyBlock />
       <ScrobbleBlock />
       <TraktBlock />
       <div style={{ height: 40 }} />

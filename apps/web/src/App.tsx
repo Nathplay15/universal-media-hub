@@ -47,6 +47,8 @@ const DownloadsPage = lazy(() => import('./pages/DownloadsPage'));
 const ReaderPage = lazy(() => import('./pages/ReaderPage'));
 const CalendarPage = lazy(() => import('./pages/CalendarPage'));
 const MixPage = lazy(() => import('./pages/MixPage'));
+const YoutubePage = lazy(() => import('./pages/YoutubePage'));
+const SpotifyPage = lazy(() => import('./pages/SpotifyPage'));
 const PodcastsPage = lazy(() => import('./pages/PodcastsPage'));
 const PersonPage = lazy(() => import('./pages/PersonPage'));
 
@@ -124,6 +126,8 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   else if (p === '/open') page = <OpenLinkPage key={key} text={route.params.get('url') ?? ''} />;
   else if (p.startsWith('/mix/') && isMixKind(route.parts[1] ?? '')) page = <MixPage key={key} kind={route.parts[1] as MixKind} />;
   else if (p === '/person') page = <PersonPage name={route.params.get('name') ?? ''} src={route.params.get('src') ?? undefined} id={route.params.get('id') ?? undefined} img={route.params.get('img') ?? undefined} />;
+  else if (p === '/youtube' && !isKids) page = <YoutubePage params={route.params} />;
+  else if (p === '/spotify' && !isKids) page = <SpotifyPage params={route.params} />;
   else if (p === '/podcasts') page = <PodcastsPage initial={route.params.get('q') ?? ''} />;
   else if (p === '/live') page = <LiveTvPage sourceId={route.params.get('source') ?? undefined} />;
   else if (p.startsWith('/settings') && isKids) page = <Home />;

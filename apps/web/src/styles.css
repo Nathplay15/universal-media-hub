@@ -1287,3 +1287,10 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .pbtn { position: relative; }
 .pbtn.on { color: var(--accent-2); }
 .p-count { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 0.62rem; font-weight: 800; line-height: 16px; text-align: center; }
+.yt-frame { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #000; }
+.yt-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.yt-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 10px; }
+.yt-page > :is(.yt-frame, .yt-head, .list-item, .btn, .chip-row, .sub) { margin-inline: var(--pad); }
+.yt-page > .list-item { width: calc(100% - 2 * var(--pad)); }
+.yt-page .list-body { text-align: start; }
+@media (min-width: 900px) { .yt-page .yt-frame { max-width: 960px; } }

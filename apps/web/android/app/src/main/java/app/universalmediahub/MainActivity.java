@@ -83,6 +83,12 @@ public class MainActivity extends BridgeActivity {
         if (Intent.ACTION_SEND.equals(intent.getAction())) shared = intent.getStringExtra(Intent.EXTRA_TEXT);
         else if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
             String sc = intent.getData().getScheme();
+            if ("mediahub".equals(sc) && "spotify".equals(intent.getData().getHost())) {
+                String q = intent.getData().getEncodedQuery();
+                intent.setAction(Intent.ACTION_MAIN);
+                WidgetPlugin.deliver("/spotify" + (q == null ? "" : "?" + q));
+                return;
+            }
             if ("http".equals(sc) || "https".equals(sc)) shared = intent.getData().toString();
         }
         if (shared != null && !shared.trim().isEmpty()) {

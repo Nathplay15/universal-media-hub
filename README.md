@@ -73,6 +73,7 @@ These services offer **no public API** that would let another app play their con
 - "Skip intro" button and "Next episode" card with a countdown.
 - "Still watching?" pause after a few episodes in a row without touching the screen.
 - Sleep timer, screen lock, Picture-in-Picture, cast to Kodi or Chromecast.
+- **Watch together** (Jellyfin SyncPlay): Explore → people icon, or any movie's menu; everyone needs an account on the same Jellyfin server.
 - Stats panel (playback method, codecs, buffer, dropped frames).
 - Per-show settings (skip intros and credits automatically, remembered audio and subtitle languages), dual subtitles to learn a language, audio delay for Bluetooth headphones, "Previously on…" after a few days away, audio description picked automatically, saved moments you can share with their timestamp.
 - **TV**: the phone becomes a remote over the Wi-Fi (scan the QR code in Settings → Phone as a remote), "Play on TV" sends a movie from the phone to the app on the Fire TV or Android TV without Chromecast, voice search with the remote's microphone, a screensaver with your posters, "Continue watching" on the Android TV home screen, and Wake-on-LAN to wake a sleeping NAS.
@@ -80,6 +81,8 @@ These services offer **no public API** that would let another app play their con
 ### Audio, books and comics
 
 - Audio player with a queue, mini player and full "Now Playing" screen; a "Live" badge for radio streams.
+- **Music, podcasts and audiobooks on ExoPlayer** (Android app): gapless playback, screen off, notification and watch controls.
+- **Android Auto**: playlists, recent albums, podcasts, radios and downloads in the car without opening the app. Because the app doesn't come from the Play Store, first turn on "Unknown sources" in Android Auto (tap the version number several times to unlock the developer settings).
 - Audiobooks: chapter list, bookmarks, playback speed, sleep timer until the end of the chapter, progress sent to the server while listening.
 - Music: synced lyrics with a full-screen karaoke mode (fetched from LRCLIB when the server has none), a sleep timer that fades out, 10-band equalizer, crossfade, "Start a radio" from any track, album or artist (Jellyfin, Navidrome), the whole queue sent to a Chromecast, playlists you can edit and reorder (Jellyfin, Plex, Navidrome).
 - Stats on the phone only: time spent per day by video / music / audiobooks, most watched shows, most played artists, CSV export and a yearly "My recap" (My list → Stats).
@@ -93,6 +96,13 @@ These services offer **no public API** that would let another app play their con
 - Family and admin: each kids profile's screen time for the week, kids can ask a parent for a movie, profile photos, and a Jellyfin admin page (who is watching, stop a stream, scan libraries). Larger text and high-contrast options.
 - Comic reader: left-to-right, right-to-left (manga) or vertical scroll, tap zones to turn pages, double tap to zoom, "Continue · Volume N" button on series.
 
+### YouTube, Spotify and Trakt
+
+- **YouTube** (Explore → YouTube): follow channels and paste links without a key; searching needs your own free Google key (Settings → Services). Videos play in YouTube's official player.
+- **Spotify** (Settings → Services): your playlists, albums and podcasts, played by the Spotify app. Create an application on developer.spotify.com with the redirect address `mediahub://spotify` and paste its Client ID.
+- **Trakt**: watched, unwatched and ratings in both directions. Settings → Data can also copy your watched history from one server to another.
+- **Phone and TV**: send your profiles, servers, settings and history to the app on the TV over the Wi-Fi, encrypted.
+
 ### Offline
 
 On a movie, an episode or an audiobook, tap **Download** (or "Download season" in a season's "…" menu). Downloads keep running in the background with an Android notification. Downloaded titles live in **Explore → Downloads** and play without any network. By default, downloads wait for Wi-Fi (Settings → Playback). On a podcast, **Auto** downloads each new episode as it comes out. On a show, **Offline** keeps the next 2 to 10 unwatched episodes downloaded and deletes the ones you've watched. With Jellyfin, videos can be downloaded in a lower quality to save space (Settings → Playback → Download quality), and subtitles are kept for offline viewing.
@@ -103,7 +113,7 @@ Watched progress recorded without a connection is kept on the phone and sent to 
 
 ### Privacy
 
-The app talks **directly** to your servers. Credentials are encrypted (AES-GCM) on the phone and go nowhere else. Backups (settings, history, My List, sources) can be encrypted with a password and saved to a file or a WebDAV / Nextcloud folder, by hand or automatically once a week (Settings → Data).
+The app talks **directly** to your servers. Credentials are encrypted (AES-GCM) on the phone and go nowhere else, except to your own TV if you choose to send it your profiles. A few optional features contact a public service: lyrics (LRCLIB: artist and title), translated lyrics (Google Translate: the lyrics text, only when you tap Translate), weather on the screensaver (Open-Meteo: the city you typed). Backups (settings, history, My List, sources) can be encrypted with a password and saved to a file or a WebDAV / Nextcloud folder, by hand or automatically once a week (Settings → Data).
 
 ---
 

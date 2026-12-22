@@ -2,41 +2,28 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
-## What's new in 2.0: everything on the roadmap
+## What's new in 2.1: the rest of the roadmap
 
-**Player**
-- **Choose your video player**: Media Hub (ExoPlayer, recommended) or an external app (VLC, MX Player, Just Player, Kodi); VLC and MX Player send the position back
-- Live TV, trailers and **phone files** play in ExoPlayer (pick files with the Android picker, they stay in the app)
-- **Per-show settings**: skip intros and credits automatically, audio and subtitle language remembered for the whole show
-- **Dual subtitles**, **audio delay** for Bluetooth headphones, **"Previously on…"** after a few days away, audio description picked automatically
-- **Moments**: save a moment of a video and share it with its timestamp
-- Number keys jump to 10 %, 20 %…; chapter thumbnails for Plex
-- On TV, the **"Up next" card takes the focus**: OK plays the next episode
-- No more "timed out" message when the server is slow to extract subtitles
+**Music and car**
+- **Music, podcasts and audiobooks on ExoPlayer**: no gap between tracks, keeps playing with the screen off
+- **Android Auto**: playlists, recent albums, podcasts, radios and downloads without opening the app. First turn on "Unknown sources" in Android Auto's developer settings (the app isn't on the Play Store)
+- **Translated lyrics** under the original
 
-**TV**
-- **The phone as a remote** over the Wi-Fi (scan the QR code: D-pad, OK, back, ±10 s, typing)
-- **Play on TV / Continue on TV**: send a movie from the phone to the app on the Fire TV or Android TV, without Chromecast
-- **Voice search**, **screensaver** with your posters, **"Continue watching" on the Android TV home screen**, **Wake-on-LAN** for a sleeping NAS
+**Watching**
+- **Watch together** with Jellyfin SyncPlay: same play, pause and seek for everyone
+- **YouTube** (follow channels, search with your own free key) and **Spotify** (your library, played by the Spotify app)
+- **Muted trailer** in the Home banner, **weather** on the TV screensaver
 
-**Discovery**
-- **"How much time do you have?"**, **"Tonight on TV"**, **Home rows pinned** from a filtered library
-- **IMDb, Rotten Tomatoes and Metacritic ratings** (OMDb, your own free key)
-- **Sagas**: the movies missing from your server, to request in Jellyseerr
-- Upcoming episodes **exported to your calendar**
+**Phone, tablet and TV**
+- **Two panes** on tablets and foldables
+- **New episode alerts and weekly backup with the app closed**
+- **Same profiles on the phone and the TV**: servers, settings and history sent over the Wi-Fi, encrypted
 
-**Music and books**
-- **Last.fm and ListenBrainz** scrobbling, **even volume** between tracks
-- Music **resumes when your headphones or car reconnect**, **equalizer per headphones**
-- Bookmarks for audiobooks and podcasts from every source
+**History**
+- **Trakt in both directions**, **copy your watched history** between servers, **My rating**, **My List in sync with the Plex watchlist**
 
-**Android, family and server**
-- **Travel mode** (lower quality and data used on mobile data), **home and away addresses**, **quiet hours**
-- **Fingerprint** to open a profile, **"Open with Media Hub"** for shared video links, **"Upcoming episodes" widget**
-- Kids' **screen time of the week**, kids can **ask a parent for a movie**, **profile photos**
-- **Jellyfin admin**: who is watching, stop a stream, scan the libraries
-- **Larger text** and **high contrast**
-- Faster startup: only your language is loaded
+**Fixes**
+- Jellyfin 12: music, downloads and transcoded videos work again
 
 This update is a full APK (it adds native code): install it once, quick updates come back with the next version.
 
