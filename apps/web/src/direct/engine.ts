@@ -618,11 +618,15 @@ export async function flushPendingProgress(): Promise<void> {
         /* toujours hors ligne : on réessaiera */
       }
     }
-    for (const [ref, v] of Object.entries(pendingWatched.get())) {
+    for (const [ref, w] of Object.entries(pendingWatched.get())) {
+      if (typeof w !== 'object' || Date.now() - w.at > 30 * 86400_000) {
+        pendingWatched.set(({ [ref]: _, ...rest }) => rest);
+        continue;
+      }
       const { instanceId, localId } = splitRef(ref);
       try {
         const p = await providerFor(instanceId);
-        await p.setWatched?.(localId, v);
+        await p.setWatched?.(localId, w.v);
         pendingWatched.set(({ [ref]: _, ...rest }) => rest);
       } catch {
         /* toujours injoignable */
@@ -651,13 +655,13 @@ export async function setWatched(item: MediaItem, v: boolean): Promise<void> {
     if (pendingWatched.get()[item.id] !== undefined) pendingWatched.set(({ [item.id]: _, ...rest }) => rest);
   } catch (e) {
     // Serveur injoignable (hors ligne) : gardé et renvoyé dès que le réseau revient
-    pendingWatched.set((s) => ({ ...s, [item.id]: v }));
+    pendingWatched.set((s) => ({ ...s, [item.id]: { v, at: Date.now() } }));
     if (typeof navigator !== 'undefined' && navigator.onLine !== false) throw e;
   }
 }
 
 /** « Vu / non vu » marqués hors ligne, renvoyés au retour du réseau */
-const pendingWatched = createStore<Record<string, boolean>>('umh_pending_watched', {}, false);
+const pendingWatched = createStore<Record<string, { v: boolean; at: number }>>('umh_pending_watched', {}, false);
 
 export async function setFavorite(item: MediaItem, v: boolean): Promise<void> {
   setLocalFavorite(item, v);

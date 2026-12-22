@@ -1,11 +1,4 @@
 import { pkey } from '../lib/profiles';
-import { en } from './en';
-import es from './es';
-import pt from './pt';
-import de from './de';
-import it from './it';
-import zhHans from './zh-Hans';
-import zhHant from './zh-Hant';
 
 /** Langues disponibles. Le français est la langue source : les textes du code servent de clés. */
 export type Lang = 'fr' | 'en' | 'es' | 'pt' | 'de' | 'it' | 'zh-Hans' | 'zh-Hant';
@@ -47,10 +40,32 @@ export const locale = LOCALES[lang];
 /** Code court (fr, en, zh…) pour les API externes (TMDB, langues des pistes) */
 export const langCode = lang.slice(0, 2);
 
-const DICTS: Record<Lang, Record<string, string> | null> = { fr: null, en, es, pt, de, it, 'zh-Hans': zhHans, 'zh-Hant': zhHant };
-const dict = DICTS[lang];
+type Dict = Record<string, string>;
+/** Une seule langue chargée (plus l'anglais en secours) : le démarrage n'embarque pas les 7 traductions */
+const LOADERS: Record<Exclude<Lang, 'fr'>, () => Promise<Dict>> = {
+  en: () => import('./en').then((m) => m.en),
+  es: () => import('./es').then((m) => m.default),
+  pt: () => import('./pt').then((m) => m.default),
+  de: () => import('./de').then((m) => m.default),
+  it: () => import('./it').then((m) => m.default),
+  'zh-Hans': () => import('./zh-Hans').then((m) => m.default),
+  'zh-Hant': () => import('./zh-Hant').then((m) => m.default),
+};
+let dict: Dict | null = null;
 // Texte manquant dans une langue : l'anglais, puis le français d'origine
-const fallback: Record<string, string> | null = lang === 'fr' ? null : en;
+let fallback: Dict | null = null;
+
+/** À attendre avant de charger l'app (main.tsx) */
+export async function loadLanguage(): Promise<void> {
+  if (lang === 'fr') return;
+  try {
+    const [d, en] = await Promise.all([LOADERS[lang](), lang === 'en' ? null : LOADERS.en()]);
+    dict = d;
+    fallback = en ?? d;
+  } catch {
+    /* fichier de langue introuvable (mise à jour partielle) : textes français */
+  }
+}
 
 /** Traduit un texte français. Les {0}, {1}… sont remplacés par les arguments. */
 export function tr(text: string, args?: unknown[]): string {

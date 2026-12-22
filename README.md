@@ -65,7 +65,8 @@ These services offer **no public API** that would let another app play their con
 ### Player
 
 - Direct play, HLS or MPEG-TS. If the device can't play a file, the app switches to transcoding on its own, at the same position.
-- **Native ExoPlayer player (Android app, on by default)**: can be turned off in Settings → Playback. Picture-in-Picture when you leave the app, media notification and lock screen controls, optional background playback. ExoPlayer (Media3) with the FFmpeg audio decoders published by Jellyfin plays the original file without transcoding: MKV, EAC3, DTS, TrueHD, PGS subtitles, HDR10 and Dolby Vision when the device supports them, Dolby/DTS passthrough to your receiver. On Android TV, the display refresh rate can match the movie (24p, 25p…). The video sits under the usual interface, so gestures, menus, intro skipping and next episode stay the same. Files that can't be seeked fall back to a seekable stream automatically; on any failure the app returns to the classic player.
+- **Video player (Android app)**: Media Hub's own ExoPlayer player (recommended) or an external app such as VLC, MX Player, Just Player or Kodi (Settings → Playback → Video player); VLC and MX Player send back the stop position so "Continue watching" stays right.
+- **Native ExoPlayer player**: Picture-in-Picture when you leave the app, media notification and lock screen controls, optional background playback. ExoPlayer (Media3) with the FFmpeg audio decoders published by Jellyfin plays the original file without transcoding: MKV, EAC3, DTS, TrueHD, PGS subtitles, HDR10 and Dolby Vision when the device supports them, Dolby/DTS passthrough to your receiver. On Android TV, the display refresh rate can match the movie (24p, 25p…). The video sits under the usual interface, so gestures, menus, intro skipping and next episode stay the same. Files that can't be seeked fall back to a seekable stream automatically; on any failure the app returns to the classic player.
 - Gestures: double tap to skip forward or back (stacking, 5 to 30 s), swipe left side for brightness, right side for volume, horizontally to seek, long press for 2× speed.
 - SRT, VTT and ASS subtitles with adjustable size, color, background, position and delay. Load a file from the phone; image subtitles (PGS) are burned in by the server.
 - Audio tracks, quality, speed, aspect ratio, chapters, trickplay thumbnails while seeking.
@@ -73,6 +74,8 @@ These services offer **no public API** that would let another app play their con
 - "Still watching?" pause after a few episodes in a row without touching the screen.
 - Sleep timer, screen lock, Picture-in-Picture, cast to Kodi or Chromecast.
 - Stats panel (playback method, codecs, buffer, dropped frames).
+- Per-show settings (skip intros and credits automatically, remembered audio and subtitle languages), dual subtitles to learn a language, audio delay for Bluetooth headphones, "Previously on…" after a few days away, audio description picked automatically, saved moments you can share with their timestamp.
+- **TV**: the phone becomes a remote over the Wi-Fi (scan the QR code in Settings → Phone as a remote), "Play on TV" sends a movie from the phone to the app on the Fire TV or Android TV without Chromecast, voice search with the remote's microphone, a screensaver with your posters, "Continue watching" on the Android TV home screen, and Wake-on-LAN to wake a sleeping NAS.
 
 ### Audio, books and comics
 
@@ -84,6 +87,10 @@ These services offer **no public API** that would let another app play their con
 - Notifications when a new episode of a show you watch arrives on your servers. New mixes: added this month, never played, by decade, by genre.
 - On a TV, add a source from your phone: scan the QR code shown by the TV and fill in the address and password on the phone. Plex and Kodi servers on the Wi-Fi are found automatically, like Jellyfin and Emby.
 - Android home screen widget **Continue**: what you were watching or listening to, one tap away. A second widget, **Now playing**, shows the current track with play / pause / previous / next. Long press the app icon for shortcuts to Continue, Search, Downloads and Live TV.
+- Discovery: "How much time do you have?" picks what fits in 30 min to 3 h, "Tonight on TV", Home rows pinned from a filtered library, IMDb / Rotten Tomatoes ratings (OMDb, free key), sagas showing the movies missing from your server, and upcoming episodes exported to your calendar.
+- Music: Last.fm and ListenBrainz scrobbling, volume normalization, music that resumes when your Bluetooth headphones or car reconnect, an equalizer remembered per headphones. Bookmarks for audiobooks and podcasts from every source.
+- Android: travel mode (lower quality and data used on mobile data), home and away addresses per server, quiet hours, fingerprint unlock for profiles, "Open with Media Hub" for shared video links, an **Upcoming episodes** widget.
+- Family and admin: each kids profile's screen time for the week, kids can ask a parent for a movie, profile photos, and a Jellyfin admin page (who is watching, stop a stream, scan libraries). Larger text and high-contrast options.
 - Comic reader: left-to-right, right-to-left (manga) or vertical scroll, tap zones to turn pages, double tap to zoom, "Continue · Volume N" button on series.
 
 ### Offline
