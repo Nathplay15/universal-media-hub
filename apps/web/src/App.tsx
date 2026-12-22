@@ -3,12 +3,12 @@ import { startScrobbler } from './lib/scrobble';
 import { OpenLinkPage } from './pages/OpenLinkPage';
 import { startAudioDevices } from './lib/audioDevices';
 import { isMixKind, type MixKind } from './lib/mixes';
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { UpdateSheet } from './ui/UpdateSheet';
 import type { Library } from '@umh/types';
 import { listLibraries, getSources, onSourcesChanged, providerErrors } from './direct/engine';
 import type { DirectSource } from './direct/vault';
-import { navigate, useRoute } from './lib/router';
+import { navigate, useRoute, type Route } from './lib/router';
 import { settingsStore, useSettings, useStore } from './lib/store';
 import { audioStore } from './player/audioStore';
 import { Layout } from './ui/Layout';
@@ -76,6 +76,59 @@ export default function App() {
   const [picking, setPicking] = useState(needsPicker);
   if (picking) return <ProfilePicker onDone={() => setPicking(false)} />;
   return <MainApp />;
+}
+
+const routeKey = (r: Route) => `${r.path}?${r.params.toString()}`;
+
+/** Pages qui restent affichées à côté d'une fiche sur grand écran */
+const isListPage = (p: string) => p === '/libraries' || p === '/search' || p === '/mylist' || p === '/browse' || p === '/calendar' || p.startsWith('/library/') || p.startsWith('/mix/');
+
+/** Tablette ou téléphone pliant ouvert (pas la TV, où la télécommande a besoin d'une seule colonne) */
+const WIDE = '(min-width: 840px)';
+function useTwoPanes(): boolean {
+  const on = useSettings().twoPanes;
+  const [wide, setWide] = useState(() => window.matchMedia(WIDE).matches);
+  useEffect(() => {
+    const m = window.matchMedia(WIDE);
+    const f = () => setWide(m.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
+  return on && wide && !document.documentElement.classList.contains('tv');
+}
+
+function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
+  const p = route.path;
+  const key = routeKey(route);
+  let page: JSX.Element;
+  let fullscreen = false;
+  if (p === '/read') {
+    fullscreen = true;
+    page = <ReaderPage key={key} refId={route.params.get('ref') ?? ''} />;
+  } else if (p === '/play') {
+    fullscreen = true;
+    page = <PlayerPage key={key} refId={route.params.get('ref') ?? ''} start={route.params.get('start')} trailer={route.params.get('trailer') === '1'} />;
+  } else if (p === '/remote') {
+    fullscreen = true;
+    page = <RemotePage sourceId={route.params.get('source') ?? ''} refId={route.params.get('ref') ?? undefined} />;
+  } else if (p === '/libraries') page = <Libraries />;
+  else if (p.startsWith('/library/')) page = <LibraryPage key={key} provider={route.parts[1] ?? ''} libId={route.parts.slice(2).join('/')} />;
+  else if (p === '/item') page = <ItemPage key={key} refId={route.params.get('ref') ?? ''} />;
+  else if (p === '/browse') page = <BrowsePage key={key} refId={route.params.get('ref') ?? ''} />;
+  else if (p === '/search') page = <SearchPage initial={route.params.get('q') ?? ''} genre={route.params.get('genre') ?? undefined} />;
+  else if (p === '/mylist') page = <MyListPage tab={route.params.get('tab') ?? 'list'} />;
+  else if (p === '/downloads') page = <DownloadsPage />;
+  else if (p === '/requests') page = <RequestsPage key={key} tab={route.params.get('tab') ?? undefined} q={route.params.get('q') ?? undefined} open={route.params.get('open') ?? undefined} />;
+  else if (p === '/calendar') page = <CalendarPage />;
+  else if (p === '/open') page = <OpenLinkPage key={key} text={route.params.get('url') ?? ''} />;
+  else if (p.startsWith('/mix/') && isMixKind(route.parts[1] ?? '')) page = <MixPage key={key} kind={route.parts[1] as MixKind} />;
+  else if (p === '/person') page = <PersonPage name={route.params.get('name') ?? ''} src={route.params.get('src') ?? undefined} id={route.params.get('id') ?? undefined} img={route.params.get('img') ?? undefined} />;
+  else if (p === '/podcasts') page = <PodcastsPage initial={route.params.get('q') ?? ''} />;
+  else if (p === '/live') page = <LiveTvPage sourceId={route.params.get('source') ?? undefined} />;
+  else if (p.startsWith('/settings') && isKids) page = <Home />;
+  else if (p.startsWith('/settings')) page = <SettingsPage section={route.parts[1]} params={route.params} />;
+  else page = <Home />;
+  return { page, fullscreen };
 }
 
 function MainApp() {
@@ -150,49 +203,38 @@ function MainApp() {
     return onSourcesChanged(() => refresh(true));
   }, [refresh]);
 
-  useEffect(() => {
-    document.getElementById('main')?.scrollTo({ top: 0 });
-  }, [route.path, route.params.toString()]);
-
   const ctx = useMemo<AppCtxValue>(() => ({ libraries, libsLoading, sources, sourcesLoaded, errors, refresh }), [libraries, libsLoading, sources, sourcesLoaded, errors, refresh]);
 
   const p = route.path;
-  const key = `${p}?${route.params.toString()}`;
-  let page: JSX.Element;
-  let fullscreen = false;
-  if (p === '/read') {
-    fullscreen = true;
-    page = <ReaderPage key={key} refId={route.params.get('ref') ?? ''} />;
-  } else if (p === '/play') {
-    fullscreen = true;
-    page = <PlayerPage key={key} refId={route.params.get('ref') ?? ''} start={route.params.get('start')} trailer={route.params.get('trailer') === '1'} />;
-  } else if (p === '/remote') {
-    fullscreen = true;
-    page = <RemotePage sourceId={route.params.get('source') ?? ''} refId={route.params.get('ref') ?? undefined} />;
-  } else if (p === '/libraries') page = <Libraries />;
-  else if (p.startsWith('/library/')) page = <LibraryPage key={key} provider={route.parts[1] ?? ''} libId={route.parts.slice(2).join('/')} />;
-  else if (p === '/item') page = <ItemPage key={key} refId={route.params.get('ref') ?? ''} />;
-  else if (p === '/browse') page = <BrowsePage key={key} refId={route.params.get('ref') ?? ''} />;
-  else if (p === '/search') page = <SearchPage initial={route.params.get('q') ?? ''} genre={route.params.get('genre') ?? undefined} />;
-  else if (p === '/mylist') page = <MyListPage tab={route.params.get('tab') ?? 'list'} />;
-  else if (p === '/downloads') page = <DownloadsPage />;
-  else if (p === '/requests') page = <RequestsPage key={key} tab={route.params.get('tab') ?? undefined} q={route.params.get('q') ?? undefined} open={route.params.get('open') ?? undefined} />;
-  else if (p === '/calendar') page = <CalendarPage />;
-  else if (p === '/open') page = <OpenLinkPage key={key} text={route.params.get('url') ?? ''} />;
-  else if (p.startsWith('/mix/') && isMixKind(route.parts[1] ?? '')) page = <MixPage key={key} kind={route.parts[1] as MixKind} />;
-  else if (p === '/person') page = <PersonPage name={route.params.get('name') ?? ''} src={route.params.get('src') ?? undefined} id={route.params.get('id') ?? undefined} img={route.params.get('img') ?? undefined} />;
-  else if (p === '/podcasts') page = <PodcastsPage initial={route.params.get('q') ?? ''} />;
-  else if (p === '/live') page = <LiveTvPage sourceId={route.params.get('source') ?? undefined} />;
-  else if (p.startsWith('/settings') && isKids) page = <Home />;
-  else if (p.startsWith('/settings')) page = <SettingsPage section={route.parts[1]} params={route.params} />;
-  else page = <Home />;
+  // Grand écran : la bibliothèque (ou la recherche, Ma liste…) reste à gauche et la fiche s'ouvre à droite
+  const panes = useTwoPanes();
+  const listRef = useRef<Route | null>(null);
+  if (isListPage(p)) listRef.current = route;
+  else if (!['/item', '/play', '/read'].includes(p)) listRef.current = null;
+  const list = panes && p === '/item' ? listRef.current : null;
+  const mainRoute = list ?? route;
+  const key = routeKey(mainRoute);
+  useEffect(() => {
+    document.getElementById('main')?.scrollTo({ top: 0 });
+  }, [key]);
+  const { page, fullscreen } = renderPage(mainRoute);
 
   return (
     <AppCtx.Provider value={ctx}>
       {fullscreen ? (
         <Suspense fallback={<div className="player" />}>{page}</Suspense>
       ) : (
-        <Layout path={p} hasMini={audio}>
+        <Layout
+          path={mainRoute.path}
+          hasMini={audio}
+          pane={
+            list && (
+              <Suspense fallback={<PageFallback />}>
+                <ItemPage key={routeKey(route)} refId={route.params.get('ref') ?? ''} />
+              </Suspense>
+            )
+          }
+        >
           <Suspense fallback={<PageFallback />}>
             <div className="page-enter" key={key}>
               {page}

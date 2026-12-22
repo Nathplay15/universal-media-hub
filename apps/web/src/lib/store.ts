@@ -65,6 +65,8 @@ export interface Settings {
   showRatings: boolean;
   blurSpoilers: boolean;
   heroAutoplay: boolean;
+  /** Tablette : fiche ouverte à droite de la liste */
+  twoPanes: boolean;
   /** Aperçu muet de la bande-annonce dans la bannière (Wi-Fi) */
   heroTrailer: boolean;
   autoplayNext: boolean;
@@ -218,6 +220,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showRatings: true,
   blurSpoilers: false,
   heroAutoplay: true,
+  twoPanes: true,
   heroTrailer: true,
   autoplayNext: true,
   autoplayCountdown: 10,

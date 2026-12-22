@@ -26,7 +26,7 @@ function go(path: string, current: string) {
   else navigate(path);
 }
 
-export function Layout({ path, children, hasMini }: { path: string; children: ReactNode; hasMini: boolean }) {
+export function Layout({ path, children, hasMini, pane }: { path: string; children: ReactNode; hasMini: boolean; pane?: ReactNode }) {
   useEffect(() => {
     document.documentElement.style.setProperty('--mini-h', hasMini ? '72px' : '0px');
   }, [hasMini]);
@@ -47,6 +47,7 @@ export function Layout({ path, children, hasMini }: { path: string; children: Re
       <main className="main" id="main">
         <div className="content">{children}</div>
       </main>
+      {pane ? <aside className="pane" aria-label={tr("Fiche")}><div className="content">{pane}</div></aside> : null}
       <nav className="tabbar" aria-label={tr("Onglets")}>
         {TABS.map((t) => (
           <button key={t.path} className={`tab ${t.match(path) ? 'active' : ''}`} onClick={() => go(t.path, path)}>
@@ -68,7 +69,8 @@ export function TopBar({ title, back, right, overlay, brand }: { title?: ReactNo
   const [bigTitle, setBigTitle] = useState(false);
   const bar = useRef<HTMLElement>(null);
   useEffect(() => {
-    const main = document.getElementById('main');
+    // La barre suit la colonne où elle se trouve (page, ou fiche à droite sur tablette)
+    const main = bar.current?.closest<HTMLElement>('.main, .pane') ?? null;
     if (!main) return;
     const on = () => {
       setSolid(main.scrollTop > (overlay ? 220 : 8));

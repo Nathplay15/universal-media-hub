@@ -829,6 +829,7 @@ function Appearance() {
       </div>
       <Group title={tr("Accueil")}>
         <Row icon="sliders" color="linear-gradient(135deg,#7c5cff,#c86dd7)" title={tr("Personnaliser l'accueil")} sub={tr("Masquer, afficher et réordonner les rangées")} onClick={() => navigate('/?edit=1')} />
+        {!document.documentElement.classList.contains('tv') && Math.max(screen.width, screen.height) >= 840 && <Toggle k="twoPanes" icon="library" color="linear-gradient(135deg,#7c5cff,#2fb5ff)" title={tr("Deux colonnes sur grand écran")} sub={tr("Tablette ou téléphone pliant : la fiche s'ouvre à droite de la liste")} />}
         <Toggle k="heroAutoplay" icon="sparkles" color="var(--accent-grad)" title={tr("Défilement automatique de la bannière")} />
         <Toggle k="heroTrailer" icon="film" color="linear-gradient(135deg,#e52d27,#b31217)" title={tr("Bande-annonce dans la bannière")} sub={tr("Lit sans le son la bande-annonce du serveur quand elle existe (en Wi-Fi seulement)")} />
         {document.documentElement.classList.contains('tv') && (
