@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Pictures } from '../plugins';
 import { tr } from '../i18n';
 
 /**
@@ -22,6 +23,14 @@ const authByOrigin = new Map<string, Record<string, string>>();
 
 export function registerImageAuth(baseUrl: string, headers: Record<string, string>): void {
   authByOrigin.set(origin(baseUrl), headers);
+  if (stored()) void Pictures.auth({ origin: origin(baseUrl), headers }).catch(() => {});
+}
+
+const stored = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Pictures');
+
+/** Adresse à afficher : la réserve d'images de l'appareil (affichage immédiat la fois suivante), sinon l'adresse d'origine */
+export function pictureUrl(url: string): string {
+  return stored() && /^https?:\/\//i.test(url) && !url.startsWith(`${location.origin}/`) ? `${location.origin}/_umh_img?u=${encodeURIComponent(url)}` : url;
 }
 
 export function authFor(url: string): Record<string, string> | undefined {
@@ -91,13 +100,21 @@ export function proxyImage(url: string): Promise<string> {
   return p;
 }
 
-/** Pour les <img> et fonds hors du composant Img : renvoie l'URL directe, ou sa copie locale si besoin. */
-export function useImageSrc(url?: string): string | undefined {
-  const [src, setSrc] = useState(url);
+/**
+ * Pour les <img> et fonds hors du composant Img : renvoie l'URL directe, ou sa copie locale si besoin.
+ * `keep` à false pour les pages de BD : trop lourdes, elles chasseraient les affiches de la réserve.
+ */
+export function useImageSrc(url?: string, keep = true): string | undefined {
+  const at = url && keep ? pictureUrl(url) : url;
+  const [src, setSrc] = useState(at);
   useEffect(() => {
     let alive = true;
-    setSrc(url);
-    if (url && canProxyImage(url)) {
+    setSrc(at);
+    if (url && at !== url) {
+      const probe = new Image();
+      probe.onerror = () => void (canProxyImage(url) ? proxyImage(url) : Promise.resolve(url)).then((u) => alive && setSrc(u), () => alive && setSrc(url));
+      probe.src = at!;
+    } else if (url && canProxyImage(url)) {
       const tryNative = () => proxyImage(url).then((u) => alive && setSrc(u)).catch(() => {});
       if (preferNative(url)) {
         setSrc(undefined);
@@ -112,6 +129,6 @@ export function useImageSrc(url?: string): string | undefined {
     return () => {
       alive = false;
     };
-  }, [url]);
+  }, [url, at]);
   return src;
 }

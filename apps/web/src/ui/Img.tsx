@@ -1,6 +1,38 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { noteImgFail, noteImgOk, plainImageUrl } from '../lib/imgDiag';
-import { canProxyImage, preferNative, proxyImage } from '../lib/nativeImage';
+import { canProxyImage, pictureUrl, preferNative, proxyImage } from '../lib/nativeImage';
+
+/**
+ * Rangées qui défilent sur le côté : le navigateur n'y charge une image qu'une fois visible. Quand la rangée est
+ * proche de l'écran, ses images hors champ sont donc demandées aussi, après celles qu'on voit.
+ */
+const rows = new WeakMap<Element, Set<HTMLImageElement>>();
+let rowWatch: IntersectionObserver | null = null;
+function loadWithRow(img: HTMLImageElement): (() => void) | undefined {
+  const row = img.closest('.row-scroll');
+  if (!row || !('IntersectionObserver' in window)) return undefined;
+  rowWatch ??= new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      window.setTimeout(() => {
+        rowWatch!.unobserve(e.target);
+        for (const i of rows.get(e.target) ?? []) i.loading = 'eager';
+        rows.delete(e.target);
+      }, 250);
+    }
+  }, { rootMargin: '300px' });
+  let set = rows.get(row);
+  if (!set) rows.set(row, (set = new Set()));
+  set.add(img);
+  rowWatch.observe(row);
+  return () => set.delete(img);
+}
+
+/** Première adresse essayée ; rien si l'image doit passer par la copie native */
+const first = (src: string): string | undefined => {
+  const u = pictureUrl(src);
+  return u === src && preferNative(src) ? undefined : u;
+};
 
 /**
  * Image paresseuse avec fondu à l'apparition. En cas d'échec : copie téléchargée par la couche native
@@ -8,8 +40,8 @@ import { canProxyImage, preferNative, proxyImage } from '../lib/nativeImage';
  */
 export function Img({ src, alt = '', className, fallback, eager }: { src?: string; alt?: string; className?: string; fallback?: ReactNode; eager?: boolean }) {
   const [state, setState] = useState<'loading' | 'ok' | 'err'>('loading');
-  const [url, setUrl] = useState<string | undefined>(() => (preferNative(src) ? undefined : src));
-  const tried = useRef({ native: false, plain: false });
+  const [url, setUrl] = useState<string | undefined>(() => (src && first(src)));
+  const tried = useRef({ native: false, plain: false, direct: false });
   const holder = useRef<HTMLSpanElement>(null);
   const imgEl = useRef<HTMLImageElement>(null);
   const lastSrc = useRef(src);
@@ -32,11 +64,11 @@ export function Img({ src, alt = '', className, fallback, eager }: { src?: strin
     // peut déjà avoir fini de charger, et la remettre en « loading » la laisserait invisible.
     if (lastSrc.current !== src) {
       lastSrc.current = src;
-      tried.current = { native: false, plain: false };
+      tried.current = { native: false, plain: false, direct: false };
       setState('loading');
     }
-    if (!src || !preferNative(src)) {
-      setUrl(src);
+    if (!src || first(src)) {
+      setUrl(src && first(src));
       return;
     }
     // Serveur déjà connu comme inaccessible en direct : téléchargement natif quand l'image approche de l'écran
@@ -56,6 +88,10 @@ export function Img({ src, alt = '', className, fallback, eager }: { src?: strin
     return () => io.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
+
+  useEffect(() => {
+    if (url && !eager && imgEl.current && !imgEl.current.complete) return loadWithRow(imgEl.current);
+  }, [url, eager]);
 
   // Image déjà présente dans le cache : l'événement load a pu partir avant d'être écouté
   useLayoutEffect(() => {
@@ -80,9 +116,15 @@ export function Img({ src, alt = '', className, fallback, eager }: { src?: strin
         setState('ok');
       }}
       onError={() => {
-        noteImgFail(url);
+        noteImgFail(src);
+        const kept = pictureUrl(src) !== src;
         if (!url.startsWith('blob:') && canProxyImage(src) && !tried.current.native) return viaNative(src!);
-        const plain = !tried.current.plain && url === src ? plainImageUrl(url) : null;
+        if (kept && !url.startsWith('blob:') && !tried.current.direct) {
+          // La réserve n'a pas pu la lire (format inhabituel) : directement auprès du serveur
+          tried.current.direct = true;
+          return setUrl(src);
+        }
+        const plain = !tried.current.plain && !tried.current.native ? plainImageUrl(src) : null;
         if (plain) {
           tried.current.plain = true;
           setUrl(plain);

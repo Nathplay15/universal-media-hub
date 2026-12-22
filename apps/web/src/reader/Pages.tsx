@@ -69,7 +69,7 @@ export const Page = memo(function Page({ info, index, vertical, crop, panels, sc
     io.observe(el);
     return () => io.disconnect();
   }, [vertical]);
-  const shown = useImageSrc(near && !failed ? url : undefined);
+  const shown = useImageSrc(near && !failed ? url : undefined, false);
   // Bords rognés, cases : il faut une copie locale de l'image pour en lire les pixels
   const local = crop || !!panels || !!script;
   const [copy, setCopy] = useState<string | undefined>();
@@ -124,7 +124,7 @@ export function Thumb({ info, index }: { info: ReaderInfo; index: number }) {
       on = false;
     };
   }, [url, info, index]);
-  const src = useImageSrc(url);
+  const src = useImageSrc(url, false);
   return src ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => {
     const s = ++step.current;
     if (s === 1) setUrl(info.resolveUrl ? undefined : info.pageUrl(index));

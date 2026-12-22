@@ -482,3 +482,9 @@ export interface OcrPlugin {
   read(o: { image: string; script: string }): Promise<{ blocks: OcrBlock[] }>;
 }
 export const Ocr = registerPlugin<OcrPlugin>('Ocr');
+
+/** Affiches gardées sur l'appareil : les images passent par « /_umh_img?u=… » */
+export interface PicturesPlugin {
+  auth(o: { origin: string; headers: Record<string, string> }): Promise<void>;
+}
+export const Pictures = registerPlugin<PicturesPlugin>('Pictures');

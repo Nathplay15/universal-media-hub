@@ -9,7 +9,7 @@ export function TrickThumb({ tp, t }: { tp: NonNullable<StreamInfo['trickplay']>
   const per = tp.cols * tp.rows;
   const k = n % per;
   // Jellyfin : planches numérotées {i} ; Plex : une image par instant {ms}
-  const src = useImageSrc(tp.url.replace('{i}', String(Math.floor(n / per))).replace('{ms}', String(n * tp.interval)));
+  const src = useImageSrc(tp.url.replace('{i}', String(Math.floor(n / per))).replace('{ms}', String(n * tp.interval)), false);
   const s = W / tp.width;
   const h = Math.round(tp.height * s);
   return (

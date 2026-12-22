@@ -96,6 +96,7 @@ export const Card = memo(function Card({ it, shape, onPress, hideTitle, subtitle
   const press = usePress(it, onPress);
   const prog = it.progress !== undefined && it.progress > 0.01 && it.progress < 0.98 ? it.progress : undefined;
   const img = sh === 'landscape' ? it.thumb ?? it.backdrop ?? it.poster : it.poster ?? (sh === 'square' ? it.thumb : undefined);
+  const tint = sh === 'landscape' ? it.extra?.tintWide ?? it.extra?.tint : it.extra?.tint;
   const spoiler = s.blurSpoilers && it.type === 'episode' && !it.watched && sh === 'landscape';
   const cls = sh === 'landscape' ? 'wide' : sh === 'square' ? 'square' : sh === 'circle' ? 'circle' : '';
   const sub = subtitle ?? (sh === 'landscape' && it.type === 'episode' ? [epCode(it), it.title].filter(Boolean).join(' · ') : subLine(it));
@@ -103,7 +104,7 @@ export const Card = memo(function Card({ it, shape, onPress, hideTitle, subtitle
 
   return (
     <button className={`card ${cls} ${it.type === 'channel' ? 'channel' : ''} ${spoiler ? 'blur-spoiler' : ''}`} {...press} aria-label={it.title}>
-      <div className="card-media">
+      <div className="card-media" style={img && typeof tint === 'string' && it.type !== 'channel' ? { backgroundColor: tint } : undefined}>
         <Img src={img} alt="" fallback={<Fallback it={it} />} />
         {(prog !== undefined || sh === 'landscape') && <div className="card-grad" />}
         <div className="card-badge-tl">

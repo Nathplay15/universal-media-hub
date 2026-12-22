@@ -27,7 +27,7 @@ Download **MediaHub-vX.apk** below on your Android phone, open it and allow the 
 - Read and listen together: the book follows the audiobook
 - CBR and CB7 comics
 
-The app also starts faster, above all on Fire TV and tablets.
+The app also starts faster, above all on Fire TV and tablets, and **posters already seen appear at once**: they are kept on the device.
 
 This update is a full APK (it adds native code): install it once, quick updates come back with the next version.
 

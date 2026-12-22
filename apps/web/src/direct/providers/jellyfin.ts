@@ -7,6 +7,7 @@ import { httpText, shortUrl } from '../http';
 import { hashStr } from '../util';
 import { chromecastProfile, deviceId, deviceName, jellyfinDeviceProfile, normalizeBaseUrl } from '../caps';
 import type { DiskSpace, FamilyBox, ItemFixer, SizedItem, AdminSession, CastTarget, DirectProvider, GuideProgram, PersonInfo, HomeRow, LiveTimer, LyricLine, PlaybackState, PlaylistEntry, PlaylistRef } from '../types';
+import { averageColor } from '../../lib/blurhash';
 import { tr } from '../../i18n';
 
 interface JfStream {
@@ -44,6 +45,7 @@ interface JfMediaSource {
 }
 
 interface JfItem {
+  ImageBlurHashes?: Record<string, Record<string, string>>;
   /** Normalisation du volume (dB, Jellyfin 10.9+) */
   NormalizationGain?: number;
   RemoteTrailers?: { Url?: string; Name?: string }[];
@@ -443,6 +445,17 @@ export class JellyfinDirect implements DirectProvider {
     if (tags.Logo) logo = this.imgUrl(it.Id, 'Logo', tags.Logo, 600);
     else if (it.ParentLogoItemId && it.ParentLogoImageTag) logo = this.imgUrl(it.ParentLogoItemId, 'Logo', it.ParentLogoImageTag, 600);
 
+    // Couleur moyenne de l'image, fournie par le serveur : la carte n'est jamais grise en attendant l'affiche
+    const tintOf = (...l: [string, string | undefined][]) => {
+      for (const [k, t] of l) {
+        const c = t && averageColor(it.ImageBlurHashes?.[k]?.[t]);
+        if (c) return c;
+      }
+      return undefined;
+    };
+    const tint = tintOf(['Primary', tags.Primary ?? it.SeriesPrimaryImageTag ?? it.AlbumPrimaryImageTag]);
+    const tintWide = type === 'episode' && tags.Primary ? tint : tintOf(['Thumb', tags.Thumb ?? it.ParentThumbImageTag], ['Backdrop', it.BackdropImageTags?.[0] ?? it.ParentBackdropImageTags?.[0]]);
+
     const ud = it.UserData ?? {};
     const runtime = it.RunTimeTicks ? Math.round(it.RunTimeTicks / TICKS) : undefined;
     const ms = it.MediaSources?.[0];
@@ -497,7 +510,7 @@ export class JellyfinDirect implements DirectProvider {
       mediaInfo: v || a
         ? { resolution: res, videoCodec: v?.Codec?.toUpperCase(), audioCodec: a?.Codec?.toUpperCase(), container: ms?.Container?.toUpperCase(), hdr: !!v?.VideoRange && v.VideoRange !== 'SDR', channels: a?.Channels }
         : undefined,
-      extra: { jfType: it.Type, episodeCount: it.Type === 'Series' ? it.RecursiveItemCount : undefined, playlistItemId: it.PlaylistItemId, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType, tmdbId: it.ProviderIds?.Tmdb, imdbId: it.ProviderIds?.Imdb, tvdbId: it.ProviderIds?.Tvdb, trailerUrl: it.RemoteTrailers?.find((t) => t.Url)?.Url, localTrailers: it.LocalTrailerCount || undefined, normGain: typeof it.NormalizationGain === 'number' ? it.NormalizationGain : undefined },
+      extra: { jfType: it.Type, tint, tintWide, episodeCount: it.Type === 'Series' ? it.RecursiveItemCount : undefined, playlistItemId: it.PlaylistItemId, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType, tmdbId: it.ProviderIds?.Tmdb, imdbId: it.ProviderIds?.Imdb, tvdbId: it.ProviderIds?.Tvdb, trailerUrl: it.RemoteTrailers?.find((t) => t.Url)?.Url, localTrailers: it.LocalTrailerCount || undefined, normGain: typeof it.NormalizationGain === 'number' ? it.NormalizationGain : undefined },
     };
   }
 

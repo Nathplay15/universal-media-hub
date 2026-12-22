@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { canProxyImage, proxyImage } from './nativeImage';
+import { canProxyImage, pictureUrl, proxyImage } from './nativeImage';
 import { useSettings } from './store';
 
 const memo = new Map<string, Promise<string | null>>();
@@ -67,7 +67,9 @@ async function read(url: string): Promise<string | null> {
       im.src = src;
     });
   // Adresse différente de celle de l'<img> : le navigateur réutiliserait sinon la copie en cache, illisible pour un canvas
-  const own = /^https?:/i.test(url) ? `${url}${url.includes('?') ? '&' : '?'}px=1` : url;
+  // (la réserve de l'appareil, elle, est sur l'adresse de l'app : toujours lisible)
+  const near = pictureUrl(url);
+  const own = near !== url ? near : /^https?:/i.test(url) ? `${url}${url.includes('?') ? '&' : '?'}px=1` : url;
   return load(own).catch(() => (canProxyImage(url) ? proxyImage(url).then(load) : null)).catch(() => null);
 }
 

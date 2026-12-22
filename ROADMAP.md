@@ -431,9 +431,10 @@ Limits
 - [x] Retro games from RomM, with a gamepad
 
 **Fixed**
+- [x] Posters slow to appear: they are now kept on the device (shown at once when the app opens again, and without a network), whole rows load ahead, and Jellyfin cards show the poster's color while waiting
 - [x] First setup on a TV: the remote moved on the home screen hidden behind the guide (seen on a new Fire TV Stick)
 
 **To check and to continue**
-- [ ] To check on real devices: setup and Back button on a Fire TV, picture settings, subtitles by listening, opening themes, ads in recordings, separate picture and sound, manga bubbles, music on several devices, sending over the Wi-Fi, games (gamepad, sound, big discs, saves with a real RomM), equalizer and car after the faster start
+- [ ] To check on real devices: setup and Back button on a Fire TV, posters kept on the device, picture settings, subtitles by listening, opening themes, ads in recordings, separate picture and sound, manga bubbles, music on several devices, sending over the Wi-Fi, games (gamepad, sound, big discs, saves with a real RomM), equalizer and car after the faster start
 - [ ] New episodes of a recorded show are found when the app opens, not while it is closed
 - Known limits: PSP and DOS games (they need features Android's web view does not give), bubbles without Google Play services (Fire TV), sending comics saved page by page or subtitles over the Wi-Fi, sharing a live radio, very old RAR files (1.5 / 2)

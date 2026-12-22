@@ -30,6 +30,7 @@ import app.universalmediahub.plugins.MultiviewPlugin;
 import app.universalmediahub.plugins.MusicPlugin;
 import app.universalmediahub.plugins.NativePlayerPlugin;
 import app.universalmediahub.plugins.PairPlugin;
+import app.universalmediahub.plugins.PicturesPlugin;
 import app.universalmediahub.plugins.OcrPlugin;
 import app.universalmediahub.plugins.RecorderPlugin;
 import app.universalmediahub.plugins.RendererPlugin;
@@ -64,6 +65,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RecorderPlugin.class);
         registerPlugin(EarPlugin.class);
         registerPlugin(OcrPlugin.class);
+        registerPlugin(PicturesPlugin.class);
         super.onCreate(savedInstanceState);
         if (savedInstanceState == null) fromWidget(getIntent());
         // Retour (téléphone, télécommande Fire TV / Android TV) : on remonte dans l'historique de l'app
