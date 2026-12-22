@@ -314,13 +314,13 @@ Limits
 - [x] Favorite teams: a reminder before the match, with the channel
 
 **Player**
-- [ ] Picture of the current frame, short clip to share
-- [ ] Subtitles translated when your language is missing
-- [ ] Subtitles resynchronized by tapping when someone speaks
-- [ ] Zoom that removes black bars
-- [ ] A-B loop
-- [ ] Custom gestures
-- [ ] Skip the ads of TV recordings (when the server found them)
+- [x] Picture of the current frame, short clip to share
+- [x] Subtitles translated when your language is missing
+- [x] Subtitles resynchronized by tapping when someone speaks
+- [x] Zoom that removes black bars
+- [x] A-B loop
+- [x] Custom gestures
+- [x] Skip the ads of TV recordings (when the server found them)
 
 **Movies and shows**
 - [ ] Duplicates grouped: one card per title, with a choice of version

@@ -516,7 +516,7 @@ export class PlexDirect implements DirectProvider {
       extra: { container: media?.container },
       fallback: !useHls && !isAudio ? { url: hls, kind: 'hls', label: tr("Transcodage Plex") } : undefined,
       chapters: m.Chapter?.map((c) => ({ start: c.startTimeOffset / 1000, title: c.tag ?? '' })),
-      segments: m.Marker?.filter((x) => x.type === 'intro' || x.type === 'credits').map((x) => ({ type: x.type === 'intro' ? 'intro' : 'outro', start: x.startTimeOffset / 1000, end: x.endTimeOffset / 1000 })),
+      segments: m.Marker?.filter((x) => ['intro', 'credits', 'commercial'].includes(x.type)).map((x) => ({ type: x.type === 'intro' ? ('intro' as const) : x.type === 'commercial' ? ('ads' as const) : ('outro' as const), start: x.startTimeOffset / 1000, end: x.endTimeOffset / 1000 })),
       startPosition: m.viewOffset ? m.viewOffset / 1000 : undefined,
       // Vignettes de la barre de lecture (« images d'aperçu » générées par Plex) : une image par instant demandé
       trickplay:

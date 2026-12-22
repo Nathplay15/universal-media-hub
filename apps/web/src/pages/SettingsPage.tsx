@@ -907,9 +907,17 @@ function Playback() {
         <Select k="autoplayCountdown" icon="timer" title={tr("Compte à rebours")} options={[[5, '5 s'], [10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s']]} />
         <Select k="stillWatching" icon="eye" title={tr("Tu regardes toujours ?")} sub={tr("Mise en pause après plusieurs épisodes enchaînés sans toucher l'écran")} options={[[0, tr("Jamais")], [2, tr("Après {0} épisodes", [2])], [3, tr("Après {0} épisodes", [3])], [5, tr("Après {0} épisodes", [5])]]} />
         <Select k="skipIntro" icon="skip-intro" title={tr("Génériques d'ouverture")} sub={tr("Selon les marqueurs du serveur (Jellyfin 10.10+). Chaque série peut avoir son propre choix : lecteur → Réglages → Pour cette série.")} options={[['button', tr("Bouton « Passer »")], ['auto', tr("Passer automatiquement")], ['off', tr("Ne rien faire")]]} />
+        <Select k="skipAds" icon="skip-fwd" title={tr("Publicités des enregistrements TV")} sub={tr("Quand le serveur les a repérées (Jellyfin avec une extension de détection, Plex DVR)")} options={[['auto', tr("Passer automatiquement")], ['button', tr("Bouton « Passer »")], ['off', tr("Ne rien faire")]]} />
         <Toggle k="recapPrevious" icon="history" title={tr("Précédemment")} sub={tr("Après quelques jours sans regarder une série, le résumé de l'épisode précédent s'affiche au lancement du suivant")} />
         <Select k="seekStep" icon="forward" title={tr("Saut avant / arrière")} options={[[5, '5 s'], [10, '10 s'], [15, '15 s'], [30, '30 s']]} />
         <Select k="defaultSpeed" icon="gauge" title={tr("Vitesse par défaut")} options={[[0.75, '0,75×'], [1, tr("Normale")], [1.25, '1,25×'], [1.5, '1,5×'], [2, '2×']]} />
+      </Group>
+      <Group title={tr("Gestes du lecteur")}>
+        <Select k="gestureLeft" icon="sun" title={tr("Glisser à gauche, de haut en bas")} options={[['br', tr("Luminosité")], ['vol', tr("Volume")], ['none', tr("Rien")]]} />
+        <Select k="gestureRight" icon="volume" title={tr("Glisser à droite, de haut en bas")} options={[['vol', tr("Volume")], ['br', tr("Luminosité")], ['none', tr("Rien")]]} />
+        <Toggle k="gestureSwipe" icon="forward" title={tr("Glisser sur le côté pour avancer ou reculer")} />
+        <Select k="gestureHold" icon="gauge" title={tr("Garder le doigt appuyé")} options={[[2, tr("Vitesse ×{0}", [2])], [1.5, tr("Vitesse ×{0}", ['1,5'])], [3, tr("Vitesse ×{0}", [3])], [0, tr("Rien")]]} />
+        <Select k="gestureCenter" icon="maximize" title={tr("Toucher deux fois au milieu")} options={[['fs', tr("Plein écran")], ['pause', tr("Lecture / pause")], ['zoom', tr("Remplir l'écran")], ['none', tr("Rien")]]} />
       </Group>
       <Group title={tr("Langues")}>
         <Select k="audioLang" icon="music" title={tr("Langue audio préférée")} options={LANGS} />

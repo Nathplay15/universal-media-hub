@@ -23,13 +23,8 @@ export function parseGtx(text: string): { out: string; src: string } {
   return { out, src: typeof data[2] === 'string' ? data[2] : '' };
 }
 
-/** null : déjà dans ta langue. Lève une erreur si le service ne répond pas. */
-export async function translateLines(trackId: string, lines: string[], to = langCode): Promise<string[] | null> {
-  const id = `${trackId}:${to}`;
-  const cache = readCache();
-  if (cache[id]) return cache[id].lines.length ? cache[id].lines : null;
-  // Les lignes vides (♪) restent vides ; un séparateur sûr garde l'alignement ligne à ligne
-  const body = lines.map((l) => l.trim() || '…').join('\n');
+/** Un envoi au service de traduction : texte traduit (mêmes retours à la ligne) et langue détectée */
+export async function gtx(body: string, to: string): Promise<{ out: string; src: string }> {
   const r = await httpText(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${encodeURIComponent(to)}&dt=t`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
@@ -37,7 +32,17 @@ export async function translateLines(trackId: string, lines: string[], to = lang
     timeoutMs: 15000,
   });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  const { out, src } = parseGtx(r.text);
+  return parseGtx(r.text);
+}
+
+/** null : déjà dans ta langue. Lève une erreur si le service ne répond pas. */
+export async function translateLines(trackId: string, lines: string[], to = langCode): Promise<string[] | null> {
+  const id = `${trackId}:${to}`;
+  const cache = readCache();
+  if (cache[id]) return cache[id].lines.length ? cache[id].lines : null;
+  // Les lignes vides (♪) restent vides ; un séparateur sûr garde l'alignement ligne à ligne
+  const body = lines.map((l) => l.trim() || '…').join('\n');
+  const { out, src } = await gtx(body, to);
   let res: string[] | null = null;
   if (src.slice(0, 2) !== to.slice(0, 2)) {
     const parts = out.split('\n');

@@ -1334,3 +1334,5 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .multi-name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .multi-name button { display: grid; place-items: center; width: 28px; height: 28px; color: #fff; }
 .multi-bar { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-bottom) + 18px); display: flex; justify-content: center; gap: 12px; z-index: 5; }
+.p-loop { position: absolute; left: 50%; top: calc(var(--safe-top) + 74px); transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; border-radius: 999px; background: rgba(10,10,16,.8); color: #fff; font-weight: 650; font-size: .88rem; white-space: nowrap; }
+.p-loop .icon-btn { width: 34px; height: 34px; }

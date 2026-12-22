@@ -222,7 +222,15 @@ export interface Settings {
   homeShowLibraries: boolean;
   onboarded: boolean;
   lastVolume: number;
-  playerAspect: 'contain' | 'cover' | 'fill';
+  playerAspect: 'contain' | 'cover' | 'fill' | 'crop';
+  /** Publicités des enregistrements TV repérées par le serveur */
+  skipAds: 'auto' | 'button' | 'off';
+  /** Gestes du lecteur vidéo */
+  gestureLeft: 'br' | 'vol' | 'none';
+  gestureRight: 'br' | 'vol' | 'none';
+  gestureSwipe: boolean;
+  gestureHold: number;
+  gestureCenter: 'fs' | 'pause' | 'zoom' | 'none';
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -337,6 +345,12 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   lastVolume: 1,
   playerAspect: 'contain',
+  skipAds: 'auto',
+  gestureLeft: 'br',
+  gestureRight: 'vol',
+  gestureSwipe: true,
+  gestureHold: 2,
+  gestureCenter: 'fs',
 };
 
 export const settingsStore = createStore<Settings>('umh_settings', DEFAULT_SETTINGS);

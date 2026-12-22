@@ -138,7 +138,7 @@ export interface StreamInfo {
   fallback?: { url: string; kind: StreamKind; label?: string };
   chapters?: { start: number; title: string }[];
   /** Segments à sauter (intro, générique) */
-  segments?: { type: 'intro' | 'outro' | 'recap'; start: number; end: number }[];
+  segments?: { type: 'intro' | 'outro' | 'recap' | 'ads'; start: number; end: number }[];
   /** Position de reprise connue côté serveur (secondes) */
   startPosition?: number;
   isLive?: boolean;

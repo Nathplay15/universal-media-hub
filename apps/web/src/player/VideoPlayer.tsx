@@ -20,6 +20,9 @@ import { readableError } from '../direct/http';
 import { castAvailable, castItem } from '../lib/cast';
 import { Cast, Renderer } from '../plugins';
 import { channelByNumber, channelOpened, channelQuality, nextVersion, pickVersion, previousChannel, qualityName, versionsOf, versionWorks, visibleChannels } from '../lib/liveTv';
+import { cropZoom } from './zoom';
+import { translateWhilePlaying } from './subTranslate';
+import { Downloads } from '../plugins';
 import { applyCues, loadCues, parseSubtitles, type Cue } from './subs';
 import { NativePlayer, type NativeTrack } from '../plugins';
 import { NativeVideo, disableNativeFor, nativeCanPlay, nativePlayerEnabled } from './nativeVideo';
@@ -31,10 +34,10 @@ import { langCode, pickAudio, pickSub as prefSub, setShowPrefs, showKey, showPre
 import { historyStore } from '../lib/store';
 import { lastEpisode, previousInSeason, shouldRecap } from '../lib/recap';
 import { addMoment, momentsOf, momentsStore, removeMoment, shareMoment } from '../lib/moments';
-import { locale, tr } from '../i18n';
+import { langCode as appLang, locale, tr } from '../i18n';
 
 type Stream = StreamInfo & { ref: string };
-type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'os' | 'show' | 'moments' | 'audioDelay' | 'versions' | null;
+type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'os' | 'show' | 'moments' | 'audioDelay' | 'versions' | 'sync' | 'clip' | null;
 
 interface SubOption {
   id: string;
@@ -46,6 +49,8 @@ interface SubOption {
   language?: string;
   default?: boolean;
   ordinal?: number;
+  /** Traduction automatique de la piste portant cet identifiant */
+  from?: string;
 }
 
 const SPEEDS = [0.5, 0.75, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
@@ -99,6 +104,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   const brightnessTouched = useRef(storedBrightness !== null);
   const sKey = showKey(item);
   const showPrefs = useStore(showPrefsStore, (all) => (sKey ? all[sKey] : undefined)) ?? {};
+  /** Langue des sous-titres traduits */
+  const langNow = s.subLang || appLang;
   const skipMode = showPrefs.skipIntro ?? s.skipIntro;
   const allMoments = useStore(momentsStore);
   const moments = useMemo(() => momentsOf(item.id, allMoments), [allMoments, item.id]);
@@ -467,7 +474,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   /* ------------------------------------------------- Lecteur natif (réglages) */
   useEffect(() => () => nativeEl?.destroy(), [nativeEl]);
   useEffect(() => {
-    if (nativeEl) void NativePlayer.setResizeMode({ mode: aspect }).catch(() => {});
+    if (nativeEl) void NativePlayer.setResizeMode({ mode: aspect === 'crop' ? 'contain' : aspect }).catch(() => {});
   }, [nativeEl, aspect]);
   useEffect(() => {
     if (nativeEl && brightnessTouched.current) void NativePlayer.setBrightness({ value: (brightness - 0.25) / 1.35 }).catch(() => {});
@@ -679,7 +686,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     const list: SubOption[] = (stream.subtitles ?? []).map((t) =>
       t.url.startsWith('burn:') ? { id: t.id, label: t.label, burn: parseInt(t.url.slice(5), 10), language: t.language, default: t.default, ordinal: t.ordinal } : { id: t.id, label: t.label, url: t.url, format: t.format, language: t.language, default: t.default, ordinal: t.ordinal },
     );
-    setSubs((prev) => [...list, ...prev.filter((p) => p.cues)]);
+    setSubs((prev) => [...list, ...prev.filter((p) => p.cues || (p.from && list.some((l) => l.id === p.from)))]);
     let idx = list.findIndex((t) => t.default && (!t.burn || !!nativeEl));
     if (idx < 0) idx = list.findIndex((t) => !t.burn && t.language?.toLowerCase().startsWith(s.subLang) && /forc/i.test(t.label));
     // Choix mémorisé pour cette série (les sous-titres image ne sont lisibles qu'avec ExoPlayer, sinon il faudrait transcoder)
@@ -689,9 +696,11 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stream.subtitles]);
 
+  const lines = useRef<Cue[]>([]);
   useEffect(() => {
     const el = v();
     if (!el) return;
+    lines.current = [];
     const opt = subs[subIdx];
     if (nativeEl) {
       // Sous-titres image (PGS…) : dessinés par ExoPlayer ; texte : dessinés par l'interface
@@ -705,8 +714,35 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       return;
     }
     let cancelled = false;
+    if (opt.from) {
+      const src = subs.find((x) => x.id === opt.from);
+      let stop = () => {};
+      if (!nativeEl) applyCues(el, null, 0, 0);
+      void Promise.resolve(src?.cues ?? (src?.url ? loadCues(src.url, src.format) : []))
+        .then((orig) => {
+          if (cancelled) return;
+          const cues = orig.map((c) => ({ ...c }));
+          lines.current = cues;
+          setNativeCues(cues);
+          const fail = (msg: string, kind: 'info' | 'err') => {
+            toast(msg, kind);
+            setSubIdx(subs.findIndex((x) => x.id === opt.from));
+          };
+          stop = translateWhilePlaying(cues, opt.language ?? langNow, () => v()?.currentTime ?? 0, {
+            same: () => fail(tr("Ces sous-titres sont déjà dans ta langue"), 'info'),
+            error: (e) => toast(tr("Traduction indisponible : {0}", [readableError(e.message)]), 'err'),
+          });
+        })
+        .catch((e: Error) => !cancelled && toast(tr("Sous-titres indisponibles : {0}", [readableError(e.message)]), 'err'));
+      return () => {
+        cancelled = true;
+        stop();
+        if (!nativeEl) setNativeCues(null);
+      };
+    }
     const go = (cues: Cue[]) => {
       if (cancelled) return;
+      lines.current = cues;
       if (nativeEl) setNativeCues(cues);
       else applyCues(el, cues, subDelay, s.subBottom);
     };
@@ -732,7 +768,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   // Deuxième sous-titre (deux langues à la fois) : toujours dessiné par l'interface, en haut de l'image
   useEffect(() => {
     const opt = subs[sub2Idx];
-    if (!opt || opt.burn !== undefined) {
+    if (!opt || opt.burn !== undefined || opt.from) {
       setCues2(null);
       return;
     }
@@ -751,7 +787,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   const chooseSub = (i: number) => {
     pickSub(i);
     const opt = subs[i];
-    if (sKey) setShowPrefs(item, i < 0 ? { subLang: 'off', subForced: undefined } : { subLang: langCode(opt?.language) || undefined, subForced: opt ? /forc/i.test(opt.label) : undefined });
+    if (sKey && !opt?.from) setShowPrefs(item, i < 0 ? { subLang: 'off', subForced: undefined } : { subLang: langCode(opt?.language) || undefined, subForced: opt ? /forc/i.test(opt.label) : undefined });
   };
   const pickSub = (i: number) => {
     const opt = subs[i];
@@ -767,6 +803,26 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     }
     if (streamOpts.subtitleBurnIndex !== undefined) void reload({ subtitleBurnIndex: undefined });
     setSubIdx(i);
+  };
+
+  /** Traduit la piste choisie (ou la première lisible) dans la langue préférée des sous-titres */
+  const translateSub = () => {
+    setSheet(null);
+    const usable = (x?: SubOption) => !!x && x.burn === undefined && !x.from && !!(x.cues || x.url);
+    const src = usable(subs[subIdx]) ? subs[subIdx] : subs.find((x) => usable(x) && !/forc/i.test(x.label)) ?? subs.find(usable);
+    if (!src) return;
+    const id = `tr-${src.id}`;
+    const has = subs.findIndex((x) => x.id === id);
+    if (has >= 0) return setSubIdx(has);
+    let name = langNow;
+    try {
+      name = new Intl.DisplayNames([locale], { type: 'language' }).of(langNow) ?? langNow;
+    } catch {
+      /* langue inconnue du téléphone : son code suffit */
+    }
+    setSubs([...subs, { id, from: src.id, label: tr("{0} (traduction automatique)", [name]), language: langNow }]);
+    setSubIdx(subs.length);
+    toast(tr("Traduction en cours : elle suit la lecture"), 'info');
   };
 
   const searchOs = () => {
@@ -1006,13 +1062,14 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   }, [dur, autoNext, item, next, onExit, s.autoplayNext, sleepAt]);
 
   /* ------------------------------------------------------------- Intro skip */
-  const activeSeg = stream.segments?.find((x) => (x.type === 'intro' || x.type === 'recap') && time >= x.start && time < x.end - 1);
+  const segMode = (type: string) => (type === 'ads' ? s.skipAds : skipMode);
+  const activeSeg = stream.segments?.find((x) => x.type !== 'outro' && time >= x.start && time < x.end - 1);
   useEffect(() => {
-    if (activeSeg && skipMode === 'auto' && v()) {
+    if (activeSeg && segMode(activeSeg.type) === 'auto' && v()) {
       v()!.currentTime = activeSeg.end;
-      toast(activeSeg.type === 'intro' ? tr("Générique d'ouverture passé") : tr("Résumé passé"), 'info');
+      toast(activeSeg.type === 'ads' ? tr("Publicité passée") : activeSeg.type === 'intro' ? tr("Générique d'ouverture passé") : tr("Résumé passé"), 'info');
     }
-  }, [activeSeg, skipMode]);
+  }, [activeSeg, skipMode, s.skipAds]);
 
   /* ------------------------------------------- Générique de fin (par série) */
   const creditsDone = useRef(false);
@@ -1192,6 +1249,75 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     const m = addMoment(item, el.currentTime);
     toast(tr("Moment gardé à {0}", [fmtClock(m.t)]), 'ok', { label: tr("Partager"), run: () => void shareMoment(m).then((r) => r === 'copied' && toast(tr("Copié"), 'ok')) });
   }, [isLive, item]);
+
+  /* ------------------------------------------------ Image, extrait, passage en boucle */
+  const fileName = () => `${item.seriesTitle ? `${item.seriesTitle} ` : ''}${item.title} ${fmtClock(v()?.currentTime ?? 0)}`.replace(/[^\p{L}\p{N} _.-]+/gu, '-').slice(0, 90);
+  const saved = (r: { uri: string }, mime: string, msg: string) => toast(msg, 'ok', { label: tr("Partager"), run: () => void Downloads.shareFile({ uri: r.uri, mime, title: item.title }).catch((e: Error) => toast(e.message, 'err')) });
+  const takePicture = () => {
+    setSheet(null);
+    NativePlayer.snapshot({ name: fileName() })
+      .then((r) => saved(r, 'image/jpeg', tr("Image enregistrée dans la galerie")))
+      .catch((e: Error) => toast(e.message, 'err'));
+  };
+  const clipping = useRef(false);
+  const takeClip = (from: number, to: number) => {
+    setSheet(null);
+    if (clipping.current) return toast(tr("Un extrait est déjà en préparation"), 'info');
+    clipping.current = true;
+    toast(tr("Préparation de l'extrait… tu peux continuer à regarder"), 'info');
+    NativePlayer.clip({ url: stream.url!, kind: stream.kind, headers: stream.extra?.headers as Record<string, string> | undefined, startMs: Math.round(Math.max(0, from) * 1000), endMs: Math.round(to * 1000), name: fileName() })
+      .then((r) => saved(r, 'video/mp4', tr("Extrait enregistré dans la galerie")))
+      .catch((e: Error) => toast(tr("Extrait impossible : {0}", [readableError(e.message)]), 'err'))
+      .finally(() => {
+        clipping.current = false;
+      });
+  };
+  const [loop, setLoop] = useState<{ a: number; b?: number } | null>(null);
+  useEffect(() => {
+    const el = v();
+    if (!el || loop?.b === undefined) return;
+    const b = loop.b;
+    const back = () => {
+      if (el.currentTime >= b || el.currentTime < loop.a - 3) el.currentTime = loop.a;
+    };
+    el.addEventListener('timeupdate', back);
+    return () => el.removeEventListener('timeupdate', back);
+  }, [loop]);
+  const endLoop = () => {
+    const b = v()?.currentTime ?? 0;
+    if (!loop || b < loop.a + 1) return toast(tr("La fin doit être après le début du passage"), 'info');
+    setLoop({ a: loop.a, b });
+  };
+
+  // Zoom sans bandes noires : les bandes sont mesurées dans l'image, puis revérifiées (certains films changent de format)
+  useEffect(() => {
+    if (!nativeEl || aspect !== 'crop' || pip) {
+      if (nativeEl) void NativePlayer.setZoom({ zoom: 1 }).catch(() => {});
+      return;
+    }
+    let seen = { vertical: 0, horizontal: 0 };
+    let sure = 0;
+    const apply = () => {
+      const r = wrap.current?.getBoundingClientRect();
+      if (sure && r) void NativePlayer.setZoom({ zoom: cropZoom({ w: r.width, h: r.height }, { w: nativeEl.videoWidth, h: nativeEl.videoHeight }, seen) }).catch(() => {});
+    };
+    const measure = async () => {
+      if (nativeEl.paused && sure) return;
+      const m = await NativePlayer.measureBars().catch(() => null);
+      if (!m?.sure) return;
+      sure++;
+      // Une scène sombre cache une partie de l'image : seule la plus grande image vue fait foi
+      seen = { vertical: Math.max(seen.vertical, m.vertical), horizontal: Math.max(seen.horizontal, m.horizontal) };
+      apply();
+    };
+    void measure();
+    const t = window.setInterval(() => void measure(), 5000);
+    window.addEventListener('resize', apply);
+    return () => {
+      window.clearInterval(t);
+      window.removeEventListener('resize', apply);
+    };
+  }, [nativeEl, aspect, pip, item.id]);
 
   /* --------------------------------------------------------------- Clavier */
   const inPlayer = () => {
@@ -1384,9 +1510,9 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     const el = v();
     g.current = { x: e.clientX, y: e.clientY, t: Date.now(), vol: el?.volume ?? 1, br: brightness, time: el?.currentTime ?? 0, mode: 'none', moved: false };
     g.current.longTimer = window.setTimeout(() => {
-      if (g.current && !g.current.moved && el && !el.paused && !isLive && !syncStore.get().group) {
+      if (s.gestureHold && g.current && !g.current.moved && el && !el.paused && !isLive && !syncStore.get().group) {
         setTempFast(true);
-        el.playbackRate = 2;
+        el.playbackRate = s.gestureHold;
       }
     }, 550);
   };
@@ -1401,8 +1527,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     if (!st.moved && Math.hypot(dx, dy) > 14) {
       st.moved = true;
       window.clearTimeout(st.longTimer);
-      if (Math.abs(dx) > Math.abs(dy)) st.mode = fixed ? 'none' : 'seek';
-      else st.mode = st.x > w / 2 ? 'vol' : 'br';
+      if (Math.abs(dx) > Math.abs(dy)) st.mode = fixed || !s.gestureSwipe ? 'none' : 'seek';
+      else st.mode = st.x > w / 2 ? s.gestureRight : s.gestureLeft;
     }
     if (st.mode === 'seek' && dur) {
       const target = Math.max(0, Math.min(dur, st.time + (dx / w) * Math.min(dur, 600)));
@@ -1450,7 +1576,9 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     if (lastTap.current && now - lastTap.current.t < 300 && side === 'c') {
       window.clearTimeout(tapTimer.current);
       lastTap.current = null;
-      void toggleFs();
+      if (s.gestureCenter === 'pause') togglePlay();
+      else if (s.gestureCenter === 'zoom') setAspect((a) => (a === 'contain' ? 'cover' : 'contain'));
+      else if (s.gestureCenter === 'fs') void toggleFs();
       return;
     }
     lastTap.current = { t: now, x: e.clientX };
@@ -1542,7 +1670,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     >
       {/* En plein écran, seul le lecteur est affiché : il porte ses propres notifications */}
       {(fs || nativeEl) && <Toasts />}
-      {nativeEl && nativeCues && <NativeCues el={nativeEl} cues={nativeCues} delay={subDelay} bottom={s.subBottom} />}
+      {nativeCues && <NativeCues el={getMedia} cues={nativeCues} delay={subDelay} bottom={s.subBottom} />}
       {cues2 && <NativeCues el={getMedia} cues={cues2} delay={subDelay} top />}
       {!nativeEl && <video ref={video} playsInline crossOrigin={stream.url?.startsWith('blob:') ? undefined : 'anonymous'} className={aspect === 'cover' ? 'fit-cover' : aspect === 'fill' ? 'fit-fill' : ''} style={{ filter: brightness !== 1 ? `brightness(${brightness})` : undefined }} />}
 
@@ -1561,7 +1689,15 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       )}
       {sync.group && sync.waiting && !error && <div className="p-gesture p-wait"><Icon name="users" size={18} /> {tr("En attente des autres…")}</div>}
       {digits && <div className="p-gesture p-digits">{digits}</div>}
-      {tempFast && <div className="p-gesture"><Icon name="forward" size={18} /> {tr("Vitesse ×2")}</div>}
+      {tempFast && <div className="p-gesture"><Icon name="forward" size={18} /> {tr("Vitesse ×{0}", [String(s.gestureHold).replace('.', ',')])}</div>}
+      {loop && !locked && (
+        <div className="p-loop p-ui">
+          <Icon name="repeat" size={16} />
+          <span>{fmtClock(loop.a)} – {loop.b !== undefined ? fmtClock(loop.b) : '…'}</span>
+          {loop.b === undefined && <button className="btn btn-primary btn-sm" onClick={endLoop}>{tr("Fin du passage ici")}</button>}
+          <button className="icon-btn" aria-label={tr("Arrêter la boucle")} onClick={() => setLoop(null)}><Icon name="x" size={16} /></button>
+        </div>
+      )}
       {stats && <div className="p-stats">{stats.map((l) => <div key={l}>{l}</div>)}</div>}
 
       {loading && !error && (
@@ -1570,9 +1706,9 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         </div>
       )}
 
-      {activeSeg && skipMode !== 'off' && !locked && (
+      {activeSeg && segMode(activeSeg.type) !== 'off' && !locked && (
         <button className="p-skip p-ui" onClick={() => seekTo(activeSeg.end)}>
-          <Icon name="skip-intro" size={20} /> {activeSeg.type === 'intro' ? tr("Passer l'intro") : tr("Passer le résumé")}
+          <Icon name="skip-intro" size={20} /> {activeSeg.type === 'ads' ? tr("Passer la publicité") : activeSeg.type === 'intro' ? tr("Passer l'intro") : tr("Passer le résumé")}
         </button>
       )}
 
@@ -1778,7 +1914,10 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           {isLive && versions.current.length > 1 && <SheetItem icon={<Icon name="layers" />} label={tr("Version de la chaîne")} right={qualityName(channelQuality(item.title)) || item.title} onClick={() => setSheet('versions')} />}
           {(levels.length > 1 || stream.qualities.length > 0 || allStreams.length > 1) && <SheetItem icon={<Icon name="layers" />} label={tr("Qualité")} right={qualityLabel} onClick={() => setSheet('quality')} />}
           {!isLive && !sync.group && <SheetItem icon={<Icon name="gauge" />} label={tr("Vitesse")} right={rate === 1 ? tr("Normale") : `${rate}×`} onClick={() => setSheet('speed')} />}
-          <SheetItem icon={<Icon name="aspect" />} label={tr("Format d'image")} right={aspect === 'contain' ? tr("Adapter") : aspect === 'cover' ? tr("Remplir (zoom)") : tr("Étirer")} onClick={() => setSheet('aspect')} />
+          <SheetItem icon={<Icon name="aspect" />} label={tr("Format d'image")} right={aspect === 'contain' ? tr("Adapter") : aspect === 'cover' ? tr("Remplir (zoom)") : aspect === 'crop' ? tr("Sans bandes noires") : tr("Étirer")} onClick={() => setSheet('aspect')} />
+          {nativeEl && <SheetItem icon={<Icon name="image" />} label={tr("Capturer l'image")} onClick={takePicture} />}
+          {nativeEl && !isLive && stream.url && !sync.group && <SheetItem icon={<Icon name="share" />} label={tr("Partager un extrait")} onClick={() => setSheet('clip')} />}
+          {!isLive && !sync.group && <SheetItem icon={<Icon name="repeat" />} label={loop ? tr("Arrêter la boucle") : tr("Répéter un passage")} active={!!loop} onClick={() => { setLoop(loop ? null : { a: v()?.currentTime ?? 0 }); setSheet(null); }} />}
           <SheetItem icon={<Icon name="moon" />} label={tr("Minuterie de sommeil")} right={sleepLabel} onClick={() => setSheet('sleep')} />
           <SheetItem icon={<Icon name="sliders" />} label={tr("Style des sous-titres")} onClick={() => setSheet('subStyle')} />
           {nativeEl && <SheetItem icon={<Icon name="moon" />} label={tr("Mode nuit")} right={s.nightMode ? tr("Activé") : tr("Désactivé")} active={s.nightMode} onClick={() => { setSetting('nightMode', !s.nightMode); toast(!s.nightMode ? tr("Mode nuit : explosions moins fortes, voix plus audibles") : tr("Mode nuit désactivé"), 'info'); }} />}
@@ -1816,12 +1955,14 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           {subs.map((t, i) => (
             <SheetItem key={t.id} icon={<Icon name={subIdx === i ? 'check' : 'cc'} />} active={subIdx === i} label={t.label} right={t.burn !== undefined && !nativeEl ? tr("Transcodage") : t.cues ? tr("Fichier") : undefined} onClick={() => { chooseSub(i); setSheet(null); }} />
           ))}
+          {subs.some((t) => t.burn === undefined && !t.from && (t.cues || t.url)) && <SheetItem icon={<Icon name="globe" />} label={tr("Traduire automatiquement")} right={langNow.slice(0, 2).toUpperCase()} onClick={translateSub} />}
           {!isLive && <SheetItem icon={<Icon name="search" />} label={tr("Chercher sur OpenSubtitles")} onClick={searchOs} />}
           <label className="sheet-item" style={{ cursor: 'pointer' }}>
             <Icon name="upload" />
             <span>{tr("Charger un fichier (.srt, .vtt, .ass)…")}</span>
             <input type="file" accept=".srt,.vtt,.ass,.ssa,text/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) loadExternalSub(f); setSheet(null); }} />
           </label>
+          {subIdx >= 0 && lines.current.length > 0 && <SheetItem icon={<Icon name="timer" />} label={tr("Synchroniser au toucher")} onClick={() => setSheet('sync')} />}
           {subIdx >= 0 && (
             <div style={{ padding: '10px 22px 4px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontWeight: 650 }}>
@@ -1844,6 +1985,32 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
               {subs.map((t, i) => (t.burn !== undefined || i === subIdx ? null : <SheetItem key={`2-${t.id}`} icon={<Icon name={sub2Idx === i ? 'check' : 'cc'} />} active={sub2Idx === i} label={t.label} onClick={() => { setSub2Idx(i); setSheet(null); }} />))}
             </>
           )}
+        </Sheet>
+      )}
+      {sheet === 'sync' && (
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Synchroniser au toucher")}>
+          <div className="sheet-title">{tr("Synchroniser au toucher")}</div>
+          <p className="page-sub" style={{ padding: '0 22px 8px', margin: 0, fontSize: '.85rem' }}>{tr("Touche la phrase au moment où tu l'entends commencer.")}</p>
+          {lines.current.filter((c) => c.start + subDelay > time - 25 && c.start + subDelay < time + 45).slice(0, 14).map((c) => (
+            <SheetItem key={c.start} icon={<Icon name="cc" size={18} />} active={Math.abs(c.start + subDelay - time) < 1.5} label={c.text.replace(/<[^>]+>/g, '').replace(/\n/g, ' ')} right={fmtClock(c.start)} onClick={() => {
+              // 0,25 s : le temps de reconnaître la phrase et d'appuyer
+              const d = Math.round(((v()?.currentTime ?? time) - 0.25 - c.start) * 10) / 10;
+              setSubDelay(d);
+              setSheet(null);
+              toast(tr("Sous-titres décalés de {0} s", [`${d > 0 ? '+' : ''}${d.toFixed(1)}`]), 'ok');
+            }} />
+          ))}
+          <div style={{ display: 'flex', gap: 8, padding: '10px 22px 4px' }}>
+            {[-20, 20].map((d) => <button key={d} className="btn btn-soft btn-sm" style={{ flex: 1 }} onClick={() => setSubDelay(Math.round((subDelay - d) * 10) / 10)}>{d < 0 ? tr("Phrases d'avant") : tr("Phrases d'après")}</button>)}
+          </div>
+        </Sheet>
+      )}
+      {sheet === 'clip' && (
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Partager un extrait")}>
+          <div className="sheet-title">{tr("Partager un extrait")}</div>
+          {loop?.b !== undefined && <SheetItem icon={<Icon name="repeat" />} label={tr("Le passage répété")} right={`${fmtClock(loop.a)} – ${fmtClock(Math.min(loop.b, loop.a + 60))}`} onClick={() => takeClip(loop.a, Math.min(loop.b!, loop.a + 60))} />}
+          {[10, 20, 30, 60].filter((n) => time > n / 2).map((n) => <SheetItem key={n} icon={<Icon name="timer" />} label={tr("Les {0} dernières secondes", [n])} onClick={() => takeClip((v()?.currentTime ?? time) - n, v()?.currentTime ?? time)} />)}
+          <p className="page-sub" style={{ padding: '8px 22px 0', margin: 0, fontSize: '.82rem' }}>{tr("Pour choisir le début et la fin : Répéter un passage, puis Partager un extrait. 60 secondes au plus.")}</p>
         </Sheet>
       )}
       {sheet === 'subStyle' && (
@@ -1949,7 +2116,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       {sheet === 'aspect' && (
         <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Format d'image")}>
           <div className="sheet-title">{tr("Format d'image")}</div>
-          {([['contain', tr("Adapter à l'écran")], ['cover', tr("Remplir (zoom)")], ['fill', tr("Étirer")]] as const).map(([k, l]) => (
+          {([['contain', tr("Adapter à l'écran")], ...(nativeEl ? [['crop', tr("Sans bandes noires, rien de coupé")] as const] : []), ['cover', tr("Remplir (zoom)")], ['fill', tr("Étirer")]] as const).map(([k, l]) => (
             <SheetItem key={k} icon={<Icon name={aspect === k ? 'check' : 'aspect'} />} active={aspect === k} label={l} onClick={() => { setAspect(k); setSetting('playerAspect', k); setSheet(null); }} />
           ))}
         </Sheet>
