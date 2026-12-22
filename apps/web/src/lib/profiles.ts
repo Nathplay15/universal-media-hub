@@ -10,6 +10,8 @@ export interface Profile {
   color: string;
   /** Code à 4 chiffres facultatif */
   pin?: string;
+  /** Le code peut être remplacé par l'empreinte digitale */
+  bio?: boolean;
   /** Profil enfant : interface simplifiée, bibliothèques choisies par un parent, pas d'accès aux réglages */
   kids?: boolean;
 }

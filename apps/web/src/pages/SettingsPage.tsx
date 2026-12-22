@@ -18,6 +18,7 @@ import { testTmdbKey } from '../lib/tmdb';
 import { testOmdbKey } from '../lib/omdb';
 import { lastfmLogin, testListenbrainz } from '../lib/scrobble';
 import { mobileDataStore, monthKey } from '../lib/travel';
+import { biometricAvailable } from '../lib/biometric';
 import { KNOWN_PLAYERS, listExternalPlayers, RETURNS_POSITION } from '../player/external';
 import { traktLogin, traktLogout } from '../lib/trakt';
 import { osSaveAccount } from '../lib/opensubtitles';
@@ -1470,6 +1471,8 @@ function ProfilesSection() {
   const [list, setList] = useState(listProfiles);
   const [pinFor, setPinFor] = useState<{ id: string; step: 'new' | 'confirm'; first?: string } | null>(null);
   const reload = () => setList(listProfiles());
+  const [bio, setBio] = useState(false);
+  useEffect(() => void biometricAvailable().then(setBio), []);
   const nameOf = (p: Profile) => p.name || tr("Principal");
   const create = () => {
     const name = window.prompt(tr("Nom du profil"))?.trim();
@@ -1536,7 +1539,12 @@ function ProfilesSection() {
           <Row title={<span style={{ display: 'flex', alignItems: 'center', gap: 12 }}><ProfileAvatar p={p} size={36} />{nameOf(p)}</span>} sub={[p.kids ? tr("Profil enfant") : '', p.pin ? tr("Protégé par un code") : ''].filter(Boolean).join(' · ') || undefined} value={p.id === currentProfileId ? undefined : tr("Ouvrir")} onClick={p.id === currentProfileId ? undefined : () => switchProfile(p.id)} />
           {p.kids && p.id !== currentProfileId && <Row icon="shield" color="linear-gradient(135deg,#1fbf8f,#0b8f6a)" title={tr("Bibliothèques, âge et temps d'écran")} onClick={() => setKidsFor(p)} />}
           <Row icon="sliders" title={tr("Renommer")} onClick={() => rename(p)} />
-          {p.pin ? <Row icon="unlock" title={tr("Retirer le code")} onClick={() => { updateProfile(p.id, { pin: undefined }); reload(); }} /> : <Row icon="lock" title={tr("Protéger par un code")} onClick={() => setPinFor({ id: p.id, step: 'new' })} />}
+          {p.pin && bio && (
+            <Row icon="fingerprint" title={tr("Ouvrir avec l'empreinte")} sub={tr("Le code reste possible. Toute empreinte enregistrée sur l'appareil pourra ouvrir ce profil.")} onClick={() => { updateProfile(p.id, { bio: !p.bio }); reload(); }}>
+              <span className={`switch ${p.bio ? 'on' : ''}`} />
+            </Row>
+          )}
+          {p.pin ? <Row icon="unlock" title={tr("Retirer le code")} onClick={() => { updateProfile(p.id, { pin: undefined, bio: undefined }); reload(); }} /> : <Row icon="lock" title={tr("Protéger par un code")} onClick={() => setPinFor({ id: p.id, step: 'new' })} />}
           {p.id !== MAIN && p.id !== currentProfileId && <Row icon="trash" color="var(--danger, #e5484d)" title={tr("Supprimer le profil")} onClick={() => remove(p)} />}
         </Group>
       ))}

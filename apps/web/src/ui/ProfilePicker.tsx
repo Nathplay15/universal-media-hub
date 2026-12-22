@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { verifyBiometric } from '../lib/biometric';
 import { listProfiles, switchProfile, type Profile } from '../lib/profiles';
 import { PinPad } from './PinPad';
 import { Icon } from './icons';
@@ -22,6 +23,19 @@ export function ProfilePicker({ onDone }: { onDone: () => void }) {
     switchProfile(p.id);
     onDone();
   };
+  // Profil avec empreinte : demandée tout de suite, le code reste en secours
+  useEffect(() => {
+    if (!locked?.bio) return;
+    let off = false;
+    void verifyBiometric(locked.name || tr("Principal")).then((ok) => {
+      if (!ok || off) return;
+      switchProfile(locked.id);
+      onDone();
+    });
+    return () => {
+      off = true;
+    };
+  }, [locked?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (locked)
     return (
       <div className="profile-picker">

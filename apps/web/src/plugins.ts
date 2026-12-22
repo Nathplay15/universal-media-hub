@@ -238,3 +238,9 @@ export interface AudioDevicesPlugin {
   addListener(event: 'change', fn: (e: { added?: AudioDevice[]; removed?: AudioDevice[] }) => void): Promise<{ remove: () => Promise<void> }>;
 }
 export const AudioDevices = registerPlugin<AudioDevicesPlugin>('AudioDevices');
+
+export interface BiometricPlugin {
+  available(): Promise<{ available: boolean }>;
+  verify(o: { title: string; subtitle?: string; cancel?: string }): Promise<{ ok: boolean; error?: string }>;
+}
+export const Biometric = registerPlugin<BiometricPlugin>('Biometric');
