@@ -548,7 +548,7 @@ public class RendererPlugin extends Plugin {
                         relay.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true);
                     }
                 }
-                String token = UUID.randomUUID().toString().replace("-", "");
+                String token = (Boolean.TRUE.equals(call.getBoolean("keep", false)) ? "k" : "") + UUID.randomUUID().toString().replace("-", "");
                 boolean shift = mode.startsWith("shift");
                 String host = shift ? "127.0.0.1" : localAddress(target);
                 String path = shift

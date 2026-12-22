@@ -104,7 +104,7 @@ export interface RendererPlugin {
   /** Joue aussi sur cet appareil ; répond quand la lecture a démarré */
   also(req: Parameters<RendererPlugin['play']>[0]): Promise<RemoteStatus>;
   where(req: { id: string }): Promise<RemoteStatus>;
-  relay(req: { url: string; mode: 'file' | 'hls' | 'ts2hls' | 'hls2ts' | 'shift' | 'shift-hls'; /** Pause du direct : minutes gardées */ minutes?: number; mime?: string; title?: string; notice?: string; host?: string; service?: boolean; headers?: Record<string, string> }): Promise<{ url: string; token: string; video?: string; audio?: string }>;
+  relay(req: { url: string; mode: 'file' | 'hls' | 'ts2hls' | 'hls2ts' | 'shift' | 'shift-hls'; /** Pause du direct : minutes gardées */ minutes?: number; mime?: string; title?: string; notice?: string; host?: string; service?: boolean; /** Garde l'adresse quand une diffusion s'arrête */ keep?: boolean; headers?: Record<string, string> }): Promise<{ url: string; token: string; video?: string; audio?: string }>;
   relayStop(req: { token?: string }): Promise<void>;
   /** Une adresse répond-elle ? Lit le début puis referme (status 0 : injoignable) */
   probe(req: { url: string; headers?: Record<string, string>; timeoutMs?: number }): Promise<{ status: number; bytes?: number; url?: string; mime?: string; head?: string; error?: string }>;
@@ -218,12 +218,19 @@ export interface DownloadsPlugin {
 
 export interface PairPlugin {
   /** Démarre une page servie par l'appareil sur le Wi-Fi (« pair » : ajout de source ; « remote » : télécommande) */
-  start(req: { id?: 'pair' | 'remote' | 'guest'; page: string; done: string; token?: string; info?: string }): Promise<{ url: string; ip: string; port: number; token: string }>;
+  /** `name` : l'appareil s'annonce aussi sur le Wi-Fi sous ce nom */
+  start(req: { id?: 'pair' | 'remote' | 'guest' | 'music' | 'files'; page: string; done: string; token?: string; info?: string; name?: string }): Promise<{ url: string; ip: string; port: number; token: string }>;
   /** État renvoyé par GET /info (serveur « remote ») */
   setInfo(req: { id?: 'remote'; info: string }): Promise<void>;
-  stop(req?: { id?: 'pair' | 'remote' | 'guest' }): Promise<void>;
+  stop(req?: { id?: 'pair' | 'remote' | 'guest' | 'music' | 'files' }): Promise<void>;
+  /** Cherche les appareils qui s'annoncent (événements « near ») */
+  browse(): Promise<void>;
+  browseStop(): Promise<void>;
+  /** Position (ms) de la musique ici et chez l'autre, ramenées au même instant */
+  sync(req: { url: string }): Promise<{ rtt: number; playing: boolean; token: string; mine: string; active: boolean; rate: number; there: number; here: number }>;
+  addListener(event: 'near', fn: (e: { id: string; lost?: boolean; kind?: string; name?: string; url?: string }) => void): Promise<{ remove: () => Promise<void> }>;
   /** Réponse à une question « ask » ; images : nom court → adresse, servies par l'appareil */
-  reply(req: { id?: 'guest'; rid: string; body: string; images?: Record<string, string> }): Promise<void>;
+  reply(req: { id?: 'guest' | 'music' | 'files'; rid: string; body: string; images?: Record<string, string> }): Promise<void>;
   addListener(event: 'ask', fn: (e: { id: string; rid: string; q: string }) => void): Promise<{ remove: () => Promise<void> }>;
   addListener(event: 'submit', fn: (e: { id?: string; fields: Record<string, string> }) => void): Promise<{ remove: () => Promise<void> }>;
 }
@@ -363,7 +370,7 @@ export interface AudioDevicesPlugin {
 }
 export const AudioDevices = registerPlugin<AudioDevicesPlugin>('AudioDevices');
 
-export interface MusicItem { token: string; url: string; title: string; artist?: string; album?: string; artwork?: string; hls?: boolean; headers?: Record<string, string>; gain?: number; loop?: boolean; /** Langue préférée quand il y a plusieurs pistes */ lang?: string }
+export interface MusicItem { token: string; url: string; title: string; artist?: string; album?: string; artwork?: string; hls?: boolean; headers?: Record<string, string>; gain?: number; loop?: boolean; /** Langue préférée quand il y a plusieurs pistes */ lang?: string; /** Positions exactes, au prix d'un départ plus lent */ exact?: boolean }
 export interface MusicEvent {
   type: 'ready' | 'time' | 'playing' | 'waiting' | 'play' | 'pause' | 'ended' | 'error' | 'item' | 'next' | 'prev' | 'car';
   token: string;

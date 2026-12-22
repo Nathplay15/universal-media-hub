@@ -425,7 +425,7 @@ Limits
 - [ ] CBR and CB7 comics from the phone
 
 **Music, comfort and games**
-- [ ] The same music on several phones at once
-- [ ] Send a download to another phone over the Wi-Fi
+- [x] The same music on several phones at once
+- [x] Send a download to another phone over the Wi-Fi
 - [ ] Faster start, above all on Fire TV and tablets
 - [ ] Retro games from RomM, with a gamepad

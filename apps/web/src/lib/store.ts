@@ -236,6 +236,8 @@ export interface Settings {
   readerAnim: boolean;
   /** Case par case */
   readerPanels: boolean;
+  /** Nom de cet appareil pour les autres téléphones de la maison (vide : son modèle) */
+  nearName: string;
   /** Mangas lus envoyés à AniList et MyAnimeList (s'ils sont connectés) */
   mangaSync: boolean;
   /** Défilement : largeur des pages en %, et espace entre elles */
@@ -412,6 +414,7 @@ export const DEFAULT_SETTINGS: Settings = {
   readerTaps: 'sides',
   readerAnim: true,
   readerPanels: false,
+  nearName: '',
   mangaSync: true,
   readerWidth: 100,
   readerGap: false,

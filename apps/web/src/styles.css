@@ -1646,3 +1646,18 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 @media (min-width: 760px) { .home-chs { grid-template-columns: 1fr 1fr; } }
 
 .home-sources { margin: 10px 0 0; position: relative; z-index: 1; }
+
+/* À plusieurs : musique partagée, envoi de téléchargements */
+.party { display: flex; flex-direction: column; gap: 12px; padding: 18px var(--pad); max-width: 560px; }
+.party.sheet-in { padding: 6px 18px 18px; max-width: none; }
+.party .found-row { margin-bottom: 0; }
+.party .field small { display: block; margin-top: 6px; }
+.party input[type='range'] { width: 100%; }
+.party-now { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 6px 0 10px; }
+.party-now img, .party-now .ph { width: min(52vw, 220px); aspect-ratio: 1; border-radius: 18px; object-fit: cover; margin-bottom: 12px; background: var(--surface-2); display: grid; place-items: center; }
+.party-now b { font-size: 1.15rem; }
+.party-now span { color: var(--text-2); }
+.party-now small, .near-addr { color: var(--text-3); font-size: .84rem; }
+.near-addr b { color: var(--text-2); font-family: ui-monospace, monospace; word-break: break-all; }
+.xfer { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px var(--pad) 4px; }
+.xfer-list { display: flex; flex-direction: column; gap: 8px; max-height: 48vh; overflow-y: auto; padding: 4px; margin: -4px; }

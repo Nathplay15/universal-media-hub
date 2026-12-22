@@ -19,6 +19,7 @@ import { castAvailable } from '../lib/cast';
 import { alarmsAvailable } from '../lib/alarms';
 import { heardStore } from '../lib/heard';
 import { traktConnected } from '../lib/trakt';
+import { partyAvailable } from '../lib/party';
 import { tr } from '../i18n';
 
 const LIB_ICON: Record<string, string> = {
@@ -169,6 +170,13 @@ export default function Libraries() {
         </button>
         {libraries.some((l) => l.type === 'album') && (
           <>
+        {partyAvailable() && (
+          <button className="lib-tile" onClick={() => navigate('/party')}>
+            <div className="glow" style={{ background: 'linear-gradient(135deg,#7f5af0,#2cb67d)' }} />
+            <span className="ico" style={{ background: 'linear-gradient(135deg,#7f5af0,#2cb67d)' }}><Icon name="headphones" size={20} /></span>
+            <div><div className="n">{tr("Écouter à plusieurs")}</div><div className="c">{tr("La même musique partout")}</div></div>
+          </button>
+        )}
         <button className="lib-tile" onClick={() => navigate('/quiz')}>
           <div className="glow" style={{ background: 'linear-gradient(135deg,#f953c6,#b91d73)' }} />
           <span className="ico" style={{ background: 'linear-gradient(135deg,#f953c6,#b91d73)' }}><Icon name="disc" size={20} /></span>

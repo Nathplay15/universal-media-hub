@@ -160,7 +160,8 @@ public class CastRelay extends NanoHTTPD {
     }
 
     public void clear() {
-        for (String t : entries.keySet()) remove(t);
+        // « k… » : prêté à un autre téléphone (écoute à plusieurs, envoi de fichiers), sans rapport avec la télé
+        for (String t : entries.keySet()) if (!t.startsWith("k")) remove(t);
     }
 
     public boolean isEmpty() {

@@ -35,6 +35,8 @@ export class NativeAudio extends EventTarget {
   /** Infos du prochain `src` (titre, pochette, en-têtes) et position de départ */
   meta: TrackMeta = { title: '' };
   startAt = 0;
+  /** Titre chargé, avec ses vraies infos (celles de `meta` peuvent déjà être celles du suivant) */
+  private now: TrackMeta = { title: '' };
   readyState = 0;
   ended = false;
   error: { message: string } | null = null;
@@ -102,6 +104,7 @@ export class NativeAudio extends EventTarget {
       this.upcoming = this.upcoming.slice(i + 1);
       this.token = u.token;
       this._src = u.url;
+      this.now = u.meta;
       this._dur = e.duration || u.duration || NaN;
       this.ended = false;
       this._volume = u.meta.gain ?? 1;
@@ -168,6 +171,7 @@ export class NativeAudio extends EventTarget {
     const next = this.upcoming[0];
     const old = this.upcoming;
     this._src = url;
+    this.now = { ...this.meta };
     this.car = false;
     this.error = null;
     this.ended = false;
@@ -228,6 +232,13 @@ export class NativeAudio extends EventTarget {
     this.live = false;
     this._paused = true;
     this.readyState = 0;
+  }
+
+  /** Titre en cours et suivant déjà préparé, pour les donner à un autre téléphone */
+  sharing(): { token: string; url: string; meta: TrackMeta; next?: { token: string; url: string; meta: TrackMeta } } | null {
+    if (!this._src || this.car) return null;
+    const n = this.upcoming[0];
+    return { token: this.token, url: this._src, meta: this.now, next: n && { token: n.token, url: n.url, meta: n.meta } };
   }
 
   load(): void {

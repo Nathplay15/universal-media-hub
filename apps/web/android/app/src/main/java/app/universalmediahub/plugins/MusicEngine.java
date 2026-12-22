@@ -29,6 +29,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.extractor.DefaultExtractorsFactory;
+import androidx.media3.extractor.mp3.Mp3Extractor;
 import androidx.media3.session.LibraryResult;
 import androidx.media3.session.MediaLibraryService.LibraryParams;
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession;
@@ -74,6 +75,7 @@ final class MusicEngine {
 
     final ExoPlayer player;
     final MediaLibrarySession session;
+    private final ResolvingDataSource.Factory data;
     private final Context ctx;
     private final EqProcessor eq = new EqProcessor();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -103,6 +105,7 @@ final class MusicEngine {
             Map<String, String> h = headers.get(String.valueOf(spec.uri.getAuthority()));
             return h == null ? spec : spec.withAdditionalHeaders(h);
         });
+        data = withHeaders;
         DefaultMediaSourceFactory sources = new DefaultMediaSourceFactory(withHeaders, new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true));
         sources.setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(6));
         player = new ExoPlayer.Builder(c, renderers)
@@ -165,7 +168,9 @@ final class MusicEngine {
         player.setRepeatMode(o.optBoolean("loop") ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
         player.setShuffleModeEnabled(false);
         player.setPlayWhenReady(play);
-        player.setMediaItem(it, Math.max(0, startMs));
+        // Écoute à plusieurs : la position doit être vraie à la milliseconde, même dans un MP3 à débit variable
+        if (o.optBoolean("exact")) player.setMediaSource(new DefaultMediaSourceFactory(data, new DefaultExtractorsFactory().setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING)).createMediaSource(it), Math.max(0, startMs));
+        else player.setMediaItem(it, Math.max(0, startMs));
         player.prepare();
     }
 

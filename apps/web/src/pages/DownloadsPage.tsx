@@ -9,6 +9,7 @@ import { playQueue } from '../player/audioStore';
 import type { MediaItem } from '@umh/types';
 import { subLine } from '../lib/format';
 import { DeviceRecordings } from '../ui/Recordings';
+import { Transfer } from '../ui/Transfer';
 import { recorderStore } from '../lib/recorder';
 import { TopBar } from '../ui/Layout';
 import { Img } from '../ui/Img';
@@ -125,6 +126,7 @@ export default function DownloadsPage() {
       <p className="page-sub">
         {space ? tr("{0} utilisés · {1} libres", [fmtBytes(space.used), fmtBytes(space.free)]) : tr("Films, séries, musique, livres audio et BD disponibles sans connexion.")}
       </p>
+      <Transfer />
       <DeviceRecordings />
       {!list.length ? recs > 0 ? null : (
         <Empty icon="download" title={tr("Aucun téléchargement")} text={tr("Dans le menu « … » d'un film, d'une série, d'un album, d'une playlist, d'un livre audio ou d'une BD, choisis « Télécharger ».")} />
