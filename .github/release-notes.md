@@ -2,28 +2,39 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
-## What's new in 2.1: the rest of the roadmap
+## What's new in 2.2: another screen, live TV and a lot more
 
-**Music and car**
-- **Music, podcasts and audiobooks on ExoPlayer**: no gap between tracks, keeps playing with the screen off
-- **Android Auto**: playlists, recent albums, podcasts, radios and downloads without opening the app. First turn on "Unknown sources" in Android Auto's developer settings (the app isn't on the Play Store)
-- **Translated lyrics** under the original
+**Another screen**
+- **Movies, shows, live TV and comics on a Chromecast, a DLNA TV, FCast or Kodi**: the button is in the player and in the reader
+- **Several devices at once**, and playback that moves from one device to another at the same position
+- **Remotes** page, "Remote" tile in Android's quick settings (Android 7+), **guest mode** by QR code, **Home Assistant** scenes when a movie starts, pauses or stops
 
-**Watching**
-- **Watch together** with Jellyfin SyncPlay: same play, pause and seek for everyone
-- **YouTube** (follow channels, search with your own free key) and **Spotify** (your library, played by the Spotify app)
-- **Muted trailer** in the Home banner, **weather** on the TV screensaver
+**Live TV**
+- **Pause and rewind**, catch-up when your subscription offers it, 2 to 4 channels at once
+- SD, HD and 4K versions of a channel grouped, with an automatic switch when one fails; channel check; hidden channels
+- Favorite teams: a reminder 5 minutes before the match
+- Channels that played without sound are fixed
 
-**Phone, tablet and TV**
-- **Two panes** on tablets and foldables
-- **New episode alerts and weekly backup with the app closed**
-- **Same profiles on the phone and the TV**: servers, settings and history sent over the Wi-Fi, encrypted
+**Player**
+- Lighter on tablets
+- Screenshots, short clips to share, repeat a passage, zoom without black bars, gestures of your choice
+- **Subtitles translated** when your language is missing, and synced by tapping the line you hear
+- Skips the ads of TV recordings when the server found them
 
-**History**
-- **Trakt in both directions**, **copy your watched history** between servers, **My rating**, **My List in sync with the Plex watchlist**
+**Movies and shows**
+- One poster per title with a choice of version, "What shall we watch?" for two, a viewing diary, challenges, map of connections, this week's new titles
+- Recap of the previous seasons, content warnings (Does the Dog Die, your own free key), AniList and MyAnimeList, filler episodes
+- Search in plain words: "action movie under 2 h from the 90s"
 
-**Fixes**
-- Jellyfin 12: music, downloads and transcoded videos work again
+**Music, books and photos**
+- Books **read aloud**, highlights and dictionary; comics in double pages without white borders
+- **Alarm clock** with a radio station or a playlist, songs heard on the radio, offline playlists kept up to date
+- **Family photos** from Immich and Nextcloud, also on the TV screensaver
+
+**Comfort and family**
+- First-start assistant, search in the settings, diagnostics page with a report to share, looks to share
+- Fix a Jellyfin title from the app, alert when a server is down, largest titles never watched
+- Kids: titles allowed one by one, extra screen time granted remotely
 
 This update is a full APK (it adds native code): install it once, quick updates come back with the next version.
 
@@ -35,12 +46,13 @@ This update is a full APK (it adds native code): install it once, quick updates 
 - Live TV / IPTV (M3U, Xtream, XMLTV guide) with free and legal channel lists in one tap
 - Radio: 40,000+ stations worldwide
 - Audiobookshelf: audiobooks and podcasts with chapters, bookmarks, synced progress and a sleep timer
-- Kavita and Komga: comic and manga reader (manga mode, webtoon scroll, zoom, synced progress)
+- Kavita and Komga: comic and manga reader (manga mode, webtoon scroll, double page, zoom, synced progress)
+- Immich and Nextcloud: family photos
 - Jellyseerr / Overseerr: trending, requests, "Where to watch"
 
 **Player**
 - Native ExoPlayer player: MKV, DTS, TrueHD, PGS, HDR10 / Dolby Vision without transcoding, audio passthrough
-- Gestures, styled subtitles, audio tracks, quality, speed, Picture-in-Picture, sleep timer, cast to Kodi or Chromecast
+- Gestures, styled subtitles, audio tracks, quality, speed, Picture-in-Picture, sleep timer, cast to Chromecast, DLNA, FCast or Kodi
 
 **Personalization and offline**
 - Customizable home (hide / reorder rows, start page)

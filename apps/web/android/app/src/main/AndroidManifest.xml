@@ -93,13 +93,15 @@
             </intent-filter>
         </service>
 
-        <!-- Tuile « Télécommande » des réglages rapides -->
+        <!-- Tuile « Télécommande » des réglages rapides (Android 7+, désactivée avant) -->
         <service
             android:name=".plugins.RemoteTile"
+            android:enabled="@bool/quick_tiles"
             android:exported="true"
             android:icon="@drawable/tile_remote"
             android:label="@string/tile_remote"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            tools:targetApi="24">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>

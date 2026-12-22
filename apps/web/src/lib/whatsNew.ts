@@ -10,6 +10,11 @@ export const news = (): News[] => [
   { icon: 'cc', title: tr("Sous-titres traduits et synchronisés au toucher"), text: tr("Lecteur → Sous-titres.") },
   { icon: 'image', title: tr("Captures, extraits, zoom sans bandes noires"), text: tr("Lecteur → Réglages.") },
   { icon: 'search', title: tr("Recherche dans les réglages"), text: tr("Et une page Diagnostic avec un rapport à partager."), route: '/settings' },
+  { icon: 'sparkles', title: tr("Choisir à deux, défis, avertissements de contenu"), text: tr("Dans Explorer, avec le journal et les nouveautés de la semaine."), route: '/libraries' },
+  { icon: 'book-open', title: tr("Livres lus à voix haute, passages surlignés"), text: tr("Et les BD en double page, sans leurs bords blancs.") },
+  { icon: 'image', title: tr("Photos de famille"), text: tr("Immich et Nextcloud, en diaporama sur la télé."), route: '/settings/add' },
+  { icon: 'clock', title: tr("Réveil avec une radio ou une playlist"), text: tr("Et la liste des titres entendus à la radio."), route: '/libraries' },
+  { icon: 'users', title: tr("Mode invité et télécommande"), text: tr("Tes invités proposent un titre avec un QR code ; la lecture passe d'un écran à l'autre."), route: '/remotes' },
 ];
 
 const KEY = 'umh_seen_version';

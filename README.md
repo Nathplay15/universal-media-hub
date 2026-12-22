@@ -22,7 +22,7 @@ audiobooks and comics behind one interface and one player. No middle server, no 
 | **Jellyfin / Emby** | Libraries, direct play or automatic transcoding, synced resume, Next Up, synced favorites and watched state, intro skipping (server markers), chapters, trickplay thumbnails on the seek bar, song lyrics (synced when available), editable playlists, audio and subtitle tracks, quality selection, live TV with guide and recordings |
 | **Plex** | Sign in with a code (plex.tv/link), server found automatically, libraries, On Deck, HLS transcoding, synced resume and scrobbling, subtitles, lyrics, editable playlists |
 | **Kodi** | Movie and TV library, playback on the phone, **full remote control** (D-pad, volume, tracks), send a video to the TV |
-| **Live TV / IPTV** | M3U/M3U8 playlists and Xtream Codes accounts, XMLTV guide (`.gz` too), channel zapping, `.ts` streams via mpegts.js; free and legal channel lists (iptv-org) in one tap |
+| **Live TV / IPTV** | M3U/M3U8 playlists and Xtream Codes accounts, pause and rewind, catch-up when the subscription offers it, 2 to 4 channels at once, SD / HD / 4K versions grouped, channel check, match reminders for your teams, XMLTV guide (`.gz` too), channel zapping, `.ts` streams via mpegts.js; free and legal channel lists (iptv-org) in one tap |
 | **Radio** | 40,000+ stations worldwide (Radio Browser directory), no account: stations from your country and the most popular ones |
 | **Navidrome / Subsonic** | Artists, albums, tracks, audio player with a queue, synced lyrics, editable playlists |
 | **Audiobookshelf** | Audiobooks and podcasts: progress synced across devices, chapters, bookmarks, speed, sleep timer (including "end of chapter"), automatic download of new podcast episodes |
@@ -30,7 +30,8 @@ audiobooks and comics behind one interface and one player. No middle server, no 
 | **Podcasts** | RSS feeds, one-tap search and subscribe (iTunes directory), per-episode resume |
 | **Stremio addons** | Addon catalogs and HTTP streams |
 | **Direct links** | Any video, HLS or audio URL |
-| **WebDAV / Nextcloud** | Folder browsing, subtitles next to the videos |
+| **WebDAV / Nextcloud** | Folder browsing, subtitles next to the videos, photos (thumbnails with Nextcloud) |
+| **Immich** | Family photos and videos: timeline, albums, memories, slideshow, TV screensaver (API key with read permissions) |
 | **SMB, FTP, SFTP** | Windows shares, NAS, Freebox, seedboxes (Android app) |
 | **UPnP / DLNA** | Servers found automatically on the network (Android app) |
 | **Phone files** | Videos and music stored on the device |
@@ -72,7 +73,12 @@ These services offer **no public API** that would let another app play their con
 - Audio tracks, quality, speed, aspect ratio, chapters, trickplay thumbnails while seeking.
 - "Skip intro" button and "Next episode" card with a countdown.
 - "Still watching?" pause after a few episodes in a row without touching the screen.
-- Sleep timer, screen lock, Picture-in-Picture, cast to Kodi or Chromecast.
+- Sleep timer, screen lock, Picture-in-Picture.
+- **Another screen**: movies, shows, live TV, music and comics on a Chromecast, a DLNA TV, FCast or Kodi, on several devices at once if you like (one Chromecast at a time; sound can be slightly out of step between devices). Playback can move from one device to another. The Remotes page and an Android quick settings tile (Android 7+) control everything that's playing.
+- **Guest mode** (Settings → Guest mode): guests on the same Wi-Fi scan a QR code and suggest a title; nothing plays without your approval. The app must stay open.
+- **Home Assistant** (Settings → Services): run a scene, a script or an automation when a movie starts, pauses or stops.
+- Screenshots, clips of up to 60 seconds to share, repeat a passage, zoom without black bars, gestures of your choice, ads of TV recordings skipped when the server found them.
+- Subtitles translated automatically when your language is missing, and synced by tapping the line you hear.
 - **Watch together** (Jellyfin SyncPlay): Explore → people icon, or any movie's menu; everyone needs an account on the same Jellyfin server.
 - Stats panel (playback method, codecs, buffer, dropped frames).
 - Per-show settings (skip intros and credits automatically, remembered audio and subtitle languages), dual subtitles to learn a language, audio delay for Bluetooth headphones, "Previously on…" after a few days away, audio description picked automatically, saved moments you can share with their timestamp.
@@ -94,7 +100,11 @@ These services offer **no public API** that would let another app play their con
 - Music: Last.fm and ListenBrainz scrobbling, volume normalization, music that resumes when your Bluetooth headphones or car reconnect, an equalizer remembered per headphones. Bookmarks for audiobooks and podcasts from every source.
 - Android: travel mode (lower quality and data used on mobile data), home and away addresses per server, quiet hours, fingerprint unlock for profiles, "Open with Media Hub" for shared video links, an **Upcoming episodes** widget.
 - Family and admin: each kids profile's screen time for the week, kids can ask a parent for a movie, profile photos, and a Jellyfin admin page (who is watching, stop a stream, scan libraries). Larger text and high-contrast options.
-- Comic reader: left-to-right, right-to-left (manga) or vertical scroll, tap zones to turn pages, double tap to zoom, "Continue · Volume N" button on series.
+- Comic reader: left-to-right, right-to-left (manga) or vertical scroll, tap zones to turn pages, double tap to zoom, "Continue · Volume N" button on series, double page on tablets, white borders cropped.
+- EPUB books: read aloud with the phone's voice, highlights in three colors, dictionary (Wiktionary).
+- Alarm clock with a radio station or a playlist, list of the songs announced by the radios you listen to, playlists kept offline and up to date.
+- Movies and shows: duplicates grouped with a choice of version, "What shall we watch?" for two, viewing diary, challenges, map of connections, weekly summary, recap of the previous seasons, content warnings (Does the Dog Die, your own free key), AniList / MyAnimeList sync with your own application, filler episodes, search in plain words.
+- Servers: diagnostics page with a report to share, alert when a server is down (while the app is open) or its disk is almost full (Jellyfin 10.11+), Jellyfin titles fixed from the app, largest titles never watched.
 
 ### YouTube, Spotify and Trakt
 
@@ -113,7 +123,7 @@ Watched progress recorded without a connection is kept on the phone and sent to 
 
 ### Privacy
 
-The app talks **directly** to your servers. Credentials are encrypted (AES-GCM) on the phone and go nowhere else, except to your own TV if you choose to send it your profiles. A few optional features contact a public service: lyrics (LRCLIB: artist and title), translated lyrics (Google Translate: the lyrics text, only when you tap Translate), weather on the screensaver (Open-Meteo: the city you typed). Backups (settings, history, My List, sources) can be encrypted with a password and saved to a file or a WebDAV / Nextcloud folder, by hand or automatically once a week (Settings → Data).
+The app talks **directly** to your servers. Credentials are encrypted (AES-GCM) on the phone and go nowhere else, except to your own TV if you choose to send it your profiles. A few optional features contact a public service: lyrics (LRCLIB: artist and title), translated lyrics (Google Translate: the lyrics text, only when you tap Translate), translated subtitles (Google Translate: the subtitle text, only when you ask for it), dictionary (Wiktionary: the word), weather on the screensaver (Open-Meteo: the city you typed), filler episodes (AniList and Jikan / MyAnimeList: the show's title, can be turned off), content warnings (doesthedogdie.com: the title, only with your key). Backups (settings, history, My List, sources) can be encrypted with a password and saved to a file or a WebDAV / Nextcloud folder, by hand or automatically once a week (Settings → Data).
 
 ---
 
