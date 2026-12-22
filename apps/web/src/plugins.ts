@@ -113,6 +113,8 @@ export interface NativePlayerPlugin {
   setFullscreen(req: { on: boolean }): Promise<void>;
   /** Mode nuit et voix plus claires (Android 9+) */
   setAudioFx(req: { night: boolean; dialog: boolean }): Promise<{ supported: boolean }>;
+  /** Décalage du son par rapport à l'image (ms, positif = son plus tard) */
+  setAudioDelay(req: { ms: number }): Promise<void>;
   release(): Promise<void>;
   addListener(event: 'event', fn: (e: NativePlayerEvent) => void): Promise<{ remove: () => Promise<void> }>;
 }

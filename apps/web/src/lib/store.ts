@@ -104,6 +104,12 @@ export interface Settings {
   /** Notification quand un nouvel épisode d'une série suivie arrive sur un serveur */
   newEpisodeAlerts: boolean;
   dialogBoost: boolean;
+  /** Choisir la piste d'audiodescription quand elle existe (accessibilité) */
+  preferAudioDescription: boolean;
+  /** Décalage du son par rapport à l'image (ms, positif = son plus tard), lecteur ExoPlayer */
+  audioDelayMs: number;
+  /** « Précédemment » : résumé de l'épisode précédent avant de lancer le suivant après une pause de quelques jours */
+  recapPrevious: boolean;
   traktUser: string;
   traktScrobble: boolean;
   /** Livres (EPUB) : taille du texte en % */
@@ -204,6 +210,9 @@ export const DEFAULT_SETTINGS: Settings = {
   nightMode: false,
   newEpisodeAlerts: true,
   dialogBoost: false,
+  preferAudioDescription: false,
+  audioDelayMs: 0,
+  recapPrevious: true,
   traktUser: '',
   traktScrobble: true,
   matchFrameRate: true,

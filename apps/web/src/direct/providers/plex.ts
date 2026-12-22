@@ -65,7 +65,7 @@ interface PlexMeta {
   Chapter?: { startTimeOffset: number; tag?: string }[];
   Marker?: { type: string; startTimeOffset: number; endTimeOffset: number }[];
   Image?: { type: string; url: string }[];
-  Media?: { videoResolution?: string; videoCodec?: string; audioCodec?: string; container?: string; audioChannels?: number; Part?: { id: number; key: string; size?: number; Stream?: PlexStream[] }[] }[];
+  Media?: { videoResolution?: string; videoCodec?: string; audioCodec?: string; container?: string; audioChannels?: number; aspectRatio?: number; Part?: { id: number; key: string; size?: number; indexes?: string; Stream?: PlexStream[] }[] }[];
 }
 
 interface PlexContainer {
@@ -484,6 +484,11 @@ export class PlexDirect implements DirectProvider {
       chapters: m.Chapter?.map((c) => ({ start: c.startTimeOffset / 1000, title: c.tag ?? '' })),
       segments: m.Marker?.filter((x) => x.type === 'intro' || x.type === 'credits').map((x) => ({ type: x.type === 'intro' ? 'intro' : 'outro', start: x.startTimeOffset / 1000, end: x.endTimeOffset / 1000 })),
       startPosition: m.viewOffset ? m.viewOffset / 1000 : undefined,
+      // Vignettes de la barre de lecture (« images d'aperçu » générées par Plex) : une image par instant demandé
+      trickplay:
+        !isAudio && part.indexes?.includes('sd') && m.duration
+          ? { url: `${this.base}/library/parts/${part.id}/indexes/sd/{ms}?X-Plex-Token=${this.token}`, width: 320, height: Math.round(320 / (media?.aspectRatio && media.aspectRatio > 0.5 ? media.aspectRatio : 16 / 9)), cols: 1, rows: 1, interval: 10000, count: Math.ceil(m.duration / 10000) }
+          : undefined,
     };
   }
 

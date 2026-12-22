@@ -987,6 +987,10 @@ body:has(.np) .sheet { z-index: 280; }
 /* Image dans l'image (lecteur natif) : seule la vidéo et les sous-titres restent visibles */
 .player.in-pip > :not(.p-cues), .player.in-pip .p-layer, .player.in-pip ~ .toast-wrap { display: none !important; }
 .player.in-pip .p-cues { font-size: 60%; }
+/* Deuxième langue : en haut de l'image, un peu plus petite et teintée pour la distinguer */
+.p-cues.second { top: calc(var(--safe-top, 0px) + 6%); bottom: auto; }
+.p-cues.second span { font-size: calc(var(--sub-size, 100) * 0.028vmax); color: #ffe9a8; }
+.player:not(.ui-hidden) .p-cues.second { top: calc(var(--safe-top, 0px) + 84px); }
 /* Profils */
 .profile-picker { position: fixed; inset: 0; z-index: 200; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; padding-top: max(24px, env(safe-area-inset-top)); animation: fadeIn .3s var(--ease); }
 .profile-picker h1 { font-size: 1.7rem; font-weight: 800; margin: 0 0 32px; letter-spacing: -.02em; }
@@ -1180,3 +1184,10 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .screen-lock p { color: rgba(255,255,255,.75); max-width: 460px; margin: 0 0 26px; line-height: 1.5; }
 .screen-lock-ic { width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.1); box-shadow: 0 0 80px rgba(150,120,255,.35); }
 .screen-lock-actions { display: flex; flex-direction: column; gap: 10px; width: min(340px, 100%); }
+.moment-row { display: flex; align-items: center; gap: 4px; padding-right: 14px; }
+.moment-row .sheet-item { padding-right: 8px; }
+/* « Précédemment » : résumé de l'épisode précédent au lancement après une pause */
+.p-recap { position: absolute; left: calc(var(--safe-left, 0px) + 20px); top: calc(var(--safe-top, 0px) + 78px); z-index: 6; max-width: min(460px, calc(100% - 40px)); padding: 14px 16px; border-radius: 16px; background: rgba(10, 10, 16, .82); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.4); animation: fadeIn .3s ease; }
+.p-recap .k { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; opacity: .7; font-weight: 700; }
+.p-recap .t { font-weight: 800; margin: 3px 0 6px; }
+.p-recap p { margin: 0 0 10px; font-size: .88rem; line-height: 1.45; opacity: .9; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }

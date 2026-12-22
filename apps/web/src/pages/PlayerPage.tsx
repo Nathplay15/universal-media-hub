@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { splitRef, type MediaItem } from '@umh/types';
-import { cachedItem, getItem, getStream } from '../direct/engine';
+import { cachedItem, getItem, getStream, type StreamOpts } from '../direct/engine';
+import { pickAudio, showPrefsFor } from '../player/showPrefs';
+import { settingsStore } from '../lib/store';
 import { nativePlayerEnabled } from '../player/nativeVideo';
 import { downloadOf } from '../lib/downloads';
 import { back, navigate, routes } from '../lib/router';
@@ -11,7 +13,7 @@ import { useImageSrc } from '../lib/nativeImage';
 import { tr } from '../i18n';
 import { playExternal, useExternalFor } from '../player/external';
 
-type Loaded = { item: MediaItem; stream: Awaited<ReturnType<typeof getStream>> };
+type Loaded = { item: MediaItem; stream: Awaited<ReturnType<typeof getStream>>; opts: StreamOpts };
 
 export default function PlayerPage({ refId, start }: { refId: string; start: string | null }) {
   const [data, setData] = useState<Loaded | null>(null);
@@ -27,7 +29,10 @@ export default function PlayerPage({ refId, start }: { refId: string; start: str
       try {
         const offline = downloadOf(refId)?.state === 'done';
         const external = useExternalFor(offline);
-        const [item, stream] = await Promise.all([getItem(refId), getStream(refId, external || nativePlayerEnabled(refId, offline) ? { native: true } : {})]);
+        const native = external || nativePlayerEnabled(refId, offline);
+        const opts: StreamOpts = native ? { native: true } : {};
+        const [item, first] = await Promise.all([getItem(refId), getStream(refId, opts)]);
+        let stream = first;
         if (!alive) return;
         const it = item ?? cached;
         if (!it) throw new Error(tr("Élément introuvable"));
@@ -42,7 +47,21 @@ export default function PlayerPage({ refId, start }: { refId: string; start: str
           if (alive) back();
           return;
         }
-        setData({ item: it, stream });
+        // Lecteur web : la piste audio préférée pour cette série (ou l'audiodescription) se choisit côté serveur.
+        // ExoPlayer, lui, change de piste instantanément (fait dans le lecteur).
+        if (!native && !stream.isLive) {
+          const pick = pickAudio(stream.audioTracks, showPrefsFor(it), settingsStore.get().preferAudioDescription);
+          const idx = pick >= 0 ? parseInt(stream.audioTracks[pick].id, 10) : NaN;
+          if (Number.isFinite(idx)) {
+            const again = await getStream(refId, { ...opts, audioIndex: idx }).catch(() => null);
+            if (again?.url) {
+              stream = again;
+              opts.audioIndex = idx;
+            }
+          }
+        }
+        if (!alive) return;
+        setData({ item: it, stream, opts });
       } catch (e) {
         if (alive) setError((e as Error).message);
       }
@@ -84,5 +103,5 @@ export default function PlayerPage({ refId, start }: { refId: string; start: str
     );
 
   const startAt = start !== null && start !== '' ? Math.max(0, parseFloat(start) || 0) : undefined;
-  return <VideoPlayer item={data.item} initial={data.stream} startAt={startAt} onExit={exit} />;
+  return <VideoPlayer item={data.item} initial={data.stream} initialOpts={data.opts} startAt={startAt} onExit={exit} />;
 }

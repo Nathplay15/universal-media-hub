@@ -48,6 +48,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.audio.AudioCapabilities;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
+import androidx.media3.exoplayer.audio.ForwardingAudioSink;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
@@ -424,12 +425,13 @@ public class NativePlayerPlugin extends Plugin {
             @Override
             @SuppressWarnings("deprecation")
             protected AudioSink buildAudioSink(Context c, boolean enableFloatOutput, boolean enableAudioTrackPlaybackParams) {
-                if (tv) return super.buildAudioSink(c, enableFloatOutput, enableAudioTrackPlaybackParams);
-                return new DefaultAudioSink.Builder()
+                AudioSink sink = tv ? super.buildAudioSink(c, enableFloatOutput, enableAudioTrackPlaybackParams)
+                        : new DefaultAudioSink.Builder()
                         .setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
                         .setEnableFloatOutput(enableFloatOutput)
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                         .build();
+                return new DelayedAudioSink(sink);
             }
         }
                 .setExtensionRendererMode(tv ? DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON : DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
@@ -562,6 +564,33 @@ public class NativePlayerPlugin extends Plugin {
         ViewGroup parent = (ViewGroup) web.getParent();
         parent.addView(view, 0, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         web.setBackgroundColor(Color.TRANSPARENT);
+    }
+
+    /** Décalage du son (ms) : positif = le son arrive plus tard que l'image */
+    private static volatile long audioDelayUs = 0;
+
+    @PluginMethod
+    public void setAudioDelay(PluginCall call) {
+        long ms = Math.round(call.getData().optDouble("ms", 0));
+        audioDelayUs = Math.max(-2000, Math.min(2000, ms)) * 1000L;
+        call.resolve();
+    }
+
+    /**
+     * L'horloge de lecture d'ExoPlayer est la position du son : en l'avançant, les images s'affichent plus tôt
+     * par rapport au son (le son paraît plus tard) ; en la retardant, l'inverse. C'est la synchronisation des lèvres.
+     */
+    static final class DelayedAudioSink extends ForwardingAudioSink {
+        DelayedAudioSink(AudioSink sink) {
+            super(sink);
+        }
+
+        @Override
+        public long getCurrentPositionUs(boolean sourceEnded) {
+            long p = super.getCurrentPositionUs(sourceEnded);
+            if (p == AudioSink.CURRENT_POSITION_NOT_SET || audioDelayUs == 0) return p;
+            return Math.max(0, p + audioDelayUs);
+        }
     }
 
     @PluginMethod

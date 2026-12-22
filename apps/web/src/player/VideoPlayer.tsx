@@ -19,10 +19,15 @@ import { NativeVideo, disableNativeFor, nativeCanPlay, nativePlayerEnabled } fro
 import { TrickThumb } from './TrickThumb';
 import { osDownload, osSearch, type OsResult } from '../lib/opensubtitles';
 import { setVideoPlaying } from '../lib/screenTime';
+import { useStore } from '../lib/store';
+import { langCode, pickAudio, pickSub as prefSub, setShowPrefs, showKey, showPrefsFor, showPrefsStore } from './showPrefs';
+import { historyStore } from '../lib/store';
+import { lastEpisode, previousInSeason, shouldRecap } from '../lib/recap';
+import { addMoment, momentsOf, momentsStore, removeMoment, shareMoment } from '../lib/moments';
 import { tr } from '../i18n';
 
 type Stream = StreamInfo & { ref: string };
-type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'cast' | 'os' | null;
+type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'cast' | 'os' | 'show' | 'moments' | 'audioDelay' | null;
 
 interface SubOption {
   id: string;
@@ -41,6 +46,8 @@ const SPEEDS = [0.5, 0.75, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 interface Props {
   item: MediaItem;
   initial: Stream;
+  /** Options du flux déjà demandées (piste audio choisie côté serveur…) */
+  initialOpts?: StreamOpts;
   startAt?: number;
   onExit: () => void;
 }
@@ -53,7 +60,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', reset, true);
 }
 
-export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
+export default function VideoPlayer({ item, initial, initialOpts, startAt, onExit }: Props) {
   const s = useSettings();
   const wrap = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -70,11 +77,27 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
 
   /** Lecteur natif ExoPlayer (bêta) : un faux élément vidéo qui pilote la vidéo affichée derrière la WebView */
   const [nativeEl] = useState(() => (nativePlayerEnabled(item.id, !!initial.extra?.offline) && nativeCanPlay(initial.url) ? new NativeVideo() : null));
-  const [nativeAudio, setNativeAudio] = useState(() => Math.max(0, initial.audioTracks.findIndex((a) => a.default)));
-  const brightnessTouched = useRef(false);
+  /** Piste audio par défaut du fichier, et celle à utiliser (préférence de la série, audiodescription) */
+  const defAudio = Math.max(0, initial.audioTracks.findIndex((a) => a.default));
+  const [nativeAudio, setNativeAudio] = useState(() => {
+    if (!nativeEl) return defAudio;
+    const p = pickAudio(initial.audioTracks, showPrefsFor(item), settingsStore.get().preferAudioDescription);
+    return p >= 0 ? p : defAudio;
+  });
+  /** Luminosité réglée par geste : gardée le temps de la session (d'une vidéo à l'autre) */
+  const storedBrightness = (() => {
+    const v = parseFloat(sessionStorage.getItem('umh_brightness') ?? '');
+    return Number.isFinite(v) ? Math.max(0.25, Math.min(1.6, v)) : null;
+  })();
+  const brightnessTouched = useRef(storedBrightness !== null);
+  const sKey = showKey(item);
+  const showPrefs = useStore(showPrefsStore, (all) => (sKey ? all[sKey] : undefined)) ?? {};
+  const skipMode = showPrefs.skipIntro ?? s.skipIntro;
+  const allMoments = useStore(momentsStore);
+  const moments = useMemo(() => momentsOf(item.id, allMoments), [allMoments, item.id]);
 
   const [stream, setStream] = useState<Stream>(initial);
-  const [streamOpts, setStreamOpts] = useState<StreamOpts>(nativeEl ? { native: true } : {});
+  const [streamOpts, setStreamOpts] = useState<StreamOpts>(() => initialOpts ?? (nativeEl ? { native: true } : {}));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -115,7 +138,9 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   const [seekHover, setSeekHover] = useState<{ x: number; t: number } | null>(null);
   const [flash, setFlash] = useState<{ id: number; side: 'l' | 'r' | 'c'; icon: string; text?: string } | null>(null);
   const [gesture, setGesture] = useState<{ icon: string; text: string; pct?: number } | null>(null);
-  const [brightness, setBrightness] = useState(1);
+  const [brightness, setBrightness] = useState(storedBrightness ?? 1);
+  const [sub2Idx, setSub2Idx] = useState(-1);
+  const [cues2, setCues2] = useState<Cue[] | null>(null);
   const [next, setNext] = useState<MediaItem | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [upNextDismissed, setUpNextDismissed] = useState(false);
@@ -129,6 +154,8 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   const [nativeCues, setNativeCues] = useState<Cue[] | null>(null);
 
   const v = () => (nativeEl as unknown as HTMLVideoElement | null) ?? video.current;
+  /** Même accès, mais stable d'un rendu à l'autre (pour les composants qui interrogent la position) */
+  const getMedia = useCallback(() => (nativeEl as unknown as HTMLVideoElement | null) ?? video.current, [nativeEl]);
   const isLive = !!stream.isLive || item.type === 'channel';
   const title = item.type === 'episode' && item.seriesTitle ? item.seriesTitle : item.title;
   const subtitle = item.type === 'episode' ? `${epCode(item)} · ${item.title}` : item.type === 'channel' ? (item.extra?.nowTitle as string | undefined) : item.year ? String(item.year) : undefined;
@@ -205,7 +232,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       const isHls = kind === 'hls' || /\.m3u8(\?|$)/i.test(url);
       if (nativeEl) {
         nativeEl.load(url, isHls ? 'hls' : 'direct', isLive ? 0 : at, {
-          audioOrdinal: nativeAudio > 0 ? nativeAudio : undefined,
+          audioOrdinal: nativeAudio !== defAudio ? nativeAudio : undefined,
           title: item.seriesTitle ? `${item.seriesTitle}${item.seasonNumber !== undefined && item.episodeNumber !== undefined ? ` · S${item.seasonNumber}E${item.episodeNumber}` : ''}` : item.title,
           subtitle: item.seriesTitle ? item.title : item.year ? String(item.year) : '',
           artwork: item.backdrop ?? item.poster,
@@ -322,6 +349,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   }, [nativeEl, aspect]);
   useEffect(() => {
     if (nativeEl && brightnessTouched.current) void NativePlayer.setBrightness({ value: (brightness - 0.25) / 1.35 }).catch(() => {});
+    if (brightnessTouched.current) sessionStorage.setItem('umh_brightness', String(brightness));
   }, [nativeEl, brightness]);
   useEffect(() => {
     if (nativeEl) void NativePlayer.setSubtitleStyle({ scale: s.subSize / 100, bottom: Math.max(0.02, s.subBottom / 100) }).catch(() => {});
@@ -496,6 +524,9 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     setSubs((prev) => [...list, ...prev.filter((p) => p.cues)]);
     let idx = list.findIndex((t) => t.default && (!t.burn || !!nativeEl));
     if (idx < 0) idx = list.findIndex((t) => !t.burn && t.language?.toLowerCase().startsWith(s.subLang) && /forc/i.test(t.label));
+    // Choix mémorisé pour cette série (les sous-titres image ne sont lisibles qu'avec ExoPlayer, sinon il faudrait transcoder)
+    const pref = prefSub(list, showPrefsFor(item));
+    if (pref !== undefined && (pref < 0 || list[pref].burn === undefined || !!nativeEl)) idx = pref;
     setSubIdx(idx);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stream.subtitles]);
@@ -539,6 +570,30 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     };
   }, [subIdx, subs, subDelay, s.subBottom]);
 
+  // Deuxième sous-titre (deux langues à la fois) : toujours dessiné par l'interface, en haut de l'image
+  useEffect(() => {
+    const opt = subs[sub2Idx];
+    if (!opt || opt.burn !== undefined) {
+      setCues2(null);
+      return;
+    }
+    let cancelled = false;
+    if (opt.cues) setCues2(opt.cues);
+    else if (opt.url)
+      loadCues(opt.url, opt.format)
+        .then((c) => !cancelled && setCues2(c))
+        .catch((e: Error) => !cancelled && toast(e.message, 'err'));
+    return () => {
+      cancelled = true;
+    };
+  }, [sub2Idx, subs]);
+
+  /** Choix fait par l'utilisateur : appliqué et mémorisé pour les autres épisodes de la série */
+  const chooseSub = (i: number) => {
+    pickSub(i);
+    const opt = subs[i];
+    if (sKey) setShowPrefs(item, i < 0 ? { subLang: 'off', subForced: undefined } : { subLang: langCode(opt?.language) || undefined, subForced: opt ? /forc/i.test(opt.label) : undefined });
+  };
   const pickSub = (i: number) => {
     const opt = subs[i];
     if (nativeEl) {
@@ -579,6 +634,12 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       .finally(() => setOsBusy(null));
   };
 
+  // Décalage audio (synchronisation des lèvres) : appliqué par ExoPlayer
+  useEffect(() => {
+    if (!nativeEl) return;
+    void NativePlayer.setAudioDelay({ ms: s.audioDelayMs }).catch(() => {});
+  }, [nativeEl, s.audioDelayMs]);
+
   // Mode nuit / voix plus claires : effets audio du lecteur natif
   useEffect(() => {
     if (!nativeEl) return;
@@ -597,6 +658,35 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       toast(tr("{0} sous-titres chargés", [cues.length]), 'ok');
     });
   };
+
+  /* ------------------------------------------------------ Précédemment… */
+  const [recap, setRecap] = useState<MediaItem | null>(null);
+  useEffect(() => {
+    // Pas de résumé quand on reprend en cours d'épisode
+    const resuming = startAt !== undefined ? startAt > 60 : (initial.startPosition ?? 0) > 60 && s.resumeMode !== 'never';
+    if (!s.recapPrevious || item.type !== 'episode' || !item.seasonId || resuming) return;
+    let alive = true;
+    (async () => {
+      const eps = await getChildren(item.seasonId!).catch(() => [] as MediaItem[]);
+      let prev = previousInSeason(item, eps);
+      // Premier épisode d'une saison : le dernier de la saison d'avant
+      if (!prev && item.seriesId && (item.seasonNumber ?? 0) > 1) {
+        const seasons = await getChildren(item.seriesId).catch(() => [] as MediaItem[]);
+        const before = seasons.find((x) => x.seasonNumber === item.seasonNumber! - 1);
+        if (before) prev = lastEpisode(await getChildren(before.id).catch(() => [] as MediaItem[]));
+      }
+      if (alive && shouldRecap(item, prev, historyStore.get())) setRecap(prev);
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.id]);
+  useEffect(() => {
+    if (!recap) return;
+    const t = window.setTimeout(() => setRecap(null), 20000);
+    return () => window.clearTimeout(t);
+  }, [recap]);
 
   /* ---------------------------------------------- Épisode suivant / chaînes */
   useEffect(() => {
@@ -679,11 +769,21 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   /* ------------------------------------------------------------- Intro skip */
   const activeSeg = stream.segments?.find((x) => (x.type === 'intro' || x.type === 'recap') && time >= x.start && time < x.end - 1);
   useEffect(() => {
-    if (activeSeg && s.skipIntro === 'auto' && v()) {
+    if (activeSeg && skipMode === 'auto' && v()) {
       v()!.currentTime = activeSeg.end;
       toast(activeSeg.type === 'intro' ? tr("Générique d'ouverture passé") : tr("Résumé passé"), 'info');
     }
-  }, [activeSeg, s.skipIntro]);
+  }, [activeSeg, skipMode]);
+
+  /* ------------------------------------------- Générique de fin (par série) */
+  const creditsDone = useRef(false);
+  const inCredits = !!outro && time >= outro.start && time < outro.end - 1;
+  useEffect(() => {
+    if (!inCredits || !showPrefs.skipCredits || !next || creditsDone.current || isLive) return;
+    creditsDone.current = true;
+    toast(tr("Générique passé"), 'info');
+    goNext();
+  }, [inCredits, showPrefs.skipCredits, next, goNext, isLive]);
 
   /* ------------------------------------------------------- Minuterie sommeil */
   useEffect(() => {
@@ -822,6 +922,14 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     };
   }, [goNext, isLive, item, next, s.seekStep, seekBy, seekTo, zap]);
 
+  /* ------------------------------------------------------ Moments (signets) */
+  const keepMoment = useCallback(() => {
+    const el = v();
+    if (!el || isLive) return;
+    const m = addMoment(item, el.currentTime);
+    toast(tr("Moment gardé à {0}", [fmtClock(m.t)]), 'ok', { label: tr("Partager"), run: () => void shareMoment(m).then((r) => r === 'copied' && toast(tr("Copié"), 'ok')) });
+  }, [isLive, item]);
+
   /* --------------------------------------------------------------- Clavier */
   const inPlayer = () => {
     const a = document.activeElement as HTMLElement | null;
@@ -937,6 +1045,26 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         case 'i':
           setShowStats((x) => !x);
           break;
+        case 'b':
+          keepMoment();
+          break;
+        case '0':
+        case '1':
+        case '2':
+        case '3':
+        case '4':
+        case '5':
+        case '6':
+        case '7':
+        case '8':
+        case '9': {
+          // Touches chiffrées de la télécommande : 3 → 30 % de la vidéo
+          if (isLive || !dur) return;
+          const n = parseInt(e.key, 10);
+          seekTo((dur * n) / 10);
+          setFlash({ id: Date.now(), side: 'c', icon: 'forward', text: `${n * 10} % · ${fmtClock((dur * n) / 10)}` });
+          break;
+        }
         case 'Escape':
         case 'Backspace':
         case 'GoBack':
@@ -951,7 +1079,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [goNext, isLive, onExit, poke, s.seekStep, seekBy, sheet, showChannels, subs.length, togglePip, togglePlay, toggleFs, ui, zap]);
+  }, [dur, goNext, isLive, keepMoment, onExit, poke, s.seekStep, seekBy, seekTo, sheet, showChannels, subs.length, togglePip, togglePlay, toggleFs, ui, zap]);
 
   /* --------------------------------------------------------------- Gestes */
   const lastTap = useRef<{ t: number; x: number } | null>(null);
@@ -960,7 +1088,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
   /** Les feuilles (portails) remontent leurs événements React jusqu'ici : on les ignore. */
   const isControl = (e: React.PointerEvent) => {
     const t = e.target as HTMLElement;
-    return !wrap.current?.contains(t) || !!t.closest('.p-ui, .sheet, .scrim, .p-panel, button, input, label, a, [role="slider"]');
+    return !wrap.current?.contains(t) || !!t.closest('.p-ui, .p-recap, .sheet, .scrim, .p-panel, button, input, label, a, [role="slider"]');
   };
 
   const onDown = (e: React.PointerEvent) => {
@@ -1132,6 +1260,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
       {/* En plein écran, seul le lecteur est affiché : il porte ses propres notifications */}
       {(fs || nativeEl) && <Toasts />}
       {nativeEl && nativeCues && <NativeCues el={nativeEl} cues={nativeCues} delay={subDelay} bottom={s.subBottom} />}
+      {cues2 && <NativeCues el={getMedia} cues={cues2} delay={subDelay} top />}
       {!nativeEl && <video ref={video} playsInline crossOrigin={stream.url?.startsWith('blob:') ? undefined : 'anonymous'} className={aspect === 'cover' ? 'fit-cover' : aspect === 'fill' ? 'fit-fill' : ''} style={{ filter: brightness !== 1 ? `brightness(${brightness})` : undefined }} />}
 
       {flash && (
@@ -1156,10 +1285,19 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         </div>
       )}
 
-      {activeSeg && s.skipIntro !== 'off' && !locked && (
+      {activeSeg && skipMode !== 'off' && !locked && (
         <button className="p-skip p-ui" onClick={() => seekTo(activeSeg.end)}>
           <Icon name="skip-intro" size={20} /> {activeSeg.type === 'intro' ? tr("Passer l'intro") : tr("Passer le résumé")}
         </button>
+      )}
+
+      {recap && !error && (
+        <div className="p-recap" role="note">
+          <div className="k">{tr("Précédemment")} · {epCode(recap)}</div>
+          <div className="t">{recap.title}</div>
+          <p>{recap.overview}</p>
+          <button className="btn btn-glass btn-sm" onClick={() => setRecap(null)}>{tr("Masquer")}</button>
+        </div>
       )}
 
       {still && (
@@ -1356,15 +1494,19 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
           <SheetItem icon={<Icon name="sliders" />} label={tr("Style des sous-titres")} onClick={() => setSheet('subStyle')} />
           {nativeEl && <SheetItem icon={<Icon name="moon" />} label={tr("Mode nuit")} right={s.nightMode ? tr("Activé") : tr("Désactivé")} active={s.nightMode} onClick={() => { setSetting('nightMode', !s.nightMode); toast(!s.nightMode ? tr("Mode nuit : explosions moins fortes, voix plus audibles") : tr("Mode nuit désactivé"), 'info'); }} />}
           {nativeEl && <SheetItem icon={<Icon name="mic" />} label={tr("Voix plus claires")} right={s.dialogBoost ? tr("Activé") : tr("Désactivé")} active={s.dialogBoost} onClick={() => setSetting('dialogBoost', !s.dialogBoost)} />}
+          {nativeEl && <SheetItem icon={<Icon name="clock" />} label={tr("Décalage audio")} right={s.audioDelayMs ? `${s.audioDelayMs > 0 ? '+' : ''}${s.audioDelayMs} ms` : tr("Aucun")} onClick={() => setSheet('audioDelay')} />}
+          {!isLive && <SheetItem icon={<Icon name="bookmark" />} label={tr("Garder ce moment")} right={moments.length ? (moments.length === 1 ? tr("1 gardé") : tr("{0} gardés", [moments.length])) : undefined} onClick={() => { keepMoment(); setSheet(moments.length ? 'moments' : null); }} />}
+          {moments.length > 0 && <SheetItem icon={<Icon name="bookmark-fill" />} label={tr("Mes moments")} right={String(moments.length)} onClick={() => setSheet('moments')} />}
+          {sKey && <SheetItem icon={<Icon name="tv" />} label={tr("Pour cette série")} right={item.seriesTitle} onClick={() => setSheet('show')} />}
           <SheetItem icon={<Icon name="bug" />} label={tr("Statistiques de lecture")} right={showStats ? tr("Affichées") : tr("Masquées")} onClick={() => { setShowStats(!showStats); setSheet(null); }} />
         </Sheet>
       )}
       {sheet === 'subs' && (
         <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Sous-titres")}>
           <div className="sheet-title">{tr("Sous-titres")}</div>
-          <SheetItem icon={<Icon name={subIdx === -1 ? 'check' : 'x'} />} active={subIdx === -1} label={tr("Désactivés")} onClick={() => { pickSub(-1); setSheet(null); }} />
+          <SheetItem icon={<Icon name={subIdx === -1 ? 'check' : 'x'} />} active={subIdx === -1} label={tr("Désactivés")} onClick={() => { chooseSub(-1); setSheet(null); }} />
           {subs.map((t, i) => (
-            <SheetItem key={t.id} icon={<Icon name={subIdx === i ? 'check' : 'cc'} />} active={subIdx === i} label={t.label} right={t.burn !== undefined ? tr("Transcodage") : t.cues ? tr("Fichier") : undefined} onClick={() => { pickSub(i); setSheet(null); }} />
+            <SheetItem key={t.id} icon={<Icon name={subIdx === i ? 'check' : 'cc'} />} active={subIdx === i} label={t.label} right={t.burn !== undefined && !nativeEl ? tr("Transcodage") : t.cues ? tr("Fichier") : undefined} onClick={() => { chooseSub(i); setSheet(null); }} />
           ))}
           {!isLive && <SheetItem icon={<Icon name="search" />} label={tr("Chercher sur OpenSubtitles")} onClick={searchOs} />}
           <label className="sheet-item" style={{ cursor: 'pointer' }}>
@@ -1381,11 +1523,18 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                 {[-1, -0.1, 0, 0.1, 1].map((d) => (
                   <button key={d} className="btn btn-soft btn-sm" style={{ flex: 1 }} onClick={() => setSubDelay(d === 0 ? 0 : Math.round((subDelay + d) * 10) / 10)}>
-                    {d === 0 ? 'Réinit.' : `${d > 0 ? '+' : ''}${d}`}
+                    {d === 0 ? tr("Réinit.") : `${d > 0 ? '+' : ''}${d}`}
                   </button>
                 ))}
               </div>
             </div>
+          )}
+          {subs.some((t) => t.burn === undefined) && (
+            <>
+              <div className="sheet-title" style={{ fontSize: '.9rem', paddingTop: 14 }}>{tr("Deuxième langue (en haut de l'image)")}</div>
+              <SheetItem icon={<Icon name={sub2Idx === -1 ? 'check' : 'x'} />} active={sub2Idx === -1} label={tr("Aucune")} onClick={() => { setSub2Idx(-1); setSheet(null); }} />
+              {subs.map((t, i) => (t.burn !== undefined || i === subIdx ? null : <SheetItem key={`2-${t.id}`} icon={<Icon name={sub2Idx === i ? 'check' : 'cc'} />} active={sub2Idx === i} label={t.label} onClick={() => { setSub2Idx(i); setSheet(null); }} />))}
+            </>
           )}
         </Sheet>
       )}
@@ -1422,6 +1571,8 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
               label={a.label}
               onClick={() => {
                 setSheet(null);
+                const lang = nativeEl ? stream.audioTracks[i]?.language : hlsAudio.length > 1 ? hlsAudio[i]?.lang : stream.audioTracks.find((t) => t.id === a.id)?.language;
+                if (sKey) setShowPrefs(item, { audioLang: langCode(lang) || undefined, audioLabel: a.label });
                 if (nativeEl && streamOpts.native) {
                   nativeEl.selectTrack('audio', i);
                   setNativeAudio(i);
@@ -1507,6 +1658,59 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
           )}
         </Sheet>
       )}
+      {sheet === 'show' && sKey && (
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Pour cette série")}>
+          <div className="sheet-title">{item.seriesTitle ?? tr("Pour cette série")}</div>
+          <p className="page-sub" style={{ padding: '0 22px 8px', margin: 0, fontSize: '.85rem' }}>{tr("Ces choix s'appliquent à tous les épisodes de la série. La langue audio et les sous-titres choisis pendant la lecture sont aussi retenus.")}</p>
+          {([['auto', tr("Passer l'intro et le résumé automatiquement")], ['button', tr("Bouton « Passer »")], ['off', tr("Ne rien faire")], [undefined, tr("Comme le réglage général")]] as const).map(([k, l]) => (
+            <SheetItem key={String(k)} icon={<Icon name={showPrefs.skipIntro === k ? 'check' : 'skip-intro'} />} active={showPrefs.skipIntro === k} label={l} onClick={() => setShowPrefs(item, { skipIntro: k })} />
+          ))}
+          <SheetItem icon={<Icon name={showPrefs.skipCredits ? 'check' : 'skip-fwd'} />} active={!!showPrefs.skipCredits} label={tr("Passer le générique de fin")} right={showPrefs.skipCredits ? tr("Activé") : tr("Désactivé")} onClick={() => setShowPrefs(item, { skipCredits: showPrefs.skipCredits ? undefined : true })} />
+          {(showPrefs.audioLang || showPrefs.subLang) && (
+            <SheetItem
+              icon={<Icon name="rotate-ccw" />}
+              label={tr("Oublier la langue et les sous-titres")}
+              right={[showPrefs.audioLabel, showPrefs.subLang === 'off' ? tr("Sans sous-titres") : showPrefs.subLang?.toUpperCase()].filter(Boolean).join(' · ')}
+              onClick={() => setShowPrefs(item, { audioLang: undefined, audioLabel: undefined, subLang: undefined, subForced: undefined })}
+            />
+          )}
+        </Sheet>
+      )}
+      {sheet === 'moments' && (
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Mes moments")}>
+          <div className="sheet-title">{tr("Mes moments")}</div>
+          {moments.length === 0 && <p className="page-sub" style={{ padding: '0 22px 14px' }}>{tr("Aucun moment gardé dans cette vidéo.")}</p>}
+          {moments.map((m) => (
+            <div key={m.id} className="moment-row">
+              <button className="sheet-item" style={{ flex: 1 }} onClick={() => { seekTo(m.t); setSheet(null); }}>
+                <Icon name="bookmark" />
+                <span>{fmtClock(m.t)}</span>
+                {chapterAt(m.t) && <span className="r">{chapterAt(m.t)}</span>}
+              </button>
+              <button className="icon-btn" aria-label={tr("Partager")} onClick={() => void shareMoment(m).then((r) => r === 'copied' && toast(tr("Copié"), 'ok'))}><Icon name="share" size={18} /></button>
+              <button className="icon-btn" aria-label={tr("Supprimer")} onClick={() => removeMoment(m.id)}><Icon name="trash" size={18} /></button>
+            </div>
+          ))}
+          {!isLive && <SheetItem icon={<Icon name="plus" />} label={tr("Garder ce moment ({0})", [fmtClock(time)])} onClick={keepMoment} />}
+        </Sheet>
+      )}
+      {sheet === 'audioDelay' && (
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Décalage audio")}>
+          <div className="sheet-title">{tr("Décalage audio")}</div>
+          <p className="page-sub" style={{ padding: '0 22px 8px', margin: 0, fontSize: '.85rem' }}>{tr("Si les voix arrivent avant ou après les lèvres (casque Bluetooth, barre de son), décale le son. Le réglage est gardé sur cet appareil.")}</p>
+          <div style={{ padding: '8px 22px 16px' }}>
+            <div style={{ textAlign: 'center', fontSize: '1.6rem', fontWeight: 800, marginBottom: 10 }}>{s.audioDelayMs > 0 ? '+' : ''}{s.audioDelayMs} ms</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {[-100, -25, 0, 25, 100].map((d) => (
+                <button key={d} className="btn btn-soft btn-sm" style={{ flex: 1 }} onClick={() => setSetting('audioDelayMs', d === 0 ? 0 : Math.max(-2000, Math.min(2000, s.audioDelayMs + d)))}>
+                  {d === 0 ? tr("Réinit.") : `${d > 0 ? '+' : ''}${d}`}
+                </button>
+              ))}
+            </div>
+            <p className="page-sub" style={{ margin: '10px 0 0', fontSize: '.8rem', textAlign: 'center' }}>{tr("+ : le son arrive plus tard · − : le son arrive plus tôt")}</p>
+          </div>
+        </Sheet>
+      )}
       {sheet === 'sleep' && (
         <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Minuterie")}>
           <div className="sheet-title">{tr("Minuterie de sommeil")}</div>
@@ -1586,12 +1790,14 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
 }
 
 /** Sous-titres texte affichés par-dessus la vidéo native (même style que ceux du lecteur classique). */
-function NativeCues({ el, cues, delay, bottom }: { el: NativeVideo; cues: Cue[]; delay: number; bottom: number }) {
+function NativeCues({ el, cues, delay, bottom, top }: { el: NativeVideo | (() => HTMLVideoElement | null); cues: Cue[]; delay: number; bottom?: number; top?: boolean }) {
   const [text, setText] = useState('');
   useEffect(() => {
     let last = '';
     const id = window.setInterval(() => {
-      const t = el.currentTime - delay;
+      const media = typeof el === 'function' ? el() : el;
+      if (!media) return;
+      const t = media.currentTime - delay;
       let cur = '';
       for (const c of cues) {
         if (c.start <= t && t < c.end) cur = cur ? `${cur}\n${c.text}` : c.text;
@@ -1605,7 +1811,7 @@ function NativeCues({ el, cues, delay, bottom }: { el: NativeVideo; cues: Cue[];
   }, [el, cues, delay]);
   if (!text) return null;
   return (
-    <div className="p-cues" style={{ bottom: `${bottom}%` }}>
+    <div className={`p-cues ${top ? 'second' : ''}`} style={top ? undefined : { bottom: `${bottom ?? 8}%` }}>
       {text.split('\n').map((l, i) => (
         <span key={i}>{l.replace(/<[^>]+>/g, '')}</span>
       ))}
