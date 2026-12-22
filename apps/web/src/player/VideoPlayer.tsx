@@ -663,7 +663,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   const [recap, setRecap] = useState<MediaItem | null>(null);
   useEffect(() => {
     // Pas de résumé quand on reprend en cours d'épisode
-    const resuming = startAt !== undefined ? startAt > 60 : (initial.startPosition ?? 0) > 60 && s.resumeMode !== 'never';
+    const resuming = startAt !== undefined ? startAt > 0 : (initial.startPosition ?? 0) > 60 && s.resumeMode !== 'never';
     if (!s.recapPrevious || item.type !== 'episode' || !item.seasonId || resuming) return;
     let alive = true;
     (async () => {
@@ -738,6 +738,13 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     }
     setCountdown((c) => (c === null ? s.autoplayCountdown : c));
   }, [showUpNext, s.autoplayNext, s.autoplayCountdown]);
+
+  // TV : la carte « À suivre » prend le focus dès qu'elle apparaît (OK = épisode suivant, flèches = Annuler)
+  useEffect(() => {
+    if (!showUpNext || !document.documentElement.classList.contains('tv')) return;
+    const t = window.setTimeout(() => document.querySelector<HTMLElement>('.player .p-upnext .btn-primary')?.focus({ preventScroll: true }), 60);
+    return () => window.clearTimeout(t);
+  }, [showUpNext]);
 
   useEffect(() => {
     if (countdown === null || !playing) return;
@@ -945,6 +952,14 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         return;
       }
       const el = v();
+      // Focus sur la carte « À suivre » : OK active le bouton choisi, gauche / droite passent de Lire à Annuler
+      const inUpNext = !!(document.activeElement as HTMLElement | null)?.closest('.p-upnext');
+      if (inUpNext && e.key === 'Enter') return;
+      if (inUpNext && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        moveFocus(e.key === 'ArrowLeft' ? 'left' : 'right');
+        return;
+      }
       switch (e.key) {
         case ' ':
         case 'k':
@@ -979,6 +994,12 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         case 'Enter':
           if (!ui || !inPlayer()) {
             e.preventDefault();
+            // Carte « À suivre » affichée : OK lance l'épisode suivant
+            const upnext = document.querySelector<HTMLButtonElement>('.player .p-upnext .btn-primary');
+            if (upnext) {
+              upnext.click();
+              return;
+            }
             // « Passer l'intro » affiché : OK le déclenche directement, comme sur les lecteurs de salon
             const skip = document.querySelector<HTMLButtonElement>('.player .p-skip');
             if (skip && !ui) {

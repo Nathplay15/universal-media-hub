@@ -24,6 +24,7 @@ import { autoPodcastsStore, autoSeriesStore, canDownload, canDownloadAll, downlo
 import { canUseDownloads } from '../lib/downloads';
 import { TmdbExtras } from '../ui/TmdbExtras';
 import { tr, locale } from '../i18n';
+import { MomentsRow } from '../ui/MomentsRow';
 
 function Episode({ ep, onPlay }: { ep: MediaItem; onPlay: () => void }) {
   const press = usePress(ep, onPlay);
@@ -324,6 +325,8 @@ export default function ItemPage({ refId }: { refId: string }) {
           {it.overview.length > 260 && <button className="read-more" onClick={() => setExpanded(!expanded)}>{expanded ? tr("Réduire") : tr("Lire la suite")}</button>}
         </>
       )}
+
+      {(it.type === 'movie' || it.type === 'episode') && <MomentsRow refId={it.id} />}
 
       <div className="facts">
         {it.genres?.length ? <div className="fact"><div className="k">{tr("Genres")}</div><div className="v">{it.genres.join(', ')}</div></div> : null}
