@@ -637,6 +637,7 @@ export async function reportPlayback(ref: string, state: PlaybackState, position
     if (it && (it.type === 'movie' || it.type === 'episode')) {
       traktSent.add(ref);
       void import('../lib/trakt').then((t) => t.traktMarkWatched(it)).catch(() => traktSent.delete(ref));
+      if (settingsStore.get().simklToken) void import('../lib/simkl').then((t) => t.simklMarkWatched(it)).catch((e: Error) => console.warn(e.message));
       if (it.type === 'episode') void import('../lib/anime').then((a) => a.animeMarkWatched(it)).catch((e: Error) => console.warn(e.message));
     }
   }
@@ -704,6 +705,7 @@ export function initProgressSync(): void {
 /** `fromSync` : changement venu d'une synchronisation, à ne pas renvoyer à Trakt */
 export async function setWatched(item: MediaItem, v: boolean, opts: { fromSync?: boolean } = {}): Promise<void> {
   if (!opts.fromSync && settingsStore.get().traktTwoWay) void import('../lib/trakt').then((t) => t.traktSetWatched(item, v)).catch(() => {});
+  if (!opts.fromSync && settingsStore.get().simklToken) void import('../lib/simkl').then((t) => t.simklSetWatched(item, v)).catch(() => {});
   setLocalWatched(item.id, v);
   const cur = itemCache.get(item.id);
   if (cur) itemCache.set(item.id, { ...cur, watched: v, progress: v ? undefined : cur.progress });

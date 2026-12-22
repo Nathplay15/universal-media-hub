@@ -385,9 +385,9 @@ Limits
 - [x] Comics panel by panel
 
 **Servers and accounts**
-- [ ] Lidarr and Readarr
-- [ ] Simkl, and Letterboxd history import
-- [ ] Automatic sync between devices through Nextcloud / WebDAV
+- [x] Lidarr and Readarr
+- [x] Simkl, and Letterboxd history import
+- [x] Automatic sync between devices through Nextcloud / WebDAV
 
 **Family**
 - [ ] Home TV channels made of your own shows and movies

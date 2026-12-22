@@ -23,7 +23,8 @@ export interface LanConn {
 export interface LanFilesPlugin {
   ping(req: LanConn): Promise<{ ok: boolean; error?: string; size?: number }>;
   browse(req: LanConn): Promise<{ items: LanFileEntry[] }>;
-  propfind(req: { url: string; auth?: string; depth?: number }): Promise<{ status: number; xml: string }>;
+  /** Dossier WebDAV : méthode refusée par la pile HTTP ordinaire d'Android */
+  propfind(req: { url: string; headers: Record<string, string>; body: string; timeoutMs?: number }): Promise<{ status: number; xml: string }>;
   openStream(req: LanConn): Promise<{ id: string; url: string }>;
   closeStream(req: { id: string }): Promise<void>;
   /** Copie un fichier dans le dossier de l'app (reprise si le fichier partiel existe) */

@@ -24,6 +24,10 @@ export interface BackupConfig {
   withSources: boolean;
   lastAt?: string;
   lastError?: string;
+  /** Historique et listes partagés entre appareils par ce même dossier */
+  sync?: boolean;
+  syncAt?: string;
+  syncError?: string;
 }
 
 export const backupStore = createStore<BackupConfig>('umh_backup', { url: '', user: '', pass: '', secret: '', auto: false, withSources: true });
@@ -90,7 +94,7 @@ function remoteUrl(base: string): string {
   return `${base.replace(/\/+$/, '')}/${REMOTE_NAME}`;
 }
 
-async function creds(c: BackupConfig): Promise<{ auth?: string; secret: string }> {
+export async function creds(c: BackupConfig): Promise<{ auth?: string; secret: string }> {
   const pass = c.pass ? await decryptText(c.pass) : '';
   const secret = c.secret ? await decryptText(c.secret) : '';
   return { auth: c.user ? `${c.user}:${pass}` : undefined, secret };

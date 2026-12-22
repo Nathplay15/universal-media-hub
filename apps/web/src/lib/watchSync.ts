@@ -9,6 +9,8 @@ import { tr } from '../i18n';
 
 export interface TitleIds {
   title?: string;
+  /** Titre d'origine : beaucoup de listes n'ont que lui */
+  original?: string;
   year?: number;
   tmdb?: number | string | null;
   imdb?: string | null;
@@ -29,12 +31,12 @@ export function titleKeys(t: TitleIds): string[] {
   if (t.tmdb) out.push(`tmdb:${t.tmdb}`);
   if (t.imdb) out.push(`imdb:${t.imdb}`);
   if (t.tvdb) out.push(`tvdb:${t.tvdb}`);
-  if (t.title && t.year && norm(t.title)) out.push(`t:${norm(t.title)}|${t.year}`);
+  for (const n of new Set([t.title, t.original])) if (n && t.year && norm(n)) out.push(`t:${norm(n)}|${t.year}`);
   return out;
 }
 
 export const itemKeys = (it: MediaItem): string[] =>
-  titleKeys({ title: it.title, year: it.year, tmdb: it.extra?.tmdbId as string, imdb: it.extra?.imdbId as string, tvdb: it.extra?.tvdbId as string });
+  titleKeys({ title: it.title, original: it.originalTitle, year: it.year, tmdb: it.extra?.tmdbId as string, imdb: it.extra?.imdbId as string, tvdb: it.extra?.tvdbId as string });
 
 /**
  * Deux titres sont le même si un identifiant est commun. Quand les deux ont un identifiant de même nature
@@ -135,7 +137,7 @@ async function pool<T>(list: T[], n: number, signal: AbortSignal | undefined, f:
 }
 
 /** Tous les films et séries des sources données */
-async function catalog(ids: string[], signal?: AbortSignal): Promise<{ movies: MediaItem[]; shows: MediaItem[] }> {
+export async function catalog(ids: string[], signal?: AbortSignal): Promise<{ movies: MediaItem[]; shows: MediaItem[] }> {
   const all = await listLibraries(true);
   // Serveur éteint : une erreur claire plutôt que « 0 titre »
   for (const id of ids) if (!all.some((l) => l.provider === id)) throw new Error(providerErrors.get(id) ?? tr("Serveur injoignable ou sans bibliothèque"));

@@ -4,6 +4,8 @@ import { ratingsStore } from './ratings';
 import { notesStore } from './notes';
 import { highlightsStore } from './highlights';
 import { momentsStore } from './moments';
+import { shelfStore } from './bookShelf';
+import { readerPrefs } from '../reader/prefs';
 import { loadSources, packSources, type DirectSource } from '../direct/vault';
 import { localMarks } from '../direct/engine';
 import { sourceKey } from './tvRemote';
@@ -27,11 +29,41 @@ interface ProfileData {
   srcKeys: Record<string, string>;
   /** Données synchronisées (clé de stockage → valeur) */
   data: Obj;
+  /** Synchro par dossier : ce qui a été retiré sur l'appareil, avec sa dernière valeur */
+  gone?: Obj;
   /** Envoi complet seulement : comptes (avec secrets) et réglages */
   sources?: DirectSource[];
   settings?: Obj;
   showPrefs?: Obj;
 }
+/** Entrées d'un jeu de données par clé, liste comprise */
+const byKey = (k: string, x: unknown): Obj => (Array.isArray(EMPTY[k]) ? Object.fromEntries(((x as { id: string }[]) ?? []).map((e) => [e.id, e])) : ((x as Obj) ?? {}));
+/** Élément de serveur auquel appartient une entrée (vide pour les notes, rangées par titre) */
+const refOf = (k: string, key: string, v: unknown): string => {
+  const e = v as { ref?: string; item?: { id?: string } } | undefined;
+  return k === 'umh_notes' ? e?.item?.id ?? '' : Array.isArray(EMPTY[k]) ? e?.ref ?? '' : key;
+};
+const serverOf = (ref: string) => ref.slice(0, Math.max(0, ref.indexOf(':')));
+
+/** Note dans `mine` ce qui a été retiré ici depuis le dernier envoi, pour que les appareils pas encore passés le sachent */
+export function noteGone(prev: SyncPayload, mine: SyncPayload): void {
+  for (const [id, d] of Object.entries(mine.byProfile)) {
+    const old = prev.byProfile[id];
+    if (!old) continue;
+    const gone: Obj = {};
+    for (const k of Object.keys(MERGES)) {
+      const cur = byKey(k, d.data[k]);
+      const before = byKey(k, old.data[k]);
+      const lost = Object.entries(before).filter(([key, v]) => !(key in cur) && (k === 'umh_ratings' || d.srcKeys[serverOf(refOf(k, key, v))]));
+      // Tout vidé d'un coup : reste propre à cet appareil
+      const fresh = lost.length <= 20 || lost.length <= Object.keys(before).length / 2 ? lost : [];
+      const all = Object.fromEntries([...Object.entries(byKey(k, old.gone?.[k])).filter(([key]) => !(key in cur)), ...fresh].slice(-300));
+      if (Object.keys(all).length) gone[k] = Array.isArray(EMPTY[k]) ? Object.values(all) : all;
+    }
+    if (Object.keys(gone).length) d.gone = gone;
+  }
+}
+
 export interface SyncPayload {
   v: 1;
   at: number;
@@ -60,6 +92,8 @@ export const MERGES: Record<string, (local: never, incoming: never) => unknown> 
     for (const [k, v] of Object.entries(b)) if (v || out[k] === undefined) out[k] = v;
     return out;
   },
+  umh_shelf: newest<{ at: number }>((x) => x.at),
+  umh_reader_series: (a: Obj, b: Obj) => ({ ...b, ...a }),
   umh_favorites: (a: Obj, b: Obj) => ({ ...b, ...a }),
   umh_moments: (a: { id: string }[], b: { id: string }[]) => [...a, ...b.filter((x) => !a.some((y) => y.id === x.id))],
   umh_bookmarks: (a: Record<string, { time: number }[]>, b: Record<string, { time: number }[]>) => {
@@ -74,6 +108,8 @@ const LIVE: Record<string, Store<never>> = {
   umh_history: historyStore as unknown as Store<never>,
   umh_watched: watchedStore as unknown as Store<never>,
   umh_favorites: favoritesStore as unknown as Store<never>,
+  umh_shelf: shelfStore as unknown as Store<never>,
+  umh_reader_series: readerPrefs as unknown as Store<never>,
   umh_notes: notesStore as unknown as Store<never>,
   umh_highlights: highlightsStore as unknown as Store<never>,
   umh_ratings: ratingsStore as unknown as Store<never>,
@@ -188,4 +224,95 @@ export async function applyPayload(pl: SyncPayload): Promise<[string, string][]>
   }
   if (pl.full) writes.push(['umh_profiles', JSON.stringify(nextProfiles)]);
   return writes;
+}
+
+/* ------------------------------------------------- Changements d'un autre appareil depuis la dernière fois */
+
+/** Empreinte courte d'une valeur */
+export function sumOf(v: unknown): string {
+  const s = JSON.stringify(v) ?? '';
+  let a = 0x811c9dc5;
+  let b = 5381;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = (Math.imul(b, 33) + c) | 0;
+  }
+  return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+
+/** Profil d'ici → jeu de données → entrée → empreinte vue chez l'autre appareil */
+export type Sums = Record<string, Record<string, Record<string, string>>>;
+
+/**
+ * Applique seulement ce que l'autre appareil a changé depuis le dernier passage, retraits compris : un titre retiré
+ * de Ma liste ici n'y revient pas parce qu'il est encore dans le fichier de l'autre.
+ */
+export async function applyChanges(pl: SyncPayload, before: Sums): Promise<{ sums: Sums; changed: number }> {
+  const local = listProfiles();
+  const sums: Sums = {};
+  let changed = 0;
+  for (const p of pl.profiles) {
+    const d = pl.byProfile[p.id];
+    const mine = matchProfile(p, local);
+    if (!d || !mine) continue;
+    const srcs = await loadSources(keyFor('umh_direct_sources', mine.id));
+    const map: Record<string, string> = {};
+    for (const [sid, key] of Object.entries(d.srcKeys)) {
+      const same = srcs.find((s) => accountKey(s) === key);
+      if (same) map[sid] = same.id;
+    }
+    const shared = new Set(Object.values(map));
+    const dropped = remap(d.gone ?? {}, map);
+    const mySums: Sums[string] = (sums[mine.id] = {});
+    for (const [k, v] of Object.entries(remap(d.data, map))) {
+      const merge = MERGES[k] as ((a: unknown, b: unknown) => unknown) | undefined;
+      if (!merge) continue;
+      const list = Array.isArray(EMPTY[k]);
+      const inc = byKey(k, v);
+      const cur = byKey(k, read(k, mine.id, EMPTY[k] ?? {}));
+      const old = before[mine.id]?.[k] ?? {};
+      const now: Record<string, string> = (mySums[k] = {});
+      const out = { ...cur };
+      let n = 0;
+      for (const [key, val] of Object.entries(inc)) {
+        const h = sumOf(val);
+        now[key] = h;
+        if (old[key] === h) continue;
+        const have = cur[key];
+        const mineSum = have === undefined ? undefined : sumOf(have);
+        if (mineSum === h) continue;
+        // Rien changé ici depuis : la version de l'autre appareil. Changé des deux côtés : fusion habituelle
+        const next = have === undefined || mineSum === old[key] ? val : list ? have : (merge({ [key]: have }, { [key]: val }) as Obj)[key];
+        if (sumOf(next) === mineSum) continue;
+        out[key] = next;
+        n++;
+      }
+      const gone: string[] = [];
+      for (const key of Object.keys(old)) {
+        if (key in inc) continue;
+        const have = cur[key];
+        // Serveur absent d'un des deux appareils : l'entrée n'a pas été retirée, elle n'est juste plus envoyée
+        if (have !== undefined && k !== 'umh_ratings' && !shared.has(serverOf(refOf(k, key, have)))) now[key] = old[key];
+        else if (have !== undefined && sumOf(have) === old[key]) gone.push(key);
+      }
+      // Historique vidé d'un coup ailleurs : ce n'est pas une raison pour vider celui d'ici
+      if (gone.length <= 20 || gone.length <= Object.keys(old).length / 2) {
+        for (const key of gone) delete out[key];
+        n += gone.length;
+      }
+      // Retiré là-bas avant notre premier passage : on ne retire que l'entrée identique, pas une version plus récente
+      for (const [key, val] of Object.entries(byKey(k, dropped[k]))) {
+        if (key in inc || !(key in out) || sumOf(out[key]) !== sumOf(val)) continue;
+        delete out[key];
+        n++;
+      }
+      if (!n) continue;
+      changed += n;
+      const next = list ? Object.values(out) : out;
+      if (mine.id === currentProfileId) LIVE[k].set(next as never);
+      else localStorage.setItem(keyFor(k, mine.id), JSON.stringify(next));
+    }
+  }
+  return { sums, changed };
 }

@@ -87,6 +87,24 @@ export const SOURCE_TYPES: SourceTypeMeta[] = [
     help: tr("Ajoute une page « Agenda » (dans Explorer) : sorties des prochaines semaines et ajout de films en un geste."),
   },
   {
+    type: 'lidarr', label: 'Lidarr', short: 'LI', icon: 'music', color: 'linear-gradient(135deg,#00a65b,#006b3b)', category: 'server',
+    desc: tr("Musique : albums à venir et ajout de nouveaux artistes."),
+    fields: ['baseUrl', 'token'],
+    placeholders: { baseUrl: 'http://192.168.1.10:8686' },
+    labels: { token: tr("Clé API") },
+    hints: { token: 'Lidarr → Settings → General → Security → API Key.' },
+    help: tr("Ajoute une page « Agenda » (dans Explorer) : albums des prochaines semaines et ajout d'artistes en un geste."),
+  },
+  {
+    type: 'readarr', label: 'Readarr', short: 'RE', icon: 'book-open', color: 'linear-gradient(135deg,#8e2222,#5a1212)', category: 'server',
+    desc: tr("Livres : parutions à venir et ajout de nouveaux livres."),
+    fields: ['baseUrl', 'token'],
+    placeholders: { baseUrl: 'http://192.168.1.10:8787' },
+    labels: { token: tr("Clé API") },
+    hints: { token: 'Readarr → Settings → General → Security → API Key.' },
+    help: tr("Ajoute une page « Agenda » (dans Explorer) : livres des prochaines semaines et ajout en un geste."),
+  },
+  {
     type: 'subsonic', label: tr("Navidrome / Subsonic"), short: 'ND', icon: 'music', color: 'linear-gradient(135deg,#0084ff,#00c6ff)', category: 'server',
     desc: tr("Musique : Navidrome, Airsonic, Gonic, Ampache…"),
     fields: ['baseUrl', 'username', 'password'],
@@ -227,7 +245,7 @@ export function sourceMeta(type?: string): SourceTypeMeta {
 
 /** Port habituel de chaque serveur : « 192.168.1.10 » suffit, le port est ajouté tout seul */
 export const SERVER_PORTS: Partial<Record<DirectSourceType, number>> = {
-  jellyfin: 8096, emby: 8096, plex: 32400, kodi: 8080, jellyseerr: 5055, sonarr: 8989, radarr: 7878, subsonic: 4533, audiobookshelf: 13378, kavita: 5000, komga: 25600, immich: 2283,
+  jellyfin: 8096, emby: 8096, plex: 32400, kodi: 8080, jellyseerr: 5055, sonarr: 8989, radarr: 7878, lidarr: 8686, readarr: 8787, subsonic: 4533, audiobookshelf: 13378, kavita: 5000, komga: 25600, immich: 2283,
 };
 
 /**

@@ -127,6 +127,11 @@ export interface Settings {
   traktScrobble: boolean;
   /** Trakt dans les deux sens : « vu » et notes faits ailleurs repris ici, et inversement */
   traktTwoWay: boolean;
+  /** Simkl : application personnelle (Client ID), jeton, envoi des « vu » */
+  simklClientId: string;
+  simklToken: string;
+  simklUser: string;
+  simklScrobble: boolean;
   /** « Ma liste » et liste de suivi Plex tenues ensemble */
   plexWatchlist: boolean;
   /** Livres (EPUB) : taille du texte en % */
@@ -350,6 +355,10 @@ export const DEFAULT_SETTINGS: Settings = {
   traktUser: '',
   traktScrobble: true,
   traktTwoWay: false,
+  simklClientId: '',
+  simklToken: '',
+  simklUser: '',
+  simklScrobble: true,
   plexWatchlist: false,
   matchFrameRate: true,
   audioPassthrough: true,

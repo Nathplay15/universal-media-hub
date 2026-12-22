@@ -1,4 +1,5 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { LanFiles } from '../plugins';
 import { tr } from '../i18n';
 
 export interface HttpOpts {
@@ -65,6 +66,14 @@ export async function httpText(url: string, opts: HttpOpts = {}): Promise<HttpRe
   const data = opts.body !== undefined ? JSON.stringify(opts.body) : opts.rawBody;
   const timeout = opts.timeoutMs ?? 20000;
 
+  if (Capacitor.isNativePlatform() && opts.method === 'PROPFIND') {
+    try {
+      const r = await LanFiles.propfind({ url, headers, body: data ?? '', timeoutMs: timeout });
+      return { status: r.status, ok: r.status >= 200 && r.status < 300, text: r.xml, headers: {} };
+    } catch {
+      throw new Error(tr("Serveur injoignable — {0}", [shortUrl(url)]));
+    }
+  }
   if (Capacitor.isNativePlatform()) {
     try {
       const r = await CapacitorHttp.request({

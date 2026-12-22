@@ -47,6 +47,8 @@ export function makeProvider(source: DirectSource): DirectProvider {
       return new SeerrDirect(source);
     case 'sonarr':
     case 'radarr':
+    case 'lidarr':
+    case 'readarr':
       return new ArrDirect(source);
     case 'audiobookshelf':
       return new AudiobookshelfDirect(source);

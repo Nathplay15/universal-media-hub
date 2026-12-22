@@ -103,10 +103,10 @@ interface JfItem {
 const FIELDS = [
   'Overview', 'Genres', 'CommunityRating', 'OfficialRating', 'ProductionYear', 'PremiereDate', 'RunTimeTicks', 'DateCreated',
   'SeriesName', 'ParentIndexNumber', 'IndexNumber', 'ImageTags', 'BackdropImageTags', 'ParentBackdropImageTags', 'ChildCount',
-  'RecursiveItemCount', 'PrimaryImageAspectRatio', 'MediaSourceCount', 'UserData', 'Path', 'ProviderIds', 'ProductionLocations',
+  'RecursiveItemCount', 'PrimaryImageAspectRatio', 'MediaSourceCount', 'UserData', 'Path', 'ProviderIds', 'ProductionLocations', 'OriginalTitle',
 ].join(',');
 
-const DETAIL_FIELDS = `${FIELDS},RemoteTrailers,People,Studios,Taglines,MediaSources,MediaStreams,Chapters,OriginalTitle,CriticRating,Trickplay`;
+const DETAIL_FIELDS = `${FIELDS},RemoteTrailers,People,Studios,Taglines,MediaSources,MediaStreams,Chapters,CriticRating,Trickplay`;
 
 const TICKS = 10_000_000;
 

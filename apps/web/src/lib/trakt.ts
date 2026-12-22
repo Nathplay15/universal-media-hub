@@ -154,10 +154,10 @@ export async function traktCalendar(): Promise<TraktEntry[]> {
 /* ------------------------------------------------- Synchronisation dans les deux sens */
 
 interface TIds { trakt?: number; tmdb?: number; imdb?: string; tvdb?: number }
-interface TTitle { title: string; year?: number; ids?: TIds }
+export interface TTitle { title: string; year?: number; ids?: TIds }
 interface TEpisode { season: number; number: number; ids?: TIds }
 
-const keysFrom = (t: TTitle) => titleKeys({ title: t.title, year: t.year, ...t.ids });
+export const keysFrom = (t: TTitle) => titleKeys({ title: t.title, year: t.year, ...t.ids });
 /** Titre envoyé à Trakt : identifiants si on les a, sinon titre et année */
 const titleFor = (it: MediaItem) => {
   const i = ids(it);
@@ -178,22 +178,25 @@ export async function traktWatchedIndex(): Promise<WatchIndex> {
 /** Date de visionnage connue sur ce téléphone, sinon la date de sortie (« released » est une valeur prévue par Trakt) */
 const watchedAt = (it: MediaItem) => {
   const h = historyStore.get()[it.id];
-  return h?.watched ? h.updatedAt : 'released';
+  return h?.watched ? h.updatedAt : typeof it.extra?.watchedAt === 'string' ? it.extra.watchedAt : 'released';
 };
 
-/** Envoie à Trakt ce qui est vu sur les serveurs et que Trakt ne connaît pas encore */
-export async function traktPush(c: Collected, known: WatchIndex): Promise<{ movies: number; episodes: number }> {
+/** Ce qui est vu sur les serveurs et inconnu du service, en envois de taille raisonnable (même format chez Trakt et Simkl) */
+export function pushBatches(c: Collected, known: WatchIndex, released = true): { batches: unknown[]; movies: number; episodes: number } {
   const done = new WatchIndex();
+  const batches: unknown[] = [];
+  const at = (it: MediaItem) => {
+    const d = watchedAt(it);
+    return d === 'released' && !released ? {} : { watched_at: d };
+  };
   const movies = c.movies.filter((m) => {
     if (!m.keys.length || known.hasMovie(m.keys) || done.hasMovie(m.keys)) return false;
     done.addMovie(m.keys);
     return true;
   });
-  for (let i = 0; i < movies.length; i += 100) {
-    await call('/sync/history', 'POST', { movies: movies.slice(i, i + 100).map((m) => ({ ...titleFor(m.item), watched_at: watchedAt(m.item) })) });
-  }
+  for (let i = 0; i < movies.length; i += 100) batches.push({ movies: movies.slice(i, i + 100).map((m) => ({ ...titleFor(m.item), ...at(m.item) })) });
   // Épisodes regroupés par série et saison : l'identifiant de la série suffit
-  const shows = new Map<string, { show: MediaItem; eps: { s: number; e: number; at: string }[] }>();
+  const shows = new Map<string, { show: MediaItem; eps: { s: number; e: number; item: MediaItem }[] }>();
   let episodes = 0;
   for (const e of c.episodes) {
     const s = e.item.seasonNumber!;
@@ -202,36 +205,50 @@ export async function traktPush(c: Collected, known: WatchIndex): Promise<{ movi
     if (!e.showKeys.length || known.episodes(e.showKeys)?.has(k) || done.episodes(e.showKeys)?.has(k)) continue;
     done.addEpisode(e.showKeys, s, n);
     const g = shows.get(e.show.id) ?? { show: e.show, eps: [] };
-    g.eps.push({ s, e: n, at: watchedAt(e.item) });
+    g.eps.push({ s, e: n, item: e.item });
     shows.set(e.show.id, g);
     episodes++;
   }
   const list = [...shows.values()];
   for (let i = 0; i < list.length; i += 20) {
-    await call('/sync/history', 'POST', {
+    batches.push({
       shows: list.slice(i, i + 20).map((g) => ({
         ...titleFor(g.show),
-        seasons: [...new Set(g.eps.map((x) => x.s))].map((s) => ({ number: s, episodes: g.eps.filter((x) => x.s === s).map((x) => ({ number: x.e, watched_at: x.at })) })),
+        seasons: [...new Set(g.eps.map((x) => x.s))].map((s) => ({ number: s, episodes: g.eps.filter((x) => x.s === s).map((x) => ({ number: x.e, ...at(x.item) })) })),
       })),
     });
   }
-  return { movies: movies.length, episodes };
+  return { batches, movies: movies.length, episodes };
+}
+
+/** Envoie à Trakt ce qui est vu sur les serveurs et que Trakt ne connaît pas encore */
+export async function traktPush(c: Collected, known: WatchIndex): Promise<{ movies: number; episodes: number }> {
+  const { batches, movies, episodes } = pushBatches(c, known);
+  for (const b of batches) await call('/sync/history', 'POST', b);
+  return { movies, episodes };
+}
+
+/** Titre à marquer vu ou non vu, au format commun à Trakt et Simkl (null si on ne sait pas le désigner) */
+export async function watchedChange(it: MediaItem, watched_at?: string): Promise<unknown> {
+  const when = watched_at ? { watched_at } : {};
+  if (it.type === 'movie') return { movies: [{ ...titleFor(it), ...when }] };
+  if (it.type === 'show') return { shows: [{ ...titleFor(it), ...when }] };
+  if ((it.type === 'episode' && it.episodeNumber !== undefined) || it.type === 'season') {
+    if (it.seasonNumber === undefined) return null;
+    const { getItem } = await import('../direct/engine');
+    const show = it.seriesId ? await getItem(it.seriesId).catch(() => null) : null;
+    const base = show ? titleFor(show) : it.seriesTitle ? { title: it.seriesTitle } : null;
+    if (!base) return null;
+    return { shows: [{ ...base, seasons: [{ number: it.seasonNumber, ...(it.type === 'episode' ? { episodes: [{ number: it.episodeNumber, ...when }] } : when) }] }] };
+  }
+  return null;
 }
 
 /** « Vu / non vu » fait à la main dans l'app, reporté sur Trakt */
 export async function traktSetWatched(it: MediaItem, v: boolean): Promise<void> {
   if (!traktConnected()) return;
-  const path = v ? '/sync/history' : '/sync/history/remove';
-  if (it.type === 'movie') await call(path, 'POST', { movies: [titleFor(it)] });
-  else if (it.type === 'show') await call(path, 'POST', { shows: [titleFor(it)] });
-  else if ((it.type === 'episode' || it.type === 'season') && it.seasonNumber !== undefined) {
-    const { getItem } = await import('../direct/engine');
-    const show = it.seriesId ? await getItem(it.seriesId).catch(() => null) : null;
-    const base = show ? titleFor(show) : it.seriesTitle ? { title: it.seriesTitle } : null;
-    if (!base) return;
-    if (it.type === 'episode' && it.episodeNumber === undefined) return;
-    await call(path, 'POST', { shows: [{ ...base, seasons: [{ number: it.seasonNumber, ...(it.type === 'episode' ? { episodes: [{ number: it.episodeNumber }] } : {}) }] }] });
-  }
+  const change = await watchedChange(it);
+  if (change) await call(v ? '/sync/history' : '/sync/history/remove', 'POST', change);
 }
 
 const syncState = createStore<{ since: string; at: number }>('umh_trakt_sync', { since: '', at: 0 });

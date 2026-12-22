@@ -37,6 +37,8 @@ import { dismissAsk, kidAsksStore } from '../lib/kidAsks';
 import { KNOWN_PLAYERS, listExternalPlayers, RETURNS_POSITION } from '../player/external';
 import { weatherFor, weatherIcon } from '../lib/weather';
 import { traktLogin, traktLogout } from '../lib/trakt';
+import { simklLogin, simklLogout } from '../lib/simkl';
+import { cloudSync } from '../lib/cloudSync';
 import { osSaveAccount } from '../lib/opensubtitles';
 import { Dlna, Downloads } from '../plugins';
 import { EqualizerSheet } from '../ui/Equalizer';
@@ -360,6 +362,68 @@ function TraktBlock() {
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button className="btn btn-accent" type="button" disabled={!s.traktClientId || !s.traktSecret} onClick={() => void login()}><Icon name="sparkles" size={16} /> {tr("Se connecter avec un code")}</button>
                 <button className="btn btn-soft" type="button" onClick={() => openExternal('https://trakt.tv/oauth/applications/new')}><Icon name="link" size={16} /> trakt.tv</button>
+              </div>
+            )}
+            {err && <div className="form-msg err" style={{ marginTop: 8 }}>{err}</div>}
+          </div>
+        </div>
+      )}
+    </Group>
+  );
+}
+
+function SimklBlock() {
+  const s = useSettings();
+  const [code, setCode] = useState<{ code: string; url: string } | null>(null);
+  const [ctrl, setCtrl] = useState<AbortController | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => () => ctrl?.abort(), [ctrl]);
+  const login = async () => {
+    const c = new AbortController();
+    setCtrl(c);
+    setErr(null);
+    try {
+      const name = await simklLogin((code, url) => setCode({ code, url }), c.signal);
+      haptic(15);
+      toast(name ? tr("Connecté à Simkl en tant que {0}", [name]) : tr("Connecté à Simkl"), 'ok');
+    } catch (e) {
+      if (!c.signal.aborted) setErr((e as Error).message);
+    } finally {
+      setCode(null);
+      setCtrl(null);
+    }
+  };
+  return (
+    <Group title="Simkl">
+      {s.simklToken ? (
+        <>
+          <Row icon="check-circle" color="linear-gradient(135deg,#0b0f10,#3c4a4d)" title={tr("Connecté à Simkl")} sub={s.simklUser || undefined} />
+          <Toggle k="simklScrobble" icon="check" title={tr("Envoyer ce que tu regardes à Simkl")} sub={tr("Films, séries et anime, à la fin de la lecture ou quand tu les marques vus")} />
+          <Row icon="history" title={tr("Copier tout l'historique")} sub={tr("Simkl vers un serveur, ou un serveur vers Simkl")} onClick={() => navigate(routes.settings('watched'))} />
+          <Row icon="x" title={tr("Se déconnecter de Simkl")} onClick={() => { simklLogout(); toast(tr("Déconnecté de Simkl"), 'info'); }} />
+        </>
+      ) : (
+        <div className="setting" style={{ display: 'block' }}>
+          <p className="page-sub" style={{ margin: '0 0 12px' }}>{tr("Historique des films, séries et anime vus. Simkl demande à chacun de créer sa propre application, gratuite : simkl.com → Settings → Developer, puis colle ici le Client ID.")}</p>
+          <div className="form">
+            <div className="field">
+              <label htmlFor="f-simkl">Client ID</label>
+              <input id="f-simkl" value={s.simklClientId} onChange={(e) => setSetting('simklClientId', e.target.value.trim())} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+            </div>
+            {code ? (
+              <div className="qc-box">
+                <div className="qc-label">{tr("Code Simkl")}</div>
+                <div className="qc-code">{code.code}</div>
+                <div className="hint">{tr("Ouvre {0} sur n'importe quel appareil et saisis ce code. L'app attend la validation…", [code.url.replace(/^https?:\/\//, '')])}</div>
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+                  <button type="button" className="btn btn-soft btn-sm" onClick={() => openExternal(code.url)}><Icon name="link" size={16} /> {code.url.replace(/^https?:\/\//, '')}</button>
+                  <button type="button" className="btn btn-soft btn-sm" onClick={() => ctrl?.abort()}>{tr("Annuler")}</button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn btn-accent" type="button" disabled={!s.simklClientId} onClick={() => void login()}><Icon name="sparkles" size={16} /> {tr("Se connecter avec un code")}</button>
+                <button className="btn btn-soft" type="button" onClick={() => openExternal('https://simkl.com/settings/developer/')}><Icon name="link" size={16} /> simkl.com</button>
               </div>
             )}
             {err && <div className="form-msg err" style={{ marginTop: 8 }}>{err}</div>}
@@ -1219,7 +1283,7 @@ function WebdavBlock() {
   const [user, setUser] = useState(cfg.user);
   const [pass, setPass] = useState('');
   const [secret, setSecret] = useState('');
-  const [busy, setBusy] = useState<'' | 'save' | 'up' | 'down'>('');
+  const [busy, setBusy] = useState<'' | 'save' | 'up' | 'down' | 'sync'>('');
   const save = async () => {
     setBusy('save');
     try {
@@ -1259,6 +1323,17 @@ function WebdavBlock() {
       setBusy('');
     }
   };
+  const sync = async () => {
+    setBusy('sync');
+    try {
+      const { changed } = await cloudSync();
+      toast(changed ? tr("{0} changement(s) repris de tes autres appareils", [changed]) : tr("Tout est à jour"), 'ok');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    } finally {
+      setBusy('');
+    }
+  };
   const ready = !!cfg.url && !!cfg.secret;
   return (
     <Group title={tr("Sauvegarde WebDAV (Nextcloud, NAS…)")}>
@@ -1286,6 +1361,8 @@ function WebdavBlock() {
       </div>
       {ready && (
         <>
+          <Toggle_ on={!!cfg.sync} set={(v) => { backupStore.set((c) => ({ ...c, sync: v })); if (v) void sync(); }} title={tr("Garder mes appareils à jour")} sub={tr("Historique, Ma liste, notes et livres en cours, chiffrés dans ce dossier. À activer sur chaque appareil, avec le même dossier et le même mot de passe de chiffrement.")} />
+          {cfg.sync && <Row icon="refresh" color="linear-gradient(135deg,#8e2de2,#4a00e0)" title={tr("Synchroniser maintenant")} sub={cfg.syncError ? `⚠ ${cfg.syncError}` : cfg.syncAt ? tr("Dernière synchronisation : {0}", [new Date(cfg.syncAt).toLocaleString(locale)]) : undefined} value={busy === 'sync' ? <div className="spinner sm" /> : undefined} onClick={() => void sync()} />}
           <Toggle_ on={cfg.auto} set={(v) => backupStore.set((c) => ({ ...c, auto: v }))} title={tr("Sauvegarde automatique chaque semaine")} sub={tr("Au lancement de l'app, si la dernière a plus de 7 jours")} />
           <Toggle_ on={cfg.withSources} set={(v) => backupStore.set((c) => ({ ...c, withSources: v }))} title={tr("Inclure les sources")} sub={tr("Serveurs et identifiants, protégés par le mot de passe")} />
           <Row icon="upload" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Sauvegarder maintenant")} sub={cfg.lastError ? `⚠ ${cfg.lastError}` : cfg.lastAt ? tr("Dernière sauvegarde : {0}", [new Date(cfg.lastAt).toLocaleString(locale)]) : tr("Jamais sauvegardé")} value={busy === 'up' ? <div className="spinner sm" /> : undefined} onClick={() => void up()} />
@@ -2128,6 +2205,7 @@ function ServicesSection() {
       <SpotifyBlock />
       <ScrobbleBlock />
       <TraktBlock />
+      <SimklBlock />
       <HomeAssistantBlock />
       <div style={{ height: 40 }} />
     </div>

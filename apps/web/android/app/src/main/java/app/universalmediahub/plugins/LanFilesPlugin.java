@@ -7,19 +7,26 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+
 import org.apache.commons.net.ftp.FTPClient;
 import org.apache.commons.net.ftp.FTPFile;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.Security;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.Iterator;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -218,28 +225,31 @@ public class LanFilesPlugin extends Plugin {
         }).start();
     }
 
+    private static OkHttpClient dav;
+
+    /** Contenu d'un dossier WebDAV. HttpURLConnection refuse la méthode PROPFIND sur Android : OkHttp l'accepte. */
     @PluginMethod
     public void propfind(PluginCall call) {
         new Thread(() -> {
             try {
-                String url = call.getString("url");
-                String auth = call.getString("auth");
-                HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-                conn.setRequestMethod("PROPFIND");
-                conn.setRequestProperty("Depth", String.valueOf(call.getInt("depth", 1)));
-                conn.setRequestProperty("Content-Type", "application/xml; charset=utf-8");
-                if (auth != null && !auth.isEmpty()) conn.setRequestProperty("Authorization", "Basic " + auth);
-                conn.setDoOutput(true);
-                try (OutputStream os = conn.getOutputStream()) {
-                    os.write("<?xml version=\"1.0\"?><D:propfind xmlns:D=\"DAV:\"><D:prop><D:displayname/><D:resourcetype/><D:getcontentlength/><D:getcontenttype/></D:prop></D:propfind>".getBytes(StandardCharsets.UTF_8));
+                long wait = call.getInt("timeoutMs", 20000);
+                synchronized (LanFilesPlugin.class) {
+                    if (dav == null) dav = new OkHttpClient();
                 }
-                int code = conn.getResponseCode();
-                InputStream in = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
-                String xml = readAll(in);
-                JSObject res = new JSObject();
-                res.put("status", code);
-                res.put("xml", xml);
-                call.resolve(res);
+                OkHttpClient client = dav.newBuilder().connectTimeout(wait, TimeUnit.MILLISECONDS).readTimeout(wait, TimeUnit.MILLISECONDS).build();
+                Request.Builder b = new Request.Builder().url(call.getString("url", ""));
+                JSObject headers = call.getObject("headers", new JSObject());
+                for (Iterator<String> it = headers.keys(); it.hasNext(); ) {
+                    String k = it.next();
+                    b.header(k, headers.getString(k));
+                }
+                b.method("PROPFIND", RequestBody.create(call.getString("body", ""), MediaType.parse("application/xml; charset=utf-8")));
+                try (Response r = client.newCall(b.build()).execute()) {
+                    JSObject res = new JSObject();
+                    res.put("status", r.code());
+                    res.put("xml", r.body() == null ? "" : r.body().string());
+                    call.resolve(res);
+                }
             } catch (Exception e) {
                 call.reject("propfind: " + e.getMessage());
             }
@@ -389,16 +399,6 @@ public class LanFilesPlugin extends Plugin {
             try { r.close(); } catch (Exception ignored) {}
         }
         call.resolve();
-    }
-
-    private static String readAll(InputStream in) throws IOException {
-        if (in == null) return "";
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        byte[] buf = new byte[8192];
-        int n;
-        while ((n = in.read(buf)) != -1) bos.write(buf, 0, n);
-        in.close();
-        return new String(bos.toByteArray(), StandardCharsets.UTF_8);
     }
 
     class ProxyServer extends NanoHTTPD {

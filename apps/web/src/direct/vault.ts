@@ -23,6 +23,8 @@ export type DirectSourceType =
   | 'radio'
   | 'sonarr'
   | 'radarr'
+  | 'lidarr'
+  | 'readarr'
   | 'immich';
 
 export interface DirectSource {

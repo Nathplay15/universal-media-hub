@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../App';
 import { getSources, upcomingEpisodes } from '../direct/engine';
 import type { DirectSource } from '../direct/vault';
-import { ArrClient, type ArrEntry, type ArrLookup } from '../direct/providers/arr';
+import { ArrClient, isArr, type ArrKind, type ArrEntry, type ArrLookup } from '../direct/providers/arr';
 import { navigate, routes } from '../lib/router';
 import { haptic } from '../lib/theme';
 import { Empty, Notice } from '../ui/Empty';
@@ -26,7 +26,7 @@ export default function CalendarPage() {
   useEffect(() => {
     getSources().then(setAll).catch(() => setAll([]));
   }, [sources]);
-  const clients = useMemo(() => (all ?? []).filter((s) => (s.type === 'sonarr' || s.type === 'radarr') && s.enabled).map((s) => new ArrClient(s)), [all]);
+  const clients = useMemo(() => (all ?? []).filter((s) => isArr(s.type) && s.enabled).map((s) => new ArrClient(s)), [all]);
   // Serveurs qui connaissent les prochains épisodes (Jellyfin, Emby)
   const media = (all ?? []).some((s) => (s.type === 'jellyfin' || s.type === 'emby') && s.enabled);
 
@@ -62,6 +62,12 @@ export default function CalendarPage() {
   );
 }
 
+const KIND: Record<ArrKind, { icon: string; one: string; many: string; search: string; add: string }> = {
+  sonarr: { icon: 'tv', one: tr("Épisode"), many: tr("Séries"), search: tr("Série à ajouter…"), add: tr("Ajoute une série") },
+  radarr: { icon: 'film', one: tr("Film"), many: tr("Films"), search: tr("Film à ajouter…"), add: tr("Ajoute un film") },
+  lidarr: { icon: 'music', one: tr("Album"), many: tr("Artistes"), search: tr("Artiste à ajouter…"), add: tr("Ajoute un artiste") },
+  readarr: { icon: 'book-open', one: tr("Livre"), many: tr("Livres"), search: tr("Livre à ajouter…"), add: tr("Ajoute un livre") },
+};
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
 function dayLabel(d: Date): string {
@@ -163,12 +169,12 @@ function Upcoming({ clients, trakt, media }: { clients: ArrClient[]; trakt: bool
           <div style={{ padding: '0 var(--pad)' }}>
           {g.items.map((e) => (
             <div key={e.key} className="list-item" style={{ margin: '0 0 6px', width: '100%', cursor: e.ref ? 'pointer' : undefined }} onClick={e.ref ? () => navigate(routes.item(e.ref!)) : undefined} tabIndex={e.ref ? 0 : undefined} role={e.ref ? 'button' : undefined} onKeyDown={e.ref ? (ev) => { if (ev.key === 'Enter') navigate(routes.item(e.ref!)); } : undefined}>
-              <div className="list-thumb"><Img src={e.poster} fallback={<Icon name={e.kind === 'sonarr' ? 'tv' : 'film'} size={18} />} /></div>
+              <div className="list-thumb"><Img src={e.poster} fallback={<Icon name={KIND[e.kind].icon} size={18} />} /></div>
               <div className="list-body">
                 <div className="list-title">{e.title}</div>
                 <div className="list-sub">{[e.sub, e.kind === 'sonarr' ? new Date(e.date).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) : null].filter(Boolean).join(' · ')}</div>
               </div>
-              {e.hasFile ? <span className="badge ok"><Icon name="check" size={12} strokeWidth={3} /> {tr("Disponible")}</span> : <span className="badge">{e.kind === 'sonarr' ? tr("Épisode") : tr("Film")}</span>}
+              {e.hasFile ? <span className="badge ok"><Icon name="check" size={12} strokeWidth={3} /> {tr("Disponible")}</span> : <span className="badge">{KIND[e.kind].one}</span>}
             </div>
           ))}
           </div>
@@ -205,7 +211,7 @@ function AddTab({ clients }: { clients: ArrClient[] }) {
   }, [q, client]);
   const add = async (r: ArrLookup) => {
     haptic();
-    const key = `${r.title}${r.year}`;
+    const key = `${r.title}${r.by ?? ''}${r.year}`;
     setAdding(key);
     try {
       await client.add(r);
@@ -221,24 +227,25 @@ function AddTab({ clients }: { clients: ArrClient[] }) {
     <div>
       {kinds.length > 1 && (
         <div className="chip-row" style={{ margin: '12px var(--pad) 0' }}>
-          {kinds.map((k) => <button key={k} className={`chip ${k === kind ? 'active' : ''}`} onClick={() => setKind(k)}>{k === 'sonarr' ? tr("Séries") : tr("Films")}</button>)}
+          {kinds.map((k) => <button key={k} className={`chip ${k === kind ? 'active' : ''}`} onClick={() => setKind(k)}>{KIND[k].many}</button>)}
         </div>
       )}
       <div className="searchbar" style={{ margin: '12px var(--pad) 14px' }}>
         <Icon name="search" size={20} />
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={kind === 'sonarr' ? tr("Série à ajouter…") : tr("Film à ajouter…")} enterKeyHint="search" />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={KIND[kind].search} enterKeyHint="search" />
         {busy ? <div className="spinner sm" /> : q && <button onClick={() => setQ('')} aria-label={tr("Effacer")}><Icon name="x" size={18} /></button>}
       </div>
       {err && <Notice>{err}</Notice>}
       {res && !res.length && !busy && <Empty icon="search" title={tr("Aucun résultat")} text={tr("Essaie un autre titre (ou le titre original).")} />}
       <div style={{ padding: '0 var(--pad)' }}>
       {res?.map((r) => {
-        const key = `${r.title}${r.year}`;
+        const key = `${r.title}${r.by ?? ''}${r.year}`;
         return (
           <div key={key} className="list-item" style={{ margin: '0 0 6px', width: '100%', alignItems: 'flex-start' }}>
-            <div className="list-thumb"><Img src={r.poster} fallback={<Icon name={r.kind === 'sonarr' ? 'tv' : 'film'} size={18} />} /></div>
+            <div className="list-thumb"><Img src={r.poster} fallback={<Icon name={KIND[r.kind].icon} size={18} />} /></div>
             <div className="list-body">
               <div className="list-title">{r.title}{r.year ? ` (${r.year})` : ''}</div>
+              {r.by && <div className="list-sub">{r.by}</div>}
               {r.overview && <div className="list-sub" style={{ whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{r.overview}</div>}
             </div>
             {r.added ? <span className="badge ok" style={{ alignSelf: 'center' }}><Icon name="check" size={12} strokeWidth={3} /> {tr("Ajouté")}</span> : (
@@ -248,7 +255,7 @@ function AddTab({ clients }: { clients: ArrClient[] }) {
         );
       })}
       </div>
-      {!res && !err && <Empty icon="plus" title={kind === 'sonarr' ? tr("Ajoute une série") : tr("Ajoute un film")} text={tr("Elle est ajoutée avec ton dossier et ton profil de qualité par défaut, et la recherche démarre aussitôt.")} />}
+      {!res && !err && <Empty icon="plus" title={KIND[kind].add} text={tr("Elle est ajoutée avec ton dossier et ton profil de qualité par défaut, et la recherche démarre aussitôt.")} />}
     </div>
   );
 }
