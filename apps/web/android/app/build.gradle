@@ -1,6 +1,13 @@
 apply plugin: 'com.android.application'
 
 android {
+    // Vérifié à chaque envoi : surtout les appels absents des vieilles versions d'Android
+    lint {
+        textReport true
+        abortOnError true
+        checkReleaseBuilds false
+        disable 'IconLauncherShape', 'MissingTranslation', 'ExtraTranslation'
+    }
     namespace "app.universalmediahub"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {

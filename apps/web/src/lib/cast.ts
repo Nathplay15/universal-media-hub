@@ -129,7 +129,7 @@ function finish(why: 'stop' | 'ended'): void {
   converting = false;
   round++;
   castStore.set(EMPTY);
-  pageDeviceStore.set(null);
+  if (c.photo) pageDeviceStore.set(null);
   if (renderers()) void Renderer.relayStop({}).catch(() => {});
 }
 

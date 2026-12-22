@@ -49,6 +49,14 @@ jobs:
       - name: Assembler l'APK
         working-directory: apps/web/android
         run: ./gradlew assembleDebug --no-daemon
+      # Appels absents des vieilles versions d'Android, fuites, permissions : l'app doit marcher dès Android 6
+      - name: Analyse Android (lint)
+        id: lint
+        working-directory: apps/web/android
+        run: ./gradlew :app:lintDebug --no-daemon
+      - name: Rapport d'analyse
+        if: always() && steps.lint.outcome == 'failure'
+        run: cat apps/web/android/app/build/reports/lint-results-debug.txt
       - uses: actions/upload-artifact@v4
         with:
           name: mediahub-debug-apk
