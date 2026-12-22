@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.view.KeyEvent;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
@@ -77,6 +78,19 @@ public class MainActivity extends BridgeActivity {
                 });
             }
         });
+    }
+
+    /** Liseuse : les touches de volume tournent les pages, si l'utilisateur l'a choisi */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int k = e.getKeyCode();
+        if (WakePlugin.volumeToPage && getBridge() != null && (k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_UP)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() % 4 == 0) {
+                getBridge().getWebView().evaluateJavascript("window.dispatchEvent(new CustomEvent('umh-volume',{detail:" + (k == KeyEvent.KEYCODE_VOLUME_DOWN ? 1 : -1) + "}))", null);
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
     }
 
     @Override

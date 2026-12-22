@@ -1,11 +1,12 @@
 /**
  * BD en double page : la couverture seule, puis les pages deux par deux comme dans un album ouvert.
+ * `shift` : associées dès la première page (tome sans couverture, pages décalées).
  * Une planche déjà large (double page dessinée) reste seule.
  */
-export function spreads(count: number, wide: ReadonlySet<number>, double: boolean): number[][] {
+export function spreads(count: number, wide: ReadonlySet<number>, double: boolean, shift = false): number[][] {
   const out: number[][] = [];
   for (let i = 0; i < count; ) {
-    if (double && i > 0 && i + 1 < count && !wide.has(i) && !wide.has(i + 1)) {
+    if (double && (i > 0 || shift) && i + 1 < count && !wide.has(i) && !wide.has(i + 1)) {
       out.push([i, i + 1]);
       i += 2;
     } else out.push([i++]);

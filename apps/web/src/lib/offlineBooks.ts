@@ -69,7 +69,7 @@ export async function downloadPages(it: MediaItem, info: ReaderInfo): Promise<vo
   if (!downloadOf(ref)) {
     downloadsStore.set((cur) => ({
       ...cur,
-      [ref]: { ref, item: { ...it, progress: undefined }, dmId: -1, path: '', state: 'queued', bytes: 0, total: 0, addedAt: new Date().toISOString(), kind: 'pages', mode: info.book ? 'book' : 'images', pages: info.count, pagesDone: 0, estimated: true },
+      [ref]: { ref, item: { ...it, progress: undefined }, dmId: -1, path: '', state: 'queued', bytes: 0, total: 0, addedAt: new Date().toISOString(), kind: 'pages', mode: info.book ? 'book' : 'images', direction: info.direction, pages: info.count, pagesDone: 0, estimated: true },
     }));
   }
   if (running.has(ref)) return;
@@ -146,6 +146,7 @@ export function offlineReader(ref: string): ReaderInfo | null {
   return {
     count: d.pages,
     start,
+    direction: d.direction,
     pageUrl: () => '',
     resolveUrl: async (i) => {
       const k = `${ref}\n${i}`;

@@ -23,6 +23,8 @@ export interface DownloadEntry {
   /** « pages » : BD ou livre enregistré page par page dans l'app (pas de fichier Android) */
   kind?: 'file' | 'pages';
   mode?: 'images' | 'book';
+  /** Sens de lecture annoncé par le serveur */
+  direction?: 'ltr' | 'rtl' | 'vertical';
   pages?: number;
   pagesDone?: number;
   /** Dernière page lue sur l'appareil */

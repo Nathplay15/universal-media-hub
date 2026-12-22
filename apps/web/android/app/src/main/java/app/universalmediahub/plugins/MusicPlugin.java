@@ -112,6 +112,7 @@ public class MusicPlugin extends Plugin {
     }
 
     /** Podcasts : ExoPlayer saute l'essentiel des blancs */
+    @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
     @PluginMethod
     public void setSkipSilence(PluginCall call) {
         ui(call, (e) -> {

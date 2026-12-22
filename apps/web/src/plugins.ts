@@ -301,6 +301,8 @@ export const WatchNext = registerPlugin<WatchNextPlugin>('WatchNext');
 export interface WakePlugin {
   wake(o: { mac: string; broadcast?: string }): Promise<{ sent: number }>;
   network(): Promise<{ online: boolean; metered: boolean; cellular: boolean }>;
+  /** Touches de volume données à la page (événement « umh-volume », detail 1 = bas, -1 = haut) */
+  volumeKeys(o: { on: boolean }): Promise<void>;
 }
 export const Wake = registerPlugin<WakePlugin>('Wake');
 

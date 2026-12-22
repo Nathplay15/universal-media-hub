@@ -219,6 +219,26 @@ export interface Settings {
   /** BD : deux pages côte à côte sur un écran large, bords unis rognés */
   readerDouble: boolean;
   readerCrop: boolean;
+  /** Page entière, ou toute la largeur (on descend dans la page) */
+  readerFit: 'page' | 'width';
+  readerBg: 'black' | 'gray' | 'white';
+  readerFilter: 'none' | 'sepia' | 'night' | 'gray';
+  /** Assombrissement en % */
+  readerDim: number;
+  /** Appui à gauche / à droite : selon le sens de lecture, toujours « suivante » à droite, ou aucun effet */
+  readerTaps: 'sides' | 'always' | 'off';
+  /** Glissement animé d'une page à l'autre */
+  readerAnim: boolean;
+  /** Case par case */
+  readerPanels: boolean;
+  /** Défilement : largeur des pages en %, et espace entre elles */
+  readerWidth: number;
+  readerGap: boolean;
+  /** Touches de volume pour tourner les pages (Android) */
+  readerVolume: boolean;
+  bookTheme: 'app' | 'light' | 'sepia' | 'black';
+  bookFace: 'serif' | 'sans';
+  bookLine: number;
   /** Contrôle parental : âge maximal (0 = désactivé), code à 4 chiffres, titres sans classification */
   parentalMaxAge: number;
   parentalPin: string;
@@ -372,6 +392,19 @@ export const DEFAULT_SETTINGS: Settings = {
   readerMode: 'ltr',
   readerDouble: true,
   readerCrop: false,
+  readerFit: 'page',
+  readerBg: 'black',
+  readerFilter: 'none',
+  readerDim: 0,
+  readerTaps: 'sides',
+  readerAnim: true,
+  readerPanels: false,
+  readerWidth: 100,
+  readerGap: false,
+  readerVolume: false,
+  bookTheme: 'app',
+  bookFace: 'serif',
+  bookLine: 1.65,
   parentalMaxAge: 0,
   parentalPin: '',
   parentalHideUnrated: false,

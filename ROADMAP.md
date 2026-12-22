@@ -380,8 +380,9 @@ Limits
 
 **Books and comics**
 - [ ] OPDS catalogs (Calibre-Web and others)
+- [x] Comic and manga reader rebuilt: reading direction kept per series and taken from Kavita / Komga, manga EPUBs recognized, pinch zoom, page grid, next volume ready, fit, colors, brightness, volume keys
 - [ ] PDF, CBZ and EPUB files from the phone
-- [ ] Comics panel by panel
+- [x] Comics panel by panel
 
 **Servers and accounts**
 - [ ] Lidarr and Readarr

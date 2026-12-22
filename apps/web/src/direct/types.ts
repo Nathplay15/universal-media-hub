@@ -189,6 +189,12 @@ export interface ReaderInfo {
   altUrl?: (i: number) => string;
   /** Adresse calculée à la demande (ex. image contenue dans une page EPUB) */
   resolveUrl?: (i: number) => Promise<string>;
+  /** Vignette d'une page (grille des pages) ; à défaut, la page elle-même */
+  thumbUrl?: (i: number) => string;
+  /** Sens de lecture annoncé par le serveur */
+  direction?: 'ltr' | 'rtl' | 'vertical';
+  /** EPUB : l'autre façon de le lire (images au lieu de texte, ou l'inverse) */
+  other?: ReaderInfo;
   /** Livre (EPUB texte) : chaque « page » est un chapitre en HTML, adresses relatives à `base` */
   book?: (i: number) => Promise<{ html: string; base: string }>;
 }

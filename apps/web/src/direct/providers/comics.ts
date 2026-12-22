@@ -4,6 +4,7 @@ import { httpText } from '../http';
 import { normalizeBaseUrl } from '../caps';
 import { registerImageAuth } from '../../lib/nativeImage';
 import type { DirectProvider, HomeRow, ReaderInfo } from '../types';
+import { epubIsText } from '../../reader/prefs';
 import { tr } from '../../i18n';
 
 /**
@@ -132,8 +133,7 @@ export class KavitaDirect extends ComicsBase {
 
   async listLibraries(): Promise<Library[]> {
     const { data } = await this.call<{ id: number; name: string; type: number }[]>('/api/Library/libraries');
-    // Les bibliothèques de livres numériques (EPUB) ne passent pas par le lecteur d'images
-    return data.filter((l) => l.type !== 2 && l.type !== 4).map((l) => ({ id: String(l.id), provider: this.source.id, name: l.name, type: 'collection' }));
+    return data.map((l) => ({ id: String(l.id), provider: this.source.id, name: l.name, type: 'collection' }));
   }
 
   async listItems(libraryId: string, opts: ListOpts = {}): Promise<ListResult> {
@@ -212,7 +212,7 @@ export class KavitaDirect extends ComicsBase {
   async getPages(localId: string): Promise<ReaderInfo> {
     await this.init();
     const chapterId = localId.split('-')[4];
-    const { data } = await this.call<{ pages: number; seriesFormat?: number }>(`/api/Reader/chapter-info?chapterId=${chapterId}`);
+    const { data } = await this.call<{ pages: number; seriesFormat?: number; libraryType?: number }>(`/api/Reader/chapter-info?chapterId=${chapterId}`);
     const prog = await this.call<{ pageNum: number }>(`/api/Reader/get-progress?chapterId=${chapterId}`).catch(() => null);
     const key = encodeURIComponent(this.apiKey ?? '');
     registerImageAuth(this.base, { Authorization: `Bearer ${this.token}` });
@@ -237,24 +237,22 @@ export class KavitaDirect extends ComicsBase {
       const html = r.text.startsWith('"') ? (JSON.parse(r.text) as string) : r.text;
       return { html: html.replace(/(src|href)=(["'])(?!https?:|\/\/|\/|data:|#)([^"']+)\2/gi, (_m, a: string, q: string, u: string) => `${a}=${q}${this.base}/api/Book/${chapterId}/book-resources?file=${encodeURIComponent(u)}&apiKey=${key}${q}`), base: `${this.base}/` };
     };
-    // EPUB : livre de texte, ou manga dont chaque page n'est qu'une image (on regarde les premières pages)
-    let isText = false;
-    if (data.seriesFormat === 3) {
-      for (const i of [0, 1, 2].filter((x) => x < data.pages)) {
-        const p = await bookPage(i).catch(() => null);
-        if (p && (new DOMParser().parseFromString(p.html, 'text/html').body.textContent ?? '').trim().length > 200) {
-          isText = true;
-          break;
-        }
-      }
-    }
-    return {
+    const thumb = (i: number) => `${this.base}/api/Reader/thumbnail?chapterId=${chapterId}&pageNum=${i}&apiKey=${key}`;
+    const common = {
       count: data.pages,
       start: prog && prog.data.pageNum < data.pages ? prog.data.pageNum : 0,
-      pageUrl: (i) => `${this.base}/api/Reader/image?chapterId=${chapterId}&page=${i}&apiKey=${key}&extractPdf=true`,
-      resolveUrl: data.seriesFormat === 3 && !isText ? epubImage : undefined,
-      book: isText ? bookPage : undefined,
+      pageUrl: (i: number) => `${this.base}/api/Reader/image?chapterId=${chapterId}&page=${i}&apiKey=${key}&extractPdf=true`,
+      // Bibliothèque « Manga » de Kavita : de droite à gauche ; « Comics » : de gauche à droite
+      direction: data.libraryType === 0 ? ('rtl' as const) : data.libraryType === 1 || data.libraryType === 5 ? ('ltr' as const) : undefined,
     };
+    if (data.seriesFormat !== 3) return { ...common, thumbUrl: thumb };
+    // EPUB : livre de texte, ou manga dont chaque page n'est qu'une image (quelques pages prises dans tout le tome)
+    const n = data.pages;
+    const some = [...new Set([0, 1, 2, Math.floor(n / 3), Math.floor(n / 2), Math.floor(n * 0.7)])].filter((x) => x < n);
+    const html = (await Promise.all(some.map((i) => bookPage(i).then((p) => p.html).catch(() => '')))).filter(Boolean);
+    const text: ReaderInfo = { ...common, direction: undefined, book: bookPage };
+    const images: ReaderInfo = { ...common, resolveUrl: epubImage };
+    return epubIsText(html) ? { ...text, other: images } : { ...images, other: text };
   }
 
   async reportPage(localId: string, page: number): Promise<void> {
@@ -270,7 +268,7 @@ interface KgSeries {
   name: string;
   booksCount?: number;
   booksReadCount?: number;
-  metadata?: { title?: string; summary?: string; genres?: string[]; ageRating?: number };
+  metadata?: { title?: string; summary?: string; genres?: string[]; ageRating?: number; readingDirection?: string };
 }
 interface KgBook {
   id: string;
@@ -404,8 +402,11 @@ export class KomgaDirect extends ComicsBase {
     }
     const n = data.media?.pagesCount ?? 0;
     const p = data.readProgress;
+    const dir = await this.call<KgSeries>(`/api/v1/series/${data.seriesId}`).then((r) => r.data.metadata?.readingDirection, () => undefined);
     return {
       count: n,
+      direction: dir === 'RIGHT_TO_LEFT' ? 'rtl' : dir === 'LEFT_TO_RIGHT' ? 'ltr' : dir === 'VERTICAL' || dir === 'WEBTOON' ? 'vertical' : undefined,
+      thumbUrl: (i) => `${this.base}/api/v1/books/${data.id}/pages/${i + 1}/thumbnail`,
       start: p && !p.completed ? Math.max(0, p.page - 1) : 0,
       pageUrl: (i) => `${this.base}/api/v1/books/${data.id}/pages/${i + 1}`,
       // Formats que le téléphone ne sait pas afficher (JPEG XL, HEIF…) : conversion par Komga

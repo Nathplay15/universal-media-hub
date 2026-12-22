@@ -65,6 +65,15 @@ public class WakePlugin extends Plugin {
         return b;
     }
 
+    /** La liseuse tourne ses pages avec les touches de volume : MainActivity les lui passe */
+    public static volatile boolean volumeToPage = false;
+
+    @PluginMethod
+    public void volumeKeys(PluginCall call) {
+        volumeToPage = Boolean.TRUE.equals(call.getBoolean("on", false));
+        call.resolve();
+    }
+
     /** Réseau actuel : Wi-Fi / Ethernet ou données mobiles (facturées au volume), pour le mode voyage */
     @PluginMethod
     public void network(PluginCall call) {
