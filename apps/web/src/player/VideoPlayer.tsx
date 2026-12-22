@@ -242,7 +242,8 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
           // Le premier segment d'un transcodage Jellyfin peut mettre plusieurs secondes à arriver
           manifestLoadingTimeOut: 20000,
           fragLoadingTimeOut: 40000,
-          fragLoadingMaxRetry: 4,
+          fragLoadingMaxRetry: 6,
+          fragLoadingMaxRetryTimeout: 64000,
         });
         hls.current = h;
         h.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -252,13 +253,24 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         });
         h.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => setHlsAudio(h.audioTracks.map((a) => ({ name: a.name, lang: a.lang }))));
         let netRetries = 0;
+        // Un segment est arrivé : le réseau / le transcodage a rattrapé son retard
+        h.on(Hls.Events.FRAG_LOADED, () => {
+          netRetries = 0;
+        });
         h.on(Hls.Events.ERROR, (_e, d) => {
           if (!d.fatal) return;
-          if (d.type === Hls.ErrorTypes.NETWORK_ERROR && netRetries++ < 3) {
-            window.setTimeout(() => h.startLoad(), 1000 * netRetries);
+          if (d.type === Hls.ErrorTypes.NETWORK_ERROR && netRetries++ < 6) {
+            // Transcodage plus lent que la lecture ou Wi-Fi qui décroche : on patiente et on reprend au même endroit
+            setLoading(true);
+            window.setTimeout(() => h.startLoad(el.currentTime), 1500 * netRetries);
           } else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) {
             h.recoverMediaError();
-          } else setError(tr("Lecture impossible ({0})", [d.details]));
+          } else {
+            setLoading(false);
+            setError(/timeout/i.test(d.details)
+              ? tr("Le serveur met trop de temps à envoyer la vidéo (transcodage trop lent ou réseau saturé). Réessaie, ou choisis une qualité plus basse.")
+              : d.type === Hls.ErrorTypes.NETWORK_ERROR ? tr("Erreur réseau pendant la lecture") : tr("Erreur de lecture"));
+          }
         });
         h.loadSource(url);
         h.attachMedia(el);
@@ -408,7 +420,7 @@ export default function VideoPlayer({ item, initial, startAt, onExit }: Props) {
         3: tr("Ce fichier ne peut pas être décodé par l'appareil (codec non pris en charge)"),
         4: tr("Format ou codec non pris en charge par cet appareil"),
       };
-      setError(nativeEl && 'message' in err ? `${msg[err.code] ?? tr("Erreur de lecture")} (${(err as { message: string }).message})` : msg[err.code] ?? tr("Erreur de lecture ({0})", [err.code]));
+      setError(nativeEl && 'message' in err && (err as { message: string }).message ? (err as { message: string }).message : msg[err.code] ?? tr("Erreur de lecture ({0})", [err.code]));
       setLoading(false);
     };
     const onVol = () => {

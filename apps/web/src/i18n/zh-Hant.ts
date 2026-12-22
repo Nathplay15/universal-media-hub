@@ -1305,5 +1305,12 @@ const d: Record<string, string> = {
   "Encore 30 minutes (code parent)": "再看 30 分鐘（家長代碼）",
   "Changer de profil": "切換個人檔案",
   "Mix": "混音",
+  "Le serveur met trop de temps à envoyer la vidéo (transcodage trop lent ou réseau saturé). Réessaie, ou choisis une qualité plus basse.": "伺服器傳送影片太慢（轉碼太慢或網路壅塞）。請重試，或選擇較低畫質。",
+  "Impossible de joindre le serveur. Vérifie ton Wi-Fi.": "無法連線到伺服器。請檢查 Wi-Fi。",
+  "Le serveur a refusé la vidéo (session expirée ou fichier introuvable).": "伺服器拒絕了影片（工作階段過期或找不到檔案）。",
+  "Fichier introuvable sur le serveur.": "伺服器上找不到檔案。",
+  "La piste audio de ce fichier n'est pas prise en charge par l'appareil": "此裝置不支援該檔案的音軌",
+  "Contenu protégé non lisible sur cet appareil": "此裝置無法播放受保護內容",
+  "code {0}": "代碼 {0}",
 };
 export default d;

@@ -158,7 +158,7 @@ export class NativeVideo extends EventTarget {
         break;
       case 'error':
         // Codes 4xxx (décodage) et 3xxx (format) : le fichier n'est pas lisible ; 2xxx : réseau
-        this.error = { code: e.code && e.code >= 2000 && e.code < 3000 ? 2 : 4, message: `${e.name ?? tr("Erreur")} : ${e.message ?? ''}` };
+        this.error = { code: e.code && e.code >= 2000 && e.code < 3000 ? 2 : 4, message: nativeErrorText(e.code ?? 0) };
         this._playing = false;
         this.fire('error');
         break;
@@ -279,4 +279,20 @@ export class NativeVideo extends EventTarget {
     releaseNativeVideo();
     void NativePlayer.release().catch(() => {});
   }
+}
+
+/** Message lisible pour un code d'erreur ExoPlayer (PlaybackException), le code reste visible pour le dépannage */
+export function nativeErrorText(code: number): string {
+  let t: string;
+  if (code === 1003 || code === 2002) t = tr("Le serveur met trop de temps à envoyer la vidéo (transcodage trop lent ou réseau saturé). Réessaie, ou choisis une qualité plus basse.");
+  else if (code === 2001) t = tr("Impossible de joindre le serveur. Vérifie ton Wi-Fi.");
+  else if (code === 2004) t = tr("Le serveur a refusé la vidéo (session expirée ou fichier introuvable).");
+  else if (code === 2005 || code === 2008) t = tr("Fichier introuvable sur le serveur.");
+  else if (code >= 2000 && code < 3000) t = tr("Erreur réseau pendant la lecture");
+  else if (code >= 3000 && code < 4000) t = tr("Format ou codec non pris en charge par cet appareil");
+  else if (code >= 4000 && code < 5000) t = tr("Ce fichier ne peut pas être décodé par l'appareil (codec non pris en charge)");
+  else if (code >= 5000 && code < 6000) t = tr("La piste audio de ce fichier n'est pas prise en charge par l'appareil");
+  else if (code >= 6000 && code < 7000) t = tr("Contenu protégé non lisible sur cet appareil");
+  else t = tr("Erreur de lecture");
+  return code ? `${t} (${tr("code {0}", [code])})` : t;
 }

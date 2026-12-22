@@ -43,6 +43,7 @@ import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.audio.AudioCapabilities;
 import androidx.media3.exoplayer.audio.AudioSink;
@@ -102,6 +103,8 @@ public class NativePlayerPlugin extends Plugin {
     /** Image dans l'image automatique en quittant l'app pendant la lecture */
     private boolean autoPip = true;
     private boolean inPip = false;
+    /** Reprises automatiques après une erreur réseau (transcodage trop lent, Wi-Fi qui décroche) */
+    private int netRetries = 0;
     public static NativePlayerPlugin instance;
 
     @Override
@@ -168,6 +171,9 @@ public class NativePlayerPlugin extends Plugin {
                 DefaultMediaSourceFactory factory = new DefaultMediaSourceFactory(
                         new DefaultDataSource.Factory(getContext(), http),
                         new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true));
+                // Un transcodage lent fait attendre les segments : on insiste plus longtemps avant d'abandonner
+                factory.setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(8));
+                netRetries = 0;
                 MediaItem.Builder b = new MediaItem.Builder().setUri(Uri.parse(url));
                 if ("hls".equals(kind)) b.setMimeType(MimeTypes.APPLICATION_M3U8);
                 MediaMetadata.Builder meta = new MediaMetadata.Builder().setTitle(title).setArtist(subtitle).setDisplayTitle(title);
@@ -444,6 +450,7 @@ public class NativePlayerPlugin extends Plugin {
             public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_BUFFERING) emit("waiting", null);
                 else if (state == Player.STATE_READY) {
+                    netRetries = 0;
                     JSObject o = new JSObject();
                     o.put("duration", durationSec());
                     o.put("seekable", player.isCurrentMediaItemSeekable());
@@ -474,6 +481,31 @@ public class NativePlayerPlugin extends Plugin {
 
             @Override
             public void onPlayerError(@NonNull PlaybackException error) {
+                if (player != null) {
+                    int c = error.errorCode;
+                    if (c == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                        player.seekToDefaultPosition();
+                        player.prepare();
+                        return;
+                    }
+                    boolean net = c == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+                            || c == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                            || c == PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+                            || c == PlaybackException.ERROR_CODE_TIMEOUT;
+                    if (net && netRetries < 4) {
+                        // On reprend au même endroit après une courte pause plutôt que d'afficher une erreur
+                        netRetries++;
+                        emit("waiting", null);
+                        final long pos = player.getCurrentPosition();
+                        handler.postDelayed(() -> {
+                            if (player == null) return;
+                            player.seekTo(pos);
+                            player.prepare();
+                            player.setPlayWhenReady(true);
+                        }, 1500L * netRetries);
+                        return;
+                    }
+                }
                 JSObject o = new JSObject();
                 o.put("code", error.errorCode);
                 o.put("name", error.getErrorCodeName());

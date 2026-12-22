@@ -1300,4 +1300,11 @@ export const en: Record<string, string> = {
   "Encore 30 minutes (code parent)": "30 more minutes (parent code)",
   "Changer de profil": "Switch profile",
   "Mix": "Mix",
+  "Le serveur met trop de temps à envoyer la vidéo (transcodage trop lent ou réseau saturé). Réessaie, ou choisis une qualité plus basse.": "The server is taking too long to send the video (transcoding too slow or network busy). Try again, or pick a lower quality.",
+  "Impossible de joindre le serveur. Vérifie ton Wi-Fi.": "Can't reach the server. Check your Wi-Fi.",
+  "Le serveur a refusé la vidéo (session expirée ou fichier introuvable).": "The server refused the video (session expired or file not found).",
+  "Fichier introuvable sur le serveur.": "File not found on the server.",
+  "La piste audio de ce fichier n'est pas prise en charge par l'appareil": "This file's audio track isn't supported by the device",
+  "Contenu protégé non lisible sur cet appareil": "Protected content can't be played on this device",
+  "code {0}": "code {0}",
 };

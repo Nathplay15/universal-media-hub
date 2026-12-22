@@ -1276,5 +1276,12 @@ const d: Record<string, string> = {
   "Encore 30 minutes (code parent)": "Mais 30 minutos (código do responsável)",
   "Changer de profil": "Trocar de perfil",
   "Mix": "Mix",
+  "Le serveur met trop de temps à envoyer la vidéo (transcodage trop lent ou réseau saturé). Réessaie, ou choisis une qualité plus basse.": "O servidor está demorando para enviar o vídeo (transcodificação lenta ou rede saturada). Tente de novo ou escolha uma qualidade menor.",
+  "Impossible de joindre le serveur. Vérifie ton Wi-Fi.": "Não foi possível acessar o servidor. Verifique seu Wi-Fi.",
+  "Le serveur a refusé la vidéo (session expirée ou fichier introuvable).": "O servidor recusou o vídeo (sessão expirada ou arquivo não encontrado).",
+  "Fichier introuvable sur le serveur.": "Arquivo não encontrado no servidor.",
+  "La piste audio de ce fichier n'est pas prise en charge par l'appareil": "A faixa de áudio deste arquivo não é compatível com o aparelho",
+  "Contenu protégé non lisible sur cet appareil": "Conteúdo protegido não pode ser reproduzido neste aparelho",
+  "code {0}": "código {0}",
 };
 export default d;
