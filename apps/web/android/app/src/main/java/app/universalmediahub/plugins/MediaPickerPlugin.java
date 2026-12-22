@@ -32,7 +32,10 @@ public class MediaPickerPlugin extends Plugin {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
-        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "video/*", "audio/*", "application/x-matroska", "application/octet-stream" });
+        boolean books = Boolean.TRUE.equals(call.getBoolean("books", false));
+        i.putExtra(Intent.EXTRA_MIME_TYPES, books
+            ? new String[] { "application/pdf", "application/epub+zip", "application/zip", "application/x-zip-compressed", "application/x-cbz", "application/x-cbr", "application/vnd.comicbook+zip", "application/vnd.comicbook-rar", "application/octet-stream" }
+            : new String[] { "video/*", "audio/*", "application/x-matroska", "application/octet-stream" });
         i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try {

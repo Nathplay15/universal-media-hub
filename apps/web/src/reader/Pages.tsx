@@ -109,7 +109,9 @@ export function Thumb({ info, index }: { info: ReaderInfo; index: number }) {
 
 /** Nettoie un chapitre EPUB : pas de scripts ni de styles externes, adresses rendues absolues */
 export function cleanChapter(html: string, base: string): string {
-  const doc = new DOMParser().parseFromString(html, html.trimStart().startsWith('<?xml') ? 'application/xhtml+xml' : 'text/html');
+  let doc = new DOMParser().parseFromString(html, html.trimStart().startsWith('<?xml') ? 'application/xhtml+xml' : 'text/html');
+  // XHTML mal formé (entités, balises oubliées) : lu comme une page web ordinaire
+  if (doc.getElementsByTagName('parsererror').length) doc = new DOMParser().parseFromString(html, 'text/html');
   const body = doc.body ?? doc.querySelector('body') ?? doc.documentElement;
   body.querySelectorAll('script, style, link, iframe, object, embed, form, meta').forEach((n) => n.remove());
   // Images SVG (<image xlink:href>) → <img>

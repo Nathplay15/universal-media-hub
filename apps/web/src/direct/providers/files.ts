@@ -5,8 +5,10 @@ import { basicHeader, httpText } from '../http';
 import { registerImageAuth } from '../../lib/nativeImage';
 import { normalizeBaseUrl } from '../caps';
 import { LanFiles, Dlna, MediaPicker, type PickedFile } from '../../plugins';
-import { AUDIO_EXTS, SUB_EXTS, VIDEO_EXTS, extOf, fileToItem, isMediaFile, isPhoto, mimeFor, sortFileItems, type FileEntry } from '../util';
-import type { DirectProvider } from '../types';
+import { AUDIO_EXTS, SUB_EXTS, VIDEO_EXTS, extOf, fileToItem, isBook, isMediaFile, isPhoto, mimeFor, sortFileItems, type FileEntry } from '../util';
+import type { DirectProvider, HomeRow, ReaderInfo } from '../types';
+import { openBook } from '../../lib/bookFile';
+import { noteShelf, resumeOn, shelfRow, shelfStore, withShelf } from '../../lib/bookShelf';
 import { tr } from '../../i18n';
 import { settingsStore } from '../../lib/store';
 
@@ -23,11 +25,11 @@ abstract class FsProvider implements DirectProvider {
 
   /** Fichiers montrés dans les dossiers (les photos seulement si la source sait les afficher) */
   protected shows(name: string): boolean {
-    return isMediaFile(name);
+    return isMediaFile(name) || isBook(name);
   }
 
   protected toItem(e: FileEntry): MediaItem {
-    return fileToItem(this.source.id, e);
+    return withShelf(fileToItem(this.source.id, e));
   }
 
   protected root(): string {
@@ -97,7 +99,7 @@ abstract class FsProvider implements DirectProvider {
       }
       for (const e of entries) {
         if (out.length >= limit) return;
-        if (e.name.toLowerCase().includes(ql) && (e.isDir || isMediaFile(e.name))) out.push(fileToItem(this.source.id, e));
+        if (e.name.toLowerCase().includes(ql) && (e.isDir || isMediaFile(e.name) || isBook(e.name))) out.push(this.toItem(e));
       }
       for (const e of entries) if (e.isDir) await walk(e.path, depth + 1);
     };
@@ -135,6 +137,24 @@ abstract class FsProvider implements DirectProvider {
     const { url, id } = await this.openUrl(path);
     const subtitles = VIDEO_EXTS.has(extOf(path)) ? await this.siblingSubs(path) : [];
     return { kind: 'direct', url, mimeType: mimeFor(path), subtitles, audioTracks: [], qualities: [], extra: { streamId: id, isAudio: AUDIO_EXTS.has(extOf(path)) } };
+  }
+
+  async getPages(localId: string): Promise<ReaderInfo> {
+    const path = decodeURIComponent(localId);
+    const item = (await this.getItem(localId))!;
+    const { url } = await this.openUrl(path);
+    // Taille et date dans la clé : un fichier remplacé sur le partage est repris
+    return resumeOn(item, await openBook({ url, headers: this.bookHeaders(), key: `${item.id}|${item.size ?? ''}|${item.dateAdded ?? ''}` }));
+  }
+  protected bookHeaders(): Record<string, string> {
+    return {};
+  }
+  async reportPage(localId: string, page: number, count: number): Promise<void> {
+    const it = await this.getItem(localId);
+    if (it) noteShelf(it, page, count);
+  }
+  async homeRows(): Promise<HomeRow[]> {
+    return shelfRow(this.source.id);
   }
 
   /** Lecture d'un fichier voisin (pochette, etc.) — non utilisé partout */
@@ -200,7 +220,7 @@ export class WebDavDirect extends FsProvider {
   }
 
   protected shows(name: string): boolean {
-    return isMediaFile(name) || (isPhoto(name) && (!/\.hei[cf]$/i.test(name) || !!this.preview('/', 1)));
+    return isMediaFile(name) || isBook(name) || (isPhoto(name) && (!/\.hei[cf]$/i.test(name) || !!this.preview('/', 1)));
   }
 
   protected toItem(e: FileEntry): MediaItem {
@@ -235,6 +255,12 @@ export class WebDavDirect extends FsProvider {
 
   protected root(): string {
     return '/';
+  }
+
+  protected bookHeaders(): Record<string, string> {
+    // App Android : l'adresse locale de l'app s'identifie déjà auprès du serveur
+    const a = this.auth();
+    return a && !Capacitor.isNativePlatform() ? { Authorization: basicHeader(a) } : {};
   }
 
   private encodePath(p: string): string {
@@ -424,7 +450,9 @@ function saveUris(l: UriFile[]): void {
 }
 const uriKey = (uri: string) => `uri:${uri}`;
 function uriItem(f: UriFile): MediaItem {
-  return fileToItem('device', { name: f.name, path: uriKey(f.uri), isDir: false, size: Math.max(0, f.size), modified: new Date(f.added).toISOString() });
+  // Nom sans extension (certains fournisseurs) : le type annoncé la donne
+  const ext = !isBook(f.name) && /^application\/(pdf|epub)/.exec(f.mime ?? '')?.[1];
+  return withShelf(fileToItem('device', { name: ext ? `${f.name}.${ext}` : f.name, path: uriKey(f.uri), isDir: false, size: Math.max(0, f.size), modified: new Date(f.added).toISOString() }));
 }
 
 /** Sélecteur natif disponible (app Android) */
@@ -433,14 +461,15 @@ export function nativePickerAvailable(): boolean {
 }
 
 /** Ouvre le sélecteur Android ; renvoie les éléments ajoutés (vide si annulé) */
-export async function pickDeviceFiles(): Promise<MediaItem[]> {
-  const { files } = await MediaPicker.pick();
-  return addDeviceUris(files);
+export async function pickDeviceFiles(books = false): Promise<MediaItem[]> {
+  const { files } = await MediaPicker.pick({ books });
+  const added = addDeviceUris(files);
+  return books ? added.filter((i) => i.type === 'comic') : added;
 }
 
 export function addDeviceUris(files: PickedFile[]): MediaItem[] {
   const now = Date.now();
-  const added: UriFile[] = files.filter((f) => isMediaFile(f.name) || /^(video|audio)\//.test(f.mime ?? '')).map((f, i) => ({ uri: f.uri, name: f.name, size: f.size, mime: f.mime, added: now + i }));
+  const added: UriFile[] = files.filter((f) => isMediaFile(f.name) || isBook(f.name) || /^application\/(pdf|epub\+zip)$/.test(f.mime ?? '') || /^(video|audio)\//.test(f.mime ?? '')).map((f, i) => ({ uri: f.uri, name: f.name, size: f.size, mime: f.mime, added: now + i }));
   const keep = loadUris().filter((x) => !added.some((a) => a.uri === x.uri));
   saveUris([...added, ...keep]);
   return added.map(uriItem);
@@ -454,6 +483,10 @@ export function forgetDeviceFile(localId: string): void {
     saveUris(loadUris().filter((x) => x.uri !== uri));
     if (nativePickerAvailable()) void MediaPicker.release({ uri }).catch(() => {});
   } else deviceFiles.delete(key);
+  shelfStore.set((s) => {
+    const { [`device:${localId}`]: _gone, ...rest } = s;
+    return rest;
+  });
 }
 
 export function addDeviceFiles(files: FileList | File[]): MediaItem[] {
@@ -468,7 +501,7 @@ export function addDeviceFiles(files: FileList | File[]): MediaItem[] {
 }
 
 export function listDeviceFiles(): MediaItem[] {
-  const web = [...deviceFiles.entries()].map(([key, f]) => fileToItem('device', { name: f.name, path: key, isDir: false, size: f.size, modified: new Date(f.lastModified).toISOString() }));
+  const web = [...deviceFiles.entries()].map(([key, f]) => withShelf(fileToItem('device', { name: f.name, path: key, isDir: false, size: f.size, modified: new Date(f.lastModified).toISOString() })));
   return sortFileItems([...loadUris().map(uriItem), ...web]);
 }
 
@@ -491,13 +524,28 @@ export class DeviceDirect implements DirectProvider {
       return u ? uriItem(u) : null;
     }
     const f = deviceFiles.get(key);
-    return f ? fileToItem('device', { name: f.name, path: key, isDir: false, size: f.size }) : null;
+    return f ? withShelf(fileToItem('device', { name: f.name, path: key, isDir: false, size: f.size })) : null;
   }
   async getChildren(): Promise<MediaItem[]> {
     return [];
   }
   async search(q: string): Promise<MediaItem[]> {
     return listDeviceFiles().filter((i) => i.title.toLowerCase().includes(q.toLowerCase()));
+  }
+  async getPages(localId: string): Promise<ReaderInfo> {
+    const key = decodeURIComponent(localId);
+    const item = await this.getItem(localId);
+    if (!item) throw new Error(tr("Fichier plus disponible : ajoute-le à nouveau depuis « Mes livres »"));
+    const uri = key.startsWith('uri:') ? key.slice(4) : undefined;
+    if (uri && !(await MediaPicker.check({ uri }).catch(() => ({ ok: true }))).ok) {
+      forgetDeviceFile(localId);
+      throw new Error(tr("Ce fichier a été déplacé ou supprimé du téléphone"));
+    }
+    return resumeOn(item, await openBook({ uri, blob: deviceFiles.get(key), key: item.id }));
+  }
+  async reportPage(localId: string, page: number, count: number): Promise<void> {
+    const it = await this.getItem(localId);
+    if (it) noteShelf(it, page, count);
   }
   async getStreamInfo(localId: string, opts: { native?: boolean } = {}): Promise<StreamInfo> {
     const key = decodeURIComponent(localId);

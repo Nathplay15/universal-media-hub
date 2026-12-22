@@ -47,6 +47,7 @@ const BigTitlesPage = lazy(() => import('./pages/BigTitlesPage'));
 const SleepPage = lazy(() => import('./pages/SleepPage'));
 const NightPage = lazy(() => import('./pages/SleepPage').then((m) => ({ default: m.NightPage })));
 const QuizPage = lazy(() => import('./pages/QuizPage'));
+const BooksPage = lazy(() => import('./pages/BooksPage'));
 const ImportPlaylistPage = lazy(() => import('./pages/ImportPlaylistPage'));
 const ChoosePage = lazy(() => import('./pages/ChoosePage'));
 const WeekPage = lazy(() => import('./pages/WeekPage'));
@@ -167,6 +168,7 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   else if (p === '/heard') page = <HeardPage />;
   else if (p === '/alarms' && !isKids) page = <AlarmsPage withRef={route.params.get('with') ?? undefined} />;
   else if (p === '/sleep') page = <SleepPage key={key} refId={route.params.get('ref') ?? undefined} />;
+  else if (p === '/books') page = <BooksPage />;
   else if (p === '/quiz') page = <QuizPage />;
   else if (p === '/import-playlist' && !isKids) page = <ImportPlaylistPage />;
   else if (p === '/choose') page = <ChoosePage />;

@@ -5,6 +5,8 @@ import { tr } from '../i18n';
 export const VIDEO_EXTS = new Set(['mkv', 'mp4', 'avi', 'mov', 'wmv', 'flv', 'webm', 'm4v', 'mpg', 'mpeg', 'ts', 'm2ts', 'mts', 'ogv', '3gp', 'vob', 'divx', 'iso']);
 export const AUDIO_EXTS = new Set(['mp3', 'flac', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'wma', 'alac', 'aiff', 'ape', 'mka']);
 export const SUB_EXTS = new Set(['srt', 'vtt', 'ass', 'ssa']);
+/** Livres et BD en un seul fichier (CBR : souvent un ZIP mal nommé) */
+export const BOOK_EXTS = new Set(['epub', 'cbz', 'cbr', 'pdf']);
 export const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp']);
 
 /** Adresse d'une liste HLS, y compris passée en paramètre à un relais (« ?url=…index.m3u8 ») */
@@ -108,7 +110,7 @@ export function fileToItem(sourceId: string, e: FileEntry): MediaItem {
   const isVideo = !e.isDir && VIDEO_EXTS.has(ext);
   const isAudio = !e.isDir && AUDIO_EXTS.has(ext);
   const parsed = isVideo ? parseName(e.name) : null;
-  const type: MediaItem['type'] = e.isDir ? 'folder' : isPhoto(e.name) ? 'photo' : isAudio ? 'track' : parsed?.season !== undefined ? 'episode' : isVideo ? 'movie' : 'video';
+  const type: MediaItem['type'] = e.isDir ? 'folder' : isBook(e.name) ? 'comic' : isPhoto(e.name) ? 'photo' : isAudio ? 'track' : parsed?.season !== undefined ? 'episode' : isVideo ? 'movie' : 'video';
   return {
     id: `${sourceId}:${encodeURIComponent(e.path)}`,
     provider: sourceId,
@@ -137,6 +139,8 @@ export function sortFileItems(items: MediaItem[]): MediaItem[] {
 
 /** Photos des dossiers ; les HEIC ne s'affichent qu'à travers un serveur qui les convertit (Nextcloud) */
 export const isPhoto = (name: string): boolean => IMAGE_EXTS.has(extOf(name)) || /^(gif|avif|heic|heif)$/.test(extOf(name));
+
+export const isBook = (name: string): boolean => BOOK_EXTS.has(extOf(name));
 
 export function isMediaFile(name: string): boolean {
   const e = extOf(name);

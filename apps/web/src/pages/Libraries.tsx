@@ -205,6 +205,11 @@ export default function Libraries() {
           <span className="ico" style={{ background: 'linear-gradient(135deg,#3a7bd5,#00d2ff)' }}><Icon name="phone" size={20} /></span>
           <div><div className="n">{tr("Fichiers du téléphone")}</div><div className="c">{tr("Ouvrir une vidéo ou un son")}</div></div>
         </button>
+        <button className="lib-tile" onClick={() => navigate('/books')}>
+          <div className="glow" style={{ background: 'linear-gradient(135deg,#b45309,#f59e0b)' }} />
+          <span className="ico" style={{ background: 'linear-gradient(135deg,#b45309,#f59e0b)' }}><Icon name="book-open" size={20} /></span>
+          <div><div className="n">{tr("Mes livres")}</div><div className="c">{tr("EPUB, PDF et BD du téléphone")}</div></div>
+        </button>
         <button className="lib-tile" onClick={() => navigate('/mylist?tab=history')}>
           <div className="glow" style={{ background: 'linear-gradient(135deg,#8e2de2,#4a00e0)' }} />
           <span className="ico" style={{ background: 'linear-gradient(135deg,#8e2de2,#4a00e0)' }}><Icon name="history" size={20} /></span>

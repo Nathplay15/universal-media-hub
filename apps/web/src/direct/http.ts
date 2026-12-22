@@ -103,7 +103,7 @@ export async function httpText(url: string, opts: HttpOpts = {}): Promise<HttpRe
 /** Fichier binaire (image, livre…) : pile native sur Android (pas de CORS, http en clair), sinon fetch */
 export async function httpBlob(url: string, opts: { headers?: Record<string, string>; timeoutMs?: number } = {}): Promise<Blob> {
   const timeout = opts.timeoutMs ?? 30000;
-  if (Capacitor.isNativePlatform()) {
+  if (Capacitor.isNativePlatform() && !/^(blob|data):/.test(url)) {
     const r = await CapacitorHttp.request({ url, method: 'GET', headers: opts.headers ?? {}, responseType: 'blob', connectTimeout: timeout, readTimeout: timeout });
     if (r.status < 200 || r.status >= 300) throw new Error(`HTTP ${r.status}`);
     if (typeof r.data !== 'string') throw new Error(tr("réponse vide"));

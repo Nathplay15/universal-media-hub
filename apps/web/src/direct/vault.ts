@@ -19,6 +19,7 @@ export type DirectSourceType =
   | 'audiobookshelf'
   | 'kavita'
   | 'komga'
+  | 'opds'
   | 'radio'
   | 'sonarr'
   | 'radarr'

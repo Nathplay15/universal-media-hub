@@ -226,11 +226,20 @@ export const ExternalPlayer = registerPlugin<ExternalPlayerPlugin>('ExternalPlay
 
 export interface PickedFile { uri: string; name: string; size: number; mime?: string }
 export interface MediaPickerPlugin {
-  pick(): Promise<{ files: PickedFile[] }>;
+  pick(o?: { books?: boolean }): Promise<{ files: PickedFile[] }>;
   check(o: { uri: string }): Promise<{ ok: boolean }>;
   release(o: { uri: string }): Promise<void>;
 }
 export const MediaPicker = registerPlugin<MediaPickerPlugin>('MediaPicker');
+/** Livres en un seul fichier : lecture par morceaux et pages de PDF */
+export interface BooksPlugin {
+  prepare(o: { uri: string }): Promise<{ uri: string; size: number }>;
+  fetch(o: { url: string; headers: Record<string, string>; key: string }): Promise<{ uri: string; size: number }>;
+  read(o: { uri: string; offset: number; length: number }): Promise<{ data: string }>;
+  pdfOpen(o: { uri: string }): Promise<{ count: number }>;
+  pdfPage(o: { uri: string; page: number; width: number }): Promise<{ data: string }>;
+}
+export const Books = registerPlugin<BooksPlugin>('Books');
 export const Downloads = registerPlugin<DownloadsPlugin>('Downloads');
 export const LanFiles = registerPlugin<LanFilesPlugin>('LanFiles');
 export const Dlna = registerPlugin<DlnaPlugin>('Dlna');
