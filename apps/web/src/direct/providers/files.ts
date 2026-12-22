@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import type { DirectSource } from '../vault';
 import { httpText } from '../http';
 import { normalizeBaseUrl } from '../caps';
-import { LanFiles, Dlna } from '../../plugins';
+import { LanFiles, Dlna, MediaPicker, type PickedFile } from '../../plugins';
 import { AUDIO_EXTS, SUB_EXTS, VIDEO_EXTS, extOf, fileToItem, isMediaFile, mimeFor, sortFileItems, type FileEntry } from '../util';
 import type { DirectProvider } from '../types';
 import { tr } from '../../i18n';
@@ -353,9 +353,59 @@ export class DlnaDirect implements DirectProvider {
 
 /* ----------------------------------------------- Fichiers de l'appareil ---- */
 
-/** Fichiers choisis sur l'appareil (sélecteur système) : conservés le temps de la session. */
+/** Fichiers choisis sur l'appareil dans le navigateur (sélecteur web) : conservés le temps de la session. */
 const deviceFiles = new Map<string, File>();
 const deviceUrls = new Map<string, string>();
+
+/**
+ * Fichiers choisis avec le sélecteur Android : adresses content:// gardées d'un lancement à l'autre
+ * (autorisation persistante), lues par ExoPlayer pour la vidéo.
+ */
+interface UriFile { uri: string; name: string; size: number; mime?: string; added: number }
+const URI_KEY = 'umh_device_uris';
+function loadUris(): UriFile[] {
+  try {
+    return JSON.parse(globalThis.localStorage?.getItem(URI_KEY) ?? '[]') as UriFile[];
+  } catch {
+    return [];
+  }
+}
+function saveUris(l: UriFile[]): void {
+  globalThis.localStorage?.setItem(URI_KEY, JSON.stringify(l.slice(0, 300)));
+}
+const uriKey = (uri: string) => `uri:${uri}`;
+function uriItem(f: UriFile): MediaItem {
+  return fileToItem('device', { name: f.name, path: uriKey(f.uri), isDir: false, size: Math.max(0, f.size), modified: new Date(f.added).toISOString() });
+}
+
+/** Sélecteur natif disponible (app Android) */
+export function nativePickerAvailable(): boolean {
+  return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('MediaPicker');
+}
+
+/** Ouvre le sélecteur Android ; renvoie les éléments ajoutés (vide si annulé) */
+export async function pickDeviceFiles(): Promise<MediaItem[]> {
+  const { files } = await MediaPicker.pick();
+  return addDeviceUris(files);
+}
+
+export function addDeviceUris(files: PickedFile[]): MediaItem[] {
+  const now = Date.now();
+  const added: UriFile[] = files.filter((f) => isMediaFile(f.name) || /^(video|audio)\//.test(f.mime ?? '')).map((f, i) => ({ uri: f.uri, name: f.name, size: f.size, mime: f.mime, added: now + i }));
+  const keep = loadUris().filter((x) => !added.some((a) => a.uri === x.uri));
+  saveUris([...added, ...keep]);
+  return added.map(uriItem);
+}
+
+/** Retire un fichier de la liste (et rend l'autorisation au système) */
+export function forgetDeviceFile(localId: string): void {
+  const key = decodeURIComponent(localId);
+  if (key.startsWith('uri:')) {
+    const uri = key.slice(4);
+    saveUris(loadUris().filter((x) => x.uri !== uri));
+    if (nativePickerAvailable()) void MediaPicker.release({ uri }).catch(() => {});
+  } else deviceFiles.delete(key);
+}
 
 export function addDeviceFiles(files: FileList | File[]): MediaItem[] {
   const out: MediaItem[] = [];
@@ -369,7 +419,8 @@ export function addDeviceFiles(files: FileList | File[]): MediaItem[] {
 }
 
 export function listDeviceFiles(): MediaItem[] {
-  return sortFileItems([...deviceFiles.entries()].map(([key, f]) => fileToItem('device', { name: f.name, path: key, isDir: false, size: f.size, modified: new Date(f.lastModified).toISOString() })));
+  const web = [...deviceFiles.entries()].map(([key, f]) => fileToItem('device', { name: f.name, path: key, isDir: false, size: f.size, modified: new Date(f.lastModified).toISOString() }));
+  return sortFileItems([...loadUris().map(uriItem), ...web]);
 }
 
 export class DeviceDirect implements DirectProvider {
@@ -386,6 +437,10 @@ export class DeviceDirect implements DirectProvider {
   }
   async getItem(localId: string): Promise<MediaItem | null> {
     const key = decodeURIComponent(localId);
+    if (key.startsWith('uri:')) {
+      const u = loadUris().find((x) => uriKey(x.uri) === key);
+      return u ? uriItem(u) : null;
+    }
     const f = deviceFiles.get(key);
     return f ? fileToItem('device', { name: f.name, path: key, isDir: false, size: f.size }) : null;
   }
@@ -395,8 +450,21 @@ export class DeviceDirect implements DirectProvider {
   async search(q: string): Promise<MediaItem[]> {
     return listDeviceFiles().filter((i) => i.title.toLowerCase().includes(q.toLowerCase()));
   }
-  async getStreamInfo(localId: string): Promise<StreamInfo> {
+  async getStreamInfo(localId: string, opts: { native?: boolean } = {}): Promise<StreamInfo> {
     const key = decodeURIComponent(localId);
+    if (key.startsWith('uri:')) {
+      const u = loadUris().find((x) => uriKey(x.uri) === key);
+      if (!u) throw new Error(tr("Fichier plus disponible : rouvre-le depuis « Fichiers du téléphone »"));
+      if (nativePickerAvailable() && !(await MediaPicker.check({ uri: u.uri }).catch(() => ({ ok: true }))).ok) {
+        forgetDeviceFile(localId);
+        throw new Error(tr("Ce fichier a été déplacé ou supprimé du téléphone"));
+      }
+      const audio = AUDIO_EXTS.has(extOf(u.name)) || (u.mime ?? '').startsWith('audio/');
+      // Vidéo : ExoPlayer lit l'adresse content:// telle quelle ; son et lecteur web : via le serveur local de l'app
+      const web = Capacitor.convertFileSrc(u.uri);
+      // (si ExoPlayer échoue sur ce fichier, le lecteur web le redemande sans `native`)
+      return { kind: 'direct', url: audio || !opts.native ? web : u.uri, mimeType: u.mime || mimeFor(u.name), subtitles: [], audioTracks: [], qualities: [], extra: { isAudio: audio } };
+    }
     const f = deviceFiles.get(key);
     if (!f) throw new Error(tr("Fichier plus disponible : rouvre-le depuis « Fichiers du téléphone »"));
     let url = deviceUrls.get(key);

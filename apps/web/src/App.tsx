@@ -133,7 +133,7 @@ function MainApp() {
     page = <ReaderPage key={key} refId={route.params.get('ref') ?? ''} />;
   } else if (p === '/play') {
     fullscreen = true;
-    page = <PlayerPage key={key} refId={route.params.get('ref') ?? ''} start={route.params.get('start')} />;
+    page = <PlayerPage key={key} refId={route.params.get('ref') ?? ''} start={route.params.get('start')} trailer={route.params.get('trailer') === '1'} />;
   } else if (p === '/remote') {
     fullscreen = true;
     page = <RemotePage sourceId={route.params.get('source') ?? ''} refId={route.params.get('ref') ?? undefined} />;

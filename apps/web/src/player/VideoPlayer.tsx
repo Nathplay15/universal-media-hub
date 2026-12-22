@@ -404,7 +404,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       lastTick.current = el.currentTime;
       if (!started.current) {
         started.current = true;
-        void reportPlayback(item.id, 'start', el.currentTime, el.duration || dur);
+        if (!item.extra?.trailer) void reportPlayback(item.id, 'start', el.currentTime, el.duration || dur);
       }
       if (s.keepScreenOn) {
         (navigator as unknown as { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen').then((w) => (wakeLock.current = w)).catch(() => {});
@@ -413,7 +413,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     const onPause = () => {
       setPlaying(false);
       setUi(true);
-      void reportPlayback(item.id, 'pause', el.currentTime, el.duration || dur, { paused: true });
+      if (!item.extra?.trailer) void reportPlayback(item.id, 'pause', el.currentTime, el.duration || dur, { paused: true });
       void wakeLock.current?.release().catch(() => {});
       wakeLock.current = null;
     };
@@ -499,7 +499,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       const delta = Math.max(0, Math.min(15, el.currentTime - lastTick.current));
       lastTick.current = el.currentTime;
       recordProgress(item, el.currentTime, el.duration, delta);
-      void reportPlayback(item.id, state, el.currentTime, el.duration, { paused: el.paused });
+      if (!item.extra?.trailer) void reportPlayback(item.id, state, el.currentTime, el.duration, { paused: el.paused });
     };
     const id = window.setInterval(() => {
       if (!v()?.paused) save('progress');
@@ -694,7 +694,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       channelList(item.id).then(setChannels).catch(() => {});
       return;
     }
-    nextUp(item).then(setNext).catch(() => {});
+    if (!item.extra?.trailer) nextUp(item).then(setNext).catch(() => {});
     getSources().then((src) => setKodis(src.filter((x) => x.type === 'kodi' && x.enabled))).catch(() => {});
   }, [item, isLive]);
 

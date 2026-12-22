@@ -790,6 +790,7 @@ function Playback() {
       <Group title={tr("Musique")}>
         <Row icon="sliders" color="linear-gradient(135deg,#f7971e,#ffd200)" title={tr("Égaliseur")} sub={s.eqEnabled ? tr("Activé · {0}", [s.eqPreset === 'custom' ? tr("Personnalisé") : EQ_PRESETS.find((p) => p.id === s.eqPreset)?.label() ?? '']) : tr("Désactivé")} onClick={() => setEq(true)} />
         <Select k="crossfade" icon="shuffle" color="linear-gradient(135deg,#ff6a88,#ff99ac)" title={tr("Fondu enchaîné")} sub={tr("La fin d'un titre se fond dans le début du suivant")} options={[[0, tr("Désactivé")], [2, '2 s'], [4, '4 s'], [6, '6 s'], [8, '8 s'], [12, '12 s']]} />
+        <Toggle k="normalizeVolume" icon="volume" color="linear-gradient(135deg,#43cea2,#185a9d)" title={tr("Volume égal entre les titres")} sub={tr("Baisse les morceaux trop forts grâce à l'analyse du serveur (Jellyfin 10.9 et plus)")} />
         <Toggle k="onlineLyrics" icon="mic" title={tr("Paroles depuis LRCLIB")} sub={tr("Quand le serveur n'a pas les paroles, elles sont cherchées sur lrclib.net (seuls l'artiste et le titre sont envoyés)")} />
       </Group>
       {eq && <EqualizerSheet onClose={() => setEq(false)} />}

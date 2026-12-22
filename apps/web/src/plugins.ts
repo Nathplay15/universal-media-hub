@@ -157,6 +157,14 @@ export interface ExternalPlayerPlugin {
   open(o: { url: string; app?: string; title?: string; positionMs?: number; subtitles?: { url: string; name: string }[]; headers?: Record<string, string> }): Promise<{ positionMs: number; durationMs: number; endBy: string; ok: boolean }>;
 }
 export const ExternalPlayer = registerPlugin<ExternalPlayerPlugin>('ExternalPlayer');
+
+export interface PickedFile { uri: string; name: string; size: number; mime?: string }
+export interface MediaPickerPlugin {
+  pick(): Promise<{ files: PickedFile[] }>;
+  check(o: { uri: string }): Promise<{ ok: boolean }>;
+  release(o: { uri: string }): Promise<void>;
+}
+export const MediaPicker = registerPlugin<MediaPickerPlugin>('MediaPicker');
 export const Downloads = registerPlugin<DownloadsPlugin>('Downloads');
 export const LanFiles = registerPlugin<LanFilesPlugin>('LanFiles');
 export const Dlna = registerPlugin<DlnaPlugin>('Dlna');

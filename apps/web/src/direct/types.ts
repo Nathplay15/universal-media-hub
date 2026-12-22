@@ -64,7 +64,7 @@ export interface DirectProvider {
   getItem(localId: string): Promise<MediaItem | null>;
   getChildren(localId: string): Promise<MediaItem[]>;
   search(q: string, limit?: number): Promise<MediaItem[]>;
-  getStreamInfo(localId: string, opts?: { transcode?: boolean; maxBitrate?: number; audioIndex?: number }): Promise<StreamInfo>;
+  getStreamInfo(localId: string, opts?: { transcode?: boolean; maxBitrate?: number; audioIndex?: number; native?: boolean }): Promise<StreamInfo>;
   control?(localId: string, action: string, value?: number | string): Promise<unknown>;
   /** Rangées spécifiques à la source pour l'accueil (Reprendre, À suivre, Ajouts récents…) */
   homeRows?(): Promise<HomeRow[]>;
@@ -72,6 +72,8 @@ export interface DirectProvider {
   setFavorite?(localId: string, favorite: boolean): Promise<void>;
   reportPlayback?(localId: string, state: PlaybackState, position: number, duration: number, ctx?: Record<string, unknown>): Promise<void>;
   related?(localId: string): Promise<MediaItem[]>;
+  /** Bande-annonce stockée sur le serveur (identifiant local d'un élément lisible), null s'il n'y en a pas */
+  localTrailer?(localId: string): Promise<string | null>;
   /** Épisode suivant (sinon déduit génériquement des enfants de la saison) */
   nextEpisode?(localId: string): Promise<MediaItem | null>;
   genres?(libraryId: string): Promise<string[]>;

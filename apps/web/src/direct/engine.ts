@@ -228,6 +228,15 @@ export async function related(ref: string): Promise<MediaItem[]> {
   return remember(await p.related(localId).catch(() => []));
 }
 
+/** Bande-annonce stockée sur le serveur, lue dans le lecteur de l'app (référence complète), ou null */
+export async function localTrailer(ref: string): Promise<string | null> {
+  const { instanceId, localId } = splitRef(ref);
+  const p = await providerFor(instanceId);
+  if (!p.localTrailer) return null;
+  const id = await p.localTrailer(localId).catch(() => null);
+  return id ? `${instanceId}:${id}` : null;
+}
+
 /* --------------------------------------------------------------- Recherche */
 
 export async function search(q: string, limit = 40, onPartial?: (items: MediaItem[], pending: number) => void): Promise<MediaItem[]> {

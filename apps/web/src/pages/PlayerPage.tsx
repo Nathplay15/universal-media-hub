@@ -15,7 +15,7 @@ import { playExternal, useExternalFor } from '../player/external';
 
 type Loaded = { item: MediaItem; stream: Awaited<ReturnType<typeof getStream>>; opts: StreamOpts };
 
-export default function PlayerPage({ refId, start }: { refId: string; start: string | null }) {
+export default function PlayerPage({ refId, start, trailer }: { refId: string; start: string | null; trailer?: boolean }) {
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cached = cachedItem(refId);
@@ -34,8 +34,10 @@ export default function PlayerPage({ refId, start }: { refId: string; start: str
         const [item, first] = await Promise.all([getItem(refId), getStream(refId, opts)]);
         let stream = first;
         if (!alive) return;
-        const it = item ?? cached;
-        if (!it) throw new Error(tr("Élément introuvable"));
+        const found = item ?? cached;
+        if (!found) throw new Error(tr("Élément introuvable"));
+        // Bande-annonce : jamais dans l'historique, la reprise ni « À suivre »
+        const it = trailer ? { ...found, extra: { ...found.extra, trailer: true } } : found;
         if (stream.kind === 'remote') {
           navigate(routes.remote(splitRef(refId).instanceId, refId), true);
           return;

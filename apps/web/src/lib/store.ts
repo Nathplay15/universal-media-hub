@@ -132,6 +132,8 @@ export interface Settings {
   eqEnabled: boolean;
   /** Fondu enchaîné entre deux titres (secondes, 0 = désactivé) */
   crossfade: number;
+  /** Normalisation du volume entre les titres (ReplayGain / LUFS du serveur) */
+  normalizeVolume: boolean;
   /** Paroles cherchées sur LRCLIB quand le serveur n'en a pas */
   onlineLyrics: boolean;
   eqPreset: string;
@@ -222,6 +224,7 @@ export const DEFAULT_SETTINGS: Settings = {
   downloadQuality: 0,
   eqEnabled: false,
   crossfade: 0,
+  normalizeVolume: true,
   onlineLyrics: true,
   eqPreset: 'flat',
   eqGains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -366,6 +369,7 @@ function addDaily(item: MediaItem, secs: number): void {
 }
 
 export function recordProgress(item: MediaItem, position: number, duration: number, deltaWatched = 0): void {
+  if (item.extra?.trailer) return; // bande-annonce : ni historique ni reprise
   addDaily(item, Math.max(0, deltaWatched));
   historyStore.set((h) => {
     const prev = h[item.id];
@@ -386,6 +390,7 @@ export function recordProgress(item: MediaItem, position: number, duration: numb
 }
 
 export function recordPlayStart(item: MediaItem): void {
+  if (item.extra?.trailer) return;
   historyStore.set((h) => {
     const prev = h[item.id];
     return {

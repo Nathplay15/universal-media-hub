@@ -42,7 +42,10 @@ interface JfMediaSource {
 }
 
 interface JfItem {
+  /** Normalisation du volume (dB, Jellyfin 10.9+) */
+  NormalizationGain?: number;
   RemoteTrailers?: { Url?: string; Name?: string }[];
+  LocalTrailerCount?: number;
   Trickplay?: Record<string, Record<string, { Width: number; Height: number; TileWidth: number; TileHeight: number; ThumbnailCount: number; Interval: number }>>;
   Id: string;
   Name: string;
@@ -456,7 +459,7 @@ export class JellyfinDirect implements DirectProvider {
       mediaInfo: v || a
         ? { resolution: res, videoCodec: v?.Codec?.toUpperCase(), audioCodec: a?.Codec?.toUpperCase(), container: ms?.Container?.toUpperCase(), hdr: !!v?.VideoRange && v.VideoRange !== 'SDR', channels: a?.Channels }
         : undefined,
-      extra: { jfType: it.Type, playlistItemId: it.PlaylistItemId, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType, tmdbId: it.ProviderIds?.Tmdb, imdbId: it.ProviderIds?.Imdb, tvdbId: it.ProviderIds?.Tvdb, trailerUrl: it.RemoteTrailers?.find((t) => t.Url)?.Url },
+      extra: { jfType: it.Type, playlistItemId: it.PlaylistItemId, positionTicks: ud.PlaybackPositionTicks, collectionType: it.CollectionType, tmdbId: it.ProviderIds?.Tmdb, imdbId: it.ProviderIds?.Imdb, tvdbId: it.ProviderIds?.Tvdb, trailerUrl: it.RemoteTrailers?.find((t) => t.Url)?.Url, localTrailers: it.LocalTrailerCount || undefined, normGain: typeof it.NormalizationGain === 'number' ? it.NormalizationGain : undefined },
     };
   }
 
@@ -694,6 +697,12 @@ export class JellyfinDirect implements DirectProvider {
     return (r.Lyrics ?? []).map((l) => ({ text: l.Text ?? '', start: typeof l.Start === 'number' ? l.Start / 1e7 : undefined }));
   }
 
+  async localTrailer(localId: string): Promise<string | null> {
+    await this.init();
+    const r = (await this.get(`${this.items()}/${localId}/LocalTrailers`).catch(() => [])) as JfItem[] | { Items?: JfItem[] };
+    const list = Array.isArray(r) ? r : (r.Items ?? []);
+    return list[0]?.Id ?? null;
+  }
   async related(localId: string): Promise<MediaItem[]> {
     await this.init();
     const r = (await this.get(`/Items/${localId}/Similar?${this.uq()}&Limit=18&Fields=${FIELDS}`)) as { Items?: JfItem[] };

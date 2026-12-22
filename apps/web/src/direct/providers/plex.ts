@@ -24,6 +24,8 @@ interface PlexStream {
 
 interface PlexMeta {
   ratingKey: string;
+  /** Bande-annonce principale (« /library/metadata/1234 ») */
+  primaryExtraKey?: string;
   key?: string;
   type: string;
   title: string;
@@ -232,7 +234,7 @@ export class PlexDirect implements DirectProvider {
       isFolder: type === 'collection' || type === 'playlist' || type === 'artist',
       size: media?.Part?.[0]?.size,
       mediaInfo: media ? { resolution: res, videoCodec: media.videoCodec?.toUpperCase(), audioCodec: media.audioCodec?.toUpperCase(), container: media.container?.toUpperCase(), channels: media.audioChannels } : undefined,
-      extra: { ratingKey: m.ratingKey, playlistItemId: m.playlistItemID, viewOffset: m.viewOffset, tmdbId: m.Guid?.find((g) => g.id.startsWith('tmdb://'))?.id.slice(7), imdbId: m.Guid?.find((g) => g.id.startsWith('imdb://'))?.id.slice(7), tvdbId: m.Guid?.find((g) => g.id.startsWith('tvdb://'))?.id.slice(7) },
+      extra: { ratingKey: m.ratingKey, playlistItemId: m.playlistItemID, viewOffset: m.viewOffset, tmdbId: m.Guid?.find((g) => g.id.startsWith('tmdb://'))?.id.slice(7), imdbId: m.Guid?.find((g) => g.id.startsWith('imdb://'))?.id.slice(7), tvdbId: m.Guid?.find((g) => g.id.startsWith('tvdb://'))?.id.slice(7), localTrailers: m.primaryExtraKey ? 1 : undefined },
     };
   }
 
@@ -404,6 +406,12 @@ export class PlexDirect implements DirectProvider {
     await httpText(`${this.base}/:/${watched ? 'scrobble' : 'unscrobble'}?identifier=com.plexapp.plugins.library&key=${localId}&X-Plex-Token=${this.token}`, { headers: this.headers() });
   }
 
+  async localTrailer(localId: string): Promise<string | null> {
+    await this.init();
+    const m = await this.meta(localId).catch(() => null);
+    const k = m?.primaryExtraKey?.match(/\/library\/metadata\/(\d+)/)?.[1];
+    return k ?? null;
+  }
   async related(localId: string): Promise<MediaItem[]> {
     await this.init();
     const r = await this.get(`/library/metadata/${localId}/similar?count=18`).catch(() => null);

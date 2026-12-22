@@ -7,7 +7,7 @@ import { gradientFor } from '../lib/format';
 import { TopBar } from '../ui/Layout';
 import { Icon } from '../ui/icons';
 import { Empty, Notice } from '../ui/Empty';
-import { addDeviceFiles } from '../direct/providers/files';
+import { addDeviceFiles, nativePickerAvailable, pickDeviceFiles } from '../direct/providers/files';
 import { playItem } from '../lib/actions';
 import { haptic } from '../lib/theme';
 import { useStore } from '../lib/store';
@@ -104,7 +104,17 @@ export default function Libraries() {
           <span className="ico" style={{ background: 'linear-gradient(135deg,#8e2de2,#c86dd7)' }}><Icon name="podcast" size={20} /></span>
           <div><div className="n">{tr("Podcasts")}</div><div className="c">{tr("Découvrir et s'abonner")}</div></div>
         </button>
-        <button className="lib-tile" onClick={() => fileRef.current?.click()}>
+        <button
+          className="lib-tile"
+          onClick={() => {
+            // App Android : sélecteur natif (fichiers gardés d'un lancement à l'autre, vidéo lue par ExoPlayer)
+            if (nativePickerAvailable())
+              void pickDeviceFiles()
+                .then((items) => { if (items.length) void playItem(items[0], items); })
+                .catch(() => fileRef.current?.click());
+            else fileRef.current?.click();
+          }}
+        >
           <div className="glow" style={{ background: 'linear-gradient(135deg,#3a7bd5,#00d2ff)' }} />
           <span className="ico" style={{ background: 'linear-gradient(135deg,#3a7bd5,#00d2ff)' }}><Icon name="phone" size={20} /></span>
           <div><div className="n">{tr("Fichiers du téléphone")}</div><div className="c">{tr("Ouvrir une vidéo ou un son")}</div></div>

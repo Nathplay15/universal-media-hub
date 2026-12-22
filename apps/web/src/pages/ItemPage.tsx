@@ -2,7 +2,7 @@ import { openExternal } from '../lib/external';
 import { useEffect, useMemo, useState } from 'react';
 import { Sheet, SheetItem } from '../ui/Sheet';
 import type { MediaItem } from '@umh/types';
-import { cachedItem, canEditPlaylists, getChildren, getItem, related, setFavorite, setWatched } from '../direct/engine';
+import { cachedItem, canEditPlaylists, getChildren, getItem, localTrailer, related, setFavorite, setWatched } from '../direct/engine';
 import { PlaylistEditor } from '../ui/PlaylistEditor';
 import { favoritesStore, useStore, watchedStore } from '../lib/store';
 import { endsAt, epCode, fmtDuration, fmtRemaining, initials, typeLabel } from '../lib/format';
@@ -310,9 +310,18 @@ export default function ItemPage({ refId }: { refId: string }) {
           {tr("Plus")}
         </div>
       </div>
-      {typeof it.extra?.trailerUrl === 'string' && (
+      {(typeof it.extra?.trailerUrl === 'string' || Boolean(it.extra?.localTrailers)) && (
         <div style={{ padding: '14px var(--pad) 0' }}>
-          <button className="btn btn-soft" onClick={() => openExternal(it.extra!.trailerUrl as string)}>
+          <button
+            className="btn btn-soft"
+            onClick={async () => {
+              // Bande-annonce stockée sur le serveur : lue dans l'app (ExoPlayer) ; sinon lien YouTube
+              const local = it.extra?.localTrailers ? await localTrailer(it.id).catch(() => null) : null;
+              if (local) navigate(routes.play(local, '&start=0&trailer=1'));
+              else if (typeof it.extra?.trailerUrl === 'string') openExternal(it.extra.trailerUrl);
+              else toast(tr("Bande-annonce introuvable"), 'err');
+            }}
+          >
             <Icon name="play" size={18} /> {tr("Bande-annonce")}
           </button>
         </div>

@@ -7,6 +7,7 @@ import { bookmarks as listBookmarks, canBookmark, deleteBookmark, getStream, lyr
 import type { Bookmark, LyricLine } from '../direct/types';
 import { recordPlayStart, recordProgress, settingsStore, useSettings, useStore } from '../lib/store';
 import { corsOk, isRouted, resumeEq, routeThroughEq } from '../lib/equalizer';
+import { trackGain } from '../lib/replayGain';
 import { EqualizerSheet } from '../ui/Equalizer';
 import { fmtClock } from '../lib/format';
 import { haptic } from '../lib/theme';
@@ -78,6 +79,8 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const fadeTimer = useRef<number | undefined>(undefined);
   const fadingOut = useRef(false);
   const fadeIn = useRef(false);
+  /** Volume du titre en cours après normalisation (1 = inchangé) */
+  const gain = useRef(1);
   /** Flux du titre suivant résolu à l'avance (enchaînement sans attente) */
   const prefetch = useRef<{ id: string; p: Promise<StreamInfo> } | null>(null);
   const ramp = (a: HTMLAudioElement, to: number, secs: number, done?: () => void) => {
@@ -137,7 +140,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const [karaoke, setKaraoke] = useState(false);
   // Minuterie annulée pendant la baisse du son : volume rétabli
   useEffect(() => {
-    if (sleepAt === null && el.current && !fadingOut.current && el.current.volume < 1) el.current.volume = 1;
+    if (sleepAt === null && el.current && !fadingOut.current && el.current.volume < gain.current) el.current.volume = gain.current;
   }, [sleepAt]);
   const posFn = useRef(() => (el.current ? timeOf(el.current) : 0));
   const [marks, setMarks] = useState<Bookmark[] | null>(null);
@@ -177,7 +180,8 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     // Fondu : le nouveau titre démarre en silence puis monte, sinon volume normal
     window.clearInterval(fadeTimer.current);
     fadingOut.current = false;
-    a.volume = fadeIn.current ? 0 : 1;
+    gain.current = trackGain(cur);
+    a.volume = fadeIn.current ? 0 : gain.current;
     (pre ?? getStream(cur.id))
       .catch(() => getStream(cur.id))
       .then(async (stream) => {
@@ -371,7 +375,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
           // Retour en arrière pendant le fondu : on l'annule
           fadingOut.current = false;
           window.clearInterval(fadeTimer.current);
-          a.volume = 1;
+          a.volume = gain.current;
         }
       }
       const sl = sleepRef.current;
@@ -381,11 +385,11 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         const due = sl === 'chapter' ? !!nextCh && now >= nextCh.start - 0.4 : Date.now() >= sl;
         // Les 15 dernières secondes : le son baisse doucement au lieu de couper d'un coup
         const left = sl === 'chapter' ? (nextCh ? nextCh.start - 0.4 - now : Infinity) : (sl - Date.now()) / 1000;
-        if (!fadingOut.current && left < 15 && left > 0) a.volume = Math.max(0.05, left / 15);
+        if (!fadingOut.current && left < 15 && left > 0) a.volume = Math.max(0.05, left / 15) * gain.current;
         if (due) {
           setSleepAt(null);
           audioStore.set((x) => ({ ...x, playing: false }));
-          window.setTimeout(() => { if (!fadingOut.current) a.volume = 1; }, 400);
+          window.setTimeout(() => { if (!fadingOut.current) a.volume = gain.current; }, 400);
           toast(tr("Minuterie : lecture en pause"), 'info');
         }
       }
@@ -424,7 +428,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       audioStore.set((s) => ({ ...s, buffering: false, playing: true }));
       if (fadeIn.current) {
         fadeIn.current = false;
-        ramp(a, 1, Math.min(3, Math.max(1, settingsStore.get().crossfade)));
+        ramp(a, gain.current, Math.min(3, Math.max(1, settingsStore.get().crossfade)));
       }
     };
     const onWaiting = () => audioStore.set((s) => ({ ...s, buffering: true }));
@@ -434,7 +438,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       if (fadingOut.current && !a.ended) {
         fadingOut.current = false;
         window.clearInterval(fadeTimer.current);
-        a.volume = 1;
+        a.volume = gain.current;
       }
     };
     const onError = () => {

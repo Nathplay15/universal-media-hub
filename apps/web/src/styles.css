@@ -1191,7 +1191,7 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .p-recap .k { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; opacity: .7; font-weight: 700; }
 .p-recap .t { font-weight: 800; margin: 3px 0 6px; }
 .p-recap p { margin: 0 0 10px; font-size: .88rem; line-height: 1.45; opacity: .9; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-.moments { margin: 4px 0 14px; }
+.moments { padding: 16px var(--pad) 0; }
 .moments-h { display: flex; align-items: center; gap: 6px; font-weight: 750; font-size: .9rem; margin-bottom: 8px; color: var(--text-2, inherit); }
 .moment-chip { display: inline-flex; align-items: center; gap: 2px; }
 .moment-chip .chip { display: inline-flex; align-items: center; gap: 6px; }

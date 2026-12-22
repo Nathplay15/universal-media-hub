@@ -70,6 +70,8 @@ public class ExternalPlayerPlugin extends Plugin {
         Uri uri = Uri.parse(url);
         Intent i = new Intent(Intent.ACTION_VIEW);
         i.setDataAndType(uri, "video/*");
+        // Fichier du téléphone (content://) : le lecteur choisi reçoit le droit de le lire
+        if ("content".equals(uri.getScheme())) i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if (pkg != null && !pkg.isEmpty()) i.setPackage(pkg);
         i.putExtra("title", title);
         i.putExtra("forcename", title);
