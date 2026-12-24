@@ -2505,5 +2505,6 @@ const d: Record<string, string> = {
   "{0} sur {1} titre(s)": "{0} / {1} 個內容",
   "Garde l'app ouverte jusqu'à la fin.": "完成前請保持應用程式開啟。",
   "Recherche sur le Wi-Fi… Sur l'autre appareil : Téléchargements, Recevoir.": "正在 Wi-Fi 中搜尋…在另一台裝置上：下載、接收。",
+  "Le fichier téléchargé n'est plus sur l'appareil. Supprime-le des téléchargements, puis télécharge-le à nouveau.": "下載的檔案已不在裝置上。請先從下載中刪除，再重新下載。",
 };
 export default d;

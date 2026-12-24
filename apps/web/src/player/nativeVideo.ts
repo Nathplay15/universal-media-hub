@@ -185,14 +185,18 @@ export class NativeVideo extends EventTarget {
       case 'error':
         this.code = e.code ?? 0;
         // Codes 4xxx (décodage) et 3xxx (format) : le fichier n'est pas lisible ; 2xxx : réseau
-        this.error = { code: e.code && e.code >= 2000 && e.code < 3000 ? 2 : 4, message: nativeErrorText(e.code ?? 0) };
+        this.error = { code: e.code && e.code >= 2000 && e.code < 3000 ? 2 : 4, message: nativeErrorText(e.code ?? 0, this.local) };
         this._playing = false;
         this.fire('error');
         break;
     }
   }
 
+  /** Fichier de l'appareil (téléchargement) : aucun serveur en cause dans les erreurs */
+  private local = false;
+
   load(url: string, kind: string, at: number, opts: { headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; title?: string; subtitle?: string; artwork?: string; live?: boolean; shift?: boolean; fromStart?: boolean } = {}): void {
+    this.local = url.startsWith('file:');
     this.readyState = 0;
     this.firstFrame = false;
     this.seekable = true;
@@ -329,11 +333,12 @@ export class NativeVideo extends EventTarget {
 }
 
 /** Message lisible pour un code d'erreur ExoPlayer (PlaybackException), le code reste visible pour le dépannage */
-export function nativeErrorText(code: number): string {
+export function nativeErrorText(code: number, local = false): string {
   let t: string;
   if (code === 1003 || code === 2002) t = tr("Le serveur met trop de temps à envoyer la vidéo (transcodage trop lent ou réseau saturé). Réessaie, ou choisis une qualité plus basse.");
   else if (code === 2001) t = tr("Impossible de joindre le serveur. Vérifie ton Wi-Fi.");
   else if (code === 2004) t = tr("Le serveur a refusé la vidéo (session expirée ou fichier introuvable).");
+  else if (local && code >= 2000 && code < 3000) t = tr("Le fichier téléchargé n'est plus sur l'appareil. Supprime-le des téléchargements, puis télécharge-le à nouveau.");
   else if (code === 2005 || code === 2008) t = tr("Fichier introuvable sur le serveur.");
   else if (code >= 2000 && code < 3000) t = tr("Erreur réseau pendant la lecture");
   else if (code >= 3000 && code < 4000) t = tr("Format ou codec non pris en charge par cet appareil");

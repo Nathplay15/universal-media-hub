@@ -438,3 +438,8 @@ Limits
 - [ ] To check on real devices: setup and Back button on a Fire TV, posters kept on the device, picture settings, subtitles by listening, opening themes, ads in recordings, separate picture and sound, manga bubbles, music on several devices, sending over the Wi-Fi, games (gamepad, sound, big discs, saves with a real RomM), equalizer and car after the faster start
 - [ ] New episodes of a recorded show are found when the app opens, not while it is closed
 - Known limits: PSP and DOS games (they need features Android's web view does not give), bubbles without Google Play services (Fire TV), sending comics saved page by page or subtitles over the Wi-Fi, sharing a live radio, very old RAR files (1.5 / 2)
+
+## 🔧 v2.4.1: offline and sound
+- [x] Downloaded titles open without a network after the app was closed ("Item not found" before): the title, its season, its show and the next downloaded episode
+- [x] Sound too low at the start of an episode until mute was pressed twice: the volume is now given to the device once the sound really flows
+- [ ] To check on a real device: the sound at the start of an episode (the cause could not be reproduced here)

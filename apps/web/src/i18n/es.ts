@@ -2491,5 +2491,6 @@ const d: Record<string, string> = {
   "{0} sur {1} titre(s)": "{0} de {1} título(s)",
   "Garde l'app ouverte jusqu'à la fin.": "Deja la app abierta hasta el final.",
   "Recherche sur le Wi-Fi… Sur l'autre appareil : Téléchargements, Recevoir.": "Buscando en la red Wi-Fi… En el otro dispositivo: Descargas, Recibir.",
+  "Le fichier téléchargé n'est plus sur l'appareil. Supprime-le des téléchargements, puis télécharge-le à nouveau.": "El archivo descargado ya no está en el dispositivo. Elimínalo de las descargas y vuelve a descargarlo.",
 };
 export default d;

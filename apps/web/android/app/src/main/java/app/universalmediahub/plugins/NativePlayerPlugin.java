@@ -239,6 +239,9 @@ public class NativePlayerPlugin extends Plugin {
                 // Chaîne : au présent, pas au début de ce que le serveur garde en mémoire
                 if (isLive && !fromStart) player.setMediaSource(source);
                 else player.setMediaSource(source, Math.max(0, startMs));
+                handler.removeCallbacks(wakeSound);
+                awake = false;
+                player.setVolume(0f);
                 player.prepare();
                 player.setPlayWhenReady(true);
                 startSession();
@@ -483,8 +486,26 @@ public class NativePlayerPlugin extends Plugin {
     @PluginMethod
     public void setVolume(PluginCall call) {
         float v = call.getFloat("volume", 1f);
-        ui(call, () -> player.setVolume(Math.max(0f, Math.min(1f, v))));
+        ui(call, () -> {
+            wantedVolume = Math.max(0f, Math.min(1f, v));
+            // Avant les premiers instants de lecture, c'est wakeSound qui s'en charge
+            if (awake) player.setVolume(wantedVolume);
+        });
     }
+
+    private float wantedVolume = 1f;
+    private boolean awake = true;
+
+    /**
+     * Certains appareils n'appliquent pas le volume (ni les effets) donné avant que le son ne coule : l'épisode démarre
+     * trop bas, jusqu'à ce qu'on coupe puis remette le son. On le donne donc une fois la lecture vraiment partie.
+     */
+    private final Runnable wakeSound = () -> {
+        awake = true;
+        if (player == null) return;
+        applyFx();
+        player.setVolume(wantedVolume);
+    };
 
     /** Volume de l'appareil (0 à 1), comme les touches du téléphone. Sans « value » : lecture seule. */
     @PluginMethod
@@ -732,6 +753,7 @@ public class NativePlayerPlugin extends Plugin {
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .setBackBuffer(heap >= 256 ? 15000 : 0, true)
                 .build();
+        wantedVolume = 1f;
         player = new ExoPlayer.Builder(ctx, renderers)
                 .setTrackSelector(selector)
                 .setLoadControl(load)
@@ -789,6 +811,7 @@ public class NativePlayerPlugin extends Plugin {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
                 if (isPlaying) {
+                    if (!awake) handler.postDelayed(wakeSound, 120);
                     emit("playing", null);
                     startTicker();
                 } else {

@@ -2477,5 +2477,6 @@ const d: Record<string, string> = {
   "{0} sur {1} titre(s)": "{0} di {1} titolo/i",
   "Garde l'app ouverte jusqu'à la fin.": "Tieni l'app aperta fino alla fine.",
   "Recherche sur le Wi-Fi… Sur l'autre appareil : Téléchargements, Recevoir.": "Ricerca sul Wi-Fi… Sull'altro dispositivo: Download, Ricevi.",
+  "Le fichier téléchargé n'est plus sur l'appareil. Supprime-le des téléchargements, puis télécharge-le à nouveau.": "Il file scaricato non è più sul dispositivo. Rimuovilo dai download e scaricalo di nuovo.",
 };
 export default d;

@@ -2516,4 +2516,5 @@ export const en: Record<string, string> = {
   "{0} sur {1} titre(s)": "{0} of {1} title(s)",
   "Garde l'app ouverte jusqu'à la fin.": "Keep the app open until the end.",
   "Recherche sur le Wi-Fi… Sur l'autre appareil : Téléchargements, Recevoir.": "Searching the Wi-Fi… On the other device: Downloads, Receive.",
+  "Le fichier téléchargé n'est plus sur l'appareil. Supprime-le des téléchargements, puis télécharge-le à nouveau.": "The downloaded file is no longer on the device. Remove it from your downloads, then download it again.",
 };

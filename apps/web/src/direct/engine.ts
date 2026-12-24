@@ -10,6 +10,7 @@ import { httpText, withTimeout } from './http';
 import { hashStr, parseLrc } from './util';
 import { createStore, favoritesStore, getLocalProgress, historyStore, setLocalFavorite, setLocalWatched, settingsStore, watchedStore } from '../lib/store';
 import { downloadOf, localStream } from '../lib/downloads';
+import { offlineChildren, offlineItem } from '../lib/offlineItems';
 import { clearProgress, notePage, offlineReader, pendingProgress as pendingPages, queueProgress } from '../lib/offlineBooks';
 import { allowedByParental } from '../lib/parental';
 import { isKids } from '../lib/profiles';
@@ -183,7 +184,8 @@ function remember(items: MediaItem[]): MediaItem[] {
 }
 
 export function cachedItem(ref: string): MediaItem | undefined {
-  const c = itemCache.get(ref);
+  // Après un redémarrage sans réseau, la mémoire est vide : la fiche gardée avec le téléchargement suffit
+  const c = itemCache.get(ref) ?? offlineItem(ref);
   return c ? decorate(c) : undefined;
 }
 
@@ -248,13 +250,19 @@ export async function genres(providerId: string, libraryId: string): Promise<str
   return p.genres ? p.genres(libraryId).catch(() => []) : [];
 }
 
+/** Serveur muet (hors de chez soi, Wi-Fi sans Internet) : on n'attend pas la fin du délai quand on a déjà de quoi répondre */
+function soonOr<T>(have: T | undefined, ask: () => Promise<T>, ms = 4000): Promise<T> {
+  if (have === undefined) return ask();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve(have);
+  return Promise.race([ask(), new Promise<T>((ok) => setTimeout(() => ok(have), ms))]);
+}
+
 export async function getItem(ref: string): Promise<MediaItem | null> {
   const { instanceId, localId } = splitRef(ref);
   // Chaîne enregistrée sur l'appareil : aucun serveur derrière
   if (instanceId === 'rec') return downloadOf(ref)?.item ?? null;
-  const p = await providerFor(instanceId);
   try {
-    const it = await p.getItem(localId);
+    const it = await soonOr(downloadOf(ref) && (itemCache.get(ref) ?? offlineItem(ref)), async () => (await providerFor(instanceId)).getItem(localId));
     if (it) return remember([it])[0];
   } catch {
     /* repli sur le cache */
@@ -264,7 +272,12 @@ export async function getItem(ref: string): Promise<MediaItem | null> {
 
 export async function getChildren(ref: string): Promise<MediaItem[]> {
   const { instanceId, localId } = splitRef(ref);
-  return remember(await (await providerFor(instanceId)).getChildren(localId));
+  // La fiche en mémoire, si elle existe, est plus fraîche (état vu) que celle gardée au téléchargement
+  const mine = offlineChildren(ref).map((x) => itemCache.get(x.id) ?? x);
+  const all = async () => (await providerFor(instanceId)).getChildren(localId);
+  if (!mine.length) return remember(await all());
+  // Des épisodes ou des morceaux sont téléchargés : on les montre si le serveur ne répond pas
+  return remember(await soonOr(mine, all, 6000).catch(() => mine));
 }
 
 export async function related(ref: string): Promise<MediaItem[]> {
@@ -746,8 +759,9 @@ export async function setFavorite(item: MediaItem, v: boolean, opts: { fromSync?
 /** Épisode / fichier suivant : via la source si elle sait, sinon déduit de la saison ou du dossier. */
 export async function nextUp(item: MediaItem): Promise<MediaItem | null> {
   const { instanceId, localId } = splitRef(item.id);
-  const p = await providerFor(instanceId);
-  if (p.nextEpisode) {
+  // Source injoignable : la suite se cherche dans les téléchargements
+  const p = await providerFor(instanceId).catch(() => null);
+  if (p?.nextEpisode) {
     try {
       const n = await p.nextEpisode(localId);
       if (n) return remember([n])[0];

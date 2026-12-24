@@ -2,6 +2,11 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
+## Fixed in 2.4.1
+
+- **Offline**: downloaded movies and episodes open without a network even after the app was closed ("Item not found" before), with their season and the next downloaded episode
+- **Sound**: volume too low at the start of an episode, until mute was pressed
+
 ## What's new in 2.4: made for the TV remote, retro games and music in every room
 
 **TV**

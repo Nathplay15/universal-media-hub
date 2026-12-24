@@ -5,7 +5,7 @@ import { meterMobileVideo, mobileCap, onMobileData } from '../lib/travel';
 import { pickAudio, showPrefsFor } from '../player/showPrefs';
 import { settingsStore } from '../lib/store';
 import { nativePlayerEnabled } from '../player/nativeVideo';
-import { downloadOf } from '../lib/downloads';
+import { downloadOf, refreshDownloads } from '../lib/downloads';
 import { back, navigate, routes } from '../lib/router';
 import { Icon } from '../ui/icons';
 import VideoPlayer from '../player/VideoPlayer';
@@ -33,6 +33,8 @@ export default function PlayerPage({ refId, start, trailer, tv }: { refId: strin
     if (audioStore.get().playing) audioCmd({ type: 'toggle' });
     (async () => {
       try {
+        // Téléchargement fini pendant que l'app était fermée : son état n'est pas encore à jour
+        if (downloadOf(refId) && downloadOf(refId)!.state !== 'done') await refreshDownloads().catch(() => {});
         const offline = downloadOf(refId)?.state === 'done';
         const external = useExternalFor(offline);
         const native = external || nativePlayerEnabled(refId, offline);
@@ -41,7 +43,7 @@ export default function PlayerPage({ refId, start, trailer, tv }: { refId: strin
         const cap = mobileCap();
         const mobile = !offline && !external && (await onMobileData());
         if (mobile && cap) Object.assign(opts, { maxBitrate: cap, transcode: true });
-        const [item, first] = await Promise.all([getItem(refId), getStream(refId, opts)]);
+        const [item, first] = await Promise.all([offline ? cachedItem(refId) : getItem(refId), getStream(refId, opts)]);
         let stream = first;
         if (!alive) return;
         // Fichiers du téléphone et serveurs sur le réseau local ne consomment pas de données mobiles
