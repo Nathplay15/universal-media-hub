@@ -694,6 +694,16 @@ public class NativePlayerPlugin extends Plugin {
         });
     }
 
+    /** Son toujours décodé par l'app, en stéréo sur téléphone et tablette */
+    static AudioSink pcmSink(Context c, boolean stereo, boolean floatOutput, boolean trackParams) {
+        return new DefaultAudioSink.Builder(c)
+                .setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
+                .setAudioProcessors(stereo ? new AudioProcessor[] { new StereoProcessor() } : new AudioProcessor[0])
+                .setEnableFloatOutput(floatOutput)
+                .setEnableAudioTrackPlaybackParams(trackParams)
+                .build();
+    }
+
     private void ensurePlayer() {
         if (player != null) return;
         Context ctx = getContext();
@@ -706,15 +716,10 @@ public class NativePlayerPlugin extends Plugin {
             @Override
             @SuppressWarnings("deprecation")
             protected AudioSink buildAudioSink(Context c, boolean enableFloatOutput, boolean enableAudioTrackPlaybackParams) {
-                AudioSink sink = tv ? super.buildAudioSink(c, enableFloatOutput, enableAudioTrackPlaybackParams)
-                        : new DefaultAudioSink.Builder()
-                        .setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
-                        // Une télévision garde le 5.1 pour ses enceintes
-                        .setAudioProcessors(isTv() ? new AudioProcessor[0] : new AudioProcessor[] { new StereoProcessor() })
-                        .setEnableFloatOutput(enableFloatOutput)
-                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                        .build();
-                return new DelayedAudioSink(sink);
+                if (tv) return new DelayedAudioSink(super.buildAudioSink(c, enableFloatOutput, enableAudioTrackPlaybackParams), false);
+                // Une télévision garde le 5.1 pour ses enceintes
+                AudioSink sink = pcmSink(c, !isTv(), enableFloatOutput, enableAudioTrackPlaybackParams);
+                return new DelayedAudioSink(sink, !isTv() && "xiaomi".equalsIgnoreCase(Build.MANUFACTURER));
             }
         }
                 .setExtensionRendererMode(tv ? DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON : DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
@@ -913,57 +918,36 @@ public class NativePlayerPlugin extends Plugin {
      * par rapport au son (le son paraît plus tard) ; en la retardant, l'inverse. C'est la synchronisation des lèvres.
      */
     static final class DelayedAudioSink extends Pcm.Tap {
-        /** Xiaomi, Redmi, Poco : une nouvelle sortie audio (début, déplacement) reste trop basse tant que son volume ne change pas */
-        private static final boolean LOW_START = "xiaomi".equalsIgnoreCase(Build.MANUFACTURER);
-        private float volume = 1f;
-        private boolean fresh = true;
-        private long firstUs = AudioSink.CURRENT_POSITION_NOT_SET;
-        private long dipAt = 0;
+        /** Seulement sur les appareils concernés, sinon nul */
+        private final SoundWake wake;
 
-        DelayedAudioSink(AudioSink sink) {
+        DelayedAudioSink(AudioSink sink, boolean lowStart) {
             super(sink);
+            wake = lowStart ? new SoundWake(sink::setVolume) : null;
         }
 
         @Override
         public void setVolume(float v) {
-            volume = v;
-            dipAt = 0;
+            if (wake != null) wake.wanted(v);
             super.setVolume(v);
         }
 
         @Override
         public void flush() {
-            endDip();
-            fresh = true;
-            firstUs = AudioSink.CURRENT_POSITION_NOT_SET;
+            if (wake != null) wake.restart();
             super.flush();
         }
 
         @Override
         public void pause() {
-            endDip();
+            if (wake != null) wake.end();
             super.pause();
         }
 
-        private void endDip() {
-            if (dipAt == 0) return;
-            dipAt = 0;
-            super.setVolume(volume);
-        }
-
-        /** Une fois que le son coule vraiment : coupure d'un instant puis volume remis, comme le bouton Muet */
-        private void wake(long us) {
-            if (dipAt != 0) {
-                if (SystemClock.elapsedRealtime() - dipAt >= 80) endDip();
-                return;
-            }
-            if (!fresh) return;
-            if (firstUs == AudioSink.CURRENT_POSITION_NOT_SET || us < firstUs) firstUs = us;
-            if (us - firstUs < 350_000) return;
-            fresh = false;
-            if (volume <= 0) return;
-            dipAt = SystemClock.elapsedRealtime();
-            super.setVolume(0f);
+        @Override
+        public void reset() {
+            if (wake != null) wake.restart();
+            super.reset();
         }
 
         @Override
@@ -974,7 +958,7 @@ public class NativePlayerPlugin extends Plugin {
         @Override
         public long getCurrentPositionUs(boolean sourceEnded) {
             long p = super.getCurrentPositionUs(sourceEnded);
-            if (LOW_START && p != AudioSink.CURRENT_POSITION_NOT_SET) wake(p);
+            if (wake != null && p != AudioSink.CURRENT_POSITION_NOT_SET) wake.at(p, SystemClock.elapsedRealtime());
             if (p == AudioSink.CURRENT_POSITION_NOT_SET || audioDelayUs == 0) return p;
             return Math.max(0, p + audioDelayUs);
         }

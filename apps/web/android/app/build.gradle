@@ -45,6 +45,10 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all { testLogging { events 'passed', 'failed'; exceptionFormat 'full' } }
+    }
     packagingOptions {
         // L'écoute des sous-titres n'existe que sur les vrais appareils (ARM) : 20 Mo de moins à télécharger
         exclude 'lib/x86/libvosk.so'
@@ -108,6 +112,7 @@ dependencies {
     implementation "androidx.media3:media3-effect:$media3"
     implementation 'org.jellyfin.media3:media3-ffmpeg-decoder:1.8.0+1'
     testImplementation "junit:junit:$junitVersion"
+    testImplementation 'org.robolectric:robolectric:4.14.1'
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')

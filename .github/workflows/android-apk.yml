@@ -49,6 +49,9 @@ jobs:
       - name: Assembler l'APK
         working-directory: apps/web/android
         run: ./gradlew assembleDebug --no-daemon
+      - name: Tests du son (vrai lecteur Media3)
+        working-directory: apps/web/android
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
       # Appels absents des vieilles versions d'Android, fuites, permissions : l'app doit marcher dès Android 6
       - name: Analyse Android (lint)
         id: lint
