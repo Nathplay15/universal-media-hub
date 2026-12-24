@@ -34,7 +34,7 @@ import java.util.zip.ZipInputStream;
 @CapacitorPlugin(name = "LiveUpdate")
 public class LiveUpdatePlugin extends Plugin {
     /** À augmenter (avec REQUIRED_NATIVE dans src/lib/version.ts) à chaque changement du code natif utilisé par le web */
-    public static final int NATIVE_API = 11;
+    public static final int NATIVE_API = 12;
     private static final String PREFS = "umh_live";
     private static final String CAP_PREFS = "CapWebViewSettings";
     private static final String CAP_PATH = "serverBasePath";

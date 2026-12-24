@@ -41,6 +41,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
@@ -239,9 +240,6 @@ public class NativePlayerPlugin extends Plugin {
                 // Chaîne : au présent, pas au début de ce que le serveur garde en mémoire
                 if (isLive && !fromStart) player.setMediaSource(source);
                 else player.setMediaSource(source, Math.max(0, startMs));
-                handler.removeCallbacks(wakeSound);
-                awake = false;
-                player.setVolume(0f);
                 player.prepare();
                 player.setPlayWhenReady(true);
                 startSession();
@@ -486,26 +484,8 @@ public class NativePlayerPlugin extends Plugin {
     @PluginMethod
     public void setVolume(PluginCall call) {
         float v = call.getFloat("volume", 1f);
-        ui(call, () -> {
-            wantedVolume = Math.max(0f, Math.min(1f, v));
-            // Avant les premiers instants de lecture, c'est wakeSound qui s'en charge
-            if (awake) player.setVolume(wantedVolume);
-        });
+        ui(call, () -> player.setVolume(Math.max(0f, Math.min(1f, v))));
     }
-
-    private float wantedVolume = 1f;
-    private boolean awake = true;
-
-    /**
-     * Certains appareils n'appliquent pas le volume (ni les effets) donné avant que le son ne coule : l'épisode démarre
-     * trop bas, jusqu'à ce qu'on coupe puis remette le son. On le donne donc une fois la lecture vraiment partie.
-     */
-    private final Runnable wakeSound = () -> {
-        awake = true;
-        if (player == null) return;
-        applyFx();
-        player.setVolume(wantedVolume);
-    };
 
     /** Volume de l'appareil (0 à 1), comme les touches du téléphone. Sans « value » : lecture seule. */
     @PluginMethod
@@ -729,6 +709,8 @@ public class NativePlayerPlugin extends Plugin {
                 AudioSink sink = tv ? super.buildAudioSink(c, enableFloatOutput, enableAudioTrackPlaybackParams)
                         : new DefaultAudioSink.Builder()
                         .setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
+                        // Une télévision garde le 5.1 pour ses enceintes
+                        .setAudioProcessors(isTv() ? new AudioProcessor[0] : new AudioProcessor[] { new StereoProcessor() })
                         .setEnableFloatOutput(enableFloatOutput)
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                         .build();
@@ -753,7 +735,6 @@ public class NativePlayerPlugin extends Plugin {
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .setBackBuffer(heap >= 256 ? 15000 : 0, true)
                 .build();
-        wantedVolume = 1f;
         player = new ExoPlayer.Builder(ctx, renderers)
                 .setTrackSelector(selector)
                 .setLoadControl(load)
@@ -811,7 +792,6 @@ public class NativePlayerPlugin extends Plugin {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
                 if (isPlaying) {
-                    if (!awake) handler.postDelayed(wakeSound, 120);
                     emit("playing", null);
                     startTicker();
                 } else {
@@ -933,8 +913,57 @@ public class NativePlayerPlugin extends Plugin {
      * par rapport au son (le son paraît plus tard) ; en la retardant, l'inverse. C'est la synchronisation des lèvres.
      */
     static final class DelayedAudioSink extends Pcm.Tap {
+        /** Xiaomi, Redmi, Poco : une nouvelle sortie audio (début, déplacement) reste trop basse tant que son volume ne change pas */
+        private static final boolean LOW_START = "xiaomi".equalsIgnoreCase(Build.MANUFACTURER);
+        private float volume = 1f;
+        private boolean fresh = true;
+        private long firstUs = AudioSink.CURRENT_POSITION_NOT_SET;
+        private long dipAt = 0;
+
         DelayedAudioSink(AudioSink sink) {
             super(sink);
+        }
+
+        @Override
+        public void setVolume(float v) {
+            volume = v;
+            dipAt = 0;
+            super.setVolume(v);
+        }
+
+        @Override
+        public void flush() {
+            endDip();
+            fresh = true;
+            firstUs = AudioSink.CURRENT_POSITION_NOT_SET;
+            super.flush();
+        }
+
+        @Override
+        public void pause() {
+            endDip();
+            super.pause();
+        }
+
+        private void endDip() {
+            if (dipAt == 0) return;
+            dipAt = 0;
+            super.setVolume(volume);
+        }
+
+        /** Une fois que le son coule vraiment : coupure d'un instant puis volume remis, comme le bouton Muet */
+        private void wake(long us) {
+            if (dipAt != 0) {
+                if (SystemClock.elapsedRealtime() - dipAt >= 80) endDip();
+                return;
+            }
+            if (!fresh) return;
+            if (firstUs == AudioSink.CURRENT_POSITION_NOT_SET || us < firstUs) firstUs = us;
+            if (us - firstUs < 350_000) return;
+            fresh = false;
+            if (volume <= 0) return;
+            dipAt = SystemClock.elapsedRealtime();
+            super.setVolume(0f);
         }
 
         @Override
@@ -945,6 +974,7 @@ public class NativePlayerPlugin extends Plugin {
         @Override
         public long getCurrentPositionUs(boolean sourceEnded) {
             long p = super.getCurrentPositionUs(sourceEnded);
+            if (LOW_START && p != AudioSink.CURRENT_POSITION_NOT_SET) wake(p);
             if (p == AudioSink.CURRENT_POSITION_NOT_SET || audioDelayUs == 0) return p;
             return Math.max(0, p + audioDelayUs);
         }

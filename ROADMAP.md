@@ -441,5 +441,9 @@ Limits
 
 ## 🔧 v2.4.1: offline and sound
 - [x] Downloaded titles open without a network after the app was closed ("Item not found" before): the title, its season, its show and the next downloaded episode
-- [x] Sound too low at the start of an episode until mute was pressed twice: the volume is now given to the device once the sound really flows
-- [ ] To check on a real device: the sound at the start of an episode (the cause could not be reproduced here)
+- Tried and not enough: giving the volume to the device once the sound flows, at the start only
+
+## 🔧 v2.4.2: sound on Xiaomi
+- [x] Sound too low at the start and after each jump (Xiaomi Pad 7 Pro): 5.1 / 7.1 turned into stereo by the app on phones and tablets, and the volume given again after each jump on Xiaomi
+- [ ] To confirm on the Xiaomi Pad 7 Pro (could not be reproduced here)
+- Known limit: no spatial sound from the system in videos on phones and tablets, the app sends stereo

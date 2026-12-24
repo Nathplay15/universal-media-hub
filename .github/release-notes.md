@@ -2,10 +2,13 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
+## Fixed in 2.4.2
+
+- **Sound on Xiaomi tablets and phones**: volume too low at the start of an episode and after a jump. On phones and tablets, 5.1 and 7.1 sound is now turned into stereo by the app, with clear voices and no distortion
+
 ## Fixed in 2.4.1
 
 - **Offline**: downloaded movies and episodes open without a network even after the app was closed ("Item not found" before), with their season and the next downloaded episode
-- **Sound**: volume too low at the start of an episode, until mute was pressed
 
 ## What's new in 2.4: made for the TV remote, retro games and music in every room
 
