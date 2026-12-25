@@ -445,5 +445,5 @@ Limits
 
 ## 🔧 v2.4.2: sound on Xiaomi
 - [x] Sound too low at the start and after each jump (Xiaomi Pad 7 Pro): 5.1 / 7.1 turned into stereo by the app on phones and tablets, and the volume given again after each jump on Xiaomi
-- [ ] To confirm on the Xiaomi Pad 7 Pro (could not be reproduced here)
+- [x] To confirm on the Xiaomi Pad 7 Pro (could not be reproduced here)
 - Known limit: no spatial sound from the system in videos on phones and tablets, the app sends stereo
