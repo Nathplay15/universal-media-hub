@@ -55,7 +55,6 @@ import net.schmizz.sshj.SSHClient;
 import net.schmizz.sshj.sftp.RemoteFile;
 import net.schmizz.sshj.sftp.RemoteResourceInfo;
 import net.schmizz.sshj.sftp.SFTPClient;
-import net.schmizz.sshj.transport.verification.PromiscuousVerifier;
 
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 
@@ -113,7 +112,7 @@ public class LanFilesPlugin extends Plugin {
         switch (type) {
             case "smb": return new SmbResource(call);
             case "ftp": return new FtpResource(call);
-            case "sftp": return new SftpResource(call);
+            case "sftp": return new SftpResource(getContext(), call);
             default: return new HttpResource(call);
         }
     }
@@ -136,6 +135,13 @@ public class LanFilesPlugin extends Plugin {
                 call.resolve(res);
             }
         }).start();
+    }
+
+    /** Serveur SFTP réinstallé : sa nouvelle identité sera retenue à la prochaine connexion (demandé par l'utilisateur) */
+    @PluginMethod
+    public void forgetHost(PluginCall call) {
+        new SshHosts(getContext()).forget(call.getString("host", ""), call.getInt("port", 22));
+        call.resolve();
     }
 
     @PluginMethod
@@ -197,21 +203,19 @@ public class LanFilesPlugin extends Plugin {
                     ftp.logout();
                     ftp.disconnect();
                 } else if ("sftp".equals(type)) {
-                    SSHClient ssh = new SSHClient();
-                    ssh.addHostKeyVerifier(new PromiscuousVerifier());
-                    ssh.connect(call.getString("host"), call.getInt("port", 22));
-                    ssh.authPassword(call.getString("user", ""), call.getString("pass", ""));
-                    SFTPClient sftp = ssh.newSFTPClient();
-                    for (RemoteResourceInfo e : sftp.ls(path)) {
-                        JSObject o = new JSObject();
-                        o.put("name", e.getName());
-                        o.put("path", path + (path.endsWith("/") || path.isEmpty() ? "" : "/") + e.getName());
-                        o.put("isDir", e.isDirectory());
-                        o.put("size", e.getAttributes().getSize());
-                        arr.put(o);
+                    SSHClient ssh = SshHosts.connect(getContext(), call.getString("host"), call.getInt("port", 22), call.getString("user", ""), call.getString("pass", ""));
+                    try (SFTPClient sftp = ssh.newSFTPClient()) {
+                        for (RemoteResourceInfo e : sftp.ls(path)) {
+                            JSObject o = new JSObject();
+                            o.put("name", e.getName());
+                            o.put("path", path + (path.endsWith("/") || path.isEmpty() ? "" : "/") + e.getName());
+                            o.put("isDir", e.isDirectory());
+                            o.put("size", e.getAttributes().getSize());
+                            arr.put(o);
+                        }
+                    } finally {
+                        ssh.disconnect();
                     }
-                    sftp.close();
-                    ssh.disconnect();
                 } else {
                     call.reject("browse: utiliser propfind pour le type http/webdav");
                     return;
@@ -553,12 +557,14 @@ public class LanFilesPlugin extends Plugin {
         private final SFTPClient sftp;
         private final String path;
 
-        SftpResource(PluginCall call) throws IOException {
-            ssh = new SSHClient();
-            ssh.addHostKeyVerifier(new PromiscuousVerifier());
-            ssh.connect(call.getString("host"), call.getInt("port", 22));
-            ssh.authPassword(call.getString("user", ""), call.getString("pass", ""));
-            sftp = ssh.newSFTPClient();
+        SftpResource(android.content.Context ctx, PluginCall call) throws IOException {
+            ssh = SshHosts.connect(ctx, call.getString("host"), call.getInt("port", 22), call.getString("user", ""), call.getString("pass", ""));
+            try {
+                sftp = ssh.newSFTPClient();
+            } catch (IOException e) {
+                try { ssh.disconnect(); } catch (Exception ignored) {}
+                throw e;
+            }
             path = call.getString("path", "/");
         }
 

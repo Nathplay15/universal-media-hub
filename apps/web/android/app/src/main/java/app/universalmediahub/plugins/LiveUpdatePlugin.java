@@ -2,6 +2,7 @@ package app.universalmediahub.plugins;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -9,6 +10,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -17,6 +19,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.security.cert.CertificateFactory;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -26,6 +29,7 @@ import java.util.zip.ZipInputStream;
  * Capacitor de le servir à la place de celui embarqué dans l'APK.
  *
  * Sécurités :
+ * - le zip doit venir des versions publiées et porter la signature de la clé qui a signé l'APK installé ;
  * - NATIVE_API : une interface qui a besoin d'un code natif plus récent n'est jamais proposée ;
  * - Capacitor ignore lui-même le dossier après l'installation d'un nouvel APK ;
  * - si l'interface ne confirme pas son démarrage (ready) deux lancements de suite, retour
@@ -34,8 +38,10 @@ import java.util.zip.ZipInputStream;
 @CapacitorPlugin(name = "LiveUpdate")
 public class LiveUpdatePlugin extends Plugin {
     /** À augmenter (avec REQUIRED_NATIVE dans src/lib/version.ts) à chaque changement du code natif utilisé par le web */
-    public static final int NATIVE_API = 12;
+    public static final int NATIVE_API = 13;
     private static final String PREFS = "umh_live";
+    /** Seule adresse acceptée : les versions publiées de l'app */
+    private static final String RELEASES = "https://github.com/Nathplay15/universal-media-hub/releases/download/";
     private static final String CAP_PREFS = "CapWebViewSettings";
     private static final String CAP_PATH = "serverBasePath";
 
@@ -99,7 +105,8 @@ public class LiveUpdatePlugin extends Plugin {
         final String url = call.getString("url");
         final String version = call.getString("version", "");
         final String sha = call.getString("sha256", "");
-        if (url == null || !url.startsWith("https://") || !version.matches("[0-9A-Za-z.\\-]+")) {
+        final String sig = call.getString("sig", "");
+        if (url == null || !url.startsWith(RELEASES) || url.contains("..") || !sha.matches("[0-9a-fA-F]{64}") || !version.matches("[0-9A-Za-z.\\-]+")) {
             call.reject("bad request");
             return;
         }
@@ -107,8 +114,9 @@ public class LiveUpdatePlugin extends Plugin {
             File zip = new File(getContext().getCacheDir(), "web-bundle.zip");
             File dest = new File(root(), "v" + version + "-" + System.currentTimeMillis());
             try {
+                if (!signedLikeApk(version, sha, sig)) throw new Exception("signature");
                 download(url, zip);
-                if (!sha.isEmpty() && !sha.equalsIgnoreCase(sha256(zip))) throw new Exception("checksum");
+                if (!sha.equalsIgnoreCase(sha256(zip))) throw new Exception("checksum");
                 unzip(zip, dest);
                 if (!new File(dest, "index.html").exists()) throw new Exception("index.html missing");
                 getContext().getSharedPreferences(CAP_PREFS, Context.MODE_PRIVATE).edit().putString(CAP_PATH, dest.getAbsolutePath()).commit();
@@ -123,6 +131,26 @@ public class LiveUpdatePlugin extends Plugin {
                 zip.delete();
             }
         }).start();
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean signedLikeApk(String version, String sha, String sig) throws Exception {
+        byte[] signature = android.util.Base64.decode(sig, android.util.Base64.DEFAULT);
+        PackageManager pm = getContext().getPackageManager();
+        String me = getContext().getPackageName();
+        android.content.pm.Signature[] certs;
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            android.content.pm.SigningInfo info = pm.getPackageInfo(me, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo;
+            certs = info == null ? null : info.getApkContentsSigners();
+        } else {
+            certs = pm.getPackageInfo(me, PackageManager.GET_SIGNATURES).signatures;
+        }
+        if (certs == null) return false;
+        CertificateFactory f = CertificateFactory.getInstance("X.509");
+        for (android.content.pm.Signature c : certs) {
+            if (BundleSign.valid(f.generateCertificate(new ByteArrayInputStream(c.toByteArray())).getPublicKey(), version, sha, signature)) return true;
+        }
+        return false;
     }
 
     private void download(String url, File out) throws Exception {

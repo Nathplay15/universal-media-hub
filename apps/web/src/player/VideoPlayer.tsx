@@ -89,6 +89,7 @@ if (typeof window !== 'undefined') {
 
 export default function VideoPlayer({ item, initial, initialOpts, startAt, onExit, before }: Props) {
   const s = useSettings();
+  const onTv = document.documentElement.classList.contains('tv');
   const wrap = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const hls = useRef<Hls | null>(null);
@@ -1166,7 +1167,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
 
   // TV : la carte « À suivre » prend le focus dès qu'elle apparaît (OK = épisode suivant, flèches = Annuler)
   useEffect(() => {
-    if (!showUpNext || !document.documentElement.classList.contains('tv')) return;
+    if (!showUpNext || !onTv) return;
     const t = window.setTimeout(() => document.querySelector<HTMLElement>('.player .p-upnext .btn-primary')?.focus({ preventScroll: true }), 60);
     return () => window.clearTimeout(t);
   }, [showUpNext]);
@@ -1967,7 +1968,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
             {sleepAt !== null && <span className="sleep-badge"><Icon name="moon" size={11} /> {sleepLabel}</span>}
             {castAvailable() && !item.extra?.trailer && <button className="pbtn" onClick={openCast} aria-label={tr("Lire sur un autre appareil")}><Icon name="cast" size={22} /></button>}
             {canTogether && <button className={`pbtn ${sync.group ? 'on' : ''}`} onClick={() => showTogether({ item, source: item.provider, container: wrap.current })} aria-label={tr("Regarder à plusieurs")}><Icon name="users" size={22} />{sync.group && <span className="p-count">{sync.group.participants.length}</span>}</button>}
-            <button className="pbtn" onClick={() => setLocked(true)} aria-label={tr("Verrouiller l'écran")}><Icon name="lock" size={21} /></button>
+            {!onTv && <button className="pbtn" onClick={() => setLocked(true)} aria-label={tr("Verrouiller l'écran")}><Icon name="lock" size={21} /></button>}
             <button className="pbtn" onClick={() => setSheet('settings')} aria-label={tr("Réglages de lecture")}><Icon name="settings" size={22} /></button>
           </div>
 
@@ -2046,7 +2047,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
             <div className="p-controls">
               <button className="pbtn" onClick={togglePlay} aria-label={playing ? tr("Pause") : tr("Lecture")}><Icon name={playing ? 'pause' : 'play'} size={24} /></button>
               {next && !isLive && <button className="pbtn" onClick={goNext} aria-label={tr("Suivant")}><Icon name="skip-fwd" size={22} /></button>}
-              <button className="pbtn hide-mobile" onClick={() => { if (v()) v()!.muted = !v()!.muted; }} aria-label={tr("Muet")}><Icon name={muted || volume === 0 ? 'volume-x' : 'volume'} size={22} /></button>
+              {!onTv && <button className="pbtn hide-mobile" onClick={() => { if (v()) v()!.muted = !v()!.muted; }} aria-label={tr("Muet")}><Icon name={muted || volume === 0 ? 'volume-x' : 'volume'} size={22} /></button>}
               {!isLive && dur > 0 && <span style={{ fontSize: '.78rem', opacity: 0.7, marginLeft: 6, whiteSpace: 'nowrap' }}>{tr("Fin à")} {endsAt((dur - time) / (rate || 1))}</span>}
               <div className="grow" />
               {lastChannel && <button className="pbtn" onClick={() => navigate(routes.play(lastChannel), true)} aria-label={tr("Revenir à la chaîne d'avant")}><Icon name="history" size={22} /></button>}
@@ -2056,7 +2057,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
               <button className={`pbtn ${subIdx >= 0 ? 'on' : ''}`} onClick={() => setSheet('subs')} aria-label={tr("Sous-titres")}><Icon name="cc" size={23} /></button>
               {(audioOptions.length > 1) && <button className="pbtn" onClick={() => setSheet('audio')} aria-label={tr("Audio")}><Icon name="music" size={21} /></button>}
               {(nativeEl ? window.matchMedia('(pointer: coarse)').matches : document.pictureInPictureEnabled) && <button className={`pbtn ${pip ? 'on' : ''}`} onClick={togglePip} aria-label={tr("Picture-in-Picture")}><Icon name="pip" size={22} /></button>}
-              <button className="pbtn" onClick={toggleFs} aria-label={tr("Plein écran")}><Icon name={fs ? 'minimize' : 'maximize'} size={21} /></button>
+              {!onTv && <button className="pbtn" onClick={toggleFs} aria-label={tr("Plein écran")}><Icon name={fs ? 'minimize' : 'maximize'} size={21} /></button>}
             </div>
           </div>
         </div>

@@ -2482,5 +2482,16 @@ const d: Record<string, string> = {
   "Garde l'app ouverte jusqu'à la fin.": "Deixe o app aberto até o fim.",
   "Recherche sur le Wi-Fi… Sur l'autre appareil : Téléchargements, Recevoir.": "Procurando no Wi-Fi… No outro aparelho: Downloads, Receber.",
   "Le fichier téléchargé n'est plus sur l'appareil. Supprime-le des téléchargements, puis télécharge-le à nouveau.": "O arquivo baixado não está mais no aparelho. Remova-o dos downloads e baixe-o de novo.",
+  "Ce serveur SFTP n'a plus la même identité qu'avant. Le mot de passe n'a pas été envoyé. Si tu as réinstallé ce serveur, ouvre la source dans les réglages et enregistre-la à nouveau.": "Este servidor SFTP já não tem a mesma identidade de antes. A senha não foi enviada. Se você reinstalou este servidor, abra a fonte nas configurações e salve-a novamente.",
+  "L'app n'a pas pu démarrer.": "O app não conseguiu iniciar.",
+  "Recharger l'app": "Recarregar o app",
+  "Égaliseur, fondu enchaîné, casque, voiture": "Equalizador, crossfade, fones, carro",
+  "Wi-Fi, qualité, emplacement, ménage": "Wi-Fi, qualidade, local, limpeza",
+  "Nouveaux épisodes, résumé, serveur en panne": "Novos episódios, resumo, servidor fora do ar",
+  "Ce serveur n'a plus la même identité qu'à la première connexion. C'est normal s'il a été réinstallé ou remplacé ; sinon, quelqu'un se fait peut-être passer pour lui. Lui faire confiance ?": "Este servidor já não tem a mesma identidade da primeira conexão. É normal se ele foi reinstalado ou trocado; caso contrário, alguém pode estar se passando por ele. Confiar nele?",
+  "L'historique, Ma liste et les notes de ce profil gardés sur cet appareil seront mis de côté. Tes serveurs et réglages restent. Continuer ?": "O histórico, a Minha lista e as notas deste perfil guardados neste aparelho serão postos de lado. Seus servidores e configurações permanecem. Continuar?",
+  "Cet écran a rencontré un problème": "Esta tela teve um problema",
+  "Repartir sans mes données locales": "Recomeçar sem meus dados locais",
+  "Trop d'essais. Réessaie dans {0} s": "Muitas tentativas. Tente de novo em {0} s",
 };
 export default d;

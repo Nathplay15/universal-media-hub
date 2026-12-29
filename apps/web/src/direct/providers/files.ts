@@ -329,7 +329,7 @@ export class LanDirect extends FsProvider {
     if (!Capacitor.isNativePlatform()) return { ok: false, error: 'SMB/FTP/SFTP : disponible uniquement dans l\'application Android' };
     try {
       const r = await LanFiles.ping(this.conn(this.root()));
-      return r.ok ? { ok: true, detail: this.rootLabel() } : { ok: false, error: r.error ?? tr("Connexion refusée") };
+      return r.ok ? { ok: true, detail: this.rootLabel() } : { ok: false, error: lanError(r.error) };
     } catch (e) {
       return { ok: false, error: (e as Error).message };
     }
@@ -337,7 +337,7 @@ export class LanDirect extends FsProvider {
 
   protected async listDir(path: string): Promise<FileEntry[]> {
     if (!Capacitor.isNativePlatform()) throw new Error(tr("Disponible uniquement dans l'application Android"));
-    const r = await LanFiles.browse(this.conn(path));
+    const r = await LanFiles.browse(this.conn(path)).catch((e: Error) => { throw new Error(lanError(e.message)); });
     return r.items;
   }
 
@@ -348,9 +348,15 @@ export class LanDirect extends FsProvider {
 
   protected async openUrl(path: string): Promise<{ url: string; id?: string }> {
     if (!Capacitor.isNativePlatform()) throw new Error(tr("Streaming réseau natif : application Android requise"));
-    const r = await LanFiles.openStream(this.conn(path));
+    const r = await LanFiles.openStream(this.conn(path)).catch((e: Error) => { throw new Error(lanError(e.message)); });
     return { url: r.url, id: r.id };
   }
+}
+
+/** Le serveur SFTP n'a plus la même identité qu'à la première connexion : le mot de passe n'a pas été envoyé */
+export const HOST_CHANGED = (): string => tr("Ce serveur SFTP n'a plus la même identité qu'avant. Le mot de passe n'a pas été envoyé. Si tu as réinstallé ce serveur, ouvre la source dans les réglages et enregistre-la à nouveau.");
+function lanError(message?: string): string {
+  return message?.includes('ssh-host-changed') ? HOST_CHANGED() : message ?? tr("Connexion refusée");
 }
 
 /* ------------------------------------------------------------ UPnP/DLNA ---- */

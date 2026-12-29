@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 9 à 11 : seulement si l'appareil chiffre la sauvegarde avec le code de l'écran, illisible pour Google -->
+<full-backup-content>
+    <include domain="root" path="app_webview" requireFlags="clientSideEncryption" />
+</full-backup-content>

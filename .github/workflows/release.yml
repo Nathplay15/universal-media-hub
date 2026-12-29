@@ -115,12 +115,19 @@ jobs:
           (cd "$RUNNER_TEMP/out" && sha256sum *.apk > SHA256SUMS.txt)
 
       - name: Web bundle (quick update without reinstalling)
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           MIN=$(grep -oP 'REQUIRED_NATIVE = \K[0-9]+' apps/web/src/lib/version.ts)
           ZIP="$RUNNER_TEMP/out/MediaHub-web-${{ steps.v.outputs.tag }}.zip"
           (cd apps/web/dist && zip -qr -X "$ZIP" .)
           SHA=$(sha256sum "$ZIP" | cut -d' ' -f1)
-          printf '{"version":"%s","minNative":%s,"sha256":"%s"}\n' "${{ steps.v.outputs.version }}" "$MIN" "$SHA" > "$RUNNER_TEMP/out/web-bundle.json"
+          # Signed with the APK key: the installed app only accepts updates from whoever signed it
+          SIG=""
+          if [ -n "$ANDROID_KEYSTORE_FILE" ]; then SIG=$(java apps/web/android/tools/SignBundle.java "${{ steps.v.outputs.version }}" "$SHA"); [ -n "$SIG" ] || exit 1; fi
+          printf '{"version":"%s","minNative":%s,"sha256":"%s","sig":"%s"}\n' "${{ steps.v.outputs.version }}" "$MIN" "$SHA" "$SIG" > "$RUNNER_TEMP/out/web-bundle.json"
           cat "$RUNNER_TEMP/out/web-bundle.json"
 
       - name: Release notes

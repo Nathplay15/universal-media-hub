@@ -2470,5 +2470,16 @@ const d: Record<string, string> = {
   "Garde l'app ouverte jusqu'à la fin.": "Lass die App bis zum Ende offen.",
   "Recherche sur le Wi-Fi… Sur l'autre appareil : Téléchargements, Recevoir.": "Suche im WLAN … Auf dem anderen Gerät: Downloads, Empfangen.",
   "Le fichier téléchargé n'est plus sur l'appareil. Supprime-le des téléchargements, puis télécharge-le à nouveau.": "Die heruntergeladene Datei ist nicht mehr auf dem Gerät. Entferne sie aus den Downloads und lade sie erneut herunter.",
+  "Ce serveur SFTP n'a plus la même identité qu'avant. Le mot de passe n'a pas été envoyé. Si tu as réinstallé ce serveur, ouvre la source dans les réglages et enregistre-la à nouveau.": "Dieser SFTP-Server hat nicht mehr dieselbe Identität wie zuvor. Das Passwort wurde nicht gesendet. Wenn du den Server neu installiert hast, öffne die Quelle in den Einstellungen und speichere sie erneut.",
+  "L'app n'a pas pu démarrer.": "Die App konnte nicht starten.",
+  "Recharger l'app": "App neu laden",
+  "Égaliseur, fondu enchaîné, casque, voiture": "Equalizer, Überblendung, Kopfhörer, Auto",
+  "Wi-Fi, qualité, emplacement, ménage": "WLAN, Qualität, Speicherort, Aufräumen",
+  "Nouveaux épisodes, résumé, serveur en panne": "Neue Folgen, Übersicht, Serverausfall",
+  "Ce serveur n'a plus la même identité qu'à la première connexion. C'est normal s'il a été réinstallé ou remplacé ; sinon, quelqu'un se fait peut-être passer pour lui. Lui faire confiance ?": "Dieser Server hat nicht mehr dieselbe Identität wie bei der ersten Verbindung. Das ist normal, wenn er neu installiert oder ersetzt wurde; andernfalls gibt sich vielleicht jemand für ihn aus. Ihm vertrauen?",
+  "L'historique, Ma liste et les notes de ce profil gardés sur cet appareil seront mis de côté. Tes serveurs et réglages restent. Continuer ?": "Verlauf, Meine Liste und Bewertungen dieses Profils auf diesem Gerät werden beiseitegelegt. Deine Server und Einstellungen bleiben. Fortfahren?",
+  "Cet écran a rencontré un problème": "Auf diesem Bildschirm ist ein Problem aufgetreten",
+  "Repartir sans mes données locales": "Ohne meine lokalen Daten neu starten",
+  "Trop d'essais. Réessaie dans {0} s": "Zu viele Versuche. Versuche es in {0} s erneut",
 };
 export default d;

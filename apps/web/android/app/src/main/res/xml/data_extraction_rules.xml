@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 et plus : sauvegarde en ligne seulement si elle est chiffrée avec le code de l'écran ;
+     passage direct d'un téléphone à l'autre permis -->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="root" path="app_webview" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="root" path="app_webview" />
+    </device-transfer>
+</data-extraction-rules>

@@ -143,7 +143,7 @@ export function Hero({ items }: { items: MediaItem[] }) {
       {n > 1 && (
         <div className="hero-dots">
           {items.map((x, k) => (
-            <button tabIndex={-1} key={x.id} className={`hero-dot ${k === i ? 'active' : ''}`} onClick={() => setI(k)} aria-label={tr("Diapositive {0}", [k + 1])} style={paused && k === i ? { ['--hero-ms' as string]: '999s' } : undefined} />
+            <button tabIndex={-1} key={x.id} className={`hero-dot ${k === i ? 'active' : ''}`} onClick={() => setI(k)} aria-label={tr("Diapositive {0}", [k + 1])} style={paused && k === i ? { ['--hero-ms' as string]: '999s' } : undefined}><i /></button>
           ))}
         </div>
       )}

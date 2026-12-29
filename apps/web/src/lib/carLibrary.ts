@@ -3,7 +3,7 @@ import type { MediaItem } from '@umh/types';
 import { Music, type CarNode } from '../plugins';
 import { editablePlaylists, getChildren, getSources, getStream, listItems, listLibraries, quickAudio } from '../direct/engine';
 import { nativeCanPlay } from '../player/nativeVideo';
-import { downloadsStore } from './downloads';
+import { myDownloads } from './downloads';
 import { favoritesStore, historyStore, settingsStore } from './store';
 import { isKids } from './profiles';
 import { tr } from '../i18n';
@@ -74,7 +74,7 @@ async function build(): Promise<CarTree> {
     .filter((h) => ['track', 'podcast'].includes(h.item.type) || !!h.item.extra?.podcast)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .map((h) => h.item);
-  const local = Object.values(downloadsStore.get()).filter((d) => d.state === 'done').map((d) => d.item);
+  const local = myDownloads().filter((d) => d.state === 'done').map((d) => d.item);
   const playlists: MediaItem[] = [];
   for (const s of sources) {
     for (const p of await editablePlaylists(s.id).catch(() => [])) {

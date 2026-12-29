@@ -1,3 +1,4 @@
+import { pinMatches } from './pin';
 import { createStore, settingsStore } from './store';
 import { isKids, keyFor, listProfiles } from './profiles';
 
@@ -85,9 +86,13 @@ export function usedMinutes(): number {
   return u.day === today() ? Math.floor(u.secs / 60) : 0;
 }
 
-/** Code d'un profil parent (non enfant) : le profil principal d'abord */
-export function parentPins(): string[] {
-  return listProfiles().filter((p) => !p.kids && p.pin).map((p) => p.pin!);
+/** Un parent a mis un code : l'enfant peut lui demander de le saisir */
+export const hasParentPin = (): boolean => listProfiles().some((p) => !p.kids && p.pin);
+
+/** Code d'un des profils parents */
+export async function isParentPin(pin: string): Promise<boolean> {
+  for (const p of listProfiles()) if (!p.kids && (await pinMatches(pin, p.pin))) return true;
+  return false;
 }
 
 export function grantBonus(minutes = 30): void {

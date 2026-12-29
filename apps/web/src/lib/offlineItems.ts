@@ -1,13 +1,13 @@
 import type { MediaItem } from '@umh/types';
-import { downloadsStore } from './downloads';
+import { downloadOf, mayUse, myDownloads } from './downloads';
 import { tr } from '../i18n';
 
-const ready = (): MediaItem[] => Object.values(downloadsStore.get()).filter((d) => d.state === 'done').map((d) => d.item);
+const ready = (): MediaItem[] => myDownloads().filter((d) => d.state === 'done').map((d) => d.item);
 
 /** Fiche connue grâce aux téléchargements : le titre lui-même, ou sa saison, sa série, son album */
 export function offlineItem(ref: string): MediaItem | undefined {
-  const own = downloadsStore.get()[ref]?.item;
-  if (own) return own;
+  const own = downloadOf(ref);
+  if (own && mayUse(own)) return own.item;
   const all = ready();
   const base = (from: MediaItem) => ({ id: ref, provider: from.provider, year: from.year, genres: from.genres, poster: from.type === 'track' ? from.poster : undefined, backdrop: from.backdrop, isFolder: true });
   const ep = all.find((x) => x.type === 'episode' && (x.seasonId === ref || x.seriesId === ref));

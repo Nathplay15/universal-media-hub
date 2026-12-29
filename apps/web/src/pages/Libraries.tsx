@@ -14,7 +14,7 @@ import { addDeviceFiles, nativePickerAvailable, pickDeviceFiles } from '../direc
 import { playItem } from '../lib/actions';
 import { haptic } from '../lib/theme';
 import { useStore } from '../lib/store';
-import { canUseDownloads, downloadsStore } from '../lib/downloads';
+import { canUseDownloads, downloadsStore, myDownloads } from '../lib/downloads';
 import { castAvailable } from '../lib/cast';
 import { alarmsAvailable } from '../lib/alarms';
 import { heardStore } from '../lib/heard';
@@ -72,7 +72,7 @@ export default function Libraries() {
   const hasArr = sources.some((s) => ['sonarr', 'radarr', 'lidarr', 'readarr', 'jellyfin', 'emby'].includes(s.type) && s.enabled) || traktConnected();
   const hasSpotify = useStore(spotifyAuth, (a) => !!a);
   const heard = useStore(heardStore, (l) => l.length);
-  const hasDownloads = useStore(downloadsStore, (d) => Object.values(d).filter((x) => x.state === 'done').length);
+  const hasDownloads = useStore(downloadsStore, (d) => myDownloads(d).filter((x) => x.state === 'done').length);
 
   return (
     <div>

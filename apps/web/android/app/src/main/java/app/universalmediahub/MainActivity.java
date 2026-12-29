@@ -113,6 +113,8 @@ public class MainActivity extends BridgeActivity {
         fromWidget(intent);
     }
 
+    private static final java.util.regex.Pattern ROUTES = java.util.regex.Pattern.compile("/(\\?player=1)?|/(search|downloads|live|remotes)|/(item|play)\\?ref=[^&#]+");
+
     /** Ouverture depuis le widget « Reprendre » : l'app va directement sur la fiche */
     private void fromWidget(Intent intent) {
         if (intent == null) return;
@@ -144,7 +146,8 @@ public class MainActivity extends BridgeActivity {
         String route = intent.getStringExtra(ResumeWidget.EXTRA_ROUTE);
         if (route != null) {
             intent.removeExtra(ResumeWidget.EXTRA_ROUTE);
-            WidgetPlugin.deliver(route);
+            // N'importe quelle app peut envoyer cet extra : seulement les pages des widgets et raccourcis
+            if (ROUTES.matcher(route).matches()) WidgetPlugin.deliver(route);
         }
     }
 

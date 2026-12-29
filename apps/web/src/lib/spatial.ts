@@ -58,13 +58,22 @@ function focusEl(el: HTMLElement, block: ScrollLogicalPosition = 'center'): void
   el.scrollIntoView({ block, inline: 'nearest', behavior: scrollMode() });
 }
 
+/** Réglages et formulaires : on commence en haut, pas sur le bouton « Enregistrer » tout en bas */
+const FORM = '.settings-group, .field, .settings-card';
+const below = (e: Element) => !e.closest('.topbar, .jump, .searchbar');
+function firstOf(all: HTMLElement[]): HTMLElement | undefined {
+  const body = all.filter(below);
+  const form = body[0]?.closest('.page, .content')?.querySelector(FORM);
+  return (form ? undefined : all.find((e) => e.matches(PRIMARY))) ?? body[0] ?? all[0];
+}
+
 /** Premier élément utile du contenu (bouton Lire, première affiche…) */
 function focusContent(): boolean {
   const sc = scope();
   const main = sc !== document.body ? sc : document.getElementById('main');
   if (!main) return false;
   const all = focusables(main).filter((e) => e.getBoundingClientRect().bottom > 0);
-  const el = all.find((e) => e.matches(PRIMARY)) ?? all[0];
+  const el = firstOf(all);
   if (!el) return false;
   focusEl(el, 'nearest');
   return true;
@@ -139,6 +148,29 @@ function nearestToLast(all: HTMLElement[]): HTMLElement | null {
   return best;
 }
 
+function scroller(el: HTMLElement): HTMLElement | null {
+  for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) {
+    if (e.scrollHeight > e.clientHeight + 8 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
+  }
+  return null;
+}
+
+/** L'élément choisi est sorti de l'écran du côté où l'on va (après avoir fait défiler du texte) */
+function outOfView(el: HTMLElement, dir: 'up' | 'down' | 'left' | 'right'): boolean {
+  const r = el.getBoundingClientRect();
+  return dir === 'up' ? r.bottom <= 0 : dir === 'down' && r.top >= window.innerHeight;
+}
+
+/** Fait défiler d'un peu plus d'un demi-écran ; faux si on est déjà au bout */
+function scrollText(el: HTMLElement, dir: 'up' | 'down' | 'left' | 'right'): boolean {
+  const box = scroller(el);
+  if (!box) return false;
+  const left = dir === 'down' ? box.scrollHeight - box.clientHeight - box.scrollTop : box.scrollTop;
+  if (left < 8) return false;
+  box.scrollBy({ top: (dir === 'down' ? 1 : -1) * Math.round(box.clientHeight * 0.55), behavior: scrollMode() });
+  return true;
+}
+
 export function moveFocus(dir: 'up' | 'down' | 'left' | 'right', repeat = false): boolean {
   const root = scope();
   const cur = document.activeElement as HTMLElement | null;
@@ -159,6 +191,8 @@ export function moveFocus(dir: 'up' | 'down' | 'left' | 'right', repeat = false)
   const inRail = !!cur.closest('.rail');
   if (inRail && dir === 'right') return backToContent();
   if (inRail && dir === 'left') return true;
+  // Descendu dans du texte : on remonte d'abord jusqu'à l'élément choisi, sans sauter celui-ci
+  if (vertical && !inRail && outOfView(cur, dir) && scrollText(cur, dir)) return true;
   const line = lineOf(cur);
   const curRegion = region(cur);
   // Haut / bas : on part de la rangée entière, pas de la seule carte
@@ -189,6 +223,15 @@ export function moveFocus(dir: 'up' | 'down' | 'left' | 'right', repeat = false)
       r = el.getBoundingClientRect();
     }
     if (r.width === 0 || r.height === 0) continue;
+    // Bouton posé dans un champ (œil du mot de passe, effacer) : à droite du texte, et retour par la gauche
+    if (!vertical && !line) {
+      const inField = cur.tagName === 'INPUT' && dir === 'right' && r.left > own.left && r.right <= own.right + 2 && r.top >= own.top - 2 && r.bottom <= own.bottom + 2;
+      const toField = el.tagName === 'INPUT' && dir === 'left' && own.left > r.left && own.right <= r.right + 2 && own.top >= r.top - 2 && own.bottom <= r.bottom + 2;
+      if (inField || toField) {
+        cands.push({ el, line: null, score: -1 });
+        continue;
+      }
+    }
     // Alignement : une cible qui chevauche l'élément courant dans l'axe perpendiculaire passe devant
     const overlap = vertical ? Math.min(r.right, own.right) - Math.max(r.left, own.left) > 0 : Math.min(r.bottom, own.bottom) - Math.max(r.top, own.top) > 0;
     const x = elLine && vertical ? cx : r.left + r.width / 2;
@@ -226,6 +269,8 @@ export function moveFocus(dir: 'up' | 'down' | 'left' | 'right', repeat = false)
     const el = k.line ? enterLine(k.line) : visible(k.el) ? k.el : null;
     if (el) return show(el);
   }
+  // Plus rien à choisir mais encore du texte : la page défile
+  if (vertical && scrollText(cur, dir)) return true;
   // Bout de la rangée : le menu, sauf si la touche est restée enfoncée (on s'arrête d'abord sur la première carte)
   if (dir === 'left' && curRegion === 'main' && root === document.body) return repeat || focusMenu();
   return false;
@@ -291,8 +336,11 @@ function restore(e?: HashChangeEvent): void {
     const main = document.getElementById('main');
     const all = main ? focusables(main) : [];
     if (want !== undefined && all.length > want) return focusEl(all[want]);
-    if (want === undefined && all.some((e) => e.matches(PRIMARY))) return void focusContent();
-    if (Date.now() - started < 2500) window.setTimeout(tick, 120);
+    const waited = Date.now() - started;
+    // Page de réglages, ou page sans affiche ni bouton principal : son premier élément, sans faire attendre
+    const ready = all.some((e) => e.matches(PRIMARY)) || (all.length > 0 && waited > 1200) || (all.some(below) && (waited > 900 || !!main?.querySelector(FORM)));
+    if (want === undefined && ready) return void focusContent();
+    if (waited < 2500) window.setTimeout(tick, 120);
     else if (all.length) focusContent();
   };
   window.setTimeout(tick, 60);

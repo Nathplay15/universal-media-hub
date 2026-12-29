@@ -79,3 +79,32 @@ it('fenêtre ouverte par-dessus : les flèches y entrent, et OK n’appuie jamai
   moveFocus('up');
   expect(at()).toBe('s1');
 });
+
+it('reaches the eye inside a password field, and comes back', () => {
+  document.body.innerHTML = '<main id="main"><div class="page"><input id="pw"><button id="eye"></button><button id="ok"></button></div></main>';
+  const el = (id: string) => document.getElementById(id)!;
+  put(el('pw'), 100, 100, 400, 44);
+  put(el('eye'), 455, 102, 40, 40);
+  put(el('ok'), 100, 200, 200, 44);
+  el('pw').focus();
+  moveFocus('right');
+  expect(at()).toBe('eye');
+  moveFocus('left');
+  expect(at()).toBe('pw');
+  moveFocus('down');
+  expect(at()).toBe('ok');
+});
+
+it('scrolls the text left under the last button', () => {
+  document.body.innerHTML = '<main id="main" style="overflow-y:auto"><button id="last"></button><p>…</p></main>';
+  const main = document.getElementById('main')!;
+  Object.defineProperties(main, { scrollHeight: { value: 2000 }, clientHeight: { value: 500 } });
+  main.scrollBy = ((o: ScrollToOptions) => (main.scrollTop += o.top!)) as typeof main.scrollBy;
+  put(document.getElementById('last')!, 100, 100, 200, 44);
+  document.getElementById('last')!.focus();
+  expect(moveFocus('down')).toBe(true);
+  expect(main.scrollTop).toBe(275);
+  expect(at()).toBe('last');
+  main.scrollTop = 1500;
+  expect(moveFocus('down')).toBe(false);
+});

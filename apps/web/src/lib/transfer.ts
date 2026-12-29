@@ -5,7 +5,7 @@ import { httpBlob } from '../direct/http';
 import { Downloads, Renderer } from '../plugins';
 import { toast } from '../ui/toast';
 import { tr } from '../i18n';
-import { downloadsStore, fmtBytes, refreshDownloads, type DownloadEntry } from './downloads';
+import { downloadsStore, stamp, fmtBytes, refreshDownloads, type DownloadEntry } from './downloads';
 import { askNear, knock, Reception, type Near, type Question } from './near';
 import { createStore, settingsStore } from './store';
 import { sourceKey } from './tvRemote';
@@ -73,7 +73,7 @@ export async function takeItem(w: Wire, me: string): Promise<{ ok: boolean; had?
     done.push({ dmId: r.id, path: r.path, duration: f.duration ?? 0 });
   }
   const item = { ...w.item, id: ref, provider: ref.split(':')[0], title: w.item.title ?? '?', type: w.item.type ?? 'video' } as MediaItem;
-  downloadsStore.set((cur) => ({ ...cur, [ref]: { ref, item, dmId: done[0].dmId, path: done[0].path, state: 'queued', bytes: 0, total: w.bytes, addedAt: new Date().toISOString(), quality: w.quality, chapters: w.chapters, parts: done.length > 1 ? done : undefined } }));
+  downloadsStore.set((cur) => ({ ...cur, [ref]: { ref, item, dmId: done[0].dmId, path: done[0].path, state: 'queued', bytes: 0, total: w.bytes, ...stamp(), quality: w.quality, chapters: w.chapters, parts: done.length > 1 ? done : undefined } }));
   if (w.art) void smallArt(w.art).then((poster) => downloadsStore.set((cur) => (cur[ref] ? { ...cur, [ref]: { ...cur[ref], item: { ...cur[ref].item, poster } } } : cur))).catch(() => {});
   return { ok: true };
 }

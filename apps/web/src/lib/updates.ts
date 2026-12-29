@@ -16,7 +16,7 @@ export interface UpdateInfo {
   date?: string;
   prerelease?: boolean;
   /** Mise à jour rapide possible : seulement l'interface, sans réinstaller l'APK */
-  web?: { url: string; sha256?: string; size?: number };
+  web?: { url: string; sha256: string; sig: string; size?: number };
 }
 
 export type UpdateState =
@@ -79,8 +79,9 @@ export async function fetchLatest(): Promise<UpdateInfo | null> {
     try {
       const api = await nativeApi();
       const m = await httpText(meta.browser_download_url, { timeoutMs: 15000 });
-      const j = m.ok ? (JSON.parse(m.text) as { minNative?: number; sha256?: string }) : null;
-      if (j && api > 0 && (j.minNative ?? 1) <= api) info.web = { url: zip.browser_download_url, sha256: j.sha256, size: zip.size };
+      const j = m.ok ? (JSON.parse(m.text) as { minNative?: number; sha256?: string; sig?: string }) : null;
+      // Sans signature, l'APK complet est proposé : Android vérifie lui-même qu'il vient de la même clé
+      if (j?.sha256 && j.sig && api > 0 && (j.minNative ?? 1) <= api) info.web = { url: zip.browser_download_url, sha256: j.sha256, sig: j.sig, size: zip.size };
     } catch {
       /* APK complet seulement */
     }
@@ -155,7 +156,7 @@ export async function installWeb(info: UpdateInfo): Promise<void> {
   }).catch(() => null);
   try {
     // Résolu juste avant le rechargement : l'état est remis à zéro au redémarrage (initUpdates)
-    await LiveUpdate.install({ url: info.web.url, version: info.version, sha256: info.web.sha256 });
+    await LiveUpdate.install({ url: info.web.url, version: info.version, sha256: info.web.sha256, sig: info.web.sig });
   } catch (e) {
     updateStore.set({ phase: 'error', info, message: tr("La mise à jour rapide a échoué ({0}). Réessaie pour installer l'APK complet.", [(e as Error).message]) });
   } finally {

@@ -53,7 +53,7 @@ export async function refreshRecordings(): Promise<void> {
   if (done.length) {
     downloadsStore.set((cur) => ({
       ...cur,
-      ...Object.fromEntries(done.map((r) => [`rec:${r.id}`, { ref: `rec:${r.id}`, item: recordingItem(r), dmId: -1, path: r.path, state: 'done' as const, bytes: r.bytes, total: r.bytes, addedAt: new Date(r.ended ?? r.stop).toISOString() }])),
+      ...Object.fromEntries(done.map((r) => [`rec:${r.id}`, { ref: `rec:${r.id}`, item: recordingItem(r), dmId: -1, path: r.path, state: 'done' as const, bytes: r.bytes, total: r.bytes, addedAt: new Date(r.ended ?? r.stop).toISOString(), by: isKids ? currentProfileId : undefined }])),
     }));
     for (const r of done) {
       await Recorder.forget({ id: r.id });

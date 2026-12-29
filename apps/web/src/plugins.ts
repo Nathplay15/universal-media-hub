@@ -23,6 +23,8 @@ export interface LanConn {
 export interface LanFilesPlugin {
   ping(req: LanConn): Promise<{ ok: boolean; error?: string; size?: number }>;
   browse(req: LanConn): Promise<{ items: LanFileEntry[] }>;
+  /** SFTP : la nouvelle identité du serveur sera retenue à la prochaine connexion */
+  forgetHost(req: { host: string; port: number }): Promise<void>;
   /** Dossier WebDAV : méthode refusée par la pile HTTP ordinaire d'Android */
   propfind(req: { url: string; headers: Record<string, string>; body: string; timeoutMs?: number }): Promise<{ status: number; xml: string }>;
   openStream(req: LanConn): Promise<{ id: string; url: string }>;
@@ -332,7 +334,7 @@ export const HomeWidget = registerPlugin<HomeWidgetPlugin>('HomeWidget');
 export interface LiveUpdatePlugin {
   info(): Promise<{ nativeApi: number; bundle: string }>;
   /** Télécharge, vérifie et applique une nouvelle interface (la page se recharge) */
-  install(req: { url: string; version: string; sha256?: string }): Promise<void>;
+  install(req: { url: string; version: string; sha256: string; sig: string }): Promise<void>;
   /** L'interface a démarré correctement */
   ready(): Promise<void>;
   /** Revient à l'interface fournie avec l'APK */

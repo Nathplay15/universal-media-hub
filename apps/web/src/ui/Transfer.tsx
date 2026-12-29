@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { downloadsStore, fmtBytes } from '../lib/downloads';
+import { downloadsStore, myDownloads, fmtBytes } from '../lib/downloads';
 import { subLine } from '../lib/format';
 import { nearAvailable } from '../lib/near';
 import { useStore } from '../lib/store';
@@ -26,7 +26,7 @@ export function Transfer() {
   const all = useStore(downloadsStore);
   const open = useStore(inbox.store, (d) => !!d);
   const sending = useStore(sendingStore);
-  const list = Object.values(all).filter(canSend).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+  const list = myDownloads(all).filter(canSend).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
   useEffect(() => {
     viewing = true;
     return () => {

@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter';
 import App from './App';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 import { initTheme } from './lib/theme';
 import { startErrorLog } from './lib/diag';
 import { initSpatialNav } from './lib/spatial';
@@ -14,6 +15,7 @@ import { initBackground } from './lib/background';
 import { initUpdates } from './lib/updates';
 import { flushOfflineProgress } from './direct/engine';
 import { resumeLanDownloads, resumePageDownloads } from './lib/downloadActions';
+import { protectPins } from './lib/pin';
 import { listenWidget } from './lib/widget';
 import './styles.css';
 import { Capacitor } from '@capacitor/core';
@@ -34,6 +36,7 @@ if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('NativePlayer'))
 }
 
 startErrorLog();
+void protectPins().catch(() => {});
 initTheme();
 initSpatialNav();
 initProgressSync();
@@ -55,6 +58,8 @@ window.addEventListener('online', syncOffline);
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 );

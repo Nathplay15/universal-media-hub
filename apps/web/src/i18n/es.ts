@@ -2492,5 +2492,16 @@ const d: Record<string, string> = {
   "Garde l'app ouverte jusqu'à la fin.": "Deja la app abierta hasta el final.",
   "Recherche sur le Wi-Fi… Sur l'autre appareil : Téléchargements, Recevoir.": "Buscando en la red Wi-Fi… En el otro dispositivo: Descargas, Recibir.",
   "Le fichier téléchargé n'est plus sur l'appareil. Supprime-le des téléchargements, puis télécharge-le à nouveau.": "El archivo descargado ya no está en el dispositivo. Elimínalo de las descargas y vuelve a descargarlo.",
+  "Ce serveur SFTP n'a plus la même identité qu'avant. Le mot de passe n'a pas été envoyé. Si tu as réinstallé ce serveur, ouvre la source dans les réglages et enregistre-la à nouveau.": "Este servidor SFTP ya no tiene la misma identidad que antes. La contraseña no se ha enviado. Si has reinstalado este servidor, abre la fuente en los ajustes y guárdala de nuevo.",
+  "L'app n'a pas pu démarrer.": "La app no ha podido iniciarse.",
+  "Recharger l'app": "Recargar la app",
+  "Égaliseur, fondu enchaîné, casque, voiture": "Ecualizador, fundido, auriculares, coche",
+  "Wi-Fi, qualité, emplacement, ménage": "Wi-Fi, calidad, ubicación, limpieza",
+  "Nouveaux épisodes, résumé, serveur en panne": "Nuevos episodios, resumen, servidor caído",
+  "Ce serveur n'a plus la même identité qu'à la première connexion. C'est normal s'il a été réinstallé ou remplacé ; sinon, quelqu'un se fait peut-être passer pour lui. Lui faire confiance ?": "Este servidor ya no tiene la misma identidad que en la primera conexión. Es normal si se ha reinstalado o sustituido; si no, puede que alguien se esté haciendo pasar por él. ¿Confiar en él?",
+  "L'historique, Ma liste et les notes de ce profil gardés sur cet appareil seront mis de côté. Tes serveurs et réglages restent. Continuer ?": "El historial, Mi lista y las notas de este perfil guardados en este dispositivo se apartarán. Tus servidores y ajustes se conservan. ¿Continuar?",
+  "Cet écran a rencontré un problème": "Esta pantalla ha tenido un problema",
+  "Repartir sans mes données locales": "Empezar sin mis datos locales",
+  "Trop d'essais. Réessaie dans {0} s": "Demasiados intentos. Vuelve a intentarlo en {0} s",
 };
 export default d;

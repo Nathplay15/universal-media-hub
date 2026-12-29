@@ -1,6 +1,7 @@
 import type { MediaItem } from '@umh/types';
 import { settingsStore } from './store';
 import { isKids } from './profiles';
+import { pinMatches } from './pin';
 
 /** Contrôle parental : âge minimal déduit de la classification (France, États-Unis, Royaume-Uni, PEGI…). */
 const NAMED: Record<string, number> = {
@@ -35,8 +36,8 @@ export function allowedByParental(it: MediaItem): boolean {
 
 let unlocked = false;
 export const isLocked = () => !!settingsStore.get().parentalPin && !unlocked;
-export function unlock(pin: string): boolean {
-  if (pin === settingsStore.get().parentalPin) unlocked = true;
+export async function unlock(pin: string): Promise<boolean> {
+  if (await pinMatches(pin, settingsStore.get().parentalPin)) unlocked = true;
   return unlocked;
 }
 export const relock = () => (unlocked = false);

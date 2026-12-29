@@ -319,6 +319,7 @@ public class CastRelay extends NanoHTTPD {
         }
         HttpURLConnection c = null;
         String at = url;
+        URL asked = new URL(url);
         // Redirections suivies à la main : Java ne passe pas de http à https
         for (int i = 0; i < 6; i++) {
             c = (HttpURLConnection) new URL(at).openConnection();
@@ -328,7 +329,7 @@ public class CastRelay extends NanoHTTPD {
             c.setRequestMethod(head ? "HEAD" : "GET");
             c.setRequestProperty("Accept-Encoding", "identity");
             c.setRequestProperty("User-Agent", "MediaHub/Android");
-            for (Map.Entry<String, String> h : e.headers.entrySet()) c.setRequestProperty(h.getKey(), h.getValue());
+            Hop.headers(c, e.headers, asked, new URL(at));
             if (range != null) c.setRequestProperty("Range", range);
             int code = c.getResponseCode();
             String to = c.getHeaderField("Location");

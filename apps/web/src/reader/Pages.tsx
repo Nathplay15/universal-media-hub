@@ -132,41 +132,6 @@ export function Thumb({ info, index }: { info: ReaderInfo; index: number }) {
   }} /> : <span className="rd-thumb-ph" />;
 }
 
-/** Nettoie un chapitre EPUB : pas de scripts ni de styles externes, adresses rendues absolues */
-export function cleanChapter(html: string, base: string): string {
-  let doc = new DOMParser().parseFromString(html, html.trimStart().startsWith('<?xml') ? 'application/xhtml+xml' : 'text/html');
-  // XHTML mal formé (entités, balises oubliées) : lu comme une page web ordinaire
-  if (doc.getElementsByTagName('parsererror').length) doc = new DOMParser().parseFromString(html, 'text/html');
-  const body = doc.body ?? doc.querySelector('body') ?? doc.documentElement;
-  body.querySelectorAll('script, style, link, iframe, object, embed, form, meta').forEach((n) => n.remove());
-  // Images SVG (<image xlink:href>) → <img>
-  body.querySelectorAll('image').forEach((n) => {
-    const href = n.getAttribute('xlink:href') ?? n.getAttribute('href');
-    const svg = n.closest('svg');
-    if (!href || !svg) return;
-    const img = doc.createElement('img');
-    img.setAttribute('src', href);
-    svg.replaceWith(img);
-  });
-  body.querySelectorAll('*').forEach((el) => {
-    for (const a of [...el.attributes]) if (/^on/i.test(a.name) || a.name === 'style' || a.name === 'class' || a.name === 'id') el.removeAttribute(a.name);
-    if (el.tagName.toLowerCase() === 'img') {
-      const src = el.getAttribute('src');
-      if (src) {
-        try {
-          el.setAttribute('data-src', new URL(src, base).href);
-        } catch {
-          /* adresse invalide */
-        }
-        el.removeAttribute('src');
-      }
-      el.setAttribute('loading', 'lazy');
-    }
-    if (el.tagName.toLowerCase() === 'a') el.removeAttribute('href');
-  });
-  return body.innerHTML;
-}
-
 /** Chapitre d'un livre, chargé quand il approche de l'écran */
 export function Chapter({ load, index }: { load: (i: number) => Promise<string>; index: number }) {
   const ref = useRef<HTMLDivElement>(null);

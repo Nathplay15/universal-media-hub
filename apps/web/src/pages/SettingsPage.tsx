@@ -12,6 +12,7 @@ import { saveSources, type DirectSource, type DirectSourceType } from '../direct
 import PodcastsPage from './PodcastsPage';
 import PairPage from './PairPage';
 import DiagnosticPage from './DiagnosticPage';
+import { HOST_CHANGED } from '../direct/providers/files';
 import { searchSettings } from '../lib/settingsIndex';
 import { applyThemeCode, themeCode } from '../lib/themeShare';
 import { shareText } from '../lib/share';
@@ -40,7 +41,7 @@ import { traktLogin, traktLogout } from '../lib/trakt';
 import { simklLogin, simklLogout } from '../lib/simkl';
 import { cloudSync } from '../lib/cloudSync';
 import { osSaveAccount } from '../lib/opensubtitles';
-import { Dlna, Downloads } from '../plugins';
+import { Dlna, Downloads, LanFiles } from '../plugins';
 import { EqualizerSheet } from '../ui/Equalizer';
 import { EQ_PRESETS } from '../lib/equalizer';
 import { httpText } from '../direct/http';
@@ -62,6 +63,7 @@ import { canUseDownloads, fmtBytes } from '../lib/downloads';
 import { isLocked, relock, unlock } from '../lib/parental';
 import { tr, locale, LANGUAGES } from '../i18n';
 import { PinPad } from '../ui/PinPad';
+import { hashPin } from '../lib/pin';
 import { addKidsProfile, profileSettings, setProfileSetting, addProfile, currentProfile, currentProfileId, deleteProfile, isKids, listProfiles, MAIN, pkey, switchProfile, updateProfile, type Profile } from '../lib/profiles';
 import { ProfileAvatar, squarePhoto } from '../ui/ProfilePicker';
 
@@ -180,6 +182,9 @@ export default function SettingsPage({ section, params }: { section?: string; pa
   if (section === 'edit') return <SourceEditor id={params.get('id') ?? ''} />;
   if (section === 'appearance') return <Appearance />;
   if (section === 'playback') return <Playback />;
+  if (section === 'music') return <MusicSettings />;
+  if (section === 'downloads') return <DownloadSettings />;
+  if (section === 'notifications') return <NotificationSettings />;
   if (section === 'data') return <DataSection />;
   if (section === 'watched') return <HistoryCopyPage />;
   if (section === 'podcasts') return <PodcastsPage />;
@@ -283,6 +288,9 @@ function Overview() {
       <Group title={tr("Personnalisation")}>
         <Row icon="palette" color="linear-gradient(135deg,#ff6b5b,#ec4899)" title={tr("Apparence")} sub={tr("Thème, couleur, taille des affiches")} value={s.theme === 'oled' ? 'OLED' : s.theme === 'light' ? tr("Clair") : s.theme === 'auto' ? tr("Auto") : tr("Sombre")} onClick={() => navigate(routes.settings('appearance'))} />
         <Row icon="play" color="linear-gradient(135deg,#7c5cff,#5b7cff)" title={tr("Lecture")} sub={tr("Qualité, sous-titres, épisode suivant, intro")} onClick={() => navigate(routes.settings('playback'))} />
+        <Row icon="music" color="linear-gradient(135deg,#ff6a88,#b06bff)" title={tr("Musique")} sub={tr("Égaliseur, fondu enchaîné, casque, voiture")} onClick={() => navigate(routes.settings('music'))} />
+        {canUseDownloads() && <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Téléchargements")} sub={tr("Wi-Fi, qualité, emplacement, ménage")} onClick={() => navigate(routes.settings('downloads'))} />}
+        <Row icon="bell" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Notifications")} sub={tr("Nouveaux épisodes, résumé, serveur en panne")} onClick={() => navigate(routes.settings('notifications'))} />
         <Row icon="shield" color="linear-gradient(135deg,#1fbf8f,#0b8f6a)" title={tr("Contrôle parental")} sub={tr("Code, âge maximal des contenus")} value={s.parentalMaxAge ? tr("{0} ans", [s.parentalMaxAge]) : tr("Désactivé")} onClick={() => navigate(routes.settings('parental'))} />
         <Row icon="users" color="linear-gradient(135deg,#ff9a44,#fc6076)" title={tr("Profils")} sub={tr("Plusieurs personnes sur cet appareil, chacune avec ses comptes")} value={currentProfileName()} onClick={() => navigate(routes.settings('profiles'))} />
         {Capacitor.isNativePlatform() && (document.documentElement.classList.contains('tv') ? (
@@ -568,7 +576,11 @@ function SourceEditor({ type, id, prefill }: { type?: DirectSourceType; id?: str
     try {
       const clean: DirectSource = { ...src, baseUrl: src.baseUrl && meta.fields.includes('baseUrl') && SERVER_PORTS[src.type] ? completeServerUrl(src.baseUrl, src.type) : src.baseUrl, urls: src.urls?.map((u) => u.trim()).filter(Boolean), name: src.name.trim() || meta.label };
       if (clean.baseUrl !== src.baseUrl) setSrc(clean);
-      const st = await saveSource(clean);
+      let st = await saveSource(clean);
+      if (!st.healthy && clean.type === 'sftp' && st.error?.includes(HOST_CHANGED()) && confirm(tr("Ce serveur n'a plus la même identité qu'à la première connexion. C'est normal s'il a été réinstallé ou remplacé ; sinon, quelqu'un se fait peut-être passer pour lui. Lui faire confiance ?"))) {
+        await LanFiles.forgetHost({ host: clean.host ?? '', port: clean.port ?? 22 });
+        st = await saveSource(clean);
+      }
       invalidateLibraries();
       refresh(true);
       if (st.healthy) {
@@ -935,7 +947,7 @@ function Appearance() {
       </div>
       <div className="settings-group">
         <h3>{tr("Langue")}</h3>
-        <select className="input" value={s.language ?? 'auto'} onChange={(e) => { setSetting('language', e.target.value as Settings['language']); setTimeout(() => location.reload(), 150); }}>
+        <select className="input" aria-label={tr("Langue")} value={s.language ?? 'auto'} onChange={(e) => { setSetting('language', e.target.value as Settings['language']); setTimeout(() => location.reload(), 150); }}>
           {LANGUAGES.map(([v, l]) => (
             <option key={v} value={v}>{v === 'auto' ? tr("Langue du téléphone") : l}</option>
           ))}
@@ -943,7 +955,7 @@ function Appearance() {
       </div>
       <div className="settings-group">
         <h3>{tr("Page au démarrage")}</h3>
-        <select className="input" value={s.startPage} onChange={(e) => setSetting('startPage', e.target.value as Settings['startPage'])}>
+        <select className="input" aria-label={tr("Page au démarrage")} value={s.startPage} onChange={(e) => setSetting('startPage', e.target.value as Settings['startPage'])}>
           {([['home', tr("Accueil")], ['libraries', tr("Explorer")], ['mylist', tr("Ma liste")], ['live', tr("TV en direct")], ['downloads', tr("Téléchargements")], ['requests', tr("Demandes (Jellyseerr)")]] as const).map(([v, l]) => (
             <option key={v} value={v}>{l}</option>
           ))}
@@ -982,21 +994,11 @@ const LANGS: [string, string][] = [['fr', tr("Français")], ['en', tr("Anglais")
 
 function Playback() {
   const s = useSettings();
-  const [eq, setEq] = useState(false);
   return (
     <div className="page">
       <TopBar back title={tr("Lecture")} />
       <div className="page-head"><h1 className="page-title">{tr("Lecture")}</h1></div>
-      <Group title={tr("Musique")}>
-        <Row icon="sliders" color="linear-gradient(135deg,#f7971e,#ffd200)" title={tr("Égaliseur")} sub={s.eqEnabled ? tr("Activé · {0}", [s.eqPreset === 'custom' ? tr("Personnalisé") : EQ_PRESETS.find((p) => p.id === s.eqPreset)?.label() ?? '']) : tr("Désactivé")} onClick={() => setEq(true)} />
-        <Select k="crossfade" icon="shuffle" color="linear-gradient(135deg,#ff6a88,#ff99ac)" title={tr("Fondu enchaîné")} sub={tr("La fin d'un titre se fond dans le début du suivant")} options={[[0, tr("Désactivé")], [2, '2 s'], [4, '4 s'], [6, '6 s'], [8, '8 s'], [12, '12 s']]} />
-        {Capacitor.isNativePlatform() && <Toggle k="resumeOnHeadset" icon="headphones" color="linear-gradient(135deg,#2193b0,#6dd5ed)" title={tr("Reprendre au branchement du casque")} sub={tr("La musique coupée il y a moins d'une heure repart quand le casque Bluetooth ou la voiture se reconnecte")} />}
-        {Capacitor.isNativePlatform() && <Toggle k="eqPerDevice" icon="sliders" color="linear-gradient(135deg,#f7971e,#ffd200)" title={tr("Égaliseur par appareil")} sub={tr("Chaque casque ou enceinte garde son propre réglage d'égaliseur")} />}
-        {Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Music') && !document.documentElement.classList.contains('tv') && <Toggle k="carLibrary" icon="music" color="linear-gradient(135deg,#1fbf8f,#0f7f6a)" title={tr("Android Auto")} sub={tr("Playlists, albums récents, podcasts, radios et téléchargements dans la voiture, sans ouvrir l'app. App installée hors du Play Store : dans Android Auto, active d'abord « Sources inconnues » dans les paramètres pour les développeurs.")} />}
-        <Toggle k="normalizeVolume" icon="volume" color="linear-gradient(135deg,#43cea2,#185a9d)" title={tr("Volume égal entre les titres")} sub={tr("Baisse les morceaux trop forts grâce à l'analyse du serveur (Jellyfin 10.9 et plus)")} />
-        <Toggle k="onlineLyrics" icon="mic" title={tr("Paroles depuis LRCLIB")} sub={tr("Quand le serveur n'a pas les paroles, elles sont cherchées sur lrclib.net (seuls l'artiste et le titre sont envoyés)")} />
-      </Group>
-      {eq && <EqualizerSheet onClose={() => setEq(false)} />}
+      <JumpBar />
       <Group title={tr("Qualité")}>
         <Select
           k="maxBitrate"
@@ -1006,14 +1008,10 @@ function Playback() {
           sub={tr("Au-delà, Jellyfin/Plex transcodent. Utile en 4G.")}
           options={[[0, 'Original'], [40_000_000, '40 Mb/s · 4K'], [20_000_000, '20 Mb/s · 1080p'], [8_000_000, '8 Mb/s · 1080p'], [4_000_000, '4 Mb/s · 720p'], [2_000_000, '2 Mb/s · 480p'], [1_000_000, '1 Mb/s']]}
         />
- {Capacitor.isNativePlatform() && (
+        {Capacitor.isNativePlatform() && (
           <>
             <VideoPlayerChoice />
             <Select k="mobileMaxBitrate" icon="wifi" color="linear-gradient(135deg,#11998e,#38ef7d)" title={tr("Mode voyage : qualité en données mobiles")} sub={tr("Hors Wi-Fi, les vidéos des serveurs sont converties à ce débit. {0}", [mobileUsage()])} options={[[0, tr("Pas de limite")], [8_000_000, '1080p · 8 Mb/s'], [4_000_000, '720p · 4 Mb/s'], [1_500_000, '480p · 1,5 Mb/s'], [720_000, '360p · 720 kb/s']]} />
-            {canUseDownloads() && <Toggle k="downloadWifiOnly" icon="download" title={tr("Télécharger uniquement en Wi-Fi")} sub={tr("Les téléchargements attendent le Wi-Fi pour ne pas consommer tes données mobiles")} />}
-            {canUseDownloads() && <Select k="downloadQuality" icon="layers" title={tr("Qualité des téléchargements")} sub={tr("Une qualité réduite prend bien moins de place (convertie par Jellyfin, Emby ou Plex). Les sous-titres sont gardés hors ligne.")} options={[[0, tr("Original")], [8_000_000, '1080p · 8 Mb/s'], [4_000_000, '720p · 4 Mb/s'], [2_000_000, '480p · 2 Mb/s'], [1_000_000, '360p · 1 Mb/s']]} />}
-            {canUseDownloads() && <StorageSelect />}
-            {canUseDownloads() && <Select k="autoDeleteWatched" icon="trash" title={tr("Supprimer les vidéos vues")} sub={tr("Films et épisodes téléchargés effacés automatiquement après les avoir regardés")} options={[[0, tr("Jamais")], [1, tr("Après 1 jour")], [7, tr("Après {0} jours", [7])], [14, tr("Après {0} jours", [14])], [30, tr("Après {0} jours", [30])]]} />}
             {s.videoPlayer !== 'external' && <Toggle k="autoPip" icon="pip" title={tr("Image dans l'image automatique")} sub={tr("En quittant l'app pendant un film, la vidéo continue dans une petite fenêtre")} />}
             {s.videoPlayer !== 'external' && <Toggle k="backgroundPlay" icon="headphones" title={tr("Lecture en arrière-plan")} sub={tr("Le son continue écran éteint ou dans une autre app, avec les commandes dans la notification")} />}
             <Select k="liveRewind" icon="rotate-ccw" title={tr("Revenir en arrière sur la TV en direct")} sub={tr("La pause marche toujours. Pour remonter avant la pause, l'app garde en permanence les dernières minutes sur l'appareil.")} options={[[0, tr("Pause seulement")], [30, '30 min'], [60, tr("1 heure")], [120, tr("2 heures")]]} />
@@ -1037,13 +1035,6 @@ function Playback() {
         <Select k="seekStep" icon="forward" title={tr("Saut avant / arrière")} options={[[5, '5 s'], [10, '10 s'], [15, '15 s'], [30, '30 s']]} />
         <Select k="defaultSpeed" icon="gauge" title={tr("Vitesse par défaut")} options={[[0.75, '0,75×'], [1, tr("Normale")], [1.25, '1,25×'], [1.5, '1,5×'], [2, '2×']]} />
       </Group>
-      <Group title={tr("Gestes du lecteur")}>
-        <Select k="gestureLeft" icon="sun" title={tr("Glisser à gauche, de haut en bas")} options={[['br', tr("Luminosité")], ['vol', tr("Volume")], ['none', tr("Rien")]]} />
-        <Select k="gestureRight" icon="volume" title={tr("Glisser à droite, de haut en bas")} options={[['vol', tr("Volume")], ['br', tr("Luminosité")], ['none', tr("Rien")]]} />
-        <Toggle k="gestureSwipe" icon="forward" title={tr("Glisser sur le côté pour avancer ou reculer")} />
-        <Select k="gestureHold" icon="gauge" title={tr("Garder le doigt appuyé")} options={[[2, tr("Vitesse ×{0}", [2])], [1.5, tr("Vitesse ×{0}", ['1,5'])], [3, tr("Vitesse ×{0}", [3])], [0, tr("Rien")]]} />
-        <Select k="gestureCenter" icon="maximize" title={tr("Toucher deux fois au milieu")} options={[['fs', tr("Plein écran")], ['pause', tr("Lecture / pause")], ['zoom', tr("Remplir l'écran")], ['none', tr("Rien")]]} />
-      </Group>
       <Group title={tr("Langues")}>
         <Select k="audioLang" icon="music" title={tr("Langue audio préférée")} options={LANGS} />
         <Select k="subLang" icon="cc" title={tr("Langue des sous-titres")} options={LANGS} />
@@ -1055,18 +1046,93 @@ function Playback() {
           <Toggle k="dialogBoost" icon="mic" title={tr("Voix plus claires")} sub={tr("Renforce les fréquences de la voix et atténue les basses")} />
         </Group>
       )}
-      <Group title={tr("Notifications")}>
+      <SubPreview />
+      <OpenSubtitlesBlock />
+      {!document.documentElement.classList.contains('tv') && (
+        <Group title={tr("Gestes du lecteur")}>
+          <Select k="gestureLeft" icon="sun" title={tr("Glisser à gauche, de haut en bas")} options={[['br', tr("Luminosité")], ['vol', tr("Volume")], ['none', tr("Rien")]]} />
+          <Select k="gestureRight" icon="volume" title={tr("Glisser à droite, de haut en bas")} options={[['vol', tr("Volume")], ['br', tr("Luminosité")], ['none', tr("Rien")]]} />
+          <Toggle k="gestureSwipe" icon="forward" title={tr("Glisser sur le côté pour avancer ou reculer")} />
+          <Select k="gestureHold" icon="gauge" title={tr("Garder le doigt appuyé")} options={[[2, tr("Vitesse ×{0}", [2])], [1.5, tr("Vitesse ×{0}", ['1,5'])], [3, tr("Vitesse ×{0}", [3])], [0, tr("Rien")]]} />
+          <Select k="gestureCenter" icon="maximize" title={tr("Toucher deux fois au milieu")} options={[['fs', tr("Plein écran")], ['pause', tr("Lecture / pause")], ['zoom', tr("Remplir l'écran")], ['none', tr("Rien")]]} />
+        </Group>
+      )}
+      <div style={{ height: 40 }} />
+    </div>
+  );
+}
+
+function MusicSettings() {
+  const s = useSettings();
+  const [eq, setEq] = useState(false);
+  return (
+    <div className="page">
+      <TopBar back title={tr("Musique")} />
+      <div className="page-head"><h1 className="page-title">{tr("Musique")}</h1></div>
+      <Group>
+        <Row icon="sliders" color="linear-gradient(135deg,#f7971e,#ffd200)" title={tr("Égaliseur")} sub={s.eqEnabled ? tr("Activé · {0}", [s.eqPreset === 'custom' ? tr("Personnalisé") : EQ_PRESETS.find((p) => p.id === s.eqPreset)?.label() ?? '']) : tr("Désactivé")} onClick={() => setEq(true)} />
+        <Select k="crossfade" icon="shuffle" color="linear-gradient(135deg,#ff6a88,#ff99ac)" title={tr("Fondu enchaîné")} sub={tr("La fin d'un titre se fond dans le début du suivant")} options={[[0, tr("Désactivé")], [2, '2 s'], [4, '4 s'], [6, '6 s'], [8, '8 s'], [12, '12 s']]} />
+        {Capacitor.isNativePlatform() && <Toggle k="resumeOnHeadset" icon="headphones" color="linear-gradient(135deg,#2193b0,#6dd5ed)" title={tr("Reprendre au branchement du casque")} sub={tr("La musique coupée il y a moins d'une heure repart quand le casque Bluetooth ou la voiture se reconnecte")} />}
+        {Capacitor.isNativePlatform() && <Toggle k="eqPerDevice" icon="sliders" color="linear-gradient(135deg,#f7971e,#ffd200)" title={tr("Égaliseur par appareil")} sub={tr("Chaque casque ou enceinte garde son propre réglage d'égaliseur")} />}
+        {Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Music') && !document.documentElement.classList.contains('tv') && <Toggle k="carLibrary" icon="music" color="linear-gradient(135deg,#1fbf8f,#0f7f6a)" title={tr("Android Auto")} sub={tr("Playlists, albums récents, podcasts, radios et téléchargements dans la voiture, sans ouvrir l'app. App installée hors du Play Store : dans Android Auto, active d'abord « Sources inconnues » dans les paramètres pour les développeurs.")} />}
+        <Toggle k="normalizeVolume" icon="volume" color="linear-gradient(135deg,#43cea2,#185a9d)" title={tr("Volume égal entre les titres")} sub={tr("Baisse les morceaux trop forts grâce à l'analyse du serveur (Jellyfin 10.9 et plus)")} />
+        <Toggle k="onlineLyrics" icon="mic" title={tr("Paroles depuis LRCLIB")} sub={tr("Quand le serveur n'a pas les paroles, elles sont cherchées sur lrclib.net (seuls l'artiste et le titre sont envoyés)")} />
+      </Group>
+      {eq && <EqualizerSheet onClose={() => setEq(false)} />}
+      <div style={{ height: 40 }} />
+    </div>
+  );
+}
+
+function DownloadSettings() {
+  return (
+    <div className="page">
+      <TopBar back title={tr("Téléchargements")} />
+      <div className="page-head"><h1 className="page-title">{tr("Téléchargements")}</h1></div>
+      <Group>
+        <Toggle k="downloadWifiOnly" icon="download" title={tr("Télécharger uniquement en Wi-Fi")} sub={tr("Les téléchargements attendent le Wi-Fi pour ne pas consommer tes données mobiles")} />
+        <Select k="downloadQuality" icon="layers" title={tr("Qualité des téléchargements")} sub={tr("Une qualité réduite prend bien moins de place (convertie par Jellyfin, Emby ou Plex). Les sous-titres sont gardés hors ligne.")} options={[[0, tr("Original")], [8_000_000, '1080p · 8 Mb/s'], [4_000_000, '720p · 4 Mb/s'], [2_000_000, '480p · 2 Mb/s'], [1_000_000, '360p · 1 Mb/s']]} />
+        <StorageSelect />
+        <Select k="autoDeleteWatched" icon="trash" title={tr("Supprimer les vidéos vues")} sub={tr("Films et épisodes téléchargés effacés automatiquement après les avoir regardés")} options={[[0, tr("Jamais")], [1, tr("Après 1 jour")], [7, tr("Après {0} jours", [7])], [14, tr("Après {0} jours", [14])], [30, tr("Après {0} jours", [30])]]} />
+      </Group>
+      <div style={{ height: 40 }} />
+    </div>
+  );
+}
+
+function NotificationSettings() {
+  const s = useSettings();
+  return (
+    <div className="page">
+      <TopBar back title={tr("Notifications")} />
+      <div className="page-head"><h1 className="page-title">{tr("Notifications")}</h1></div>
+      <Group>
         <Toggle k="newEpisodeAlerts" icon="bell" title={tr("Nouveaux épisodes")} sub={tr("Préviens-moi quand un nouvel épisode d'une série que je regarde arrive sur mes serveurs (vérifié à l'ouverture de l'app puis toutes les 3 heures)")} />
         <Toggle k="weeklyDigest" icon="bell" title={tr("Résumé de la semaine")} sub={tr("Chaque dimanche soir : ce qui est arrivé sur tes serveurs et les épisodes à venir")} />
         <Toggle k="serverAlerts" icon="server" title={tr("Serveur en panne ou disque presque plein")} sub={tr("Vérifié toutes les dix minutes quand l'app est ouverte")} />
         {(s.newEpisodeAlerts || s.serverAlerts) && <QuietHours />}
       </Group>
-      <OpenSubtitlesBlock />
-      <SubPreview />
       <div style={{ height: 40 }} />
     </div>
   );
 }
+
+/** Raccourcis vers les groupes d'une longue page de réglages */
+function JumpBar() {
+  const bar = useRef<HTMLDivElement>(null);
+  const [names, setNames] = useState<string[]>([]);
+  const heads = () => Array.from(bar.current?.parentElement?.querySelectorAll<HTMLElement>('.settings-group > h3') ?? []);
+  useEffect(() => setNames(heads().map((h) => h.textContent ?? '')), []);
+  const go = (i: number) => {
+    const g = heads()[i]?.parentElement;
+    if (!g) return;
+    g.scrollIntoView({ block: 'start', behavior: document.documentElement.classList.contains('reduce-motion') || document.documentElement.classList.contains('tv') ? 'auto' : 'smooth' });
+    // Télécommande : la suite des flèches part du groupe choisi
+    if (document.body.classList.contains('tv-nav')) g.querySelector<HTMLElement>('button, select, input')?.focus({ preventScroll: true });
+  };
+  return <div ref={bar} className="chip-row jump">{names.map((n, i) => <button key={n} className="chip" onClick={() => go(i)}>{n}</button>)}</div>;
+}
+
 
 function OpenSubtitlesBlock() {
   const s = useSettings();
@@ -1127,9 +1193,9 @@ function SubPreview() {
           </span>
         </div>
         <div className="form" style={{ paddingTop: 14 }}>
-          <div className="field"><label>{tr("Taille ·")} {s.subSize} %</label><input type="range" min={60} max={200} step={10} value={s.subSize} onChange={(e) => setSetting('subSize', +e.target.value)} /></div>
-          <div className="field"><label>{tr("Fond ·")} {Math.round(s.subBg * 100)} %</label><input type="range" min={0} max={1} step={0.05} value={s.subBg} onChange={(e) => setSetting('subBg', +e.target.value)} /></div>
-          <div className="field"><label>{tr("Hauteur ·")} {s.subBottom} %</label><input type="range" min={2} max={40} step={1} value={s.subBottom} onChange={(e) => setSetting('subBottom', +e.target.value)} /></div>
+          <div className="field"><label>{tr("Taille ·")} {s.subSize} %</label><input type="range" aria-label={tr("Taille ·").replace(/ ·$/, "")} min={60} max={200} step={10} value={s.subSize} onChange={(e) => setSetting('subSize', +e.target.value)} /></div>
+          <div className="field"><label>{tr("Fond ·")} {Math.round(s.subBg * 100)} %</label><input type="range" aria-label={tr("Fond ·").replace(/ ·$/, "")} min={0} max={1} step={0.05} value={s.subBg} onChange={(e) => setSetting('subBg', +e.target.value)} /></div>
+          <div className="field"><label>{tr("Hauteur ·")} {s.subBottom} %</label><input type="range" aria-label={tr("Hauteur ·").replace(/ ·$/, "")} min={2} max={40} step={1} value={s.subBottom} onChange={(e) => setSetting('subBottom', +e.target.value)} /></div>
           <div className="field">
             <label>{tr("Couleur")}</label>
             <div style={{ display: 'flex', gap: 10 }}>
@@ -1472,7 +1538,7 @@ function PinGate({ onOk }: { onOk: () => void }) {
   return (
     <div className="page">
       <TopBar back title={tr("Réglages verrouillés")} />
-      <PinPad title={tr("Réglages verrouillés")} sub={tr("Saisis le code parental")} onDone={(p) => (unlock(p) ? onOk() : false)} />
+      <PinPad title={tr("Réglages verrouillés")} sub={tr("Saisis le code parental")} guard={`settings@${currentProfileId}`} onDone={async (p) => ((await unlock(p)) ? onOk() : false)} />
     </div>
   );
 }
@@ -1500,10 +1566,12 @@ function Parental() {
               setSettingPin('new');
               return false;
             }
-            setSetting('parentalPin', p);
-            unlock(p);
-            setSettingPin(null);
-            toast(tr("Code parental activé"), 'ok');
+            return hashPin(p).then(async (h) => {
+              setSetting('parentalPin', h);
+              await unlock(p);
+              setSettingPin(null);
+              toast(tr("Code parental activé"), 'ok');
+            });
           }}
         />
       </div>
@@ -1753,10 +1821,12 @@ function ProfilesSection() {
               setPinFor({ id: pinFor.id, step: 'new' });
               return false;
             }
-            updateProfile(pinFor.id, { pin: p });
-            setPinFor(null);
-            reload();
-            toast(tr("Code activé"), 'ok');
+            return hashPin(p).then((pin) => {
+              updateProfile(pinFor.id, { pin });
+              setPinFor(null);
+              reload();
+              toast(tr("Code activé"), 'ok');
+            });
           }}
         />
       </div>

@@ -7,7 +7,7 @@ import type { ReaderInfo } from '../direct/types';
 import { httpBlob } from '../direct/http';
 import { authFor } from './nativeImage';
 import { getPage, hasPage, putPage } from './bookPages';
-import { downloadOf, downloadsStore, type DownloadEntry } from './downloads';
+import { downloadOf, downloadsStore, stamp, type DownloadEntry } from './downloads';
 import { createStore } from './store';
 
 const SHOWABLE = /^image\/(jpe?g|png|webp|gif|avif|bmp)/i;
@@ -69,7 +69,7 @@ export async function downloadPages(it: MediaItem, info: ReaderInfo): Promise<vo
   if (!downloadOf(ref)) {
     downloadsStore.set((cur) => ({
       ...cur,
-      [ref]: { ref, item: { ...it, progress: undefined }, dmId: -1, path: '', state: 'queued', bytes: 0, total: 0, addedAt: new Date().toISOString(), kind: 'pages', mode: info.book ? 'book' : 'images', direction: info.direction, pages: info.count, pagesDone: 0, estimated: true },
+      [ref]: { ref, item: { ...it, progress: undefined }, dmId: -1, path: '', state: 'queued', bytes: 0, total: 0, ...stamp(), kind: 'pages', mode: info.book ? 'book' : 'images', direction: info.direction, pages: info.count, pagesDone: 0, estimated: true },
     }));
   }
   if (running.has(ref)) return;

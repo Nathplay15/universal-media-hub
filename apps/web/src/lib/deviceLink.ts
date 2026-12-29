@@ -1,5 +1,5 @@
 import { createStore, setSetting, settingsStore } from './store';
-import { isKids } from './profiles';
+import { isKids, listProfiles } from './profiles';
 import { encryptText, decryptText } from '../direct/vault';
 import { deviceId, deviceName } from '../direct/caps';
 import { httpText } from '../direct/http';
@@ -94,7 +94,8 @@ export async function initTvLink(onChange: () => void): Promise<void> {
   publish = onChange;
   tvKeys ??= await newKeyPair().catch(() => null);
 }
-export const tvLinkInfo = (): { pk?: string; sync?: SyncInfo } => ({ pk: tvKeys?.pub, sync: published ?? undefined });
+/** `ph` : cette version comprend les codes de profil protégés */
+export const tvLinkInfo = (): { pk?: string; ph?: 1; sync?: SyncInfo } => ({ pk: tvKeys?.pub, ph: 1, sync: published ?? undefined });
 
 /** Demande affichée sur la TV : un téléphone veut envoyer ses profils */
 export interface SyncAsk {
@@ -204,11 +205,11 @@ async function post(url: string, fields: Record<string, string>): Promise<void> 
   const r = await httpText(url, { method: 'POST', rawBody: new URLSearchParams({ cmd: 'sync', ...fields }).toString(), headers: { 'Content-Type': 'text/plain; charset=utf-8' }, timeoutMs: 8000 }).catch(() => null);
   if (!r || r.status !== 200) throw new Error(tr("TV injoignable : vérifie que l'app est ouverte et sur le même Wi-Fi"));
 }
-async function info(url: string): Promise<{ pk?: string; sync?: SyncInfo }> {
+async function info(url: string): Promise<{ pk?: string; ph?: 1; sync?: SyncInfo }> {
   const u = new URL(url);
   const r = await httpText(`${u.origin}/info${u.search}`, { timeoutMs: 8000 }).catch(() => null);
   if (!r || r.status !== 200) throw new Error(tr("TV injoignable : vérifie que l'app est ouverte et sur le même Wi-Fi"));
-  return JSON.parse(r.text) as { pk?: string; sync?: SyncInfo };
+  return JSON.parse(r.text) as { pk?: string; ph?: 1; sync?: SyncInfo };
 }
 
 /** Attend un état de la TV pour cette session */
@@ -244,8 +245,9 @@ async function sendData(url: string, sid: string, key: string, full: boolean, si
 export async function sendEverything(onCode: (code: string) => void, signal: AbortSignal): Promise<void> {
   const url = settingsStore.get().tvAddress;
   if (!url) throw new Error(tr("Ajoute d'abord ta TV dans Réglages → Ma TV"));
-  const { pk } = await info(url);
-  if (!pk) throw new Error(tr("Mets à jour l'app de la TV pour utiliser cette fonction"));
+  const { pk, ph } = await info(url);
+  // Une TV plus ancienne ne saurait pas vérifier les codes des profils : ils ne s'ouvriraient plus
+  if (!pk || (!ph && (listProfiles().some((p) => p.pin) || settingsStore.get().parentalPin))) throw new Error(tr("Mets à jour l'app de la TV pour utiliser cette fonction"));
   const kp = await newKeyPair();
   const { key, code } = await agree(kp, pk, pk, kp.pub);
   const sid = newSid();

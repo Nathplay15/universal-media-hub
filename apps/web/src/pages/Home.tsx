@@ -20,7 +20,7 @@ import { Icon } from '../ui/icons';
 import { Welcome } from './Welcome';
 import { LibTile } from './Libraries';
 import { tr } from '../i18n';
-import { downloadsStore } from '../lib/downloads';
+import { downloadsStore, myDownloads } from '../lib/downloads';
 import { syncUpcomingWidget, syncWidget } from '../lib/widget';
 import { favoriteDecadesAndGenres, MIX_KINDS, mixTracks, type MixKind } from '../lib/mixes';
 import { MixTile } from '../ui/MixTile';
@@ -53,7 +53,7 @@ function useOnline(): boolean {
 
 export default function Home() {
   const offline = !useOnline();
-  const dlCount = useStore(downloadsStore, (d) => Object.values(d).filter((x) => x.state === 'done').length);
+  const dlCount = useStore(downloadsStore, (d) => myDownloads(d).filter((x) => x.state === 'done').length);
   const { libraries, libsLoading, sources, sourcesLoaded, errors, refresh } = useApp();
   const s = useSettings();
   const history = useStore(historyStore);

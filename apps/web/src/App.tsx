@@ -21,6 +21,7 @@ import { navigate, useRoute, type Route } from './lib/router';
 import { settingsStore, useSettings, useStore } from './lib/store';
 import { audioStore } from './player/audioStore';
 import { Layout } from './ui/Layout';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 import { Toasts, toast } from './ui/toast';
 import { tr } from './i18n';
 import { ItemActionsHost } from './ui/ItemActions';
@@ -300,24 +301,30 @@ function MainApp() {
   return (
     <AppCtx.Provider value={ctx}>
       {fullscreen ? (
-        <Suspense fallback={<div className="player" />}>{page}</Suspense>
+        <ErrorBoundary key={key}>
+          <Suspense fallback={<div className="player" />}>{page}</Suspense>
+        </ErrorBoundary>
       ) : (
         <Layout
           path={mainRoute.path}
           hasMini={audio}
           pane={
             list && (
-              <Suspense fallback={<PageFallback />}>
-                <ItemPage key={routeKey(route)} refId={route.params.get('ref') ?? ''} />
-              </Suspense>
+              <ErrorBoundary key={routeKey(route)}>
+                <Suspense fallback={<PageFallback />}>
+                  <ItemPage key={routeKey(route)} refId={route.params.get('ref') ?? ''} />
+                </Suspense>
+              </ErrorBoundary>
             )
           }
         >
-          <Suspense fallback={<PageFallback />}>
-            <div className="page-enter" key={key}>
-              {page}
-            </div>
-          </Suspense>
+          <ErrorBoundary key={key}>
+            <Suspense fallback={<PageFallback />}>
+              <div className="page-enter">
+                {page}
+              </div>
+            </Suspense>
+          </ErrorBoundary>
         </Layout>
       )}
       <AudioPlayer hidden={fullscreen} />

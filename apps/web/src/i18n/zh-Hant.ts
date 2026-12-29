@@ -2506,5 +2506,16 @@ const d: Record<string, string> = {
   "Garde l'app ouverte jusqu'à la fin.": "完成前請保持應用程式開啟。",
   "Recherche sur le Wi-Fi… Sur l'autre appareil : Téléchargements, Recevoir.": "正在 Wi-Fi 中搜尋…在另一台裝置上：下載、接收。",
   "Le fichier téléchargé n'est plus sur l'appareil. Supprime-le des téléchargements, puis télécharge-le à nouveau.": "下載的檔案已不在裝置上。請先從下載中刪除，再重新下載。",
+  "Ce serveur SFTP n'a plus la même identité qu'avant. Le mot de passe n'a pas été envoyé. Si tu as réinstallé ce serveur, ouvre la source dans les réglages et enregistre-la à nouveau.": "此 SFTP 伺服器的身分與之前不同。密碼未傳送。如果你重新安裝過該伺服器，請在設定中開啟該來源並重新儲存。",
+  "L'app n'a pas pu démarrer.": "應用程式無法啟動。",
+  "Recharger l'app": "重新載入應用程式",
+  "Égaliseur, fondu enchaîné, casque, voiture": "等化器、淡入淡出、耳機、車載",
+  "Wi-Fi, qualité, emplacement, ménage": "Wi-Fi、畫質、位置、清理",
+  "Nouveaux épisodes, résumé, serveur en panne": "新劇集、摘要、伺服器故障",
+  "Ce serveur n'a plus la même identité qu'à la première connexion. C'est normal s'il a été réinstallé ou remplacé ; sinon, quelqu'un se fait peut-être passer pour lui. Lui faire confiance ?": "此伺服器的身分與首次連線時不同。如果它被重新安裝或更換過，這是正常的；否則可能有人在冒充它。是否信任？",
+  "L'historique, Ma liste et les notes de ce profil gardés sur cet appareil seront mis de côté. Tes serveurs et réglages restent. Continuer ?": "此裝置上該設定檔的歷史記錄、我的片單和評分將被擱置。你的伺服器和設定會保留。是否繼續？",
+  "Cet écran a rencontré un problème": "此畫面發生問題",
+  "Repartir sans mes données locales": "不使用本機資料重新開始",
+  "Trop d'essais. Réessaie dans {0} s": "嘗試次數過多。請在 {0} 秒後重試",
 };
 export default d;

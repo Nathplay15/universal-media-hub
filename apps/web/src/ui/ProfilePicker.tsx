@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { verifyBiometric } from '../lib/biometric';
+import { pinMatches } from '../lib/pin';
 import { listProfiles, switchProfile, type Profile } from '../lib/profiles';
 import { PinPad } from './PinPad';
 import { Icon } from './icons';
@@ -43,8 +44,9 @@ export function ProfilePicker({ onDone }: { onDone: () => void }) {
         <PinPad
           title={locked.name || tr("Principal")}
           sub={tr("Saisis le code du profil")}
-          onDone={(pin) => {
-            if (pin !== locked.pin) return false;
+          guard={locked.id}
+          onDone={async (pin) => {
+            if (!(await pinMatches(pin, locked.pin))) return false;
             switchProfile(locked.id);
             onDone();
           }}

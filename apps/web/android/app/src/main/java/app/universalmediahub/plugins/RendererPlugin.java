@@ -598,7 +598,7 @@ public class RendererPlugin extends Plugin {
                     c.setReadTimeout(timeout);
                     c.setInstanceFollowRedirects(false);
                     c.setRequestProperty("User-Agent", "MediaHub/Android ExoPlayer");
-                    for (Map.Entry<String, String> h : headers.entrySet()) c.setRequestProperty(h.getKey(), h.getValue());
+                    Hop.headers(c, headers, new java.net.URL(url), new java.net.URL(at));
                     int code = c.getResponseCode();
                     String to = code >= 300 && code < 400 ? c.getHeaderField("Location") : null;
                     if (to == null) break;

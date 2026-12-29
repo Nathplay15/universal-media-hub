@@ -1,7 +1,7 @@
 import { settingsStore } from '../lib/store';
 import { useEffect, useState } from 'react';
 import { Downloads } from '../plugins';
-import { canUseDownloads, downloadsStore, fmtBytes, refreshDownloads, removeDownload, type DownloadEntry } from '../lib/downloads';
+import { canUseDownloads, downloadsStore, myDownloads, fmtBytes, refreshDownloads, removeDownload, type DownloadEntry } from '../lib/downloads';
 import { useStore } from '../lib/store';
 import { isAudio, playItem } from '../lib/actions';
 import { downloadItem } from '../lib/downloadActions';
@@ -67,7 +67,7 @@ export default function DownloadsPage() {
   const all = useStore(downloadsStore);
   const recs = useStore(recorderStore, (s) => s.list.length);
   const [cat, setCat] = useState<Cat>('all');
-  const everything = Object.values(all).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+  const everything = myDownloads(all).sort((a, b) => b.addedAt.localeCompare(a.addedAt));
   const present = new Set(everything.map((d) => catOf(d.item)));
   const list = cat === 'all' ? everything : everything.filter((d) => catOf(d.item) === cat);
   const active = list.some((d) => d.state !== 'done' && d.state !== 'failed');

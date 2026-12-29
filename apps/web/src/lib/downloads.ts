@@ -1,7 +1,9 @@
 import { Capacitor } from '@capacitor/core';
 import type { MediaItem, StreamInfo } from '@umh/types';
 import { Downloads, LanFiles } from '../plugins';
-import { createStore } from './store';
+import { createStore, goodItem, settingsStore } from './store';
+import { currentProfileId, isKids } from './profiles';
+import { allowedByParental, ratingAge } from './parental';
 import { tr } from '../i18n';
 import { breaksStore } from './ads';
 import { deleteOfflineSubs, offlineSubtitleTracks } from './offlineSubs';
@@ -37,9 +39,34 @@ export interface DownloadEntry {
   fileName?: string;
   /** Chapitres gardés pour la lecture hors ligne */
   chapters?: { start: number; title: string }[];
+  /** Profil enfant qui l'a demandé : il y avait accès, il le garde */
+  by?: string;
 }
 
-export const downloadsStore = createStore<Record<string, DownloadEntry>>('umh_downloads', {}, false);
+/** Un fichier est déjà sur l'appareil : on répare l'entrée tant qu'elle reste lisible, on ne l'écarte pas pour une date */
+function goodDownload(d: DownloadEntry): boolean {
+  if (typeof d.addedAt !== 'string') d.addedAt = '';
+  return goodItem(d.item) && typeof d.ref === 'string';
+}
+
+export const downloadsStore = createStore<Record<string, DownloadEntry>>('umh_downloads', {}, false, goodDownload);
+
+/** Date et profil d'un nouveau téléchargement */
+export const stamp = (): { addedAt: string; by?: string } => ({ addedAt: new Date().toISOString(), by: isKids ? currentProfileId : undefined });
+
+/**
+ * Les fichiers sont communs à tous les profils : un profil enfant ne voit que ce qu'il a demandé lui-même, ce qu'un
+ * parent a choisi pour lui, et les films et épisodes dont l'âge est connu et permis.
+ */
+export function mayUse(d: DownloadEntry): boolean {
+  if (!isKids || d.by === currentProfileId) return true;
+  const { kidsTitles, kidsLibraries, parentalMaxAge } = settingsStore.get();
+  if (kidsTitles.some((k) => k.id === d.ref || k.id === d.item.seriesId)) return true;
+  // Bibliothèque d'origine inconnue ici : sans âge connu, on ne montre rien
+  if (kidsLibraries.length || parentalMaxAge) return ratingAge(d.item.officialRating) !== null && allowedByParental(d.item);
+  return true;
+}
+export const myDownloads = (all: Record<string, DownloadEntry> = downloadsStore.get()): DownloadEntry[] => (isKids ? Object.values(all).filter(mayUse) : Object.values(all));
 
 export const canUseDownloads = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Downloads');
 

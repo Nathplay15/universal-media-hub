@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { askTime, canAskRemotely } from '../lib/family';
 import { toast } from './toast';
-import { grantBonus, parentPins, usedMinutes, type LockReason } from '../lib/screenTime';
+import { grantBonus, hasParentPin, isParentPin, usedMinutes, type LockReason } from '../lib/screenTime';
 import { openPicker } from '../lib/profiles';
 import { settingsStore } from '../lib/store';
 import { PinPad } from './PinPad';
@@ -11,7 +11,6 @@ import { tr } from '../i18n';
 /** Écran du profil enfant quand le temps du jour est écoulé ou que l'heure du coucher est passée */
 export function ScreenLock({ reason, onUnlock }: { reason: LockReason; onUnlock: () => void }) {
   const [pin, setPin] = useState(false);
-  const pins = parentPins();
   const [remote, setRemote] = useState(false);
   const [asked, setAsked] = useState(false);
   useEffect(() => void canAskRemotely().then(setRemote), []);
@@ -28,8 +27,9 @@ export function ScreenLock({ reason, onUnlock }: { reason: LockReason; onUnlock:
         <PinPad
           title={tr("Code d'un parent")}
           sub={tr("30 minutes de plus")}
-          onDone={(p) => {
-            if (!pins.includes(p)) return false;
+          guard="parents"
+          onDone={async (p) => {
+            if (!(await isParentPin(p))) return false;
             grantBonus(30);
             onUnlock();
             return true;
@@ -49,7 +49,7 @@ export function ScreenLock({ reason, onUnlock }: { reason: LockReason; onUnlock:
           : tr("Tu as regardé {0} minutes aujourd'hui, le maximum prévu est de {1} minutes. À demain !", [usedMinutes(), settingsStore.get().kidsDailyMinutes])}
       </p>
       <div className="screen-lock-actions">
-        {pins.length > 0 && <button className="btn btn-accent" onClick={() => setPin(true)}><Icon name="lock" size={18} /> {tr("Encore 30 minutes (code parent)")}</button>}
+        {hasParentPin() && <button className="btn btn-accent" onClick={() => setPin(true)}><Icon name="lock" size={18} /> {tr("Encore 30 minutes (code parent)")}</button>}
         {remote && <button className="btn btn-soft" disabled={asked} onClick={ask}><Icon name="bell" size={18} /> {asked ? tr("Demande envoyée, attends la réponse…") : tr("Demander plus de temps")}</button>}
         <button className="btn btn-soft" onClick={openPicker}><Icon name="users" size={18} /> {tr("Changer de profil")}</button>
       </div>

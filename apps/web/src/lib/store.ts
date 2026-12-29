@@ -11,14 +11,29 @@ export interface Store<T> {
   subscribe(fn: () => void): () => void;
 }
 
-/** Clé vide : état gardé en mémoire seulement, jamais écrit sur l'appareil */
-export function createStore<T>(rawKey: string, initial: T, merge = true): Store<T> {
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Donnée abîmée sur l'appareil : écartée une par une, au lieu d'empêcher toute l'app de s'afficher */
+function heal<T>(parsed: unknown, initial: T, ok?: (entry: never) => boolean): T {
+  const good = (v: unknown) => v !== null && v !== undefined && (!ok || ok(v as never));
+  if (Array.isArray(initial)) return (Array.isArray(parsed) ? parsed.filter(good) : initial) as T;
+  if (!isObj(initial)) return parsed as T;
+  if (!isObj(parsed)) return initial;
+  // Dictionnaire (vide au départ) : ses entrées. Objet à champs fixes : tel quel.
+  return (Object.keys(initial).length ? parsed : Object.fromEntries(Object.entries(parsed).filter(([, v]) => good(v)))) as T;
+}
+
+/** Fiche utilisable : l'écran a au moins besoin de son identifiant, de son type et de son titre */
+export const goodItem = (it: unknown): boolean => isObj(it) && typeof it.id === 'string' && typeof it.type === 'string' && typeof it.title === 'string';
+
+/** Clé vide : état gardé en mémoire seulement, jamais écrit sur l'appareil. `ok` : contrôle de chaque entrée relue. */
+export function createStore<T>(rawKey: string, initial: T, merge = true, ok?: (entry: never) => boolean): Store<T> {
   const key = pkey(rawKey);
   let state: T = initial;
   try {
     const raw = rawKey ? localStorage.getItem(key) : null;
     if (raw) {
-      const parsed = JSON.parse(raw) as T;
+      const parsed = heal(JSON.parse(raw), initial, ok);
       state = merge && typeof initial === 'object' && !Array.isArray(initial) && initial !== null ? { ...initial, ...parsed } : parsed;
     }
   } catch {
@@ -542,7 +557,7 @@ export interface HistoryEntry {
   watchedSeconds: number;
 }
 
-export const historyStore = createStore<Record<string, HistoryEntry>>('umh_history', {}, false);
+export const historyStore = createStore<Record<string, HistoryEntry>>('umh_history', {}, false, (e: HistoryEntry) => goodItem(e.item) && Number.isFinite(e.position) && Number.isFinite(e.duration) && typeof e.updatedAt === 'string');
 
 // Migration de l'ancien format (umh_progress)
 try {
@@ -667,7 +682,7 @@ export interface FavEntry {
   addedAt: string;
 }
 
-export const favoritesStore = createStore<Record<string, FavEntry>>('umh_favorites', {}, false);
+export const favoritesStore = createStore<Record<string, FavEntry>>('umh_favorites', {}, false, (e: FavEntry) => goodItem(e.item) && typeof e.addedAt === 'string');
 
 export function isFavorite(ref: string): boolean {
   return !!favoritesStore.get()[ref];
