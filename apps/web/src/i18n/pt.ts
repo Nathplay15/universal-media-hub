@@ -2503,5 +2503,6 @@ const d: Record<string, string> = {
   "Musique, téléchargements et notifications ont leur page, et la lecture va droit au but.": "Música, downloads e notificações têm sua página, e a reprodução vai direto ao ponto.",
   "Plus d'écran vide": "Chega de tela vazia",
   "Si un écran a un souci, le reste de l'app continue de marcher.": "Se uma tela tiver um problema, o resto do app continua funcionando.",
+  "Le jeu ne répond plus": "O jogo parou de responder",
 };
 export default d;

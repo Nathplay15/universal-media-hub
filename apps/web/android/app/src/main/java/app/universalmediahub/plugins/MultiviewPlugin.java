@@ -140,7 +140,7 @@ public class MultiviewPlugin extends Plugin {
                 return true;
             }
         });
-        p.setMediaSource(NativePlayerPlugin.sources(getContext(), kind, headers, true).createMediaSource(NativePlayerPlugin.item(url, kind).build()));
+        p.setMediaSource(NativePlayerPlugin.sources(getContext(), url, kind, headers, true).createMediaSource(NativePlayerPlugin.item(url, kind).build()));
         p.prepare();
         p.setPlayWhenReady(true);
     }

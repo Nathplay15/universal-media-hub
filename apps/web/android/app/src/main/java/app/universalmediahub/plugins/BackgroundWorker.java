@@ -25,7 +25,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Map;
 
 import app.universalmediahub.MainActivity;
 import app.universalmediahub.R;
@@ -50,6 +52,9 @@ public class BackgroundWorker extends Worker {
         } catch (Exception ignored) {}
         try {
             backup();
+        } catch (Exception ignored) {}
+        try {
+            ShowPlanner.run(getApplicationContext());
         } catch (Exception ignored) {}
         return Result.success();
     }
@@ -254,36 +259,51 @@ public class BackgroundWorker extends Worker {
     /* -------------------------------------------------------------- Réseau */
 
     static String request(String url, String method, JSONObject headers, String body) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        try {
-            c.setConnectTimeout(12000);
-            c.setReadTimeout(30000);
-            c.setRequestMethod(method);
-            if (headers != null) {
-                for (Iterator<String> it = headers.keys(); it.hasNext(); ) {
-                    String k = it.next();
-                    c.setRequestProperty(k, headers.getString(k));
+        URL from = new URL(url);
+        URL to = from;
+        for (int hop = 0; hop < 6; hop++) {
+            HttpURLConnection c = (HttpURLConnection) to.openConnection();
+            try {
+                c.setConnectTimeout(12000);
+                c.setReadTimeout(30000);
+                c.setRequestMethod(method);
+                c.setInstanceFollowRedirects(false);
+                if (headers != null) {
+                    Map<String, String> h = new HashMap<>();
+                    for (Iterator<String> it = headers.keys(); it.hasNext(); ) {
+                        String k = it.next();
+                        h.put(k, headers.getString(k));
+                    }
+                    Hop.headers(c, h, from, to);
                 }
-            }
-            if (body != null) {
-                byte[] b = body.getBytes(StandardCharsets.UTF_8);
-                c.setDoOutput(true);
-                c.setFixedLengthStreamingMode(b.length);
-                try (OutputStream o = c.getOutputStream()) {
-                    o.write(b);
+                if (body != null) {
+                    byte[] b = body.getBytes(StandardCharsets.UTF_8);
+                    c.setDoOutput(true);
+                    c.setFixedLengthStreamingMode(b.length);
+                    try (OutputStream o = c.getOutputStream()) {
+                        o.write(b);
+                    }
                 }
+                int code = c.getResponseCode();
+                String next = c.getHeaderField("Location");
+                if (code >= 300 && code < 400 && next != null) {
+                    to = new URL(to, next);
+                    // Ce qui est envoyé reste sur son serveur
+                    if (body != null && !Hop.same(from, to)) throw new Exception("HTTP " + code);
+                    continue;
+                }
+                if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                try (InputStream in = c.getInputStream()) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                return out.toString("UTF-8");
+            } finally {
+                c.disconnect();
             }
-            int code = c.getResponseCode();
-            if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            try (InputStream in = c.getInputStream()) {
-                byte[] buf = new byte[16384];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            }
-            return out.toString("UTF-8");
-        } finally {
-            c.disconnect();
         }
+        throw new Exception("HTTP 310");
     }
 }

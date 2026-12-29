@@ -25,7 +25,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Map;
 
 /**
  * Téléchargements hors ligne via le gestionnaire de téléchargements d'Android : tâche de fond,
@@ -74,13 +76,15 @@ public class DownloadsPlugin extends Plugin {
         name = name.replaceAll("[\\\\/:*?\"<>|#%\\n\\r]+", " ").trim();
         if (name.isEmpty()) name = "media";
         try {
-            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
             JSObject headers = call.getObject("headers", new JSObject());
-            Iterator<String> keys = headers.keys();
-            while (keys.hasNext()) {
+            Map<String, String> all = new HashMap<>();
+            for (Iterator<String> keys = headers.keys(); keys.hasNext(); ) {
                 String k = keys.next();
-                r.addRequestHeader(k, headers.optString(k));
+                all.put(k, headers.optString(k));
             }
+            String at = Hop.settle(url, all);
+            DownloadManager.Request r = new DownloadManager.Request(Uri.parse(at));
+            for (Map.Entry<String, String> h : all.entrySet()) r.addRequestHeader(h.getKey(), h.getValue());
             r.setTitle(call.getString("title", name));
             r.setDescription("MediaHub");
             r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);

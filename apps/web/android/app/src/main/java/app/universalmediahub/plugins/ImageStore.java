@@ -34,7 +34,7 @@ class ImageStore {
         Dispatcher d = new Dispatcher();
         d.setMaxRequests(24);
         d.setMaxRequestsPerHost(10);
-        http = new OkHttpClient.Builder()
+        http = SafeHttp.guard(new OkHttpClient.Builder(), null)
                 .dispatcher(d)
                 .cache(new Cache(dir, maxBytes))
                 .connectTimeout(8, TimeUnit.SECONDS)

@@ -2499,5 +2499,6 @@ const d: Record<string, string> = {
   "Musique, téléchargements et notifications ont leur page, et la lecture va droit au but.": "Musica, download e notifiche hanno la loro pagina, e la riproduzione è più essenziale.",
   "Plus d'écran vide": "Niente più schermate vuote",
   "Si un écran a un souci, le reste de l'app continue de marcher.": "Se una schermata ha un problema, il resto dell'app continua a funzionare.",
+  "Le jeu ne répond plus": "Il gioco non risponde più",
 };
 export default d;

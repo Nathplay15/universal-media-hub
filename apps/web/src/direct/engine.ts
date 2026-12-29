@@ -848,6 +848,11 @@ export async function tvGuide(providerId: string, channelRefs: string[], from: n
   return out;
 }
 
+export async function guideFile(ref: string): Promise<{ url: string; ids: string[] } | null> {
+  const { instanceId, localId } = splitRef(ref);
+  return (await (await providerFor(instanceId)).guideFile?.(localId)) ?? null;
+}
+
 export async function dvr(providerId: string): Promise<DirectProvider | null> {
   const p = await providerFor(providerId).catch(() => null);
   return p?.record && p.timers ? p : null;

@@ -122,7 +122,7 @@ final class AudioScan {
                 end(e.getErrorCodeName());
             }
         });
-        player.setMediaSource(NativePlayerPlugin.sources(ctx, kind, headers, false).createMediaSource(NativePlayerPlugin.item(url, kind).build()), Math.max(0, startMs));
+        player.setMediaSource(NativePlayerPlugin.sources(ctx, url, kind, headers, false).createMediaSource(NativePlayerPlugin.item(url, kind).build()), Math.max(0, startMs));
         player.prepare();
         player.play();
     }

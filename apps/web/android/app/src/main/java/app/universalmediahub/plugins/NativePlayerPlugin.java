@@ -56,7 +56,7 @@ import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
-import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.extractor.metadata.icy.IcyInfo;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
@@ -220,7 +220,7 @@ public class NativePlayerPlugin extends Plugin {
                     view.setKeepScreenOn(true);
                     getBridge().getWebView().setBackgroundColor(Color.TRANSPARENT);
                 }
-                MediaSource.Factory factory = sources(getContext(), kind, headers, isLive);
+                MediaSource.Factory factory = sources(getContext(), url, kind, headers, isLive);
                 // Plusieurs langues sur une chaîne : celle du téléphone d'abord (jamais imposé aux films, qui ont leur propre choix)
                 player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                         .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
@@ -251,7 +251,7 @@ public class NativePlayerPlugin extends Plugin {
     }
 
     /** Lecture d'un flux tel que l'app le décrit : en-têtes, HLS ou fichier, réglages de la télévision */
-    static MediaSource.Factory sources(Context ctx, String kind, JSObject headers, boolean isLive) {
+    static MediaSource.Factory sources(Context ctx, String url, String kind, JSObject headers, boolean isLive) {
         Map<String, String> props = new HashMap<>();
         String agent = "MediaHub/Android ExoPlayer";
         Iterator<String> keys = headers.keys();
@@ -261,11 +261,8 @@ public class NativePlayerPlugin extends Plugin {
             if ("user-agent".equalsIgnoreCase(k)) agent = headers.optString(k);
             else props.put(k, headers.optString(k));
         }
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+        OkHttpDataSource.Factory http = new OkHttpDataSource.Factory(SafeHttp.media(okhttp3.HttpUrl.parse(url)))
                 .setUserAgent(agent)
-                .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(20000)
-                .setReadTimeoutMs(40000)
                 .setDefaultRequestProperties(props);
         DefaultDataSource.Factory data = new DefaultDataSource.Factory(ctx, http);
         // Un transcodage lent fait attendre les segments : on insiste plus longtemps avant d'abandonner
@@ -429,7 +426,7 @@ public class NativePlayerPlugin extends Plugin {
                 Composition film = new Composition.Builder(new EditedMediaItemSequence.Builder(edited).build())
                         .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
                         .build();
-                DefaultAssetLoaderFactory loader = new DefaultAssetLoaderFactory(getContext(), new DefaultDecoderFactory.Builder(getContext()).build(), Clock.DEFAULT, sources(getContext(), kind, headers, false), new DataSourceBitmapLoader(getContext()));
+                DefaultAssetLoaderFactory loader = new DefaultAssetLoaderFactory(getContext(), new DefaultDecoderFactory.Builder(getContext()).build(), Clock.DEFAULT, sources(getContext(), url, kind, headers, false), new DataSourceBitmapLoader(getContext()));
                 clipping = new Transformer.Builder(getContext())
                         .setVideoMimeType(MimeTypes.VIDEO_H264)
                         .setAudioMimeType(MimeTypes.AUDIO_AAC)

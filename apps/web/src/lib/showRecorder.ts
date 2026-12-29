@@ -1,9 +1,13 @@
-/** Enregistrer toute une série sur l'appareil : à chaque ouverture de l'app, les prochains épisodes du guide sont programmés */
+/**
+ * Enregistrer toute une série sur l'appareil : les prochains épisodes du guide sont programmés à chaque ouverture de l'app,
+ * et app fermée par ShowPlanner.java, qui suit les mêmes règles.
+ */
 import type { MediaItem } from '@umh/types';
 import { splitRef } from '@umh/types';
 import type { GuideProgram } from '../direct/types';
-import { tvGuide } from '../direct/engine';
-import { record, recorderReady, recorderStore } from './recorder';
+import type { BackgroundShow } from '../plugins';
+import { guideFile, tvGuide } from '../direct/engine';
+import { MARGINS, record, recorderReady, recorderStore, recordingBase } from './recorder';
 import { createStore, snapshot } from './store';
 
 export interface ShowRule {
@@ -53,6 +57,7 @@ export async function planShows(): Promise<number> {
   busy = true;
   let n = 0;
   try {
+    await (await import('./background')).pullBackground();
     for (const rule of showRulesStore.get()) {
       const now = Date.now();
       const g = await tvGuide(splitRef(rule.channel.id).instanceId, [rule.channel.id], now, now + 7 * 86400_000).catch(() => null);
@@ -72,6 +77,28 @@ export async function planShows(): Promise<number> {
 export async function recordShow(channel: MediaItem, title: string): Promise<number> {
   if (!ruleOf(showRulesStore.get(), channel.id, title)) showRulesStore.set((l) => [...l, { channel: snapshot(channel), title, seen: [], had: [] }]);
   return planShows();
+}
+
+/** Ce qu'il faut pour continuer app fermée */
+export async function showsJob(): Promise<BackgroundShow[]> {
+  const out: BackgroundShow[] = [];
+  for (const r of showRulesStore.get()) {
+    const g = await guideFile(r.channel.id).catch(() => null);
+    const base = g && (await recordingBase(r.channel).catch(() => null));
+    if (g && base) out.push({ channel: r.channel.id, title: r.title, name: showName(r.title), guide: g.url, ids: g.ids, seen: r.seen, had: r.had, record: { ...base, ...MARGINS } });
+  }
+  return out;
+}
+
+/** Reprend ce qui a été programmé app fermée : ni redemandé, ni enregistré deux fois */
+export function learnShows(list: { channel: string; title: string; learned: { start: number; episode: string }[] }[]): void {
+  if (!list.length) return;
+  showRulesStore.set((l) =>
+    l.map((r) => {
+      const n = list.find((x) => x.channel === r.channel.id && x.title === r.title)?.learned.filter((x) => !r.seen.includes(x.start));
+      return n?.length ? { ...r, seen: [...r.seen, ...n.map((x) => x.start)], had: [...r.had, ...n.map((x) => x.episode).filter((e) => e && !r.had.includes(e))].slice(-200) } : r;
+    }),
+  );
 }
 
 export const forgetShow = (r: ShowRule): void => showRulesStore.set((l) => l.filter((x) => x !== r));

@@ -25,6 +25,7 @@ import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -179,11 +180,7 @@ public class DlnaPlugin extends Plugin {
     }
 
     private static String httpGet(String urlStr, String auth) throws Exception {
-        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-        conn.setConnectTimeout(8000);
-        conn.setReadTimeout(8000);
-        if (auth != null) conn.setRequestProperty("Authorization", "Basic " + auth);
-        return readAll(conn.getInputStream());
+        return readAll(Hop.open(urlStr, auth == null ? Collections.emptyMap() : Collections.singletonMap("Authorization", "Basic " + auth), 8000, 8000).getInputStream());
     }
 
     private static String readAll(InputStream in) throws Exception {

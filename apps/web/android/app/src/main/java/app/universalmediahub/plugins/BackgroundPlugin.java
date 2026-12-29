@@ -20,7 +20,7 @@ import org.json.JSONObject;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Travail app fermée (WorkManager) : nouveaux épisodes des séries suivies et sauvegarde de la semaine.
+ * Travail app fermée (WorkManager) : nouveaux épisodes des séries suivies, séries à enregistrer et sauvegarde de la semaine.
  * L'app web dépose ce qu'il y a à faire (adresses, dernier épisode connu, sauvegarde déjà chiffrée) ;
  * BackgroundWorker s'en occupe toutes les 3 heures, et l'app récupère le résultat au prochain lancement.
  */
@@ -28,6 +28,7 @@ import java.util.concurrent.TimeUnit;
 public class BackgroundPlugin extends Plugin {
     static final String EPISODES = "bg_episodes";
     static final String BACKUP = "bg_backup";
+    static final String SHOWS = "bg_shows";
     private static final String WORK = "umh_background";
 
     /** App à l'écran : c'est elle qui vérifie, le travail de fond passe son tour */
@@ -43,13 +44,13 @@ public class BackgroundPlugin extends Plugin {
         visible = false;
     }
 
-    /** { episodes?: objet | null, backup?: objet | null } : une clé absente n'est pas modifiée, null l'efface */
+    /** { episodes?, backup?, shows? : objet | null } : une clé absente n'est pas modifiée, null l'efface */
     @PluginMethod
     public void configure(PluginCall call) {
         Context ctx = getContext();
         JSObject d = call.getData();
         synchronized (BackgroundWorker.LOCK) {
-            for (String[] k : new String[][] { { "episodes", EPISODES }, { "backup", BACKUP } }) {
+            for (String[] k : new String[][] { { "episodes", EPISODES }, { "backup", BACKUP }, { "shows", SHOWS } }) {
                 if (!d.has(k[0])) continue;
                 JSONObject v = d.optJSONObject(k[0]);
                 if (!SecureStore.put(ctx, k[1], v == null ? null : v.toString())) {
@@ -58,7 +59,7 @@ public class BackgroundPlugin extends Plugin {
                 }
             }
         }
-        boolean any = SecureStore.get(ctx, EPISODES) != null || SecureStore.get(ctx, BACKUP) != null;
+        boolean any = SecureStore.get(ctx, EPISODES) != null || SecureStore.get(ctx, BACKUP) != null || SecureStore.get(ctx, SHOWS) != null;
         WorkManager wm = WorkManager.getInstance(ctx);
         if (any) {
             wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP,
@@ -75,13 +76,14 @@ public class BackgroundPlugin extends Plugin {
         call.resolve(r);
     }
 
-    /** Ce que le travail de fond a appris depuis : { episodes, backup } (sans les adresses ni les jetons) */
+    /** Ce que le travail de fond a appris depuis : { episodes, backup, shows } (sans les adresses ni les jetons) */
     @PluginMethod
     public void state(PluginCall call) {
         JSObject r = new JSObject();
         synchronized (BackgroundWorker.LOCK) {
             r.put("episodes", BackgroundWorker.episodesState(getContext()));
             r.put("backup", BackgroundWorker.backupState(getContext()));
+            r.put("shows", ShowPlanner.state(getContext()));
         }
         call.resolve(r);
     }

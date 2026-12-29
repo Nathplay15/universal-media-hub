@@ -3,7 +3,7 @@ import { getGame, getItem } from '../direct/engine';
 import type { GameInfo } from '../direct/types';
 import { useBackClose, whenSettled } from '../lib/backClose';
 import { CORES, NEEDS_BIOS, consoleFor } from '../lib/consoles';
-import { biosOf, gamesStore, hashOf, install, keep, kept, noteGame, offlineGame, pickSave, romOf, startGame, type Running } from '../lib/emulator';
+import { biosOf, gamesStore, hashOf, install, keep, keepFiles, kept, noteGame, offlineGame, pickSave, romOf, savedFiles, startGame, type Running } from '../lib/emulator';
 import { relDate } from '../lib/format';
 import { useImageSrc } from '../lib/nativeImage';
 import { back } from '../lib/router';
@@ -68,14 +68,16 @@ export default function GamePage({ refId }: { refId: string }) {
     const r = run.current;
     const g = info.current;
     if (!r || !g) return Promise.resolve();
-    const save = r.save();
-    const st = freeze ? r.state() : null;
+    // Demandés tout de suite, dans l'ordre : la page du jeu répond même si l'app passe en arrière-plan
+    const asked = Promise.all([r.save(), freeze ? r.state() : null, r.files()]);
     const secs = since.current ? (Date.now() - since.current) / 1000 : 0;
     since.current = Date.now();
     const old = gamesStore.get()[refId];
     noteGame(refId, { at: Date.now(), secs: (old?.secs ?? 0) + secs });
     const core = consoleFor(g.slug)!.core;
     return (busy.current = busy.current.catch(() => {}).then(async () => {
+      const [save, st, files] = await asked;
+      await keepFiles(refId, files);
       if (st) {
         await keep(`state/${refId}`, st);
         noteGame(refId, { state: Date.now() });
@@ -122,7 +124,7 @@ export default function GamePage({ refId }: { refId: string }) {
       if (cancelled()) return;
       setPct(null);
       setStep(tr("Chargement du jeu…"));
-      const [rom, bios] = await Promise.all([romOf(refId, g.rom, (n, all) => all && setPct(Math.min(1, n / all))), biosOf(refId.split(':')[0], g.bios)]);
+      const [files, rom, bios] = await Promise.all([savedFiles(refId), romOf(refId, g.rom, (n, all) => all && setPct(Math.min(1, n / all))), biosOf(refId.split(':')[0], g.bios)]);
       if (cancelled()) return;
       const before = gamesStore.get()[refId];
       noteGame(refId, { core: con.core, slug: g.slug, rom: { name: g.rom.name, size: g.rom.size }, bios: g.bios.map(({ name, size }) => ({ name, size })), saveName: g.saveName });
@@ -150,18 +152,12 @@ export default function GamePage({ refId }: { refId: string }) {
       setPct(null);
       setStep(tr("Démarrage…"));
       const touch = !TV() && navigator.maxTouchPoints > 0;
-      const [r, st] = await Promise.all([startGame(frame.current!, { con, rom, name: g.rom.name, bios, touch, cancelled }), resume ? frozen.current!().catch(() => null) : null]);
-      if (cancelled()) return;
+      const [r, st] = await Promise.all([startGame(frame.current!, { con, rom, name: g.rom.name, bios, files, touch, cancelled, onMenu: () => openRef.current() }), resume ? frozen.current!().catch(() => null) : null]);
+      if (cancelled()) return r.close();
       run.current = r;
-      r.win.addEventListener('keydown', (e) => {
-        if (['Escape', 'GoBack', 'BrowserBack'].includes(e.key)) {
-          e.preventDefault();
-          openRef.current();
-        }
-      }, true);
 
       // Sauvegarde du jeu (pile de la cartouche, carte mémoire)
-      const local = r.save();
+      const local = await r.save();
       const remote = g.saves[0];
       const plan = pickSave({ local: local ? await hashOf(local) : undefined, synced: before?.save, remote: remote?.at, playedAt: before?.at ?? 0 });
       if (plan.use === 'remote') {
@@ -169,13 +165,15 @@ export default function GamePage({ refId }: { refId: string }) {
           const b = new Uint8Array(await (await httpBlob(remote.url, { headers: remote.headers })).arrayBuffer());
           if (plan.shelter && local) await g.putSave(local, con.core, `${g.saveName} [MediaHub].srm`);
           if (cancelled()) return;
-          r.putSave(b);
-          noteGame(refId, { save: { hash: await hashOf(b), at: remote.at } });
+          const hash = await hashOf(b);
+          await r.putSave(b);
+          noteGame(refId, { save: { hash, at: remote.at } });
         } catch {
           toast(tr("La sauvegarde de RomM n'a pas pu être récupérée : la partie démarre avec celle de cet appareil"), 'err');
         }
       }
-      if (st) r.putState(st);
+      if (st) await r.putState(st).catch(() => {});
+      if (cancelled()) return;
       since.current = Date.now();
       noteGame(refId, { at: Date.now() });
       setPhase('play');
@@ -193,7 +191,9 @@ export default function GamePage({ refId }: { refId: string }) {
       openRef.current();
     };
     const lock = () => openRef.current();
-    const every = window.setInterval(() => phaseRef.current === 'play' && !document.hidden && void storeRef.current(false).catch(() => {}), 120_000);
+    let n = 0;
+    // Sur l'appareil toutes les 30 secondes, vers le serveur toutes les 2 minutes
+    const every = window.setInterval(() => phaseRef.current === 'play' && !document.hidden && void storeRef.current(false, ++n % 4 === 0).catch(() => {}), 30_000);
     document.addEventListener('visibilitychange', hidden);
     window.addEventListener('umh-screen-lock', lock);
     return () => {
@@ -203,6 +203,7 @@ export default function GamePage({ refId }: { refId: string }) {
       document.removeEventListener('visibilitychange', hidden);
       window.removeEventListener('umh-screen-lock', lock);
       if (native) void NativePlayer.setFullscreen({ on: false }).catch(() => {});
+      run.current?.close();
       run.current = null;
     };
   }, [refId]);
@@ -235,17 +236,12 @@ export default function GamePage({ refId }: { refId: string }) {
     let pad = false;
     const t = window.setInterval(() => {
       const r = run.current;
-      const pads = r?.pads() ?? [];
-      if (pads.length > 0 !== pad) {
-        pad = pads.length > 0;
+      const pads = r?.pads();
+      if (!!pads?.count !== pad) {
+        pad = !!pads?.count;
         r?.touchPad(!pad && !TV() && navigator.maxTouchPoints > 0);
       }
-      const now = new Set<string>();
-      for (const g of pads) {
-        g.buttons.forEach((b, i) => b.pressed && now.add(`b${i}`));
-        if (g.axes[1] < -0.6) now.add('b12');
-        if (g.axes[1] > 0.6) now.add('b13');
-      }
+      const now = new Set(pads?.on);
       const hit = (k: string) => now.has(k) && !was.has(k);
       if (!menuRef.current) {
         held = now.has('b8') && now.has('b9') ? held + 1 : 0;
@@ -270,7 +266,6 @@ export default function GamePage({ refId }: { refId: string }) {
     setMenu(false);
     setPhase('leave');
     const sent = await Promise.race([store(true).then(() => 'ok', () => 'ko'), new Promise<string>((ok) => window.setTimeout(() => ok('ko'), 20_000))]);
-    await run.current?.flush();
     if (sent === 'ko') toast(tr("Partie gardée sur cet appareil. Elle sera envoyée à RomM la prochaine fois."), 'info');
     whenSettled(() => back('/libraries'));
   };
@@ -281,7 +276,7 @@ export default function GamePage({ refId }: { refId: string }) {
 
   return (
     <div className="game">
-      <iframe ref={frame} title={title || tr("Jeu")} className={phase === 'play' ? '' : 'off'} allow="gamepad; autoplay; fullscreen" />
+      <iframe ref={frame} title={title || tr("Jeu")} className={phase === 'play' ? '' : 'off'} sandbox="allow-scripts allow-pointer-lock" allow="gamepad *; autoplay *; fullscreen *; screen-wake-lock *; focus-without-user-activation *" />
       {phase === 'play' && !menu && !TV() && <button className="icon-btn glass game-menu" onClick={openMenu} aria-label={tr("Menu du jeu")}><Icon name="pause" size={18} /></button>}
       {phase !== 'play' && (
         <div className="game-wait">
@@ -313,7 +308,7 @@ export default function GamePage({ refId }: { refId: string }) {
           <SheetItem icon={<Icon name="download" />} label={tr("Garder ce moment")} onClick={act(() => void store(true).then(() => toast(tr("Moment gardé"), 'ok'), () => toast(tr("Moment gardé sur cet appareil"), 'info')))} />
           <SheetItem icon={<Icon name="replay" />} label={tr("Revenir au moment gardé")} onClick={act(() => void kept(`state/${refId}`).then(async (b) => {
             if (!b) return toast(tr("Aucun moment gardé pour ce jeu"), 'info');
-            run.current?.putState(new Uint8Array(await b.arrayBuffer()));
+            await run.current?.putState(new Uint8Array(await b.arrayBuffer())).catch(() => {});
           }))} />
           <SheetItem icon={<Icon name="forward" />} active={fast} label={fast ? tr("Vitesse normale") : tr("Accélérer le jeu")} onClick={act(() => { run.current?.fast(!fast); setFast(!fast); })} />
           {!TV() && <SheetItem icon={<Icon name="gamepad" />} label={tr("Choisir les touches")} onClick={act(() => run.current?.controls())} />}

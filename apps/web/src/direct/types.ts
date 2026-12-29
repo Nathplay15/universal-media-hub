@@ -116,6 +116,8 @@ export interface DirectProvider {
   movePlaylistItem?(playlistId: string, entries: PlaylistEntry[], from: number, to: number): Promise<void>;
   /** Guide TV : programmes des chaînes entre deux instants */
   guide?(channels: string[], from: number, to: number): Promise<Record<string, GuideProgram[]>>;
+  /** Fichier du guide (XMLTV) et noms possibles de la chaîne dedans, pour le relire app fermée */
+  guideFile?(channel: string): Promise<{ url: string; ids: string[] } | null>;
   /** Enregistreur (DVR) : enregistrements, programmation, annulation */
   recordings?(): Promise<MediaItem[]>;
   timers?(): Promise<LiveTimer[]>;

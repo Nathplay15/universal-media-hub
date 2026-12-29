@@ -2538,4 +2538,5 @@ export const en: Record<string, string> = {
   "Musique, téléchargements et notifications ont leur page, et la lecture va droit au but.": "Music, downloads and notifications have their own page, and playback gets to the point.",
   "Plus d'écran vide": "No more blank screen",
   "Si un écran a un souci, le reste de l'app continue de marcher.": "If a screen has a problem, the rest of the app keeps working.",
+  "Le jeu ne répond plus": "The game stopped responding",
 };

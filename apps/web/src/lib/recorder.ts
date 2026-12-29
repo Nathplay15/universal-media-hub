@@ -64,28 +64,37 @@ export async function refreshRecordings(): Promise<void> {
   recorderStore.set({ exact: s.exact, list: s.list.filter((r) => r.profile === currentProfileId && r.state !== 'done') });
 }
 
-export async function record(ch: MediaItem, o: { title: string; from: number; to: number; desc?: string; margins?: boolean; /** Sans message (programmation automatique) */ quiet?: boolean }): Promise<void> {
+/** Ce qui ne dépend pas de l'émission : la chaîne, son adresse, où enregistrer */
+export async function recordingBase(ch: MediaItem) {
   const st = await getStream(ch.id, { native: true });
   if (!st.url || !/^https?:/i.test(st.url)) throw new Error(tr("Cette chaîne ne peut pas être enregistrée"));
-  const now = Date.now();
-  await Recorder.add({
-    id: Math.floor(Math.random() * 2_000_000_000) + 1,
+  return {
     ref: ch.id,
     profile: currentProfileId,
-    title: o.title,
     channel: ch.title,
-    desc: o.desc?.slice(0, 600),
     image: snapshot(ch).thumb ?? snapshot(ch).poster,
-    from: o.from,
-    asked: now,
-    start: o.from - (o.margins ? BEFORE : 0),
-    stop: o.to + (o.margins ? AFTER : 0),
     url: st.url,
     hls: st.kind === 'hls' || /\.m3u8(\?|$)/i.test(st.url),
     headers: (st.extra?.headers as Record<string, string> | undefined) ?? {},
     volume: settingsStore.get().downloadVolume,
     notice: tr("Enregistrement de {0}", [ch.title]),
     stopLabel: tr("Arrêter"),
+  };
+}
+export const MARGINS = { before: BEFORE, after: AFTER };
+
+export async function record(ch: MediaItem, o: { title: string; from: number; to: number; desc?: string; margins?: boolean; /** Sans message (programmation automatique) */ quiet?: boolean }): Promise<void> {
+  const base = await recordingBase(ch);
+  const now = Date.now();
+  await Recorder.add({
+    ...base,
+    id: Math.floor(Math.random() * 2_000_000_000) + 1,
+    title: o.title,
+    desc: o.desc?.slice(0, 600),
+    from: o.from,
+    asked: now,
+    start: o.from - (o.margins ? BEFORE : 0),
+    stop: o.to + (o.margins ? AFTER : 0),
   });
   await refreshRecordings();
   if (o.quiet) return;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { CORES, NEEDS_BIOS, consoleFor } from './consoles';
-import { pickSave, untar } from './emulator';
+import { pack, pickSave, unpack, untar } from './emulator';
 
 describe('consoles', () => {
   it('reconnaît les anciens et les nouveaux noms de RomM', () => {
@@ -42,4 +42,12 @@ it('lit une archive tar', () => {
   put('0', 156);
   put('salut', 512);
   expect(new TextDecoder().decode(untar(b).get('package/a.js'))).toBe('salut');
+});
+
+it('range et relit les fichiers d’un jeu', async () => {
+  const files = [{ path: '/data/saves/a.srm', data: new Uint8Array([1, 2, 3]) }, { path: '/data/saves/é/b.rtc', data: new Uint8Array([9]) }];
+  // jsdom : Blob sans arrayBuffer
+  const buf = await new Promise<ArrayBuffer>((ok) => { const r = new FileReader(); r.onload = () => ok(r.result as ArrayBuffer); r.readAsArrayBuffer(pack(files)); });
+  const back = await unpack({ arrayBuffer: async () => buf } as Blob);
+  expect(back.map((f) => [f.path, [...f.data]])).toEqual([['/data/saves/a.srm', [1, 2, 3]], ['/data/saves/é/b.rtc', [9]]]);
 });

@@ -436,7 +436,7 @@ Limits
 
 **To check and to continue**
 - [ ] To check on real devices: setup and Back button on a Fire TV, posters kept on the device, picture settings, subtitles by listening, opening themes, ads in recordings, separate picture and sound, manga bubbles, music on several devices, sending over the Wi-Fi, games (gamepad, sound, big discs, saves with a real RomM), equalizer and car after the faster start
-- [ ] New episodes of a recorded show are found when the app opens, not while it is closed
+- [x] New episodes of a recorded show found while the app is closed too (done in 2.5.1)
 - Known limits: PSP and DOS games (they need features Android's web view does not give), bubbles without Google Play services (Fire TV), sending comics saved page by page or subtitles over the Wi-Fi, sharing a live radio, very old RAR files (1.5 / 2)
 
 ## 🔧 v2.4.1: offline and sound
@@ -454,6 +454,13 @@ Limits
 - [x] Settings split (music, downloads, notifications), contrast, touch areas, movie page and player buttons
 - [x] Every screen checked with the arrows only: settings, codes, comics reader, error messages
 - [ ] To check on real devices: remote on a Fire TV (settings, codes, comics), SFTP after a server reinstall, quick update after 2.5.0 (first signed one)
-- [ ] The built-in player still sends its request headers after a redirect to another host (ExoPlayer's own HTTP source): replace it with one that drops them, like the cast relay
-- [ ] Retro games run in the page itself: isolate the emulator in its own frame
+- [x] The built-in player no longer sends its credentials after a redirect to another host (done in 2.5.1)
+- [x] Retro games isolated in their own frame (done in 2.5.1)
 - Known: the only npm advisory left is in the test tool, not in the app
+
+## 🔒 v2.5.1: credentials and games locked in
+- [x] Credentials never leave their server, after a redirect or from a playlist that points elsewhere: video, music, multiview, alarm, images, server requests, WebDAV, DLNA, downloads, background checks
+- [x] Retro games run in a sealed frame: no access to the app, its accounts, its storage or the network. Saves from 2.5.0 are taken over, and kept on the device every 30 seconds
+- [x] Shows to record: the TV guide is read again with the app closed (at most every 8 hours) and the next episodes are planned
+- [ ] To check on real devices: a game with a gamepad on a Fire TV, a show recorded with the app closed, old home servers with the new network code of the player, and everything still open in 2.5
+- Known limit: a download that Android itself resumes much later follows redirects on its own; the address is checked when the download starts

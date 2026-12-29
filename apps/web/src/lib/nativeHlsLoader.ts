@@ -1,5 +1,5 @@
 import Hls, { type Loader, type LoaderCallbacks, type LoaderConfiguration, type LoaderContext, type LoaderStats } from 'hls.js';
-import { CapacitorHttp } from '@capacitor/core';
+import { nativeHttp } from '../direct/nativeHttp';
 
 /**
  * Chargeur hls.js qui passe par la couche HTTP native.
@@ -23,7 +23,7 @@ export function nativeLoader(headers: Record<string, string> = {}) {
       const binary = context.responseType === 'arraybuffer';
       const h = { ...headers };
       if (context.rangeEnd) h.Range = `bytes=${context.rangeStart ?? 0}-${context.rangeEnd - 1}`;
-      CapacitorHttp.request({ url: context.url, method: 'GET', headers: h, responseType: binary ? 'arraybuffer' : 'text', connectTimeout: config.loadPolicy?.maxTimeToFirstByteMs || 20000, readTimeout: config.loadPolicy?.maxLoadTimeMs || 60000 })
+      nativeHttp({ url: context.url, method: 'GET', headers: h, responseType: binary ? 'arraybuffer' : 'text', connectTimeout: config.loadPolicy?.maxTimeToFirstByteMs || 20000, readTimeout: config.loadPolicy?.maxLoadTimeMs || 60000 })
         .then((r) => {
           if (this.aborted) return;
           st.loading.first = st.loading.end = performance.now();

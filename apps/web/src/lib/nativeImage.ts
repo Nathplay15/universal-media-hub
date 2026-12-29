@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { nativeHttp } from '../direct/nativeHttp';
 import { Pictures } from '../plugins';
 import { tr } from '../i18n';
 
@@ -80,7 +81,7 @@ export function proxyImage(url: string): Promise<string> {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return URL.createObjectURL(await res.blob());
     }
-    const r = await CapacitorHttp.request({ url, method: 'GET', headers, responseType: 'blob', connectTimeout: 15000, readTimeout: 20000 });
+    const r = await nativeHttp({ url, method: 'GET', headers, responseType: 'blob', connectTimeout: 15000, readTimeout: 20000 });
     if (r.status < 200 || r.status >= 300) throw new Error(`HTTP ${r.status}`);
     const type = String(r.headers?.['Content-Type'] ?? r.headers?.['content-type'] ?? 'image/jpeg');
     if (typeof r.data !== 'string') throw new Error(tr("réponse vide"));

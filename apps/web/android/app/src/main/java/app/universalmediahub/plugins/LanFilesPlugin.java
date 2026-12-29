@@ -23,6 +23,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.Security;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -238,7 +239,7 @@ public class LanFilesPlugin extends Plugin {
             try {
                 long wait = call.getInt("timeoutMs", 20000);
                 synchronized (LanFilesPlugin.class) {
-                    if (dav == null) dav = new OkHttpClient();
+                    if (dav == null) dav = SafeHttp.guard(new OkHttpClient.Builder(), null).build();
                 }
                 OkHttpClient client = dav.newBuilder().connectTimeout(wait, TimeUnit.MILLISECONDS).readTimeout(wait, TimeUnit.MILLISECONDS).build();
                 Request.Builder b = new Request.Builder().url(call.getString("url", ""));
@@ -629,13 +630,10 @@ public class LanFilesPlugin extends Plugin {
         }
 
         private HttpURLConnection openConn(Long rangeStart) throws IOException {
-            HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-            conn.setConnectTimeout(15000);
-            conn.setReadTimeout(30000);
-            if (auth != null) conn.setRequestProperty("Authorization", "Basic " + auth);
-            if (rangeStart != null) conn.setRequestProperty("Range", "bytes=" + rangeStart + "-");
-            conn.connect();
-            return conn;
+            Map<String, String> h = new HashMap<>();
+            if (auth != null) h.put("Authorization", "Basic " + auth);
+            if (rangeStart != null) h.put("Range", "bytes=" + rangeStart + "-");
+            return Hop.open(url, h, 15000, 30000);
         }
 
         public long size() throws IOException {

@@ -173,7 +173,7 @@ public class AlarmService extends Service {
             JSONObject t = tracks.get(index);
             String kind = t.optBoolean("hls") ? "hls" : "direct";
             JSONObject h = t.optJSONObject("headers");
-            player.setMediaSource(NativePlayerPlugin.sources(this, kind, h != null ? JSObject.fromJSONObject(h) : new JSObject(), radio)
+            player.setMediaSource(NativePlayerPlugin.sources(this, t.optString("url"), kind, h != null ? JSObject.fromJSONObject(h) : new JSObject(), radio)
                     .createMediaSource(NativePlayerPlugin.item(t.optString("url"), kind).build()));
             player.prepare();
             player.play();

@@ -1,4 +1,5 @@
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { nativeHttp } from './nativeHttp';
 import { LanFiles } from '../plugins';
 import { tr } from '../i18n';
 
@@ -76,7 +77,7 @@ export async function httpText(url: string, opts: HttpOpts = {}): Promise<HttpRe
   }
   if (Capacitor.isNativePlatform()) {
     try {
-      const r = await CapacitorHttp.request({
+      const r = await nativeHttp({
         url,
         method: opts.method ?? 'GET',
         headers,
@@ -113,7 +114,7 @@ export async function httpText(url: string, opts: HttpOpts = {}): Promise<HttpRe
 export async function httpBlob(url: string, opts: { headers?: Record<string, string>; timeoutMs?: number } = {}): Promise<Blob> {
   const timeout = opts.timeoutMs ?? 30000;
   if (Capacitor.isNativePlatform() && !/^(blob|data):/.test(url)) {
-    const r = await CapacitorHttp.request({ url, method: 'GET', headers: opts.headers ?? {}, responseType: 'blob', connectTimeout: timeout, readTimeout: timeout });
+    const r = await nativeHttp({ url, method: 'GET', headers: opts.headers ?? {}, responseType: 'blob', connectTimeout: timeout, readTimeout: timeout });
     if (r.status < 200 || r.status >= 300) throw new Error(`HTTP ${r.status}`);
     if (typeof r.data !== 'string') throw new Error(tr("réponse vide"));
     const type = String(r.headers?.['Content-Type'] ?? r.headers?.['content-type'] ?? 'application/octet-stream');

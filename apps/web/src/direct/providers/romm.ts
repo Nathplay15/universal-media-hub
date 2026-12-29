@@ -1,5 +1,6 @@
 import type { Library, ListOpts, ListResult, MediaItem, StreamInfo } from '@umh/types';
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { nativeHttp } from '../nativeHttp';
 import type { DirectSource } from '../vault';
 import type { DirectProvider, GameFile, GameInfo, HomeRow } from '../types';
 import { basicHeader, httpText } from '../http';
@@ -177,7 +178,7 @@ export class RommDirect implements DirectProvider {
       let bin = '';
       for (let i = 0; i < data.length; i += 0x8000) bin += String.fromCharCode(...data.subarray(i, i + 0x8000));
       const boundary = `umh${Math.random().toString(36).slice(2)}`;
-      const r = await CapacitorHttp.request({
+      const r = await nativeHttp({
         url, method: 'POST', dataType: 'formData', connectTimeout: 20000, readTimeout: 60000,
         headers: { ...this.auth(), 'Content-Type': `multipart/form-data; boundary=${boundary}` },
         data: [{ key: field, value: btoa(bin), type: 'base64File', contentType: 'application/octet-stream', fileName }],

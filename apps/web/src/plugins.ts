@@ -418,12 +418,15 @@ export interface EpisodeProbe {
   fields: { list: string; id: string; season: string; episode: string; title: string; watched: string };
 }
 export interface BackgroundSeries extends EpisodeProbe { ref: string; notifTitle: string; key: number; id: string }
+/** Série à enregistrer app fermée (voir ShowPlanner.java) */
+export interface BackgroundShow { channel: string; title: string; name: string; guide: string; ids: string[]; seen: number[]; had: string[]; record: Record<string, unknown> }
 export interface BackgroundPlugin {
   configure(o: {
     episodes?: { profile: string; quietFrom: string; quietTo: string; channel: string; series: BackgroundSeries[] } | null;
     backup?: { profile: string; url: string; headers: Record<string, string>; body: string; preparedAt: number; dueAt: number } | null;
+    shows?: { profile: string; shows: BackgroundShow[] } | null;
   }): Promise<{ scheduled: boolean }>;
-  state(): Promise<{ episodes?: { profile?: string; known?: Record<string, { key: number; id: string }> }; backup?: { profile?: string; doneAt?: number; error?: string } }>;
+  state(): Promise<{ episodes?: { profile?: string; known?: Record<string, { key: number; id: string }> }; backup?: { profile?: string; doneAt?: number; error?: string }; shows?: { profile?: string; shows?: { channel: string; title: string; learned: { start: number; episode: string }[] }[] } }>;
 }
 export const Background = registerPlugin<BackgroundPlugin>('Background');
 

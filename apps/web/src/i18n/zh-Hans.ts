@@ -2527,5 +2527,6 @@ const d: Record<string, string> = {
   "Musique, téléchargements et notifications ont leur page, et la lecture va droit au but.": "音乐、下载和通知各有独立页面，播放设置更简洁。",
   "Plus d'écran vide": "不再出现空白页面",
   "Si un écran a un souci, le reste de l'app continue de marcher.": "某个页面出现问题时，应用的其余部分仍可正常使用。",
+  "Le jeu ne répond plus": "游戏没有响应",
 };
 export default d;

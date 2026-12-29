@@ -2,6 +2,14 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
+## Fixed in 2.5.1
+
+- **Accounts better protected**: when a server redirects to another site, the player and the rest of the app no longer send your credentials there
+- **Retro games sealed off**: they run apart from the app, with no access to your accounts, your data or the network. Your saves are kept
+- **Shows to record** (IPTV): the next episodes of the guide are planned even when the app is closed
+
+This update is a full APK (it changes native code).
+
 ## What's new in 2.5: safer, clearer, easier with the remote
 
 **Safety**
@@ -23,8 +31,6 @@ Download **MediaHub-vX.apk** below on your Android phone, open it and allow the 
 - Settings: music, downloads and notifications have their own page, and long pages have shortcuts
 - More readable text, larger touch areas, choices no longer squeezed on phones, movie page buttons on one line
 - If a screen has a problem, the rest of the app keeps working, and damaged data no longer prevents the app from opening
-
-This update is a full APK (it changes native code): install it once, quick updates come back with the next version.
 
 ## Fixed in 2.4.2
 

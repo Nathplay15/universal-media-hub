@@ -142,6 +142,12 @@ export class IptvDirect implements DirectProvider {
     return out;
   }
 
+  async guideFile(channel: string): Promise<{ url: string; ids: string[] } | null> {
+    const e = (await this.load())[parseInt(channel, 10)];
+    const ids = [e?.tvgId, e?.tvgName, e?.name].filter((x): x is string => !!x);
+    return this.epgUrl && /^https?:/i.test(this.epgUrl) && ids.length ? { url: this.epgUrl, ids } : null;
+  }
+
   private kindOf(e: M3uEntry): 'live' | 'movie' | 'series' {
     if (/\/movie\//.test(e.url)) return 'movie';
     if (/\/series\//.test(e.url)) return 'series';

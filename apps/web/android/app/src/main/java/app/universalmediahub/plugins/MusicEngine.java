@@ -20,7 +20,7 @@ import androidx.media3.common.Player;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
-import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -101,11 +101,7 @@ final class MusicEngine {
                 return new DefaultAudioSink.Builder(x).setAudioProcessors(new AudioProcessor[] { eq }).setEnableAudioTrackPlaybackParams(params).build();
             }
         }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true);
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-            .setUserAgent("MediaHub/Android ExoPlayer")
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(20000)
-            .setReadTimeoutMs(40000);
+        OkHttpDataSource.Factory http = new OkHttpDataSource.Factory(SafeHttp.media(null)).setUserAgent("MediaHub/Android ExoPlayer");
         ResolvingDataSource.Factory withHeaders = new ResolvingDataSource.Factory(new DefaultDataSource.Factory(c, http), (spec) -> {
             Map<String, String> h = headers.get(String.valueOf(spec.uri.getAuthority()));
             return h == null ? spec : spec.withAdditionalHeaders(h);

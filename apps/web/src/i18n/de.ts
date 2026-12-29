@@ -2491,5 +2491,6 @@ const d: Record<string, string> = {
   "Musique, téléchargements et notifications ont leur page, et la lecture va droit au but.": "Musik, Downloads und Benachrichtigungen haben eigene Seiten, die Wiedergabe ist übersichtlicher.",
   "Plus d'écran vide": "Kein leerer Bildschirm mehr",
   "Si un écran a un souci, le reste de l'app continue de marcher.": "Hat ein Bildschirm ein Problem, läuft der Rest der App weiter.",
+  "Le jeu ne répond plus": "Das Spiel reagiert nicht mehr",
 };
 export default d;

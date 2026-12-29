@@ -5,10 +5,12 @@ import { currentProfileId, isKids } from './profiles';
 import { followedSeries, newEpisodesStore } from './newEpisodes';
 import { backupStore, prepareBackup, WEEK } from './backup';
 import { settingsStore } from './store';
+import { recorderReady } from './recorder';
+import { learnShows, showRulesStore, showsJob } from './showRecorder';
 import { tr } from '../i18n';
 
 /**
- * App fermée (Android) : le téléphone vérifie quand même les nouveaux épisodes des séries suivies et envoie la
+ * App fermée (Android) : le téléphone vérifie quand même les nouveaux épisodes des séries suivies, programme les séries à enregistrer et envoie la
  * sauvegarde de la semaine. L'app dépose ce qu'il y a à faire (BackgroundPlugin) quand elle passe en arrière-plan,
  * et reprend ce qui a été fait à son retour.
  */
@@ -34,6 +36,7 @@ export async function pullBackground(): Promise<void> {
     }
     if (changed) newEpisodesStore.set((s) => ({ ...s, known }));
   }
+  if (st.shows?.profile === currentProfileId) learnShows(st.shows.shows ?? []);
   if (st.backup?.profile === currentProfileId) {
     const { doneAt, error } = st.backup;
     const last = Date.parse(backupStore.get().lastAt ?? '') || 0;
@@ -67,6 +70,16 @@ async function backupJob() {
   return { profile: currentProfileId, ...p, preparedAt: at, dueAt: (c.lastAt ? Date.parse(c.lastAt) : 0) + WEEK };
 }
 
+/** Séries à enregistrer : celles du dernier profil qui en a, même si quelqu'un d'autre ouvre l'app entre-temps */
+async function recordJob() {
+  if (!recorderReady()) return undefined;
+  const shows = await showsJob();
+  if (shows.length) return { profile: currentProfileId, shows };
+  if (showRulesStore.get().length) return undefined; // guide injoignable pour l'instant : on garde l'ancienne liste
+  const owner = (await Background.state().catch(() => null))?.shows?.profile;
+  return owner && owner !== currentProfileId ? undefined : null;
+}
+
 let running: Promise<void> | null = null;
 
 /** Dépose le travail à faire app fermée */
@@ -77,7 +90,8 @@ export function pushBackground(): Promise<void> {
       await pullBackground();
       const episodes = await episodesJob();
       const backup = await backupJob().catch(() => null);
-      await Background.configure({ episodes, ...(backup === undefined ? {} : { backup }) });
+      const shows = await recordJob().catch(() => undefined);
+      await Background.configure({ episodes, ...(backup === undefined ? {} : { backup }), ...(shows === undefined ? {} : { shows }) });
     } catch {
       prepared.at = 0; // pas déposée : à refaire
     } finally {
