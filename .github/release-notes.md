@@ -2,6 +2,30 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
+## What's new in 2.5: safer, clearer, easier with the remote
+
+**Safety**
+- Profile and parental codes are no longer stored in clear, and entry is blocked for a while after 5 wrong tries
+- **Kids profile**: a child no longer sees or opens downloads that are not meant for them
+- Books are cleaned before they are shown: a booby-trapped EPUB can no longer run anything
+- Quick updates are checked with the app's own signature
+- Passwords are not sent on when a server redirects a cast video elsewhere, and an SFTP server whose identity changed is refused until you agree
+- Accounts are left out of Android's cloud backups
+
+**TV remote, screen by screen**
+- Settings open on their first line instead of a button at the bottom, and text-only parts scroll
+- Codes can be typed with the number keys of the remote
+- Comics: the arrows turn the pages at once, OK shows the controls, Back hides them (before, an arrow could jump to the end of the volume)
+- "Playback failed": the buttons can be reached, and up / down still change channel
+- Player without the buttons that are useless on a TV
+
+**Clearer**
+- Settings: music, downloads and notifications have their own page, and long pages have shortcuts
+- More readable text, larger touch areas, choices no longer squeezed on phones, movie page buttons on one line
+- If a screen has a problem, the rest of the app keeps working, and damaged data no longer prevents the app from opening
+
+This update is a full APK (it changes native code): install it once, quick updates come back with the next version.
+
 ## Fixed in 2.4.2
 
 - **Sound on Xiaomi tablets and phones**: volume too low at the start of an episode and after a jump. On phones and tablets, 5.1 and 7.1 sound is now turned into stereo by the app, with clear voices and no distortion
@@ -37,7 +61,6 @@ Download **MediaHub-vX.apk** below on your Android phone, open it and allow the 
 
 The app also starts faster, above all on Fire TV and tablets, and **posters already seen appear at once**: they are kept on the device.
 
-This update is a full APK (it adds native code): install it once, quick updates come back with the next version.
 
 ## Highlights
 

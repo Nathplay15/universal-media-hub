@@ -5,16 +5,11 @@ export interface News { icon: string; title: string; text: string; route?: strin
 
 /** Nouveautés de la version, montrées une fois après la mise à jour (les notes complètes sont sur GitHub) */
 export const news = (): News[] => [
-  { icon: 'tv', title: tr("Bien plus simple à la télécommande"), text: tr("Contour net sur chaque bouton, accueil facile à parcourir avec beaucoup de sources, menu de gauche toujours à portée.") },
-  { icon: 'gamepad', title: tr("Jeux rétro avec RomM"), text: tr("Game Boy, Super Nintendo, PlayStation… à la manette ou au doigt, avec tes sauvegardes partout."), route: '/settings/add?type=romm' },
-  { icon: 'users', title: tr("La même musique sur plusieurs téléphones"), text: tr("Au même moment, sur le même Wi-Fi."), route: '/party' },
-  { icon: 'skip', title: tr("Passer l'intro, même sans serveur"), text: tr("Le générique est reconnu à l'oreille d'un épisode à l'autre.") },
-  { icon: 'cc', title: tr("Des sous-titres quand il n'y en a pas"), text: tr("Créés en écoutant la vidéo, sur l'appareil. Et des réglages d'image pour chaque série.") },
-  { icon: 'live', title: tr("Enregistrer toute une série à la télé"), text: tr("Depuis le guide, et les pubs des enregistrements se passent."), route: '/live' },
-  { icon: 'book-open', title: tr("Bulles de manga traduites"), text: tr("Dans la liseuse. Et tes lectures avancent sur AniList et MyAnimeList.") },
-  { icon: 'headphones', title: tr("Lire et écouter en même temps"), text: tr("Le livre suit la voix du livre audio. Et les BD en CBR et CB7 s'ouvrent."), route: '/books' },
-  { icon: 'phone', title: tr("Envoyer un téléchargement par le Wi-Fi"), text: tr("Vers un autre appareil de la maison, sans serveur."), route: '/downloads' },
-  { icon: 'zap', title: tr("Démarrage plus rapide"), text: tr("Surtout sur Fire TV et tablette.") },
+  { icon: 'shield', title: tr("Mieux protégée"), text: tr("Codes chiffrés et bloqués après 5 essais, mises à jour vérifiées, livres piégés désarmés.") },
+  { icon: 'users', title: tr("Profil enfant plus sûr"), text: tr("Un enfant ne voit plus les téléchargements qui ne sont pas pour lui.") },
+  { icon: 'remote', title: tr("Encore plus simple à la télécommande"), text: tr("Réglages, codes, liseuse et messages d'erreur : tout se fait avec les flèches, OK et Retour.") },
+  { icon: 'settings', title: tr("Réglages mieux rangés"), text: tr("Musique, téléchargements et notifications ont leur page, et la lecture va droit au but."), route: '/settings' },
+  { icon: 'refresh', title: tr("Plus d'écran vide"), text: tr("Si un écran a un souci, le reste de l'app continue de marcher.") },
 ];
 
 const KEY = 'umh_seen_version';

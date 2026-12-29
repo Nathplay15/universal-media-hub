@@ -38,13 +38,28 @@ export function PinPad({ title, sub, onDone, guard }: { title: string; sub?: str
       busy.current = false;
     }, 350);
   };
+  const keys = useRef<HTMLDivElement>(null);
+  const type = useRef(press);
+  type.current = press;
+  useEffect(() => {
+    // Télécommande : on part du milieu du pavé, et ses touches chiffrées tapent le code directement
+    if (document.documentElement.classList.contains('tv') || document.body.classList.contains('tv-nav')) keys.current?.querySelectorAll('button')[4]?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea') || !/^[0-9]$/.test(e.key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void type.current(e.key);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
   return (
     <div className="pin-pad">
       <Icon name="lock" size={34} />
       <h2>{title}</h2>
       {wait > 0 ? <p className="page-sub" role="alert">{tr("Trop d'essais. Réessaie dans {0} s", [wait])}</p> : sub && <p className="page-sub">{sub}</p>}
       <div className={`pin-dots ${bad ? 'bad' : ''}`}>{[0, 1, 2, 3].map((i) => <span key={i} className={i < pin.length ? 'on' : ''} />)}</div>
-      <div className={`pin-keys ${wait > 0 ? 'off' : ''}`}>
+      <div ref={keys} className={`pin-keys ${wait > 0 ? 'off' : ''}`}>
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) =>
           k ? <button key={i} aria-disabled={wait > 0} onClick={() => (k === '⌫' ? setPin((p) => p.slice(0, -1)) : void press(k))} aria-label={k === '⌫' ? tr("Effacer") : k}>{k}</button> : <span key={i} />,
         )}

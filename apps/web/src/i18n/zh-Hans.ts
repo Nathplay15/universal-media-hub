@@ -2517,5 +2517,15 @@ const d: Record<string, string> = {
   "Cet écran a rencontré un problème": "此页面出现问题",
   "Repartir sans mes données locales": "不使用本地数据重新开始",
   "Trop d'essais. Réessaie dans {0} s": "尝试次数过多。请在 {0} 秒后重试",
+  "Mieux protégée": "更安全",
+  "Codes chiffrés et bloqués après 5 essais, mises à jour vérifiées, livres piégés désarmés.": "密码已加密，5 次错误后锁定；更新经过验证；恶意电子书已被拦截。",
+  "Profil enfant plus sûr": "更安全的儿童配置文件",
+  "Un enfant ne voit plus les téléchargements qui ne sont pas pour lui.": "儿童不再看到不适合他们的下载内容。",
+  "Encore plus simple à la télécommande": "遥控器操作更简单",
+  "Réglages, codes, liseuse et messages d'erreur : tout se fait avec les flèches, OK et Retour.": "设置、密码、阅读器和错误提示：方向键、确定和返回即可完成一切。",
+  "Réglages mieux rangés": "设置更清晰",
+  "Musique, téléchargements et notifications ont leur page, et la lecture va droit au but.": "音乐、下载和通知各有独立页面，播放设置更简洁。",
+  "Plus d'écran vide": "不再出现空白页面",
+  "Si un écran a un souci, le reste de l'app continue de marcher.": "某个页面出现问题时，应用的其余部分仍可正常使用。",
 };
 export default d;

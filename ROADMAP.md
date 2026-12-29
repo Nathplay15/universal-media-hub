@@ -447,3 +447,13 @@ Limits
 - [x] Sound too low at the start and after each jump (Xiaomi Pad 7 Pro): 5.1 / 7.1 turned into stereo by the app on phones and tablets, and the volume given again after each jump on Xiaomi
 - [x] To confirm on the Xiaomi Pad 7 Pro (could not be reproduced here)
 - Known limit: no spatial sound from the system in videos on phones and tablets, the app sends stereo
+
+## 🛡️ v2.5: safer, clearer, easier with the remote
+- [x] Safety review: codes hashed and limited to 5 tries, kids profile and downloads, books cleaned (allow list), signed quick updates, SFTP server identity, no credentials to another host in the cast relay, backups without accounts
+- [x] Crash screen for each page, damaged data put aside entry by entry
+- [x] Settings split (music, downloads, notifications), contrast, touch areas, movie page and player buttons
+- [x] Every screen checked with the arrows only: settings, codes, comics reader, error messages
+- [ ] To check on real devices: remote on a Fire TV (settings, codes, comics), SFTP after a server reinstall, quick update after 2.5.0 (first signed one)
+- [ ] The built-in player still sends its request headers after a redirect to another host (ExoPlayer's own HTTP source): replace it with one that drops them, like the cast relay
+- [ ] Retro games run in the page itself: isolate the emulator in its own frame
+- Known: the only npm advisory left is in the test tool, not in the app

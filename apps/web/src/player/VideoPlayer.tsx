@@ -1480,6 +1480,20 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         }
         return;
       }
+      // Message d'erreur : les flèches vont d'un bouton à l'autre (haut / bas changent toujours de chaîne en direct)
+      if (error) {
+        const dir = ({ ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' } as Record<string, 'left' | 'right' | 'up' | 'down'>)[e.key];
+        if (dir) {
+          e.preventDefault();
+          if (isLive && (dir === 'up' || dir === 'down')) zap(dir === 'up' ? -1 : 1);
+          else moveFocus(dir);
+        } else if (e.key === 'ChannelUp' || e.key === 'ChannelDown') zap(e.key === 'ChannelUp' ? -1 : 1);
+        else if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'GoBack') {
+          e.preventDefault();
+          onExit();
+        }
+        return;
+      }
       const el = v();
       // Focus sur la carte « À suivre » : OK active le bouton choisi, gauche / droite passent de Lire à Annuler
       const inUpNext = !!(document.activeElement as HTMLElement | null)?.closest('.p-upnext');
@@ -1633,7 +1647,12 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dur, fixed, goNext, isLive, keepMoment, onExit, poke, s.seekStep, seekBy, seekTo, sheet, showChannels, subs.length, togglePip, togglePlay, toggleFs, ui, zap]);
+  }, [dur, error, fixed, goNext, isLive, keepMoment, onExit, poke, s.seekStep, seekBy, seekTo, sheet, showChannels, subs.length, togglePip, togglePlay, toggleFs, ui, zap]);
+
+  // Télécommande : « Réessayer » est prêt dès que le message s'affiche
+  useEffect(() => {
+    if (error) document.querySelector<HTMLElement>('.player .p-error button')?.focus({ preventScroll: true });
+  }, [error]);
 
   /* --------------------------------------------------------------- Gestes */
   const lastTap = useRef<{ t: number; x: number } | null>(null);

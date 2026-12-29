@@ -1,3 +1,4 @@
+import { onBackFirst } from '../lib/spatial';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import type { MediaItem } from '@umh/types';
 import { Capacitor } from '@capacitor/core';
@@ -49,7 +50,9 @@ export default function ReaderPage({ refId }: { refId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [atEnd, setAtEnd] = useState(false);
-  const [ui, setUi] = useState(true);
+  // À la télécommande on lit tout de suite : OK affiche les commandes, Retour les cache
+  const remote = () => document.body.classList.contains('tv-nav');
+  const [ui, setUi] = useState(() => !remote());
   const [sheet, setSheet] = useState<'pages' | 'settings' | null>(null);
   const [drag, setDrag] = useState<number | null>(null);
   const [siblings, setSiblings] = useState<MediaItem[]>([]);
@@ -376,7 +379,7 @@ export default function ReaderPage({ refId }: { refId: string }) {
     const key = (e: KeyboardEvent) => {
       if (document.querySelector('.sheet') || (e.target as HTMLElement).closest?.('input[type=text], textarea')) return;
       // Télécommande : commandes affichées, les flèches se promènent sur les boutons
-      if (uiRef.current && document.body.classList.contains('tv-nav') && !['PageUp', 'PageDown', 'Escape', 'GoBack', 'BrowserBack'].includes(e.key)) return;
+      if (uiRef.current && remote() && !['PageUp', 'PageDown', 'Escape', 'GoBack', 'BrowserBack'].includes(e.key)) return;
       const side = rtl ? -1 : 1;
       const d = ({ ArrowRight: side, ArrowLeft: -side, PageDown: 1, PageUp: -1, ' ': 1, ArrowDown: 1, ArrowUp: -1 } as Record<string, number>)[e.key];
       if (d) {
@@ -397,8 +400,19 @@ export default function ReaderPage({ refId }: { refId: string }) {
   }, [info, rtl, vertical]);
   // Commandes affichées à la télécommande : le focus va dessus
   useEffect(() => {
-    if (ui && document.body.classList.contains('tv-nav')) document.querySelector<HTMLElement>('.rd-modes button')?.focus({ preventScroll: true });
-  }, [ui]);
+    if (ui && remote()) document.querySelector<HTMLElement>('.rd-modes button')?.focus({ preventScroll: true });
+  }, [ui, info]);
+  useEffect(
+    () =>
+      onBackFirst(() => {
+        if (!uiRef.current || !remote() || document.querySelector('.sheet')) return false;
+        setUi(false);
+        return true;
+      }),
+    [],
+  );
+  // Page de fin, hors de l'écran tant qu'on lit : la télécommande ne doit pas y tomber (elle ferait sauter à la fin)
+  const endTab = vertical ? 0 : -1;
   useEffect(() => {
     if (!s.readerVolume || !Capacitor.isNativePlatform()) return;
     void Wake.volumeKeys({ on: true }).catch(() => {});
@@ -416,7 +430,7 @@ export default function ReaderPage({ refId }: { refId: string }) {
       <div className="reader center" style={{ flexDirection: 'column', gap: 14, padding: 30, textAlign: 'center' }}>
         <Icon name="book-open" size={40} />
         <div>{error}</div>
-        <button className="btn btn-soft" onClick={() => back()}>{tr("Retour")}</button>
+        <button className="btn btn-soft" autoFocus onClick={() => back()}>{tr("Retour")}</button>
       </div>
     );
 
@@ -463,13 +477,13 @@ export default function ReaderPage({ refId }: { refId: string }) {
                     <div className="k">{tr("À suivre")}</div>
                     {after.poster && <Img src={after.poster} fallback={<Icon name="book-open" size={40} />} />}
                     <div className="t">{after.title}</div>
-                    <button className="btn btn-accent" onClick={() => next()}>{tr("Tome suivant")} <Icon name="chevron-right" size={18} /></button>
+                    <button className="btn btn-accent" tabIndex={endTab} onClick={() => next()}>{tr("Tome suivant")} <Icon name="chevron-right" size={18} /></button>
                   </>
                 ) : (
                   <>
                     <Icon name="check-circle" size={44} />
                     <div className="t">{tr("Fin")}</div>
-                    <button className="btn btn-soft" onClick={() => back()}>{tr("Fermer")}</button>
+                    <button className="btn btn-soft" tabIndex={endTab} onClick={() => back()}>{tr("Fermer")}</button>
                   </>
                 )}
               </div>

@@ -105,7 +105,7 @@ export default function PlayerPage({ refId, start, trailer, tv }: { refId: strin
             <Icon name="alert" size={40} />
             <h3>{tr("Lecture impossible")}</h3>
             <p>{error}</p>
-            <button className="btn btn-glass btn-sm" onClick={exit}>{tr("Retour")}</button>
+            <button className="btn btn-glass btn-sm" autoFocus onClick={exit}>{tr("Retour")}</button>
           </div>
         </div>
       </div>

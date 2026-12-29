@@ -26,7 +26,7 @@ function scrollMode(): ScrollBehavior {
 }
 
 /** Fenêtres et écrans plein écran : la télécommande reste dedans au lieu d'aller sur la page cachée derrière */
-const OVERLAYS = '[aria-modal="true"], .sheet, .p-channels, .np, .karaoke, .reader, .profile-picker, .screen-lock, .setup, .game';
+const OVERLAYS = '[aria-modal="true"], .sheet, .p-channels, .np, .karaoke, .reader, .profile-picker, .screen-lock, .setup, .game, .p-error';
 
 function scope(): HTMLElement {
   let best: HTMLElement | null = null;
@@ -155,6 +155,9 @@ function scroller(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/** Élément depuis lequel on a fait défiler du texte (une flèche maintenue peut aussi le sortir un instant de l'écran : rien à voir) */
+let scrolledFrom: HTMLElement | null = null;
+
 /** L'élément choisi est sorti de l'écran du côté où l'on va (après avoir fait défiler du texte) */
 function outOfView(el: HTMLElement, dir: 'up' | 'down' | 'left' | 'right'): boolean {
   const r = el.getBoundingClientRect();
@@ -167,6 +170,7 @@ function scrollText(el: HTMLElement, dir: 'up' | 'down' | 'left' | 'right'): boo
   if (!box) return false;
   const left = dir === 'down' ? box.scrollHeight - box.clientHeight - box.scrollTop : box.scrollTop;
   if (left < 8) return false;
+  scrolledFrom = el;
   box.scrollBy({ top: (dir === 'down' ? 1 : -1) * Math.round(box.clientHeight * 0.55), behavior: scrollMode() });
   return true;
 }
@@ -192,7 +196,7 @@ export function moveFocus(dir: 'up' | 'down' | 'left' | 'right', repeat = false)
   if (inRail && dir === 'right') return backToContent();
   if (inRail && dir === 'left') return true;
   // Descendu dans du texte : on remonte d'abord jusqu'à l'élément choisi, sans sauter celui-ci
-  if (vertical && !inRail && outOfView(cur, dir) && scrollText(cur, dir)) return true;
+  if (vertical && !inRail && scrolledFrom === cur && outOfView(cur, dir) && scrollText(cur, dir)) return true;
   const line = lineOf(cur);
   const curRegion = region(cur);
   // Haut / bas : on part de la rangée entière, pas de la seule carte
@@ -223,6 +227,8 @@ export function moveFocus(dir: 'up' | 'down' | 'left' | 'right', repeat = false)
       r = el.getBoundingClientRect();
     }
     if (r.width === 0 || r.height === 0) continue;
+    // La barre du haut reste à l'écran quand la page défile : jamais « en dessous »
+    if (dir === 'down' && el.closest('.topbar') && !cur.closest('.topbar')) continue;
     // Bouton posé dans un champ (œil du mot de passe, effacer) : à droite du texte, et retour par la gauche
     if (!vertical && !line) {
       const inField = cur.tagName === 'INPUT' && dir === 'right' && r.left > own.left && r.right <= own.right + 2 && r.top >= own.top - 2 && r.bottom <= own.bottom + 2;
@@ -276,10 +282,20 @@ export function moveFocus(dir: 'up' | 'down' | 'left' | 'right', repeat = false)
   return false;
 }
 
+let backFirst: (() => boolean) | null = null;
+/** Écran qui veut d'abord cacher ses commandes quand on appuie sur Retour (vrai = appui utilisé) */
+export function onBackFirst(fn: () => boolean): () => void {
+  backFirst = fn;
+  return () => {
+    if (backFirst === fn) backFirst = null;
+  };
+}
+
 /** Télé : pages du menu. Retour y ramène d'abord au menu de gauche, puis à l'accueil, puis quitte. */
 const TAB_PAGES = ['/', '/libraries', '/search', '/mylist', '/settings'];
 let stayInMenu = false;
 export function tvBack(): boolean {
+  if (backFirst?.()) return true;
   if (!document.documentElement.classList.contains('tv')) return false;
   const path = (location.hash.slice(1) || '/').split('?')[0];
   if (!TAB_PAGES.includes(path) || scope() !== document.body || (history.state as { umhOverlay?: string } | null)?.umhOverlay) return false;

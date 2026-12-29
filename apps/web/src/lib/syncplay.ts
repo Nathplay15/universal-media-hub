@@ -162,7 +162,8 @@ export async function syncSources(): Promise<{ id: string; name: string }[]> {
 export async function listGroups(source: string): Promise<SyncGroup[]> {
   const a = api && syncStore.get().source === source ? api : await syncApi(source);
   if (!a) return [];
-  return (await a.req<SyncGroup[]>('GET', '/SyncPlay/List')) ?? [];
+  const l = await a.req<SyncGroup[]>('GET', '/SyncPlay/List');
+  return Array.isArray(l) ? l : [];
 }
 
 const joined = () =>

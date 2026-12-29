@@ -316,7 +316,7 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 20p
 .section-title { font-size: 1.05rem; font-weight: 780; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .section-title span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .section-sub { color: var(--text-3); font-size: 0.82rem; font-weight: 600; }
-.section-more { margin-left: auto; color: var(--accent-2); font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.section-more { position: relative; margin-left: auto; color: var(--accent-2); font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .row-arrows { margin-left: auto; display: none; gap: 6px; }
 @media (hover: hover) and (min-width: 900px) { .row-arrows { display: flex; } .section-more { margin-left: 8px; } }
 .row-arrows button { width: 32px; height: 32px; border-radius: 50%; background: var(--surface-3); display: grid; place-items: center; color: var(--text-2); }
@@ -1677,9 +1677,12 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .game-wait .btn { min-width: 220px; justify-content: center; }
 .game-art { max-width: 40vw; max-height: 34vh; border-radius: 14px; box-shadow: 0 18px 50px #000a; }
 
+/* « Voir tout » : zone de toucher plus haute que le texte */
+.section-more::after { content: ''; position: absolute; inset: -13px -8px; }
+
 /* Écran de secours */
 .crash { padding-top: 12vh; }
-.crash .btn { min-width: 240px; justify-content: center; }
+.crash .btn { width: min(300px, 100%); white-space: normal; justify-content: center; }
 
 /* Code : attente après trop d'essais */
 .pin-keys.off { opacity: .35; }
@@ -1687,3 +1690,11 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 /* Réglages : aller directement à un groupe */
 .jump { margin: 0 0 12px; }
 .settings-group { scroll-margin-top: 76px; }
+
+/* Téléphone : la liste de choix passe sous le texte, qui garde toute la largeur */
+@media (max-width: 599px) {
+  .setting:has(> select) { flex-wrap: wrap; }
+  .setting:has(> select) .b { flex: 1 1 60%; }
+  .setting > select { width: 100%; max-width: none; min-height: 44px; }
+  .setting > .ico ~ select { width: calc(100% - 50px); margin-left: 50px; }
+}

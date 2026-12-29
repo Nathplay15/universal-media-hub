@@ -2493,5 +2493,15 @@ const d: Record<string, string> = {
   "Cet écran a rencontré un problème": "Esta tela teve um problema",
   "Repartir sans mes données locales": "Recomeçar sem meus dados locais",
   "Trop d'essais. Réessaie dans {0} s": "Muitas tentativas. Tente de novo em {0} s",
+  "Mieux protégée": "Mais protegido",
+  "Codes chiffrés et bloqués après 5 essais, mises à jour vérifiées, livres piégés désarmés.": "Códigos cifrados e bloqueados após 5 tentativas, atualizações verificadas, livros maliciosos neutralizados.",
+  "Profil enfant plus sûr": "Perfil infantil mais seguro",
+  "Un enfant ne voit plus les téléchargements qui ne sont pas pour lui.": "A criança não vê mais downloads que não são para ela.",
+  "Encore plus simple à la télécommande": "Ainda mais fácil com o controle remoto",
+  "Réglages, codes, liseuse et messages d'erreur : tout se fait avec les flèches, OK et Retour.": "Configurações, códigos, leitor e mensagens de erro: tudo com as setas, OK e Voltar.",
+  "Réglages mieux rangés": "Configurações mais organizadas",
+  "Musique, téléchargements et notifications ont leur page, et la lecture va droit au but.": "Música, downloads e notificações têm sua página, e a reprodução vai direto ao ponto.",
+  "Plus d'écran vide": "Chega de tela vazia",
+  "Si un écran a un souci, le reste de l'app continue de marcher.": "Se uma tela tiver um problema, o resto do app continua funcionando.",
 };
 export default d;
