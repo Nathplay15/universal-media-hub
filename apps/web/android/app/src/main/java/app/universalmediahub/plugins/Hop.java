@@ -57,25 +57,39 @@ final class Hop {
             URL from = new URL(url);
             URL at = from;
             for (int hop = 0; hop < 6; hop++) {
-                HttpURLConnection c = (HttpURLConnection) at.openConnection();
-                try {
-                    c.setRequestMethod("HEAD");
-                    c.setConnectTimeout(5000);
-                    c.setReadTimeout(5000);
-                    c.setInstanceFollowRedirects(false);
-                    headers(c, headers, from, at);
-                    int code = c.getResponseCode();
-                    String to = c.getHeaderField("Location");
-                    if (code < 300 || code >= 400 || to == null) break;
-                    at = new URL(at, to);
-                } finally {
-                    c.disconnect();
-                }
+                String to = next(at, from, headers);
+                if (to == null) return url;
+                at = new URL(at, to);
                 if (same(from, at)) continue;
                 for (java.util.Iterator<String> it = headers.keySet().iterator(); it.hasNext(); ) if (secret(it.next())) it.remove();
                 return at.toString();
             }
-        } catch (Exception ignored) {} // serveur muet : le téléchargement dira lui-même ce qui ne va pas
+        } catch (IOException ignored) {} // serveur muet : le téléchargement dira lui-même ce qui ne va pas
         return url;
+    }
+
+    /** Où cette adresse renvoie, ou null. HEAD d'abord ; un serveur qui ne sait pas répondre reçoit une vraie demande, d'un octet. */
+    private static String next(URL at, URL from, Map<String, String> headers) throws IOException {
+        for (boolean head : new boolean[] { true, false }) {
+            HttpURLConnection c = (HttpURLConnection) at.openConnection();
+            try {
+                c.setRequestMethod(head ? "HEAD" : "GET");
+                c.setConnectTimeout(5000);
+                c.setReadTimeout(5000);
+                c.setInstanceFollowRedirects(false);
+                headers(c, headers, from, at);
+                // Certains serveurs ajoutent un contenu à une réponse HEAD : il brouillerait la demande suivante
+                c.setRequestProperty("Connection", "close");
+                if (!head) c.setRequestProperty("Range", "bytes=0-0");
+                int code = c.getResponseCode();
+                if (code >= 300 && code < 400) return c.getHeaderField("Location");
+                if (code < 300) return null;
+            } catch (IOException e) {
+                if (!head) throw e;
+            } finally {
+                c.disconnect();
+            }
+        }
+        return null;
     }
 }

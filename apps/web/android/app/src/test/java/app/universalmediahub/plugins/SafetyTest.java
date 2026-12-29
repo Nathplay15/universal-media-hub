@@ -79,7 +79,8 @@ public class SafetyTest {
             @Override
             public Response serve(IHTTPSession q) {
                 got.add("nas " + q.getUri() + " " + q.getHeaders().get("x-emby-token"));
-                boolean out = q.getUri().equals("/out");
+                if (q.getUri().equals("/strict") && q.getMethod() == Method.HEAD) return newFixedLengthResponse(Response.Status.METHOD_NOT_ALLOWED, "text/plain", "non");
+                boolean out = q.getUri().equals("/out") || q.getUri().equals("/strict");
                 Response r = newFixedLengthResponse(out || q.getUri().equals("/in") ? Response.Status.REDIRECT : Response.Status.OK, "text/plain", "ok");
                 if (out) r.addHeader("Location", "http://localhost:" + other.getListeningPort() + "/film");
                 else r.addHeader("Location", "/chez-moi");
@@ -106,6 +107,12 @@ public class SafetyTest {
                 "nas /out t", "GET /film null null",
                 "nas /in t", "nas /chez-moi t",
                 "nas /out t"), got);
+            // Un serveur qui refuse les demandes HEAD, ou qui y répond de travers
+            for (int i = 0; i < 20; i++) {
+                h.put("X-Emby-Token", "t");
+                assertEquals("http://localhost:" + other.getListeningPort() + "/film", Hop.settle(base + (i % 2 == 0 ? "/strict" : "/out"), h));
+                assertEquals(0, h.size());
+            }
         } finally {
             nas.stop();
             other.stop();
