@@ -2,13 +2,40 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
+## What's new in 2.6: everything works together
+
+**Playback that does not stop**
+- **A server stops during a movie?** The same title goes on from another one of your servers, at the same position
+- **Live TV reconnects by itself**, then tries another version of the channel
+- **"Test my device"**: servers, picture, sound, notifications and recording tried one by one, with a report to share (Settings › About)
+
+**Movies, shows and TV**
+- **Movies tonight**: what your channels show, with ratings, and those you already have without ads
+- **Recordings by keyword**: a team, an actor, a topic, on every channel
+- **Family wishes**: each profile suggests and votes, and up to 6 people can choose tonight's movie together
+- **"Where was I?"**: the last scenes before you stopped, without spoilers
+- Pictures and summaries of unwatched episodes can both be hidden
+- Select several titles to mark, download or remove them in one go
+
+**Retro games**
+- **Games from the phone**, without a server
+- Several saved moments per game with a picture, rewind, cheat codes
+- **Phones as gamepads**, up to 4 players: scan a code, nothing to install
+
+**Music, books and comfort**
+- Mixes for the moment: morning, sport, focus, evening, party
+- **Reading goal**, days in a row, and the time left in the chapter
+- Highlighted passages exported to Obsidian, Notion or Readwise
+- Home that follows the time of day (off by default, Settings › Appearance)
+- **Remote buttons to program** (TV): a long press opens a channel or a page
+
+This update is a full APK (it changes native code).
+
 ## Fixed in 2.5.1
 
 - **Accounts better protected**: when a server redirects to another site, the player and the rest of the app no longer send your credentials there
 - **Retro games sealed off**: they run apart from the app, with no access to your accounts, your data or the network. Your saves are kept
 - **Shows to record** (IPTV): the next episodes of the guide are planned even when the app is closed
-
-This update is a full APK (it changes native code).
 
 ## What's new in 2.5: safer, clearer, easier with the remote
 
@@ -78,7 +105,7 @@ The app also starts faster, above all on Fire TV and tablets, and **posters alre
 - Audiobookshelf: audiobooks and podcasts with chapters, bookmarks, synced progress and a sleep timer
 - Kavita, Komga, OPDS catalogs and phone files: comic, manga, EPUB and PDF reader (manga mode, webtoon scroll, panel by panel, double page, zoom, synced progress)
 - Immich and Nextcloud: family photos
-- RomM: retro games played in the app, saves synced
+- Retro games from RomM (saves synced) or from the phone, played in the app
 - Jellyseerr / Overseerr: trending, requests, "Where to watch"
 
 **Player**

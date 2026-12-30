@@ -38,7 +38,7 @@ import java.util.zip.ZipInputStream;
 @CapacitorPlugin(name = "LiveUpdate")
 public class LiveUpdatePlugin extends Plugin {
     /** À augmenter (avec REQUIRED_NATIVE dans src/lib/version.ts) à chaque changement du code natif utilisé par le web */
-    public static final int NATIVE_API = 14;
+    public static final int NATIVE_API = 15;
     private static final String PREFS = "umh_live";
     /** Seule adresse acceptée : les versions publiées de l'app */
     private static final String RELEASES = "https://github.com/Nathplay15/universal-media-hub/releases/download/";

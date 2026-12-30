@@ -496,3 +496,6 @@ Limits
 **Comfort**
 - [x] Home that follows the time of day (podcasts in the morning, shows in the evening)
 - [x] Remote: buttons to program (a long press opens a channel)
+- [ ] To check on real devices: switching servers during a movie, live TV after a network cut, phones as gamepads, retro games from the phone on a Fire TV, remote buttons (each remote sends different keys), "Test my device"
+- Known limit: recordings by keyword are planned when the app opens (7 days ahead), not while it is closed
+- Known limit: brand buttons of a remote (Netflix, Alexa, Home) never reach the app

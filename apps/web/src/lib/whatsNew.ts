@@ -5,11 +5,11 @@ export interface News { icon: string; title: string; text: string; route?: strin
 
 /** Nouveautés de la version, montrées une fois après la mise à jour (les notes complètes sont sur GitHub) */
 export const news = (): News[] => [
-  { icon: 'shield', title: tr("Mieux protégée"), text: tr("Codes chiffrés et bloqués après 5 essais, mises à jour vérifiées, livres piégés désarmés.") },
-  { icon: 'users', title: tr("Profil enfant plus sûr"), text: tr("Un enfant ne voit plus les téléchargements qui ne sont pas pour lui.") },
-  { icon: 'remote', title: tr("Encore plus simple à la télécommande"), text: tr("Réglages, codes, liseuse et messages d'erreur : tout se fait avec les flèches, OK et Retour.") },
-  { icon: 'settings', title: tr("Réglages mieux rangés"), text: tr("Musique, téléchargements et notifications ont leur page, et la lecture va droit au but."), route: '/settings' },
-  { icon: 'refresh', title: tr("Plus d'écran vide"), text: tr("Si un écran a un souci, le reste de l'app continue de marcher.") },
+  { icon: 'server', title: tr("La lecture ne s'arrête plus"), text: tr("Un serveur ou une chaîne coupe ? L'app reprend toute seule, au même endroit.") },
+  { icon: 'live', title: tr("Films de ce soir"), text: tr("Les films de tes chaînes avec leur note, et ceux que tu as déjà sans pub."), route: '/tonight' },
+  { icon: 'heart', title: tr("Envies de la famille"), text: tr("Chaque profil propose et vote, puis vous choisissez ensemble."), route: '/wishes' },
+  { icon: 'gamepad', title: tr("Jeux rétro sans serveur"), text: tr("Tes jeux du téléphone, avec rembobinage, codes et téléphones comme manettes."), route: '/games' },
+  { icon: 'book-open', title: tr("Objectif de lecture"), text: tr("Ton temps du jour, tes jours de suite et le temps restant du chapitre."), route: '/books' },
 ];
 
 const KEY = 'umh_seen_version';
