@@ -127,7 +127,7 @@ export function Hero({ items }: { items: MediaItem[] }) {
             {it.officialRating ? <span className="tag">{it.officialRating}</span> : null}
             {it.genres?.slice(0, 2).map((g) => <span key={g} className="tag">{g}</span>)}
           </div>
-          {it.overview && <p className="hero-overview">{it.overview}</p>}
+          {it.overview && !(s.blurSpoilers && it.type === 'episode' && !it.watched) && <p className="hero-overview">{it.overview}</p>}
         </div>
         <div>
           <div className="hero-actions">

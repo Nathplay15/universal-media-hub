@@ -3,9 +3,11 @@ import type { MediaItem } from '@umh/types';
 import { Img } from './Img';
 import { Icon } from './icons';
 import { openItem } from '../lib/actions';
-import { showActions } from './ItemActions';
+import { showActions as openActions } from './ItemActions';
 import { epCode, subLine } from '../lib/format';
-import { useSettings } from '../lib/store';
+import { useSettings, useStore, watchedStore } from '../lib/store';
+import { isPicked, selecting, selectStore, togglePick } from '../lib/selection';
+import { useSpoiler } from './Spoiler';
 import { haptic } from '../lib/theme';
 
 export type CardShape = 'poster' | 'landscape' | 'square' | 'circle';
@@ -22,8 +24,22 @@ export function shapeFor(it: MediaItem): CardShape {
   return 'poster';
 }
 
-/** Gestion appui long (menu d'actions) + clic. */
+/** Coche posée sur un titre pendant une sélection multiple */
+export function Picked({ it }: { it: MediaItem }) {
+  const state = useStore(selectStore, (l) => (l ? (isPicked(l, it.id) ? 2 : 1) : 0));
+  return state ? <span className={`pick-mark ${state === 2 ? 'on' : ''}`}>{state === 2 && <Icon name="check" size={16} strokeWidth={3.2} />}</span> : null;
+}
+
+/** Gestion appui long (menu d'actions) + clic. Pendant une sélection, l'un et l'autre choisissent le titre. */
 export function usePress(it: MediaItem, onPress?: () => void) {
+  const showActions = (x: MediaItem) => {
+    if (!selecting()) return openActions(x);
+    // Télécommande : la barre est en bas d'une page parfois très longue, l'appui long y mène
+    const bar = document.body.classList.contains('tv-nav') && document.querySelector<HTMLElement>('.select-bar .sel-act:not(:disabled)');
+    if (bar) bar.focus({ preventScroll: true });
+    else togglePick(x);
+  };
+  const press = () => (selecting() ? togglePick(it) : (onPress ?? (() => openItem(it)))());
   const timer = useRef<number | undefined>(undefined);
   const long = useRef(false);
   const keyHeld = useRef(false);
@@ -51,7 +67,7 @@ export function usePress(it: MediaItem, onPress?: () => void) {
     },
     onClick: () => {
       if (long.current) return;
-      (onPress ?? (() => openItem(it)))();
+      press();
     },
     onKeyDown: (e: React.KeyboardEvent) => {
       if (e.key === 'ContextMenu' || (e.key === 'Enter' && e.shiftKey) || e.key === 'Menu') {
@@ -76,7 +92,7 @@ export function usePress(it: MediaItem, onPress?: () => void) {
       if (e.key !== 'Enter' || !keyHeld.current) return;
       keyHeld.current = false;
       window.clearTimeout(timer.current);
-      if (!long.current) (onPress ?? (() => openItem(it)))();
+      if (!long.current) press();
     },
   };
 }
@@ -97,7 +113,9 @@ export const Card = memo(function Card({ it, shape, onPress, hideTitle, subtitle
   const prog = it.progress !== undefined && it.progress > 0.01 && it.progress < 0.98 ? it.progress : undefined;
   const img = sh === 'landscape' ? it.thumb ?? it.backdrop ?? it.poster : it.poster ?? (sh === 'square' ? it.thumb : undefined);
   const tint = sh === 'landscape' ? it.extra?.tintWide ?? it.extra?.tint : it.extra?.tint;
-  const spoiler = s.blurSpoilers && it.type === 'episode' && !it.watched && sh === 'landscape';
+  const spoiler = useSpoiler(it) && sh === 'landscape';
+  /** Marqué vu à l'instant : la carte suit sans recharger la page */
+  const watched = useStore(watchedStore, (w) => w[it.id]) ?? it.watched;
   const cls = sh === 'landscape' ? 'wide' : sh === 'square' ? 'square' : sh === 'circle' ? 'circle' : '';
   const sub = subtitle ?? (sh === 'landscape' && it.type === 'episode' ? [epCode(it), it.title].filter(Boolean).join(' · ') : subLine(it));
   const title = sh === 'landscape' && it.type === 'episode' && it.seriesTitle ? it.seriesTitle : it.title;
@@ -106,6 +124,7 @@ export const Card = memo(function Card({ it, shape, onPress, hideTitle, subtitle
     <button className={`card ${cls} ${it.type === 'channel' ? 'channel' : ''} ${spoiler ? 'blur-spoiler' : ''}`} {...press} aria-label={it.title}>
       <div className="card-media" style={img && typeof tint === 'string' && it.type !== 'channel' ? { backgroundColor: tint } : undefined}>
         <Img src={img} alt="" fallback={<Fallback it={it} />} />
+        <Picked it={it} />
         {(prog !== undefined || sh === 'landscape') && <div className="card-grad" />}
         <div className="card-badge-tl">
           {it.type === 'channel' && it.extra?.live !== false && <span className="badge live">DIRECT</span>}
@@ -113,7 +132,7 @@ export const Card = memo(function Card({ it, shape, onPress, hideTitle, subtitle
           {it.mediaInfo?.resolution === '4K' && sh !== 'square' && <span className="badge">4K</span>}
         </div>
         <div className="card-badge-tr">
-          {it.watched ? (
+          {watched ? (
             <span className="badge ok"><Icon name="check" size={13} strokeWidth={3.2} /></span>
           ) : it.unplayedCount ? (
             <span className="badge accent">{it.unplayedCount > 99 ? '99+' : it.unplayedCount}</span>

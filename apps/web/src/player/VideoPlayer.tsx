@@ -21,6 +21,7 @@ import { showCastPicker } from '../ui/CastUi';
 import { readableError } from '../direct/http';
 import { castAvailable, castItem } from '../lib/cast';
 import { Cast, Renderer } from '../plugins';
+import { canRescue, elsewhere, markFailed, RETRY_MS } from '../lib/rescue';
 import { channelByNumber, channelOpened, channelQuality, nextVersion, pickVersion, previousChannel, qualityName, versionsOf, versionWorks, visibleChannels } from '../lib/liveTv';
 import { cropZoom } from './zoom';
 import { translateWhilePlaying } from './subTranslate';
@@ -1114,6 +1115,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   const switchVersion = useRef<() => boolean>(() => false);
   switchVersion.current = () => {
     if (!isLive || versions.current.length < 2) return false;
+    // Chaîne qui marchait : deux reconnexions avant de changer de version
+    if (steady.current && tries.current < 2) return false;
     const n = nextVersion(item.id, versions.current);
     if (!n) return false;
     const names = me?.extra?.versionNames as string[] | undefined;
@@ -1121,6 +1124,59 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     navigate(routes.play(n), true);
     return true;
   };
+
+  /* ------------------------------------------------ Coupure : chaîne reprise, titre continué sur un autre serveur */
+  /** Reconnexions depuis la dernière lecture stable */
+  const tries = useRef(0);
+  /** La chaîne a tenu quelques secondes : une coupure est passagère, sinon c'est la chaîne qui ne va pas */
+  const steady = useRef(false);
+  const [rescue, setRescue] = useState<string | null>(null);
+  useEffect(() => {
+    if (!playing || loading || error) return;
+    setRescue(null);
+    const t = window.setTimeout(() => {
+      steady.current = true;
+      tries.current = 0;
+    }, 8000);
+    return () => window.clearTimeout(t);
+  }, [playing, loading, error]);
+  useEffect(() => {
+    if (!error) return;
+    const again = () => void attach(stream.url!, stream.kind, isLive ? 0 : shown.current || (startAt ?? 0), !!stream.extra?.mpegts);
+    // Plus de réseau du tout : on reprend dès qu'il revient
+    if (navigator.onLine === false && /^https?:/i.test(stream.url ?? '')) {
+      setRescue(tr("Pas de réseau : la lecture reprendra toute seule"));
+      window.addEventListener('online', again, { once: true });
+      return () => window.removeEventListener('online', again);
+    }
+    if (isLive) {
+      const wait = steady.current ? RETRY_MS[tries.current] : undefined;
+      if (wait === undefined) return setRescue(null);
+      setRescue(tr("La chaîne a coupé : reconnexion…"));
+      const t = window.setTimeout(() => {
+        tries.current++;
+        again();
+      }, wait);
+      return () => window.clearTimeout(t);
+    }
+    // À plusieurs, changer de serveur ferait quitter le groupe
+    if (sync.group || !canRescue(item)) return setRescue(null);
+    let off = false;
+    setRescue(tr("Lecture interrompue : recherche sur tes autres serveurs…"));
+    markFailed(item.id);
+    const at = Math.floor(shown.current || (startAt ?? stream.startPosition ?? 0));
+    void elsewhere(item).catch(() => null).then((r) => {
+      if (off) return;
+      if (!r) return setRescue(null);
+      toast(tr("La lecture continue depuis {0}", [r.source]), 'ok', undefined, 5000);
+      navigate(routes.play(r.item.id, `&start=${at}`), true);
+    });
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+
   const lastChannel = isLive ? previousChannel(item.id, versions.current) : undefined;
 
   /** Numéro tapé sur la télécommande : la chaîne s'ouvre après une courte attente ; 0 seul revient à la chaîne d'avant */
@@ -1935,7 +1991,14 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         </div>
       )}
 
-      {error && (
+      {error && rescue && (
+        <div className="p-rescue" role="status">
+          <div className="spinner" />
+          <p>{rescue}</p>
+          <button className="btn btn-glass btn-sm" onClick={onExit}>{tr("Retour")}</button>
+        </div>
+      )}
+      {error && !rescue && (
         <div className="p-error p-ui">
           <div className="box">
             <Icon name="alert" size={40} />

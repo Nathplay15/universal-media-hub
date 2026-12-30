@@ -166,6 +166,29 @@ public class NativePlayerPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** Formats décodés par la puce, HDR et définitions de l'écran, sorties Dolby/DTS */
+    @PluginMethod
+    public void abilities(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            try {
+            JSObject r = Abilities.read(getActivity());
+            AudioCapabilities c = AudioCapabilities.getCapabilities(getContext(), AudioAttributes.DEFAULT, null);
+            com.getcapacitor.JSArray out = new com.getcapacitor.JSArray();
+            if (c.supportsEncoding(C.ENCODING_AC3)) out.put("Dolby Digital");
+            if (c.supportsEncoding(C.ENCODING_E_AC3)) out.put("Dolby Digital+");
+            if (c.supportsEncoding(C.ENCODING_E_AC3_JOC)) out.put("Dolby Atmos");
+            if (c.supportsEncoding(C.ENCODING_DOLBY_TRUEHD)) out.put("TrueHD");
+            if (c.supportsEncoding(C.ENCODING_DTS)) out.put("DTS");
+            if (c.supportsEncoding(C.ENCODING_DTS_HD)) out.put("DTS-HD");
+            r.put("sound", out);
+            r.put("channels", c.getMaxChannelCount());
+                call.resolve(r);
+            } catch (Exception e) {
+                call.reject(e.getMessage());
+            }
+        });
+    }
+
     @PluginMethod
     public void load(PluginCall call) {
         String url = call.getString("url");

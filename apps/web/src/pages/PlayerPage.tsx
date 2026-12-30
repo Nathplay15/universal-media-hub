@@ -3,7 +3,9 @@ import { splitRef, type MediaItem } from '@umh/types';
 import { cachedItem, getItem, getStream, type StreamOpts } from '../direct/engine';
 import { meterMobileVideo, mobileCap, onMobileData } from '../lib/travel';
 import { pickAudio, showPrefsFor } from '../player/showPrefs';
-import { settingsStore } from '../lib/store';
+import { getLocalProgress, settingsStore } from '../lib/store';
+import { canRescue, elsewhere, markFailed } from '../lib/rescue';
+import { toast } from '../ui/toast';
 import { nativePlayerEnabled } from '../player/nativeVideo';
 import { downloadOf, refreshDownloads } from '../lib/downloads';
 import { back, navigate, routes } from '../lib/router';
@@ -23,6 +25,7 @@ export default function PlayerPage({ refId, start, trailer, tv }: { refId: strin
   const [data, setData] = useState<Loaded | null>(null);
   const [before, setBefore] = useState<Before | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
   const cached = cachedItem(refId);
   const backdrop = useImageSrc(cached?.backdrop);
 
@@ -85,7 +88,24 @@ export default function PlayerPage({ refId, start, trailer, tv }: { refId: strin
         }
         setData({ item: it, stream, opts });
       } catch (e) {
-        if (alive) setError((e as Error).message);
+        if (!alive) return;
+        const it = cachedItem(refId);
+        if (it && !trailer && !tv && canRescue(it)) {
+          // Serveur en panne avant même de commencer : le même titre ailleurs
+          markFailed(refId);
+          setSearching(true);
+          const r = await elsewhere(it).catch(() => null);
+          if (!alive) return;
+          setSearching(false);
+          if (r) {
+            const h = getLocalProgress(refId);
+            const at = start ?? (h && !h.watched ? String(Math.floor(h.position)) : '');
+            toast(tr("{0} : lecture depuis {1}", [it.seriesTitle ?? it.title, r.source]), 'ok', undefined, 5000);
+            navigate(routes.play(r.item.id, at ? `&start=${at}` : ''), true);
+            return;
+          }
+        }
+        setError((e as Error).message);
       }
     })();
     return () => {
@@ -118,6 +138,7 @@ export default function PlayerPage({ refId, start, trailer, tv }: { refId: strin
         <div style={{ position: 'relative', textAlign: 'center', color: '#fff' }}>
           <div className="spinner" style={{ width: 56, height: 56, margin: '0 auto 16px' }} />
           {cached && <div style={{ fontWeight: 700 }}>{cached.seriesTitle ?? cached.title}</div>}
+          {searching && <p style={{ marginTop: 8 }}>{tr("Ce serveur ne répond pas : recherche sur les autres…")}</p>}
         </div>
         <button className="pbtn" style={{ position: 'absolute', top: 'calc(var(--safe-top) + 12px)', left: 12 }} onClick={exit} aria-label={tr("Retour")}>
           <Icon name="arrow-left" size={24} />

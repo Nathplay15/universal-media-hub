@@ -27,6 +27,7 @@ import { kidTitles, setKidTitle } from '../lib/kidTitles';
 import { canFix, showFix } from './FixItem';
 import { hideChannels, liveStore, versionsOf } from '../lib/liveTv';
 import { addToMulti, multiAvailable } from '../lib/multiview';
+import { selectStore } from '../lib/selection';
 import { canShare, showShare } from './ShareSheet';
 
 const actionStore = createStore<MediaItem | null>('umh_action_tmp', null, false);
@@ -106,6 +107,7 @@ export function ItemActionsHost() {
       {['episode', 'show', 'season', 'book', 'podcast', 'movie'].includes(it.type) && <SheetItem icon={<Icon name="moon" />} label={tr("Histoire du soir")} onClick={run(() => navigate(`/sleep?ref=${encodeURIComponent(it.id)}`))} />}
       {canAir(it) && <SheetItem icon={<Icon name="tv" />} label={tr("Ajouter à une chaîne maison")} onClick={run(() => navigate(`/home-tv?add=${encodeURIComponent(it.id)}`))} />}
       {mix && <SheetItem icon={<Icon name="radio" />} label={tr("Lancer une radio")} onClick={run(() => startRadio(it))} />}
+      {it.type !== 'folder' && it.type !== 'channel' && it.type !== 'photo' && <SheetItem icon={<Icon name="check-circle" />} label={tr("Sélectionner plusieurs titres")} onClick={run(() => selectStore.set([it]))} />}
       {plEdit && <SheetItem icon={<Icon name="queue" />} label={tr("Ajouter à une playlist")} onClick={run(() => showAddToPlaylist(it))} />}
       {it.type !== 'folder' && <SheetItem icon={<Icon name="info" />} label={tr("Voir la fiche")} onClick={run(() => navigate(routes.item(it.id)))} />}
       {it.seriesId && <SheetItem icon={<Icon name="tv" />} label={tr("Aller à la série")} onClick={run(() => navigate(routes.item(it.seriesId!)))} />}

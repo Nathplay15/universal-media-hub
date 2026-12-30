@@ -47,7 +47,7 @@ export function deviceLines(): [string, string][] {
 }
 
 /** Rapport à partager : rien de privé (ni adresse, ni compte, ni titre) */
-export function buildReport(sources: (ProviderStatus & { ms?: number })[]): string {
+export function buildReport(sources: (ProviderStatus & { ms?: number })[], tests: string[] = []): string {
   const s = settingsStore.get();
   return [
     '# Media Hub — diagnostic',
@@ -58,6 +58,7 @@ export function buildReport(sources: (ProviderStatus & { ms?: number })[]): stri
     '## Sources',
     ...sources.map((x, i) => `${i + 1}. ${x.type} : ${!x.enabled ? 'désactivée' : x.healthy ? `OK (${x.ms ?? '?'} ms) ${clean(x.detail ?? '')}` : `ERREUR ${clean(x.error ?? '')}`}`),
     '',
+    ...(tests.length ? ['## Essais', ...tests, ''] : []),
     '## Dernières erreurs',
     ...(errorLog.length ? errorLog.slice(0, 20).map((e) => `${new Date(e.at).toISOString().slice(11, 19)} ${e.text}`) : ['aucune']),
   ].join('\n');

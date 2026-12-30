@@ -25,6 +25,7 @@ import { ErrorBoundary } from './ui/ErrorBoundary';
 import { Toasts, toast } from './ui/toast';
 import { tr } from './i18n';
 import { ItemActionsHost } from './ui/ItemActions';
+import { SelectBar } from './ui/SelectBar';
 import { CastHost } from './ui/CastUi';
 import { TogetherHost } from './ui/Together';
 import { ScreensaverHost } from './ui/Screensaver';
@@ -330,6 +331,7 @@ function MainApp() {
       <AudioPlayer hidden={fullscreen} />
       <CastHost hidden={fullscreen} />
       <ItemActionsHost />
+      <SelectBar page={routeKey(route)} />
       {!isKids && <TogetherHost inPlayer={p === '/play'} />}
       <ScreensaverHost />
       <SyncAskHost />

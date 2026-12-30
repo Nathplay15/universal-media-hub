@@ -30,7 +30,7 @@ export const SETTINGS_INDEX: [section: string, title: string, sub?: string, word
   ['appearance', "Images de l'économiseur", "Les photos viennent d'Immich ou de Nextcloud (WebDAV)", "veille diaporama"],
   ['appearance', "Afficher mes bibliothèques"],
   ['appearance', "Afficher les notes"],
-  ['appearance', "Flouter les épisodes non vus", "Évite les spoilers dans les vignettes"],
+  ['appearance', "Flouter les épisodes non vus", "Image et résumé cachés tant que l'épisode n'est pas vu"],
   ['appearance', "Réduire les animations"],
   ['appearance', "Effets de transparence", "Les désactiver rend l'app plus fluide sur les appareils modestes", "lent fluide flou performance"],
   ['appearance', "Taille du texte", undefined, "police zoom accessibilité"],
@@ -126,7 +126,7 @@ export const SETTINGS_INDEX: [section: string, title: string, sub?: string, word
   ['appearance', "Partager mon apparence", "Un code à coller dans l'app d'un autre"],
   ['appearance', "Couleurs de l'affiche", "Les fiches prennent la couleur dominante de l'affiche"],
   ['notifications', "Serveur en panne ou disque presque plein", "Vérifié toutes les dix minutes quand l'app est ouverte"],
-  ['diagnostic', "Diagnostic", "État des serveurs, erreurs récentes, rapport à partager", "bug problème aide vitesse débit lent rame"],
+  ['diagnostic', "Tester mon appareil", "Serveurs, image, son, notifications, rapport à partager", "diagnostic hdr codec hevc test bug problème aide vitesse débit lent rame"],
   ['add', "Ajouter une source", "Jellyfin, Plex, Kodi, IPTV, NAS, podcasts…"],
 ];
 

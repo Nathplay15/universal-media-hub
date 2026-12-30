@@ -12,7 +12,8 @@ import { TopBar } from '../ui/Layout';
 import { Img } from '../ui/Img';
 import { Icon } from '../ui/icons';
 import { Row, Section } from '../ui/Row';
-import { Card, shapeFor, usePress } from '../ui/Card';
+import { Card, Picked, shapeFor, usePress } from '../ui/Card';
+import { HiddenText, useSpoiler } from '../ui/Spoiler';
 import { showActions } from '../ui/ItemActions';
 import { toast } from '../ui/toast';
 import { Notice } from '../ui/Empty';
@@ -38,10 +39,13 @@ import { omdbRatings, type OmdbRatings } from '../lib/omdb';
 
 function Episode({ ep, onPlay, kind }: { ep: MediaItem; onPlay: () => void; kind?: EpisodeKind }) {
   const press = usePress(ep, onPlay);
+  const spoiler = useSpoiler(ep);
+  const watched = useStore(watchedStore, (w) => w[ep.id]) ?? ep.watched;
   const p = ep.progress && ep.progress < 0.98 ? ep.progress : undefined;
   return (
     <button className="episode" {...press}>
-      <div className="episode-thumb">
+      <div className={`episode-thumb ${spoiler ? 'spoiler-img' : ''}`}>
+        <Picked it={ep} />
         <Img src={ep.thumb ?? ep.poster} fallback={<div className="card-fallback"><Icon name="tv" size={26} /></div>} />
         <div className="ep-play"><Icon name="play" size={30} /></div>
         {p !== undefined && <div className="card-progress"><div style={{ width: `${p * 100}%` }} /></div>}
@@ -51,13 +55,23 @@ function Episode({ ep, onPlay, kind }: { ep: MediaItem; onPlay: () => void; kind
           {ep.episodeNumber !== undefined ? tr("ÉPISODE {0}", [ep.episodeNumber]) : typeLabel(ep.type).toUpperCase()}
           {ep.duration ? <span style={{ fontWeight: 600 }}>· {fmtDuration(ep.duration)}</span> : null}
           {kind && <span className="tag filler">{kind === 'filler' ? tr("Hors histoire") : tr("Récapitulatif")}</span>}
-          {ep.watched && <Icon name="check-circle" size={15} className="check" />}
+          {watched && <Icon name="check-circle" size={15} className="check" />}
         </div>
         <div className="episode-title">{ep.title}</div>
-        {ep.overview && <div className="episode-ov">{ep.overview}</div>}
+        {ep.overview && <div className="episode-ov">{spoiler ? <HiddenText /> : ep.overview}</div>}
       </div>
     </button>
   );
+}
+
+/** Sans image de la série, le fond d'un épisode montre l'épisode lui-même */
+function SpoilerVeil({ it }: { it: MediaItem }) {
+  return useSpoiler(it) && !it.backdrop ? <div className="spoiler-veil" /> : null;
+}
+
+/** Résumé d'une fiche ; caché derrière un appui pour un épisode pas encore vu */
+function Resume({ it, children }: { it: MediaItem; children: React.ReactNode }) {
+  return useSpoiler(it) ? <HiddenText button>{children}</HiddenText> : <>{children}</>;
 }
 
 export default function ItemPage({ refId }: { refId: string }) {
@@ -238,6 +252,7 @@ export default function ItemPage({ refId }: { refId: string }) {
       <TopBar back overlay title={it.title} right={<button className="icon-btn glass" onClick={() => showActions(it)} aria-label={tr("Plus d'actions")}><Icon name="more-v" size={20} /></button>} />
       {/* Sans image de fond (albums, livres…), la pochette floutée sert d'ambiance */}
       <div className={`detail-backdrop ${!it.backdrop && !it.thumb ? 'from-poster' : ''}`}>
+        <SpoilerVeil it={it} />
         <Img src={it.backdrop ?? it.thumb ?? it.poster} eager />
       </div>
       <div className="detail-head">
@@ -378,10 +393,10 @@ export default function ItemPage({ refId }: { refId: string }) {
 
       {it.tagline && <p className="detail-tagline">« {it.tagline} »</p>}
       {it.overview && (
-        <>
+        <Resume key={it.id} it={it}>
           <p className={`detail-overview ${expanded ? '' : 'clamp'}`} onClick={() => setExpanded(!expanded)}>{it.overview}</p>
           {it.overview.length > 260 && <button className="read-more" onClick={() => setExpanded(!expanded)}>{expanded ? tr("Réduire") : tr("Lire la suite")}</button>}
-        </>
+        </Resume>
       )}
 
       {(it.type === 'movie' || it.type === 'episode') && <MomentsRow refId={it.id} />}

@@ -11,15 +11,15 @@ import { isAudio } from '../lib/actions';
 import { navigate, routes } from '../lib/router';
 import { tr } from '../i18n';
 
-const target = createStore<MediaItem | null>('umh_pl_tmp', null, false);
+const target = createStore<MediaItem[] | null>('umh_pl_tmp', null, false);
 target.set(null);
 
 /** Types qu'on peut mettre dans une playlist (les conteneurs sont développés en leurs pistes ou épisodes) */
 const ADDABLE = ['track', 'movie', 'episode', 'video', 'album', 'season'];
 export const canAddToPlaylist = (it: MediaItem) => ADDABLE.includes(it.type);
 
-export function showAddToPlaylist(it: MediaItem): void {
-  target.set(it);
+export function showAddToPlaylist(it: MediaItem | MediaItem[]): void {
+  target.set(Array.isArray(it) ? it : [it]);
 }
 
 async function expand(it: MediaItem): Promise<string[]> {
@@ -28,7 +28,8 @@ async function expand(it: MediaItem): Promise<string[]> {
 }
 
 export function PlaylistSheetHost() {
-  const it = useStore(target);
+  const all = useStore(target);
+  const it = all?.[0];
   const [lists, setLists] = useState<PlaylistRef[] | null>(null);
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
@@ -46,13 +47,13 @@ export function PlaylistSheetHost() {
         setLists([]);
       });
   }, [it, kind]);
-  if (!it) return null;
+  if (!it || !all) return null;
   const close = () => target.set(null);
   const add = async (pl: PlaylistRef | null) => {
     if (busy) return;
     setBusy(true);
     try {
-      const ids = await expand(it);
+      const ids = (await Promise.all(all.map(expand))).flat();
       if (!ids.length) throw new Error(tr("Rien à ajouter"));
       const title = pl?.title ?? (name.trim() || tr("Nouvelle playlist"));
       const ref = await addToPlaylist(pl?.id ?? null, ids, title, kind);
@@ -68,7 +69,7 @@ export function PlaylistSheetHost() {
     <Sheet onClose={close} label={tr("Ajouter à une playlist")}>
       <div className="sheet-head" style={{ display: 'block' }}>
         <div className="t">{tr("Ajouter à une playlist")}</div>
-        <div className="s" style={{ color: 'var(--text-2)', fontSize: '.86rem', marginTop: 2 }}>{it.title}</div>
+        <div className="s" style={{ color: 'var(--text-2)', fontSize: '.86rem', marginTop: 2 }}>{all.length > 1 ? tr("{0} titres", [all.length]) : it.title}</div>
       </div>
       {creating ? (
         <form

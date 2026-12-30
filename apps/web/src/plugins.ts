@@ -157,7 +157,18 @@ export interface Picture {
   saturation?: number;
 }
 
+/** Ce que l'appareil sait décoder et afficher */
+export interface Abilities {
+  video: { name: string; height: number; hard: boolean }[];
+  hdr: string[];
+  screen: number;
+  rates: number[];
+  sound: string[];
+  channels: number;
+}
+
 export interface NativePlayerPlugin {
+  abilities(): Promise<Abilities>;
   isAvailable(): Promise<{ available: boolean; tv: boolean }>;
   load(req: { url: string; kind?: string; startMs?: number; headers?: Record<string, string>; audioOrdinal?: number; textOrdinal?: number; matchFrameRate?: boolean; background?: boolean; pip?: boolean; title?: string; subtitle?: string; artwork?: string; audioOnly?: boolean; live?: boolean; /** Chaîne lue depuis l'enregistrement en cours (pause, retour en arrière) */ shift?: boolean; fromStart?: boolean; passthrough?: boolean; picture?: Picture }): Promise<void>;
   /** Coupe la connexion en gardant la dernière image */

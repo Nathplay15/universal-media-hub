@@ -319,7 +319,13 @@ async function searchAllowed(p: DirectProvider, q: string, limit: number): Promi
   return [...new Map(found.map((i) => [i.id, i])).values()].slice(0, limit);
 }
 
-const foldText = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+export const foldText = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+/** Recherche dans une seule source ; échoue si elle ne répond pas */
+export async function searchSource(id: string, q: string, limit = 40): Promise<MediaItem[]> {
+  const p = await providerFor(id);
+  return remember(await withTimeout(searchAllowed(p, q, limit), 15000, p.source.name));
+}
 
 export async function search(q: string, limit = 40, onPartial?: (items: MediaItem[], pending: number) => void): Promise<MediaItem[]> {
   const providers = await enabledProviders();

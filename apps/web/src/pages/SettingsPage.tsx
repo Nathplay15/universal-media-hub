@@ -305,7 +305,7 @@ function Overview() {
       <Group title={tr("Données")}>
         <Row icon="link" color="linear-gradient(135deg,#01b4e4,#90cea1)" title={tr("Services")} sub={tr("TMDB, OMDb, Trakt, Last.fm, ListenBrainz")} value={[s.tmdbKey && 'TMDB', s.omdbKey && 'OMDb', s.traktToken && 'Trakt', s.lastfmSession && 'Last.fm', s.listenbrainzToken && 'ListenBrainz'].filter(Boolean).join(' · ') || undefined} onClick={() => navigate(routes.settings('services'))} />
         <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Sauvegarde et restauration")} sub={tr("Exporter réglages, historique, Ma liste et sources")} onClick={() => navigate(routes.settings('data'))} />
-        <Row icon="bug" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Diagnostic")} sub={tr("État des serveurs, erreurs récentes, rapport à partager")} onClick={() => navigate(routes.settings('diagnostic'))} />
+        <Row icon="bug" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Tester mon appareil")} sub={tr("Serveurs, image, son, notifications, rapport à partager")} onClick={() => navigate(routes.settings('diagnostic'))} />
         <Row icon="info" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("À propos")} value={`v${APP_VERSION}`} onClick={() => navigate(routes.settings('about'))} />
       </Group>
       <div style={{ height: 40 }} />
@@ -974,7 +974,7 @@ function Appearance() {
         <Toggle k="homeShowLibraries" icon="library" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("Afficher mes bibliothèques")} />
         <Toggle k="groupDuplicates" icon="layers" title={tr("Une seule affiche par titre")} sub={tr("Un film présent sur deux serveurs ou en deux qualités n'apparaît qu'une fois ; la version se choisit sur la fiche")} />
         <Toggle k="showRatings" icon="star" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Afficher les notes")} />
-        <Toggle k="blurSpoilers" icon="eye-off" color="linear-gradient(135deg,#434343,#1f1f1f)" title={tr("Flouter les épisodes non vus")} sub={tr("Évite les spoilers dans les vignettes")} />
+        <Toggle k="blurSpoilers" icon="eye-off" color="linear-gradient(135deg,#434343,#1f1f1f)" title={tr("Flouter les épisodes non vus")} sub={tr("Image et résumé cachés tant que l'épisode n'est pas vu")} />
       </Group>
       <Group title={tr("Confort")}>
         <Toggle k="reduceMotion" icon="zap" title={tr("Réduire les animations")} />

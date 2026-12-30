@@ -137,10 +137,11 @@ async function collect(it: MediaItem, depth = 0, out: MediaItem[] = []): Promise
   return out;
 }
 
-/** Télécharge un titre, ou tout le contenu d'un conteneur. */
-export async function downloadItem(it: MediaItem): Promise<void> {
+/** Télécharge un ou plusieurs titres, ou tout le contenu d'un conteneur. */
+export async function downloadItem(what: MediaItem | MediaItem[]): Promise<void> {
   try {
-    const all = CONTAINERS.has(it.type) ? await collect(it) : [it];
+    const all: MediaItem[] = [];
+    for (const it of [what].flat()) all.push(...(CONTAINERS.has(it.type) ? await collect(it) : [it]));
     const list = all.filter((e) => !downloadOf(e.id));
     if (!list.length) {
       toast(all.length ? tr("Tout est déjà téléchargé") : tr("Rien à télécharger ici"), 'info');
@@ -158,6 +159,13 @@ export async function downloadItem(it: MediaItem): Promise<void> {
       }
     }
     if (ok) toast(list.length > 1 ? tr("{0} téléchargement(s) lancé(s)", [ok]) : tr("Téléchargement lancé"), 'ok', { label: tr("Voir"), run: () => navigate('/downloads') });
+    // Un épisode pris à la main : la suite peut se préparer toute seule (proposé une seule fois par série)
+    const ep = ok ? list[0] : undefined;
+    const show = ep?.type === 'episode' ? ep.seriesId : undefined;
+    if (ep && show && !autoSeriesStore.get()[show] && !offeredStore.get().includes(show)) {
+      offeredStore.set((l) => [...l, show].slice(-200));
+      toast(tr("Garder toujours 3 épisodes d'avance de {0} ?", [ep.seriesTitle ?? tr("cette série")]), 'info', { label: tr("Oui"), run: () => setAutoSeries({ id: show, provider: ep.provider, type: 'show', title: ep.seriesTitle ?? ep.title }, 3) }, 7000);
+    }
     if (errors.length) toast(tr("Impossible de télécharger {0}", [errors[0]]), 'err');
     void refreshDownloads();
   } catch (e) {
@@ -215,6 +223,9 @@ export async function checkAutoPodcasts(): Promise<void> {
 
 /** Séries suivies → nombre d'épisodes non vus à garder téléchargés */
 export const autoSeriesStore = createStore<Record<string, { title: string; count: number }>>('umh_auto_series', {}, false);
+
+/** Séries pour lesquelles la question a déjà été posée */
+const offeredStore = createStore<string[]>('umh_auto_offered', []);
 
 export function setAutoSeries(it: MediaItem, count: number): void {
   if (!count) {

@@ -11,6 +11,7 @@ import type { DirectSourceType } from '../direct/vault';
 import { TopBar } from '../ui/Layout';
 import { Icon } from '../ui/icons';
 import { toast } from '../ui/toast';
+import { DeviceTests } from '../ui/DeviceTests';
 import { locale, tr } from '../i18n';
 
 type Speed = { busy?: boolean; mbps?: number; error?: string };
@@ -25,6 +26,7 @@ export default function DiagnosticPage() {
   const [list, setList] = useState<Result[] | null>(null);
   const [names, setNames] = useState<{ id: string; name: string; type: string }[]>([]);
   const [run, setRun] = useState(0);
+  const [tests, setTests] = useState<string[]>([]);
   const [speed, setSpeed] = useState<Record<string, Speed>>({});
   const busy = Object.values(speed).some((x) => x.busy);
   const test = (id: string) => {
@@ -50,13 +52,13 @@ export default function DiagnosticPage() {
   }, [run]);
   const maxBitrate = useSettings().maxBitrate;
   const share = async () => {
-    const r = await shareText(buildReport(list ?? []), tr("Diagnostic Media Hub"));
+    const r = await shareText(buildReport(list ?? [], tests), tr("Diagnostic Media Hub"));
     if (r === 'copied') toast(tr("Rapport copié"), 'ok');
   };
   return (
     <div className="page">
-      <TopBar back title={tr("Diagnostic")} />
-      <div className="page-head"><h1 className="page-title">{tr("Diagnostic")}</h1><p className="page-sub">{tr("De quoi comprendre un problème. Le rapport ne contient ni adresse, ni compte, ni mot de passe, ni titre regardé.")}</p></div>
+      <TopBar back title={tr("Tester mon appareil")} />
+      <div className="page-head"><h1 className="page-title">{tr("Tester mon appareil")}</h1><p className="page-sub">{tr("Serveurs, image, son, notifications et enregistrement, essayés un par un. Le rapport ne contient ni adresse, ni compte, ni mot de passe, ni titre regardé.")}</p></div>
       <div className="settings-group" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <button className="btn btn-accent" disabled={!list} onClick={() => void share()}><Icon name="share" size={18} /> {tr("Partager le rapport")}</button>
         <button className="btn btn-soft" disabled={!list} onClick={() => setRun(run + 1)}><Icon name="refresh" size={18} /> {tr("Refaire les tests")}</button>
@@ -99,6 +101,7 @@ export default function DiagnosticPage() {
           </div>
         </div>
       )}
+      <DeviceTests onLines={setTests} />
       <div className="settings-group">
         <h3>{tr("Appareil")}</h3>
         <div className="settings-card">{deviceLines().map(([k, v]) => <div key={k} className="setting"><div className="b"><div className="t">{tr(k)}</div></div><div className="v">{v}</div></div>)}</div>

@@ -464,3 +464,35 @@ Limits
 - [x] Shows to record: the TV guide is read again with the app closed (at most every 8 hours) and the next episodes are planned
 - [ ] To check on real devices: a game with a gamepad on a Fire TV, a show recorded with the app closed, old home servers with the new network code of the player, and everything still open in 2.5
 - Known limit: a download that Android itself resumes much later follows redirects on its own; the address is checked when the download starts
+
+## 🧭 v2.6: everything works together
+
+**First**
+- [x] "Test my device": one page that tries video, sound, recording, notifications and each server, with a clear result to share
+- [x] Switch between servers: when one stops during a movie, the same title goes on from another one, at the same position
+- [x] Smart downloads (already there since 2.0, button "Offline" on a show): now offered after the first episode downloaded by hand
+- [x] Select several titles: mark as watched, download, add to a list or remove in one go
+- [x] Live TV reconnects by itself, then tries another version of the channel, without an error screen
+- [x] No spoilers: pictures and summaries of unwatched episodes hidden
+
+**Movies and shows**
+- [ ] Shared wish list between profiles, with a vote for tonight's movie
+- [ ] "Where was I?": a recap without spoilers, up to the exact point where you stopped
+
+**Live TV**
+- [ ] Recordings by keyword (a team, an actor) on every channel
+- [ ] "Tonight" guide: movies with their rating, and those already on your servers
+
+**Retro games**
+- [ ] Games from the phone, without a RomM server
+- [ ] Several saves per game with a picture, rewind a few seconds, cheat codes
+- [ ] Two players, with a phone as the second gamepad
+
+**Music and books**
+- [ ] Playlists for a moment or an activity (morning, sport, evening)
+- [ ] Reading goal, with the time left in the chapter
+- [ ] Export highlighted passages
+
+**Comfort**
+- [ ] Home that follows the time of day (podcasts in the morning, shows in the evening)
+- [ ] Remote: buttons to program (a long press opens a channel)
