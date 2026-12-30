@@ -1,3 +1,4 @@
+import { jukeAvailable } from '../lib/jukebox';
 import { useBackClose } from '../lib/backClose';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MediaItem } from '@umh/types';
@@ -28,6 +29,7 @@ import { isSong, noteSong } from '../lib/heard';
 import { navigate } from '../lib/router';
 import { nativeRadioAvailable, pauseNativeRadio, playNativeRadio, radioOwnsNative, resumeNativeRadio, stopNativeRadio } from './nativeRadio';
 
+const TranscriptSheet = lazy(() => import('./TranscriptSheet').then((m) => ({ default: m.TranscriptSheet })));
 const EqualizerSheet = lazy(() => import('../ui/Equalizer').then((m) => ({ default: m.EqualizerSheet })));
 const Karaoke = lazy(() => import('./Karaoke').then((m) => ({ default: m.Karaoke })));
 
@@ -38,7 +40,7 @@ const SLEEP = [15, 30, 45, 60, 90];
 const spoken = (it?: { type: string; extra?: Record<string, unknown> }) => !!it && (it.type === 'book' || it.type === 'podcast' || it.type === 'episode' || !!it.extra?.podcast);
 
 /** Ce qu'affichent la notification, la montre et la voiture */
-const metaOf = (it: MediaItem, hls: boolean, headers?: Record<string, string>): TrackMeta => ({ title: it.title, artist: it.artist ?? it.seriesTitle ?? '', album: it.album ?? '', artwork: it.poster ?? it.thumb, hls, headers, gain: trackGain(it), loop: !!it.extra?.ambient });
+const metaOf = (it: MediaItem, hls: boolean, headers?: Record<string, string>): TrackMeta => ({ title: it.title, artist: it.artist ?? it.seriesTitle ?? '', album: it.album ?? '', artwork: (it.poster ?? it.thumb)?.replace(/^https?:\/\/localhost\/_capacitor_content_\//, 'content://'), hls, headers, gain: trackGain(it), loop: !!it.extra?.ambient });
 
 export function AudioPlayer({ hidden }: { hidden?: boolean }) {
   const st = useStore(audioStore);
@@ -105,6 +107,9 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
     setEngine(to);
   };
   const [eqOpen, setEqOpen] = useState(false);
+  /** Pochette absente (morceau du téléphone sans image) */
+  const [noArt, setNoArt] = useState<string>();
+  const [textOpen, setTextOpen] = useState(false);
   const eqOn = useSettings().eqEnabled;
   const skipSilence = useSettings().skipSilence;
   const loadedNonce = useRef(-1);
@@ -735,7 +740,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
       {cur && !hidden && !st.expanded && (
         <div className="mini" role="region" aria-label={tr("Lecteur audio")}>
           <button style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }} onClick={() => setExpanded(true)}>
-            {cur.poster ? <img src={art} alt="" /> : <div className="ph"><Icon name="music" size={20} /></div>}
+            {cur.poster && noArt !== art ? <img src={art} alt="" onError={() => setNoArt(art)} /> : <div className="ph"><Icon name="music" size={20} /></div>}
             <div className="b">
               <div className="t">{cur.title}</div>
               <div className="s">{st.error ?? sub}</div>
@@ -829,6 +834,7 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
             {(chapters.length > 1 || marks) && <button className="pbtn" onClick={() => setPanel('chapters')} aria-label={tr("Chapitres et signets")}><Icon name={chapters.length > 1 ? 'list' : 'bookmark'} size={24} /></button>}
             {spoken(cur) && engine === 'native' && <button className={`pbtn ${skipSilence ? 'on' : ''}`} onClick={() => { setSetting('skipSilence', !skipSilence); toast(skipSilence ? tr("Silences gardés") : tr("Silences raccourcis"), 'ok'); }} aria-pressed={skipSilence} aria-label={tr("Raccourcir les silences")}><Icon name="zap" size={22} /></button>}
             {!spoken(cur) && <button className={`pbtn ${eqOn ? 'on' : ''}`} onClick={() => setEqOpen(true)} aria-label={tr("Égaliseur")}><Icon name="sliders" size={22} /></button>}
+            {(cur.extra?.podcast || (cur.type === 'episode' && spoken(cur))) && <button className="pbtn" onClick={() => setTextOpen(true)} aria-label={tr("Texte de l'épisode")}><Icon name="cc" size={22} /></button>}
             <button className={`pbtn ${sleepAt !== null ? 'on' : ''}`} onClick={() => setPanel('sleep')} aria-label={tr("Minuterie de sommeil")}><Icon name="moon" size={22} /></button>
             {!!cur.extra?.radio && <button className="pbtn" onClick={() => navigate('/heard')} aria-label={tr("Entendu à la radio")}><Icon name="history" size={22} /></button>}
             {castAvailable() && <button className="pbtn" onClick={openCast} aria-label={tr("Lire sur un autre appareil")}><Icon name="cast" size={22} /></button>}
@@ -875,11 +881,13 @@ export function AudioPlayer({ hidden }: { hidden?: boolean }) {
         </Sheet>
       )}
 
+      {textOpen && cur && <Suspense fallback={null}><TranscriptSheet item={cur} time={st.position} onSeek={seek} onClose={() => setTextOpen(false)} /></Suspense>}
       {eqOpen && <Suspense fallback={null}><EqualizerSheet onClose={() => setEqOpen(false)} /></Suspense>}
 
       {queueOpen && (
         <Sheet onClose={() => setQueueOpen(false)} label={tr("File d'attente")} wide>
           <div className="sheet-title">{tr("File d'attente ·")} {st.queue.length}</div>
+          {jukeAvailable() && !spoken(cur) && <SheetItem icon={<Icon name="users" />} label={tr("File de soirée")} right={tr("Les invités votent")} onClick={() => { setQueueOpen(false); setExpanded(false); navigate('/jukebox'); }} />}
           {st.queue.map((q, i) => (
             <div key={`${q.id}-${i}`} className={`list-item ${i === st.index ? 'playing' : ''}`} style={{ margin: 0, borderRadius: 0, padding: '8px 18px' }}>
               <button style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, textAlign: 'left' }} onClick={() => jumpTo(i)}>

@@ -1,4 +1,5 @@
 import { Extra } from '../ui/Extra';
+import { wordsStore } from '../lib/words';
 import { spotifyAuth } from '../lib/spotify';
 import { useRef } from 'react';
 import type { Library } from '@umh/types';
@@ -69,6 +70,7 @@ export default function Libraries() {
     bySource.set(l.provider, arr);
   }
   const hasIptv = sources.some((s) => s.type === 'iptv' && s.enabled);
+  const hasWords = useStore(wordsStore, (l) => l.length > 0);
   const hasSeerr = sources.some((s) => s.type === 'jellyseerr' && s.enabled);
   const hasArr = sources.some((s) => ['sonarr', 'radarr', 'lidarr', 'readarr', 'jellyfin', 'emby'].includes(s.type) && s.enabled) || traktConnected();
   const hasSpotify = useStore(spotifyAuth, (a) => !!a);
@@ -97,6 +99,13 @@ export default function Libraries() {
           </button>
         )}
         <Extra>
+        {hasWords && (
+          <button className="lib-tile" onClick={() => navigate('/words')}>
+            <div className="glow" style={{ background: 'linear-gradient(135deg,#00c6ff,#0072ff)' }} />
+            <span className="ico" style={{ background: 'linear-gradient(135deg,#00c6ff,#0072ff)' }}><Icon name="cc" size={20} /></span>
+            <div><div className="n">{tr("Mes mots")}</div><div className="c">{tr("Appris en regardant, à réviser")}</div></div>
+          </button>
+        )}
         <button className="lib-tile" onClick={() => navigate('/discover')}>
           <div className="glow" style={{ background: 'linear-gradient(135deg,#f953c6,#7c5cff)' }} />
           <span className="ico" style={{ background: 'linear-gradient(135deg,#f953c6,#7c5cff)' }}><Icon name="sparkles" size={20} /></span>

@@ -307,6 +307,8 @@ export interface RssEpisode {
   duration?: number;
   description?: string;
   image?: string;
+  /** Texte fourni par l'émission (SRT, WebVTT ou JSON) */
+  transcript?: string;
 }
 
 export interface RssFeed {
@@ -355,6 +357,11 @@ export function parseRss(xml: string): RssFeed {
     for (const c of Array.from(el.children)) if (c.tagName === 'itunes:image') return c.getAttribute('href') ?? undefined;
     return undefined;
   };
+  const said = (el: Element): string | undefined => {
+    const all = Array.from(el.children).filter((c) => c.tagName === 'podcast:transcript' && /^https?:/i.test(c.getAttribute('url') ?? ''));
+    const pick = ['vtt', 'srt', 'subrip', 'json'].map((k) => all.find((c) => (c.getAttribute('type') ?? '').includes(k))).find(Boolean);
+    return pick?.getAttribute('url') ?? undefined;
+  };
   const chImage = itunesImage(channel) ?? channel.getElementsByTagName('image')[0]?.getElementsByTagName('url')[0]?.textContent ?? undefined;
   const episodes: RssEpisode[] = [];
   for (const it of Array.from(channel.getElementsByTagName('item'))) {
@@ -370,6 +377,7 @@ export function parseRss(xml: string): RssFeed {
       duration: parseItunesDuration(childText(it, 'itunes:duration')),
       description: stripHtml(childText(it, 'description') ?? childText(it, 'itunes:summary')),
       image: itunesImage(it) ?? chImage,
+      transcript: said(it),
     });
   }
   return {

@@ -44,7 +44,7 @@ export function guestRows(items: MediaItem[]): { rows: GuestRow[]; images: Recor
   const images: Record<string, string> = {};
   const rows = items.filter((i) => TYPES.has(i.type)).slice(0, 40).map((it) => {
     const i = numberOf(it);
-    const img = [it.poster, it.thumb].find((u) => /^https?:/i.test(u ?? ''));
+    const img = [it.poster, it.thumb].find((u) => /^https?:\/\/(?!localhost\/)/i.test(u ?? ''));
     if (img) images[i] = img;
     const s = it.type === 'episode' && it.seriesTitle ? it.seriesTitle : [typeLabel(it.type), it.artist ?? it.year].filter(Boolean).join(' · ');
     return { i, t: it.title, s, p: !!img };

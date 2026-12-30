@@ -216,6 +216,12 @@ export const SOURCE_TYPES: SourceTypeMeta[] = [
     placeholders: { urls: tr("Ma vidéo | https://exemple.com/video.mp4") },
   },
   {
+    type: 'phonemusic', label: tr("Musique de l'appareil"), short: '♪', icon: 'phone', color: 'linear-gradient(135deg,#f953c6,#b91d73)', category: 'network', nativeOnly: true,
+    desc: tr("Tout ce qui est déjà sur ce téléphone ou sa carte, par album et par artiste."),
+    help: tr("Android demande une autorisation, puis la musique apparaît dans Explorer, la recherche et les mix. Rien n'est copié."),
+    fields: [],
+  },
+  {
     type: 'webdav', label: tr("WebDAV / Nextcloud"), short: 'DAV', icon: 'cloud', color: 'linear-gradient(135deg,#0082c9,#1cafff)', category: 'network',
     desc: 'Nextcloud, NAS Synology/QNAP, serveurs WebDAV.',
     help: tr("Vidéos, musique et photos. Avec Nextcloud, les photos s'affichent en miniatures."),

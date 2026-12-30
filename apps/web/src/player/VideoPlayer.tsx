@@ -16,6 +16,8 @@ import { Img } from '../ui/Img';
 import { afterSlot } from '../lib/homeTv';
 import { RecordSheet, useRecordsHere } from '../ui/Recordings';
 import { Extra } from '../ui/Extra';
+import { addSkip, removeSkip, skipsStore } from '../lib/skips';
+import { LearnSheet } from './LearnSheet';
 import { marathonAfter, marathonStore } from '../lib/marathon';
 import { randomEpisode, shufflePath } from '../lib/randomEpisode';
 import { listenAndRun, voiceReady } from '../lib/voice';
@@ -53,7 +55,7 @@ import { addMoment, momentsOf, momentsStore, removeMoment, shareMoment } from '.
 import { langCode as appLang, locale, tr } from '../i18n';
 
 type Stream = StreamInfo & { ref: string };
-type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'os' | 'show' | 'moments' | 'audioDelay' | 'versions' | 'sync' | 'clip' | 'dialogue' | 'cast' | 'record' | 'picture' | 'listen' | null;
+type SheetKind = 'settings' | 'subs' | 'subStyle' | 'audio' | 'quality' | 'speed' | 'sleep' | 'chapters' | 'episodes' | 'aspect' | 'os' | 'show' | 'moments' | 'audioDelay' | 'versions' | 'sync' | 'clip' | 'dialogue' | 'cast' | 'record' | 'picture' | 'listen' | 'learn' | 'skips' | null;
 
 interface SubOption {
   id: string;
@@ -137,7 +139,13 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   const [stream, setStream] = useState<Stream>(initial);
   /** Générique reconnu à l'oreille quand le serveur ne l'a pas repéré */
   const [heard, setHeard] = useState<{ type: 'intro'; start: number; end: number } | null>(null);
-  const segments = useMemo(() => (heard ? [...(stream.segments ?? []), heard] : stream.segments), [stream.segments, heard]);
+  /** Scènes marquées à la main, pour tous ou pour les enfants */
+  const mySkips = useStore(skipsStore, (all) => all[item.id]);
+  const segments = useMemo(() => {
+    const scenes = (mySkips ?? []).filter((x) => !x.kids || isKids).map((x) => ({ type: 'scene' as const, start: x.start, end: x.end }));
+    return heard || scenes.length ? [...scenes, ...(stream.segments ?? []), ...(heard ? [heard] : [])] : stream.segments;
+  }, [stream.segments, heard, mySkips]);
+  const [skipFrom, setSkipFrom] = useState<number | null>(null);
   const [streamOpts, setStreamOpts] = useState<StreamOpts>(() => initialOpts ?? (nativeEl ? { native: true } : {}));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -1282,12 +1290,12 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   }, [error]);
 
   /* ------------------------------------------------------------- Intro skip */
-  const segMode = (type: string) => (type === 'ads' ? s.skipAds : skipMode);
+  const segMode = (type: string) => (type === 'scene' ? 'auto' : type === 'ads' ? s.skipAds : skipMode);
   const activeSeg = segments?.find((x) => x.type !== 'outro' && time >= x.start && time < x.end - 1);
   useEffect(() => {
     if (activeSeg && segMode(activeSeg.type) === 'auto' && v()) {
       v()!.currentTime = activeSeg.end;
-      toast(activeSeg.type === 'ads' ? tr("Publicité passée") : activeSeg.type === 'intro' ? tr("Générique d'ouverture passé") : tr("Résumé passé"), 'info');
+      toast(activeSeg.type === 'scene' ? tr("Scène passée") : activeSeg.type === 'ads' ? tr("Publicité passée") : activeSeg.type === 'intro' ? tr("Générique d'ouverture passé") : tr("Résumé passé"), 'info');
     }
   }, [activeSeg, skipMode, s.skipAds]);
 
@@ -1449,6 +1457,25 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       }
     };
   }, [goNext, isLive, item, next, s.seekStep, seekBy, seekTo, togglePlay, zap]);
+
+  /** Sous-titres dans la langue à apprendre : ceux à l'écran, sinon les premiers dans une autre langue que la sienne */
+  const learnFrom = () => {
+    const ok = subs.filter((x) => x.burn === undefined && !x.from && (x.cues || x.url) && !/forc/i.test(x.label));
+    return ok.includes(subs[subIdx]) ? subs[subIdx] : ok.find((x) => x.language && langCode(x.language) !== langCode(appLang)) ?? ok[0];
+  };
+  /** Vrai : reprendre la lecture en fermant la fenêtre */
+  const learnPause = useRef(false);
+  const learn = () => {
+    const el = v();
+    learnPause.current = !!el && !el.paused;
+    el?.pause();
+    setSheet('learn');
+  };
+  useEffect(() => {
+    if (sheet === 'learn' || !learnPause.current) return;
+    learnPause.current = false;
+    void v()?.play().catch(() => {});
+  }, [sheet]);
 
   /** Commandes à la voix (voir lib/voice) */
   const voiceDo = useRef<(c: VoiceCmd) => void>(() => {});
@@ -1968,7 +1995,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
     >
       {/* En plein écran, seul le lecteur est affiché : il porte ses propres notifications */}
       {(fs || nativeEl) && <Toasts />}
-      {nativeCues && <NativeCues el={getMedia} cues={nativeCues} delay={subDelay} bottom={s.subBottom} />}
+      {nativeCues && <NativeCues el={getMedia} cues={nativeCues} delay={subDelay} bottom={s.subBottom} onTap={s.tapSubs && !locked && learnFrom() ? learn : undefined} />}
       {cues2 && <NativeCues el={getMedia} cues={cues2} delay={subDelay} top />}
       {!nativeEl && <video ref={video} playsInline crossOrigin={stream.url?.startsWith('blob:') ? undefined : 'anonymous'} className={aspect === 'cover' ? 'fit-cover' : aspect === 'fill' ? 'fit-fill' : ''} style={{ filter: brightness !== 1 || !isPlain(pic) ? `brightness(${brightness * (1 + (pic.brightness ?? 0) * 0.5)}) contrast(${1 + (pic.contrast ?? 0) * 0.5}) saturate(${1 + (pic.saturation ?? 0)})` : undefined }} />}
 
@@ -2233,6 +2260,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
           {(levels.length > 1 || stream.qualities.length > 0 || allStreams.length > 1) && <SheetItem icon={<Icon name="layers" />} label={tr("Qualité")} right={qualityLabel} onClick={() => setSheet('quality')} />}
           <Extra>{!isLive && subs.some((t) => t.burn === undefined && (t.cues || t.url)) && <SheetItem icon={<Icon name="search" />} label={tr("Chercher une réplique")} onClick={() => setSheet('dialogue')} />}</Extra>
           {(item.type === 'movie' || item.type === 'episode') && !item.extra?.trailer && <SheetItem icon={<Icon name="user" />} label={tr("C'est qui ?")} onClick={() => setSheet('cast')} />}
+          <Extra>{!isLive && subs.some((t) => t.burn === undefined && (t.cues || t.url)) && <SheetItem icon={<Icon name="globe" />} label={tr("Comprendre cette phrase")} onClick={learn} />}</Extra>
+          <Extra>{!isLive && !isKids && !sync.group && !item.extra?.trailer && <SheetItem icon={<Icon name="skip-intro" />} label={tr("Scènes à passer")} right={skipFrom !== null ? tr("début : {0}", [fmtClock(skipFrom)]) : mySkips?.length ? String(mySkips.length) : undefined} active={skipFrom !== null} onClick={() => setSheet('skips')} />}</Extra>
           {!isLive && !sync.group && <SheetItem icon={<Icon name="gauge" />} label={tr("Vitesse")} right={rate === 1 ? tr("Normale") : `${rate}×`} onClick={() => setSheet('speed')} />}
           <SheetItem icon={<Icon name="aspect" />} label={tr("Format d'image")} right={aspect === 'contain' ? tr("Adapter") : aspect === 'cover' ? tr("Remplir (zoom)") : aspect === 'crop' ? tr("Sans bandes noires") : tr("Étirer")} onClick={() => setSheet('aspect')} />
           <Extra><SheetItem icon={<Icon name="sliders" />} label={tr("Réglage de l'image")} right={isPlain(pic) ? tr("D'origine") : tr("Ajustée")} onClick={() => setSheet('picture')} /></Extra>
@@ -2310,6 +2339,35 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         </Sheet>
       )}
       {sheet === 'cast' && <CastSheet item={item} container={wrap.current} onClose={() => setSheet(null)} onOpen={(w) => { v()?.pause(); setSheet(null); navigate(routes.item(w.id)); }} />}
+      {sheet === 'learn' && (
+        <LearnSheet
+          item={item}
+          container={wrap.current}
+          time={(v()?.currentTime ?? time) - subDelay}
+          spoken={learnFrom()?.language}
+          load={async () => {
+            const src = learnFrom();
+            return src ? src.cues ?? loadCues(src.url!, src.format) : [];
+          }}
+          onReplay={(t) => { learnPause.current = true; setSheet(null); seekTo(Math.max(0, t + subDelay - 0.3)); }}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === 'skips' && (
+        <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Scènes à passer")}>
+          <div className="sheet-title">{tr("Scènes à passer")}</div>
+          {skipFrom === null ? (
+            <SheetItem icon={<Icon name="plus" />} label={tr("La scène commence ici ({0})", [fmtClock(time)])} onClick={() => { setSkipFrom(time); setSheet(null); toast(tr("À la fin de la scène, rouvre ce menu"), 'info'); }} />
+          ) : (
+            <>
+              {Math.abs(time - skipFrom) >= 1 && [false, true].map((kids) => <SheetItem key={String(kids)} icon={<Icon name={kids ? 'shield' : 'check'} />} label={kids ? tr("Finit ici : passer pour les enfants seulement") : tr("Finit ici : passer pour tout le monde")} right={`${fmtClock(Math.min(skipFrom, time))} – ${fmtClock(Math.max(skipFrom, time))}`} onClick={() => { addSkip(item.id, { start: skipFrom, end: time, ...(kids ? { kids } : {}) }); setSkipFrom(null); setSheet(null); toast(tr("Cette scène sera passée les prochaines fois"), 'ok'); }} />)}
+              <SheetItem icon={<Icon name="x" />} label={tr("Annuler")} onClick={() => setSkipFrom(null)} />
+            </>
+          )}
+          {mySkips?.map((x) => <SheetItem key={`${x.start}${x.kids}`} icon={<Icon name="trash" size={18} />} label={`${fmtClock(x.start)} – ${fmtClock(x.end)}`} right={x.kids ? tr("Enfants") : tr("Tout le monde")} onClick={() => { removeSkip(item.id, x); toast(tr("Scène gardée"), 'ok'); }} />)}
+          <p className="page-sub" style={{ padding: '4px 22px 14px', margin: 0, fontSize: '.85rem' }}>{tr("Une scène trop dure ou inutile : marque son début et sa fin, elle est passée toute seule ensuite.")}</p>
+        </Sheet>
+      )}
       {sheet === 'dialogue' && (
         <DialogueSheet
           container={wrap.current}
@@ -2591,7 +2649,7 @@ function trackName(a: NativeTrack, i: number): string {
 }
 
 /** Sous-titres texte affichés par-dessus la vidéo native (même style que ceux du lecteur classique). */
-function NativeCues({ el, cues, delay, bottom, top }: { el: NativeVideo | (() => HTMLVideoElement | null); cues: Cue[]; delay: number; bottom?: number; top?: boolean }) {
+function NativeCues({ el, cues, delay, bottom, top, onTap }: { el: NativeVideo | (() => HTMLVideoElement | null); cues: Cue[]; delay: number; bottom?: number; top?: boolean; onTap?: () => void }) {
   const [text, setText] = useState('');
   useEffect(() => {
     let last = '';
@@ -2612,7 +2670,7 @@ function NativeCues({ el, cues, delay, bottom, top }: { el: NativeVideo | (() =>
   }, [el, cues, delay]);
   if (!text) return null;
   return (
-    <div className={`p-cues ${top ? 'second' : ''}`} style={top ? undefined : { bottom: `${bottom ?? 8}%` }}>
+    <div className={`p-cues ${top ? 'second' : ''} ${onTap ? 'tap' : ''}`} style={top ? undefined : { bottom: `${bottom ?? 8}%` }} onClick={onTap && ((e) => { e.stopPropagation(); onTap(); })} onPointerDown={onTap && ((e) => e.stopPropagation())} onTouchStart={onTap && ((e) => e.stopPropagation())} onTouchEnd={onTap && ((e) => e.stopPropagation())}>
       {text.split('\n').map((l, i) => (
         <span key={i}>{l.replace(/<[^>]+>/g, '')}</span>
       ))}

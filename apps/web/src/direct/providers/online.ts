@@ -715,7 +715,7 @@ export class PodcastDirect implements DirectProvider {
       duration: e.duration,
       dateAdded: d && !isNaN(+d) ? d.toISOString() : undefined,
       year: d && !isNaN(+d) ? d.getFullYear() : undefined,
-      extra: { url: e.url, mime: e.mime, podcast: true, isVideo: e.mime?.startsWith('video') },
+      extra: { url: e.url, mime: e.mime, podcast: true, isVideo: e.mime?.startsWith('video'), transcript: e.transcript },
     };
   }
 

@@ -60,6 +60,8 @@ const BooksPage = lazy(() => import('./pages/BooksPage'));
 const GamesPage = lazy(() => import('./pages/GamesPage'));
 const MarathonPage = lazy(() => import('./pages/MarathonPage'));
 const DiscoverPage = lazy(() => import('./pages/DiscoverPage'));
+const JukeboxPage = lazy(() => import('./pages/JukeboxPage'));
+const WordsPage = lazy(() => import('./pages/WordsPage'));
 const ButtonsPage = lazy(() => import('./pages/ButtonsPage'));
 const WishesPage = lazy(() => import('./pages/WishesPage'));
 const TonightPage = lazy(() => import('./pages/TonightPage'));
@@ -197,6 +199,8 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   else if (p === '/buttons' && !isKids) page = <ButtonsPage key={key} preset={route.params.get('to') ? { title: route.params.get('title') ?? '', to: route.params.get('to')! } : undefined} />;
   else if (p === '/marathon') page = <MarathonPage key={key} refId={route.params.get('ref') ?? undefined} next={route.params.get('after') ?? undefined} />;
   else if (p === '/discover' && !isKids) page = <DiscoverPage />;
+  else if (p === '/jukebox' && !isKids) page = <JukeboxPage />;
+  else if (p === '/words') page = <WordsPage />;
   else if (p === '/tonight') page = <TonightPage />;
   else if (p === '/week') page = <WeekPage />;
   else if (p === '/challenges' && !isKids) page = <ChallengesPage />;

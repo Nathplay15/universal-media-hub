@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import type { Library } from '@umh/types';
 import { useApp } from '../App';
 import { castAvailable } from '../lib/cast';
@@ -34,6 +35,7 @@ function tips(libs: Library[], types: Set<string>, voice: boolean): Tip[] {
     { id: 'choose', group: v, icon: 'heart', title: tr("On regarde quoi ?"), text: tr("Chacun fait défiler les affiches ; il ne reste que ce qui plaît à tous."), to: '/choose', on: video },
     { id: 'wishes', group: v, icon: 'users', title: tr("Envies de la famille"), text: tr("Chaque profil propose et vote."), to: '/wishes', on: video && listProfiles().length > 1 },
     { id: 'plain', group: v, icon: 'search', title: tr("Chercher avec des phrases"), text: tr("Écris par exemple « film d'action de moins de 2 h des années 90 »."), to: routes.search(tr("film d'action de moins de 2 h")), on: video },
+    { id: 'words', group: v, icon: 'cc', title: tr("Apprendre une langue"), text: tr("Pendant une vidéo, touche un mot du sous-titre : il est traduit, et tu peux le revoir plus tard."), to: '/words', on: video },
     { id: 'marathon', group: v, icon: 'clock', title: tr("Marathon"), text: tr("Sur une saga : l'heure de fin, les pauses, et tout s'enchaîne."), to: '/libraries', on: has('collection') || video },
     { id: 'week', group: v, icon: 'bell', title: tr("Cette semaine"), text: tr("Ce qui est arrivé sur tes serveurs."), to: '/week', on: video },
     { id: 'challenges', group: v, icon: 'star', title: tr("Défis"), text: tr("Finir une saga, dix films d'un même pays…"), to: '/challenges', on: video },
@@ -44,9 +46,11 @@ function tips(libs: Library[], types: Set<string>, voice: boolean): Tip[] {
     { id: 'multi', group: t, icon: 'grid', title: tr("Mosaïque"), text: tr("Jusqu'à 4 chaînes à la fois : appui long sur une chaîne."), to: '/live', on: live },
     { id: 'buttons', group: t, icon: 'remote', title: tr("Boutons de la télécommande"), text: tr("Un appui long ouvre ta chaîne préférée ou une page"), to: '/buttons', on: remoteKeysAvailable() },
     { id: 'mix', group: m, icon: 'music', title: tr("Mix du moment"), text: tr("Matin, sport, concentration, soirée ou fête, avec ta musique."), to: '/mix/moment-evening', on: music },
-    { id: 'party', group: m, icon: 'headphones', title: tr("Écouter à plusieurs"), text: tr("La même musique sur plusieurs téléphones, ou une file de soirée."), to: '/party', on: music },
+    { id: 'jukebox', group: m, icon: 'users', title: tr("File de soirée"), text: tr("Tes invités ajoutent des titres et votent pour le prochain."), to: '/jukebox', on: music && guestAvailable() },
+    { id: 'party', group: m, icon: 'headphones', title: tr("Écouter à plusieurs"), text: tr("La même musique sur plusieurs téléphones."), to: '/party', on: music },
     { id: 'quiz', group: m, icon: 'disc', title: tr("Quiz musical"), text: tr("Reconnais tes propres titres, à plusieurs."), to: '/quiz', on: music },
     { id: 'eq', group: m, icon: 'sliders', title: tr("Égaliseur"), text: tr("Un son réglé pour chaque casque ou enceinte."), to: routes.settings('music'), on: music },
+    { id: 'phonemusic', group: m, icon: 'phone', title: tr("Musique de l'appareil"), text: tr("Tout ce qui est déjà sur ce téléphone ou sa carte, par album et par artiste."), to: `${routes.settings('add')}?type=phonemusic`, on: Capacitor.isNativePlatform() && !types.has('phonemusic') },
     { id: 'books', group: m, icon: 'book-open', title: tr("Objectif de lecture"), text: tr("Un temps de lecture par jour, et tes jours de suite."), to: '/books', on: true },
     { id: 'podcasts', group: m, icon: 'podcast', title: tr("Podcasts"), text: tr("Des milliers d'émissions gratuites, sans compte."), to: '/podcasts', on: !types.has('podcast') },
     { id: 'sleep', group: c, icon: 'moon', title: tr("Pour dormir"), text: tr("Pluie, vagues, ou une histoire qui s'éteint doucement."), to: '/sleep', on: true },

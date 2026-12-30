@@ -105,6 +105,8 @@ export interface Settings {
   subColor: string;
   subBg: number;
   subBottom: number;
+  /** Toucher un sous-titre : le comprendre */
+  tapSubs: boolean;
   subBold: boolean;
   defaultSpeed: number;
   maxBitrate: number;
@@ -342,6 +344,7 @@ export const DEFAULT_SETTINGS: Settings = {
   subColor: '#ffffff',
   subBg: 0.35,
   subBottom: 8,
+  tapSubs: false,
   subBold: false,
   defaultSpeed: 1,
   maxBitrate: 0,
@@ -715,4 +718,4 @@ export function pushRecentSearch(q: string): void {
 
 /* ---------------------------------------------- Sauvegarde / restauration */
 
-export const BACKUP_KEYS = ['umh_settings', 'umh_history', 'umh_watched', 'umh_favorites', 'umh_recent_searches', 'umh_show_prefs', 'umh_moments', 'umh_bookmarks', 'umh_ratings', 'umh_notes', 'umh_highlights', 'umh_heard', 'umh_yt_channels'];
+export const BACKUP_KEYS = ['umh_settings', 'umh_history', 'umh_watched', 'umh_favorites', 'umh_recent_searches', 'umh_show_prefs', 'umh_moments', 'umh_bookmarks', 'umh_ratings', 'umh_notes', 'umh_highlights', 'umh_heard', 'umh_yt_channels', 'umh_words', 'umh_skips'];

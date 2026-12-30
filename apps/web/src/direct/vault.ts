@@ -15,6 +15,7 @@ export type DirectSourceType =
   | 'sftp'
   | 'dlna'
   | 'device'
+  | 'phonemusic'
   | 'jellyseerr'
   | 'audiobookshelf'
   | 'kavita'

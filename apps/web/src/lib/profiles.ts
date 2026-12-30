@@ -23,7 +23,7 @@ const CUR_KEY = 'umh_profile';
 const OK_KEY = 'umh_profile_ok';
 export const MAIN = 'main';
 /** Données partagées par tous les profils (fichiers téléchargés, identité de l'appareil) */
-const SHARED = new Set(['umh_downloads', 'umh_device_id', 'umh_device_key', 'umh_kid_asks', 'umh_wishes', LIST_KEY, CUR_KEY]);
+const SHARED = new Set(['umh_downloads', 'umh_device_id', 'umh_device_key', 'umh_kid_asks', 'umh_wishes', 'umh_skips', LIST_KEY, CUR_KEY]);
 export const PROFILE_COLORS = ['#7c5cff', '#ff5b8a', '#1fbf8f', '#ffb020', '#3a9bff', '#ff7a45', '#b06bff', '#00c2c7'];
 
 export function listProfiles(): Profile[] {

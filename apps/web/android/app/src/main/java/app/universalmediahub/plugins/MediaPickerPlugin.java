@@ -1,21 +1,27 @@
 package app.universalmediahub.plugins;
 
+import android.Manifest;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
+import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 
 import androidx.activity.result.ActivityResult;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +30,10 @@ import java.util.List;
  * Sélecteur de vidéos et de musiques du téléphone : renvoie des adresses content:// lisibles par ExoPlayer
  * (MKV, DTS, HEVC…) et gardées d'un lancement à l'autre (autorisation persistante).
  */
-@CapacitorPlugin(name = "MediaPicker")
+@CapacitorPlugin(name = "MediaPicker", permissions = {
+    @Permission(alias = "audio", strings = { "android.permission.READ_MEDIA_AUDIO" }),
+    @Permission(alias = "files", strings = { Manifest.permission.READ_EXTERNAL_STORAGE }),
+})
 public class MediaPickerPlugin extends Plugin {
 
     @PluginMethod
@@ -61,6 +70,71 @@ public class MediaPickerPlugin extends Plugin {
         }
         ret.put("ok", ok);
         call.resolve(ret);
+    }
+
+    private static String musicAlias() {
+        return Build.VERSION.SDK_INT >= 33 ? "audio" : "files";
+    }
+
+    /** Musique connue d'Android : titres, albums et artistes */
+    @PluginMethod
+    public void music(PluginCall call) {
+        if (getPermissionState(musicAlias()) == PermissionState.GRANTED) readMusic(call);
+        else if (Boolean.TRUE.equals(call.getBoolean("ask", false))) requestPermissionForAlias(musicAlias(), call, "onMusicAllowed");
+        else noMusic(call);
+    }
+
+    @PermissionCallback
+    private void onMusicAllowed(PluginCall call) {
+        if (call == null) return;
+        if (getPermissionState(musicAlias()) == PermissionState.GRANTED) readMusic(call);
+        else noMusic(call);
+    }
+
+    private static void noMusic(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("allowed", false);
+        r.put("tracks", new JSArray());
+        call.resolve(r);
+    }
+
+    private void readMusic(PluginCall call) {
+        new Thread(() -> {
+            JSArray list = new JSArray();
+            String[] cols = {
+                MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ARTIST_ID,
+                MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.ALBUM_ID, MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.TRACK,
+                MediaStore.Audio.Media.YEAR, MediaStore.Audio.Media.DATE_ADDED,
+            };
+            // Sonneries et alarmes laissées de côté
+            try (Cursor c = getContext().getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols, MediaStore.Audio.Media.IS_MUSIC + " != 0", null, MediaStore.Audio.Media.TITLE)) {
+                while (c != null && c.moveToNext()) {
+                    JSObject t = new JSObject();
+                    t.put("id", String.valueOf(c.getLong(0)));
+                    t.put("title", known(c.getString(1)));
+                    t.put("artist", known(c.getString(2)));
+                    t.put("artistId", String.valueOf(c.getLong(3)));
+                    t.put("album", known(c.getString(4)));
+                    t.put("albumId", String.valueOf(c.getLong(5)));
+                    t.put("duration", c.getLong(6) / 1000);
+                    t.put("track", c.getInt(7));
+                    t.put("year", c.getInt(8));
+                    t.put("added", c.getLong(9));
+                    list.put(t);
+                }
+            } catch (Exception e) {
+                call.reject(String.valueOf(e.getMessage()));
+                return;
+            }
+            JSObject r = new JSObject();
+            r.put("allowed", true);
+            r.put("tracks", list);
+            call.resolve(r);
+        }).start();
+    }
+
+    private static String known(String s) {
+        return s == null || MediaStore.UNKNOWN_STRING.equals(s) ? "" : s;
     }
 
     /** Oublie un fichier : rend l'autorisation persistante */

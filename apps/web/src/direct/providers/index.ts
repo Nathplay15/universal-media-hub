@@ -4,6 +4,7 @@ import { JellyfinDirect } from './jellyfin';
 import { PlexDirect } from './plex';
 import { KodiDirect } from './kodi';
 import { DeviceDirect, DlnaDirect, LanDirect, WebDavDirect } from './files';
+import { PhoneMusicDirect } from './phoneMusic';
 import { SeerrDirect } from './seerr';
 import { ArrDirect } from './arr';
 import { AudiobookshelfDirect } from './audiobookshelf';
@@ -44,6 +45,8 @@ export function makeProvider(source: DirectSource): DirectProvider {
       return new DlnaDirect(source);
     case 'device':
       return new DeviceDirect(source);
+    case 'phonemusic':
+      return new PhoneMusicDirect(source);
     case 'jellyseerr':
       return new SeerrDirect(source);
     case 'sonarr':

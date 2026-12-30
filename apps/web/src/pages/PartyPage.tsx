@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useImageSrc } from '../lib/nativeImage';
 import { host, holdParty, joinParty, leaveParty, partyAvailable, partyDelay, partyStore, stopHost } from '../lib/party';
+import { navigate } from '../lib/router';
 import { myName } from '../lib/near';
 import { setSetting, useSettings, useStore } from '../lib/store';
 import { audioStore } from '../player/audioStore';
@@ -71,6 +72,7 @@ export default function PartyPage() {
         ) : (
           <>
             <button className="btn btn-accent" onClick={() => void host.open().catch(fail)}><Icon name="disc" size={18} /> {tr("Mener la musique")}</button>
+            <button className="btn btn-soft" onClick={() => navigate('/jukebox')}><Icon name="users" size={18} /> {tr("File de soirée")}</button>
             <button className="btn btn-soft" onClick={() => setJoin(true)}><Icon name="headphones" size={18} /> {tr("Rejoindre")}</button>
             <div className="field"><label htmlFor="near-name">{tr("Nom de cet appareil")}</label><input id="near-name" value={s.nearName} placeholder={myName()} maxLength={40} onChange={(e) => setSetting('nearName', e.target.value)} /></div>
           </>

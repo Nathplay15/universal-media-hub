@@ -508,15 +508,15 @@ Limits
 - [x] Voice commands: "play Arte", "forward 5 minutes", "subtitles in English"
 
 **Movies and shows**
-- [ ] Scenes to skip: mark a passage, it is skipped the next times (every profile, or kids only)
+- [x] Scenes to skip: mark a passage, it is skipped the next times (every profile, or kids only)
 - [x] Marathon: a saga and a start time, the app plans the breaks and the end
 - [x] Random episode of a show
-- [ ] Learn a language: tap a word of the subtitle to translate it, then review it with cards
+- [x] Learn a language: tap a word of the subtitle to translate it, then review it with cards
 
 **Music and podcasts**
-- [ ] Music of the phone: everything already on the device, by album and artist
-- [ ] Party queue: guests scan a code, add songs and vote for the next one
-- [ ] Podcasts as text: written on the device, search a word and jump to it
+- [x] Music of the phone: everything already on the device, by album and artist
+- [x] Party queue: guests scan a code, add songs and vote for the next one
+- [x] Podcasts as text: written on the device, search a word and jump to it
 
 **Retro games**
 - [ ] RetroAchievements trophies, if the emulator allows it
@@ -526,3 +526,6 @@ Limits
 - [ ] Server downloads: follow qBittorrent and SABnzbd, pause and resume
 - [ ] Ongoing download or recording always visible at the top of the screen (Android 16)
 - [x] Recap of the month, as a picture to share
+- Known limit: voice commands need the speech recognition of Android (missing on some boxes and on Fire TV)
+- Known limit: the party queue only offers single songs, and stops when the app is closed
+- Known limit: podcasts are written on the device with a small voice model, names are often misspelled

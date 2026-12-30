@@ -149,7 +149,7 @@ final class MusicEngine {
         }
         MediaMetadata.Builder m = new MediaMetadata.Builder().setTitle(o.optString("title")).setArtist(o.optString("artist")).setAlbumTitle(o.optString("album"));
         String art = o.optString("artwork");
-        if (art.startsWith("http")) m.setArtworkUri(Uri.parse(art));
+        if (art.startsWith("http") || art.startsWith("content://media/")) m.setArtworkUri(Uri.parse(art));
         MediaItem.Builder b = new MediaItem.Builder().setMediaId(token).setUri(url).setMediaMetadata(m.build());
         if (o.optBoolean("hls")) b.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8);
         return b.build();

@@ -571,10 +571,10 @@ export class DeviceDirect implements DirectProvider {
         throw new Error(tr("Ce fichier a été déplacé ou supprimé du téléphone"));
       }
       const audio = AUDIO_EXTS.has(extOf(u.name)) || (u.mime ?? '').startsWith('audio/');
-      // Vidéo : ExoPlayer lit l'adresse content:// telle quelle ; son et lecteur web : via le serveur local de l'app
+      // ExoPlayer lit l'adresse content:// telle quelle ; lecteur web : via le serveur local de l'app
       const web = Capacitor.convertFileSrc(u.uri);
       // (si ExoPlayer échoue sur ce fichier, le lecteur web le redemande sans `native`)
-      return { kind: 'direct', url: audio || !opts.native ? web : u.uri, mimeType: u.mime || mimeFor(u.name), subtitles: [], audioTracks: [], qualities: [], extra: { isAudio: audio } };
+      return { kind: 'direct', url: opts.native ? u.uri : web, mimeType: u.mime || mimeFor(u.name), subtitles: [], audioTracks: [], qualities: [], extra: { isAudio: audio } };
     }
     const f = deviceFiles.get(key);
     if (!f) throw new Error(tr("Fichier plus disponible : rouvre-le depuis « Fichiers du téléphone »"));

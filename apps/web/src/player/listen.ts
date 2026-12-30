@@ -6,6 +6,14 @@ import { wrapLine } from './subTranslate';
 
 export const earReady = (): boolean => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Ear');
 
+/** Une seule écoute à la fois : celle qui commence arrête l'autre */
+let lost: (() => void) | null = null;
+export function takeEar(onLost: () => void): void {
+  const had = lost;
+  lost = onLost;
+  had?.();
+}
+
 const HOME = 'https://alphacephei.com/vosk/models/';
 const AHEAD = 90;
 
@@ -72,6 +80,7 @@ export function toCues(words: HeardWord[], from: number, lang: string): Cue[] {
  * Remplit `cues` au fil de la lecture. Après un déplacement hors de ce qui est déjà transcrit, l'écoute repart de là.
  */
 export function listenWhilePlaying(o: { url: string; kind: string; headers?: Record<string, string>; track: number; voice: Voice }, cues: Cue[], time: () => number, fail: (e: string) => void): () => void {
+  takeEar(() => {});
   let off = false;
   /** Passages déjà écoutés */
   const done: [number, number][] = [];

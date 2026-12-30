@@ -234,10 +234,10 @@ export interface DownloadsPlugin {
 export interface PairPlugin {
   /** Démarre une page servie par l'appareil sur le Wi-Fi (« pair » : ajout de source ; « remote » : télécommande) */
   /** `name` : l'appareil s'annonce aussi sur le Wi-Fi sous ce nom */
-  start(req: { id?: 'pair' | 'remote' | 'guest' | 'music' | 'files' | 'pad'; page: string; done: string; token?: string; info?: string; name?: string }): Promise<{ url: string; ip: string; port: number; token: string }>;
+  start(req: { id?: 'pair' | 'remote' | 'guest' | 'music' | 'files' | 'pad' | 'queue'; page: string; done: string; token?: string; info?: string; name?: string }): Promise<{ url: string; ip: string; port: number; token: string }>;
   /** État renvoyé par GET /info (serveur « remote ») */
   setInfo(req: { id?: 'remote'; info: string }): Promise<void>;
-  stop(req?: { id?: 'pair' | 'remote' | 'guest' | 'music' | 'files' | 'pad' }): Promise<void>;
+  stop(req?: { id?: 'pair' | 'remote' | 'guest' | 'music' | 'files' | 'pad' | 'queue' }): Promise<void>;
   /** Cherche les appareils qui s'annoncent (événements « near ») */
   browse(): Promise<void>;
   browseStop(): Promise<void>;
@@ -245,7 +245,7 @@ export interface PairPlugin {
   sync(req: { url: string }): Promise<{ rtt: number; playing: boolean; token: string; mine: string; active: boolean; rate: number; there: number; here: number }>;
   addListener(event: 'near', fn: (e: { id: string; lost?: boolean; kind?: string; name?: string; url?: string }) => void): Promise<{ remove: () => Promise<void> }>;
   /** Réponse à une question « ask » ; images : nom court → adresse, servies par l'appareil */
-  reply(req: { id?: 'guest' | 'music' | 'files'; rid: string; body: string; images?: Record<string, string> }): Promise<void>;
+  reply(req: { id?: 'guest' | 'music' | 'files' | 'queue'; rid: string; body: string; images?: Record<string, string> }): Promise<void>;
   addListener(event: 'ask', fn: (e: { id: string; rid: string; q: string }) => void): Promise<{ remove: () => Promise<void> }>;
   addListener(event: 'submit', fn: (e: { id?: string; fields: Record<string, string> }) => void): Promise<{ remove: () => Promise<void> }>;
 }
@@ -264,7 +264,10 @@ export interface MediaPickerPlugin {
   pick(o?: { books?: boolean; games?: boolean }): Promise<{ files: PickedFile[] }>;
   check(o: { uri: string }): Promise<{ ok: boolean }>;
   release(o: { uri: string }): Promise<void>;
+  /** Musique déjà sur l'appareil ; `ask` : demander l'autorisation si elle manque */
+  music(o: { ask: boolean }): Promise<{ allowed: boolean; tracks: PhoneTrack[] }>;
 }
+export interface PhoneTrack { id: string; title: string; artist: string; artistId: string; album: string; albumId: string; duration: number; track: number; year: number; added: number }
 export const MediaPicker = registerPlugin<MediaPickerPlugin>('MediaPicker');
 /** Livres en un seul fichier : lecture par morceaux et pages de PDF */
 export interface BooksPlugin {

@@ -1767,3 +1767,26 @@ button.spoiler-text { margin: 6px var(--pad); min-height: 40px; padding: 8px 14p
 .list-sub.wrap { white-space: normal; }
 .month-card { display: grid; place-items: center; padding: 14px 20px; min-height: 300px; }
 .month-card img { width: 100%; max-width: 380px; border-radius: 22px; }
+
+/* Apprendre une langue, texte d'un podcast */
+.p-cues.tap { pointer-events: auto; cursor: pointer; }
+.learn { padding: 0 20px 12px; }
+.learn-line { display: flex; flex-wrap: wrap; gap: 6px; }
+.learn-line button { font-size: 1.15rem; font-weight: 700; padding: 6px 10px; border-radius: 10px; background: var(--surface-3); color: var(--text); }
+.learn-line button.on { background: var(--accent); color: #fff; }
+.learn-tr { color: var(--text-2); margin: 12px 0; font-size: 1.02rem; }
+.learn-word { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); margin-bottom: 12px; }
+.learn-word b, .learn-word span { display: block; }
+.learn-word span { color: var(--text-2); }
+.learn-nav { display: flex; gap: 8px; justify-content: space-between; }
+.flash { padding: 10px var(--pad); display: grid; gap: 18px; justify-items: center; text-align: center; }
+.flash .row { display: flex; gap: 12px; }
+.flash-card { width: 100%; max-width: 520px; min-height: 240px; display: flex; flex-direction: column; justify-content: center; padding: 26px 20px; border-radius: 24px; background: var(--surface-2); border: 1px solid var(--line); }
+.flash-card h1 { font-size: 2.1rem; margin: 0 0 8px; }
+.flash-card h2 { margin: 0 0 6px; color: var(--accent-2); }
+.flash-card p { margin: 0; color: var(--text-2); }
+.flash-card hr { width: 60%; border: 0; border-top: 1px solid var(--line); margin: 18px auto; }
+.said-list { padding: 4px 12px; }
+.said-list button { display: flex; gap: 12px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 10px; content-visibility: auto; contain-intrinsic-size: auto 40px; }
+.said-list small { color: var(--text-3); font-variant-numeric: tabular-nums; padding-top: 2px; flex: none; min-width: 44px; }
+.said-list .on { background: rgb(var(--accent-rgb) / .2); }
