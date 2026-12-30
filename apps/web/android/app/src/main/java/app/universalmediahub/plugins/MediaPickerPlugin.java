@@ -33,7 +33,8 @@ public class MediaPickerPlugin extends Plugin {
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
         boolean books = Boolean.TRUE.equals(call.getBoolean("books", false));
-        i.putExtra(Intent.EXTRA_MIME_TYPES, books
+        // Un jeu rétro n'a pas de type à lui : tout est proposé
+        if (!Boolean.TRUE.equals(call.getBoolean("games", false))) i.putExtra(Intent.EXTRA_MIME_TYPES, books
             ? new String[] { "application/pdf", "application/epub+zip", "application/zip", "application/x-zip-compressed", "application/x-cbz", "application/x-cbr", "application/vnd.comicbook+zip", "application/vnd.comicbook-rar", "application/octet-stream" }
             : new String[] { "video/*", "audio/*", "application/x-matroska", "application/octet-stream" });
         i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);

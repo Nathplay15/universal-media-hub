@@ -6,7 +6,8 @@ import { registerImageAuth } from '../../lib/nativeImage';
 import { normalizeBaseUrl } from '../caps';
 import { LanFiles, Dlna, MediaPicker, type PickedFile } from '../../plugins';
 import { AUDIO_EXTS, SUB_EXTS, VIDEO_EXTS, extOf, fileToItem, isBook, isMediaFile, isPhoto, mimeFor, sortFileItems, type FileEntry } from '../util';
-import type { DirectProvider, HomeRow, ReaderInfo } from '../types';
+import type { DirectProvider, GameInfo, HomeRow, ReaderInfo } from '../types';
+import { gameItem, phoneGame, phoneGameInfo } from '../../lib/phoneGames';
 import { openBook } from '../../lib/bookFile';
 import { noteShelf, resumeOn, shelfRow, shelfStore, withShelf } from '../../lib/bookShelf';
 import { tr } from '../../i18n';
@@ -524,6 +525,8 @@ export class DeviceDirect implements DirectProvider {
     return { items, total: items.length };
   }
   async getItem(localId: string): Promise<MediaItem | null> {
+    const g = phoneGame(localId);
+    if (g) return gameItem(g);
     const key = decodeURIComponent(localId);
     if (key.startsWith('uri:')) {
       const u = loadUris().find((x) => uriKey(x.uri) === key);
@@ -537,6 +540,11 @@ export class DeviceDirect implements DirectProvider {
   }
   async search(q: string): Promise<MediaItem[]> {
     return listDeviceFiles().filter((i) => i.title.toLowerCase().includes(q.toLowerCase()));
+  }
+  async game(localId: string): Promise<GameInfo> {
+    const g = phoneGame(localId);
+    if (!g) throw new Error(tr("Ce jeu n'est plus dans « Mes jeux »"));
+    return phoneGameInfo(g);
   }
   async getPages(localId: string): Promise<ReaderInfo> {
     const key = decodeURIComponent(localId);

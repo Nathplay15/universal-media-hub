@@ -1669,7 +1669,7 @@ html.kids .tab, html.kids .rail-item { font-size: .78rem; }
 .game { position: fixed; inset: 0; z-index: 300; background: #000; color: #fff; }
 .game iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
 .game iframe.off { opacity: 0; pointer-events: none; }
-.game-menu { position: absolute; top: calc(var(--safe-top, 0px) + 8px); left: 50%; margin-left: -20px; opacity: .55; }
+.game-menu, .game-rewind { position: absolute; top: calc(var(--safe-top, 0px) + 8px); left: 50%; margin-left: -20px; opacity: .55; }
 .game-wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; overflow: auto; }
 .game-wait h1 { font-size: 1.4rem; margin: 0; }
 .game-wait p { margin: 0; opacity: .75; max-width: 420px; }
@@ -1718,3 +1718,15 @@ button.spoiler-text { margin: 6px var(--pad); min-height: 40px; padding: 8px 14p
 .p-rescue { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; color: #fff; background: rgba(0,0,0,.6); font-weight: 650; }
 .select-bar .h { color: var(--text-3); font-size: .8rem; }
 .spoiler-veil { position: absolute; inset: 0; z-index: 1; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+
+/* Jeux : retour en arrière, moments gardés, codes */
+.game-rewind { margin-left: -76px; touch-action: none; }
+.slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; padding: 4px 20px 12px; }
+.slot { display: flex; flex-direction: column; gap: 6px; text-align: left; border-radius: 12px; }
+.slot .shot { position: relative; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; display: grid; place-items: center; background: #000; border: 1px solid var(--line); }
+.slot .shot img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.slot .del { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; }
+.slot .d { font-size: .8rem; color: var(--text-2); }
+.cheat { display: flex; align-items: center; padding-right: 12px; }
+.cheat .setting { flex: 1; min-width: 0; }
+.cheat-form { display: flex; flex-direction: column; gap: 8px; padding: 10px 20px; }

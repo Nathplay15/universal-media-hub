@@ -69,5 +69,22 @@ const LIST: [system: string, core: string, slugs: string[]][] = [
 const BY_SLUG = new Map(LIST.flatMap(([system, core, slugs]) => slugs.map((s) => [s, { system, core }] as const)));
 
 export const consoleFor = (slug?: string): Console | undefined => BY_SLUG.get(slug ?? '');
+/** Consoles assez légères pour garder les dernières secondes en mémoire */
+export const REWINDS = new Set(['fceumm', 'snes9x', 'gambatte', 'mgba', 'genesis_plus_gx', 'smsplus', 'stella2014', 'prosystem', 'handy', 'mednafen_ngp', 'mednafen_wswan', 'mednafen_pce', 'gearcoleco']);
+
+/** Consoles à choisir pour un fichier du téléphone, et extensions qui suffisent à la reconnaître */
+export const CONSOLES: [slug: string, name: string, exts: string][] = [
+  ['nes', 'NES', 'nes unf unif'], ['fds', 'Famicom Disk System', 'fds'], ['snes', 'Super Nintendo', 'sfc smc fig swc'], ['n64', 'Nintendo 64', 'n64 z64 v64'],
+  ['gb', 'Game Boy', 'gb'], ['gbc', 'Game Boy Color', 'gbc'], ['gba', 'Game Boy Advance', 'gba'], ['nds', 'Nintendo DS', 'nds'], ['virtualboy', 'Virtual Boy', 'vb'],
+  ['sms', 'Master System', 'sms sg'], ['genesis', 'Mega Drive', 'md gen smd 68k'], ['segacd', 'Mega-CD', ''], ['sega32', '32X', '32x'], ['saturn', 'Saturn', ''], ['gamegear', 'Game Gear', 'gg'],
+  ['psx', 'PlayStation', 'pbp'], ['arcade', 'Arcade', ''], ['neogeoaes', 'Neo Geo', ''], ['tg16', 'PC Engine', 'pce'], ['neo-geo-pocket-color', 'Neo Geo Pocket', 'ngp ngc'], ['wonderswan-color', 'WonderSwan', 'ws wsc'],
+  ['atari2600', 'Atari 2600', 'a26'], ['atari5200', 'Atari 5200', 'a52'], ['atari7800', 'Atari 7800', 'a78'], ['lynx', 'Lynx', 'lnx'], ['jaguar', 'Jaguar', 'j64 jag'],
+  ['colecovision', 'ColecoVision', 'col'], ['3do', '3DO', ''], ['pc-fx', 'PC-FX', ''], ['amiga', 'Amiga', 'adf'], ['c64', 'Commodore 64', 'd64 t64 prg'],
+];
+const BY_EXT = new Map(CONSOLES.flatMap(([slug, , exts]) => exts.split(' ').filter(Boolean).map((e) => [e, slug] as const)));
+/** Console d'un fichier, d'après son nom ; rien si plusieurs sont possibles (.zip, .bin, .iso…) */
+export const slugOfFile = (name: string): string | undefined => BY_EXT.get(/\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase() ?? '');
+export const consoleName = (slug: string): string => CONSOLES.find((c) => c[0] === slug)?.[1] ?? slug;
+
 /** Consoles à disque : sans le BIOS d'origine, le jeu ne démarre pas (ou mal) */
 export const NEEDS_BIOS = new Set(['segaCD', 'segaSaturn', 'pcfx', '3do', 'atari5200']);

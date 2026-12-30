@@ -225,6 +225,8 @@ export interface DownloadParts {
 }
 
 export interface GameFile {
+  /** Fichier de l'appareil : lu directement */
+  local?: () => Promise<Blob>;
   name: string;
   size: number;
   url: string;

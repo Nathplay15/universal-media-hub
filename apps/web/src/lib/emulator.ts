@@ -8,7 +8,7 @@ import type { GameFile, GameInfo } from '../direct/types';
 import { httpBlob } from '../direct/http';
 import { Renderer } from '../plugins';
 import { lang, tr } from '../i18n';
-import { CORES, ENGINE, type Console } from './consoles';
+import { CORES, ENGINE, REWINDS, type Console } from './consoles';
 import { createStore } from './store';
 import frameCode from './gameFrame.js?raw';
 
@@ -20,8 +20,9 @@ const box = () => {
 };
 export const keep = async (k: string, data: Blob | Uint8Array): Promise<void> => (await box()).put(keyOf(k), new Response(data as BodyInit));
 export const kept = async (k: string): Promise<Blob | undefined> => (await (await box()).match(keyOf(k)))?.blob();
-const drop = async (k: string): Promise<void> => void (await (await box()).delete(keyOf(k)));
+export const drop = async (k: string): Promise<void> => void (await (await box()).delete(keyOf(k)));
 
+export interface Cheat { name: string; code: string; on: boolean }
 export interface GameEntry {
   at: number;
   secs: number;
@@ -34,6 +35,7 @@ export interface GameEntry {
   save?: { hash: string; at: string };
   /** Partie figée en quittant */
   state?: number;
+  cheats?: Cheat[];
 }
 export const gamesStore = createStore<Record<string, GameEntry>>('umh_games', {}, false);
 export const noteGame = (ref: string, part: Partial<GameEntry>): void =>
@@ -157,6 +159,12 @@ async function pull(f: GameFile, onProgress?: Progress): Promise<Blob> {
 }
 
 export async function romOf(ref: string, f: GameFile, onProgress?: Progress): Promise<Blob> {
+  // Fichier de l'appareil : lu à sa place, pas recopié
+  if (f.local) {
+    const b = await f.local();
+    if (b.size > MAX_ROM) throw new Error(tr("Ce jeu est trop gros pour être lancé dans l'app ({0} Mo)", [Math.round(b.size / 1e6)]));
+    return b;
+  }
   const k = `rom/${ref}/${f.size}`;
   const hit = await kept(k);
   if (hit?.size) {
@@ -184,6 +192,7 @@ export async function biosOf(source: string, list: GameFile[]): Promise<{ name: 
   let left = 40e6;
   const pick = list.filter((f) => (left -= f.size) > 0);
   return Promise.all(pick.map(async (f) => {
+    if (f.local) return { name: f.name, data: await f.local() };
     const k = `bios/${source}/${f.name}/${f.size}`;
     let data = await kept(k);
     if (!data) {
@@ -222,6 +231,35 @@ export function pickSave(o: { local?: string; synced?: { hash: string; at: strin
   return { use: remoteWins ? 'remote' : 'local', shelter: remoteWins };
 }
 
+/* ------------------------------------------------------------ Moments gardés */
+
+/** Jeu → dates de ses moments gardés, le plus récent d'abord */
+export const slotsStore = createStore<Record<string, number[]>>('umh_game_slots', {}, false);
+const MAX_SLOTS = 12;
+const slotKey = (ref: string, at: number) => `slot/${ref}/${at}`;
+const shotKey = (ref: string, at: number) => `shot/${ref}/${at}`;
+
+export async function dropSlot(ref: string, at: number): Promise<void> {
+  slotsStore.set((s) => ({ ...s, [ref]: (s[ref] ?? []).filter((x) => x !== at) }));
+  await Promise.all([drop(slotKey(ref, at)), drop(shotKey(ref, at))]);
+}
+export async function addSlot(ref: string, state: Uint8Array, shot: Uint8Array | null): Promise<void> {
+  const at = Date.now();
+  await keep(slotKey(ref, at), state);
+  if (shot) await keep(shotKey(ref, at), new Blob([shot as BlobPart], { type: 'image/png' })).catch(() => {});
+  const all = [at, ...(slotsStore.get()[ref] ?? [])];
+  slotsStore.set((s) => ({ ...s, [ref]: all }));
+  for (const old of all.slice(MAX_SLOTS)) await dropSlot(ref, old);
+}
+export const slotState = async (ref: string, at: number): Promise<Uint8Array | null> => {
+  const b = await kept(slotKey(ref, at));
+  return b ? new Uint8Array(await b.arrayBuffer()) : null;
+};
+export const slotShot = (ref: string, at: number): Promise<Blob | undefined> => kept(shotKey(ref, at));
+
+/** Code de triche tapé ou collé : une seule ligne, comme l'attend le programme */
+export const cheatCode = (s: string): string => s.toUpperCase().split(/[\n+]+/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean).join('+');
+
 /* ------------------------------------------------------------ Partie */
 
 interface SaveFile { path: string; data: Uint8Array; /** Vient de l'ancien rangement, commun à tous les jeux */ old?: boolean }
@@ -238,6 +276,13 @@ export interface Running {
   restart(): void;
   fast(on: boolean): void;
   controls(): void;
+  /** Image du jeu (PNG) ; il doit tourner */
+  shot(): Promise<Uint8Array | null>;
+  /** Remonte le temps tant que c'est actif */
+  rewind(on: boolean): void;
+  canRewind: boolean;
+  cheats(codes: string[]): void;
+  press(player: number, button: number, down: boolean): void;
   /** Commandes à l'écran : cachées dès qu'une manette sert */
   touchPad(on: boolean): void;
   /** Manettes branchées et boutons tenus */
@@ -304,6 +349,8 @@ const isSetting = (k: string) => /^ejs-/.test(k);
 export async function startGame(frame: HTMLIFrameElement, o: { con: Console; rom: Blob; name: string; bios: { name: string; data: Blob }[]; files: SaveFile[]; touch: boolean; cancelled: () => boolean; onMenu: () => void }): Promise<Running> {
   const part = (n: string) => kept(`${home}/${n}`);
   const { core, system } = o.con;
+  // Retour en arrière : une copie de la partie dix fois par seconde, trop pour une clé TV avec ces consoles
+  const rewind = REWINDS.has(core) && !(document.documentElement.classList.contains('tv') && ['snes9x', 'genesis_plus_gx', 'mgba', 'mednafen_pce'].includes(core));
   const language = LANG_FILE[lang];
   const names = [`${core}-wasm.data`, `${core}-legacy-wasm.data`, `${core}.json`, 'extract7z.js', 'extractzip.js', 'libunrar.js', 'libunrar.wasm'];
   const [js, css, words, ...found] = await Promise.all([part('engine.js'), part('engine.css'), language ? part(`${language}.json`).then((b) => b?.text()) : undefined, ...names.map(part)]);
@@ -357,7 +404,7 @@ export async function startGame(frame: HTMLIFrameElement, o: { con: Console; rom
       // Page isolée : elle n'a pas d'adresse à elle, d'où l'étoile. Le cadre ne peut pas être remplacé par un autre site.
       frame.contentWindow!.postMessage({
         umh: 'game', js, css, words: words ? JSON.parse(words) : undefined, language, paths: Object.fromEntries(names.flatMap((n, i) => (found[i] ? [[n, found[i]]] : []))),
-        rom: o.rom, name: o.name.replace(/[#?/\\]/g, '_'), system, bios: o.bios, files: o.files, touch: o.touch, settings,
+        rom: o.rom, name: o.name.replace(/[#?/\\]/g, '_'), system, bios: o.bios, files: o.files, touch: o.touch, rewind, settings,
       }, '*', [port2]);
     });
   } catch (e) {
@@ -375,6 +422,11 @@ export async function startGame(frame: HTMLIFrameElement, o: { con: Console; rom
     restart: () => tell('restart'),
     fast: (on) => tell('fast', on),
     controls: () => tell('controls'),
+    shot: () => ask<Uint8Array | null>('shot').catch(() => null),
+    rewind: (on) => tell('rewind', on),
+    canRewind: rewind,
+    cheats: (codes) => tell('cheats', codes),
+    press: (player, button, down) => tell('press', [player, button, down ? 1 : 0]),
     touchPad: (on) => tell('touchPad', on),
     pads: () => pads,
     close: () => port.close(),

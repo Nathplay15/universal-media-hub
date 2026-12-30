@@ -83,6 +83,7 @@
       if (o.words) { config.language = o.language; config.langJson = o.words; }
       emu = new window.EmulatorJS('#game', config);
       emu.touch = o.touch;
+      emu.rewindEnabled = !!o.rewind;
       emu.on('start', ok);
     });
 
@@ -127,17 +128,33 @@
       fast: function (on) { gm.toggleFastForward(on ? 1 : 0); },
       controls: function () { if (emu.controlMenu) emu.controlMenu.style.display = ''; },
       touchPad: function (on) { wanted = on; showPad(); },
+      /** Image du jeu, prise pendant qu'il tourne (sinon elle n'arrive jamais : on n'attend pas plus d'une seconde) */
+      shot: function () {
+        return Promise.race([gm.screenshot().then(copy), new Promise(function (ok) { setTimeout(ok, 1000, null); })]);
+      },
+      rewind: function (on) { if (emu.rewindEnabled) gm.functions.toggleRewind(on ? 1 : 0); },
+      cheats: function (codes) {
+        gm.resetCheat();
+        codes.forEach(function (c, i) { gm.setCheat(i, 1, c); });
+      },
+      /** Bouton d'un téléphone qui sert de manette */
+      press: function (p) { gm.simulateInput(p[0], p[1], p[2]); },
     };
     port.onmessage = function (e) {
+      var id = e.data.id;
+      function answer(out, error) {
+        var give = [];
+        if (out instanceof Uint8Array) give.push(out.buffer);
+        else if (Array.isArray(out)) out.forEach(function (f) { give.push(f.data.buffer); });
+        port.postMessage({ id: id, out: out === undefined ? null : out, error: error }, give);
+      }
       var out = null;
       var error;
       try {
         out = Object.prototype.hasOwnProperty.call(does, e.data.do) ? does[e.data.do](e.data.arg) : null;
       } catch (x) { error = String((x && x.message) || x); }
-      var give = [];
-      if (out instanceof Uint8Array) give.push(out.buffer);
-      else if (Array.isArray(out)) out.forEach(function (f) { give.push(f.data.buffer); });
-      port.postMessage({ id: e.data.id, out: out === undefined ? null : out, error: error }, give);
+      if (out && typeof out.then === 'function') out.then(answer, function (x) { answer(null, String((x && x.message) || x)); });
+      else answer(out, error);
     };
     window.addEventListener('keydown', function (e) {
       if (['Escape', 'GoBack', 'BrowserBack'].indexOf(e.key) < 0) return;

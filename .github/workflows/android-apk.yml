@@ -49,6 +49,12 @@ jobs:
       - name: Assembler l'APK
         working-directory: apps/web/android
         run: ./gradlew assembleDebug --no-daemon
+      - name: Android simulé, gardé d'une fois sur l'autre (Maven limite les téléchargements)
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('apps/web/android/app/build.gradle', 'apps/web/android/app/src/test/**') }}
+          restore-keys: robolectric-
       - name: Tests du son (vrai lecteur Media3)
         working-directory: apps/web/android
         run: ./gradlew :app:testDebugUnitTest --no-daemon

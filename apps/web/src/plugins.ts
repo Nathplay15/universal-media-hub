@@ -232,10 +232,10 @@ export interface DownloadsPlugin {
 export interface PairPlugin {
   /** Démarre une page servie par l'appareil sur le Wi-Fi (« pair » : ajout de source ; « remote » : télécommande) */
   /** `name` : l'appareil s'annonce aussi sur le Wi-Fi sous ce nom */
-  start(req: { id?: 'pair' | 'remote' | 'guest' | 'music' | 'files'; page: string; done: string; token?: string; info?: string; name?: string }): Promise<{ url: string; ip: string; port: number; token: string }>;
+  start(req: { id?: 'pair' | 'remote' | 'guest' | 'music' | 'files' | 'pad'; page: string; done: string; token?: string; info?: string; name?: string }): Promise<{ url: string; ip: string; port: number; token: string }>;
   /** État renvoyé par GET /info (serveur « remote ») */
   setInfo(req: { id?: 'remote'; info: string }): Promise<void>;
-  stop(req?: { id?: 'pair' | 'remote' | 'guest' | 'music' | 'files' }): Promise<void>;
+  stop(req?: { id?: 'pair' | 'remote' | 'guest' | 'music' | 'files' | 'pad' }): Promise<void>;
   /** Cherche les appareils qui s'annoncent (événements « near ») */
   browse(): Promise<void>;
   browseStop(): Promise<void>;
@@ -259,7 +259,7 @@ export const ExternalPlayer = registerPlugin<ExternalPlayerPlugin>('ExternalPlay
 
 export interface PickedFile { uri: string; name: string; size: number; mime?: string }
 export interface MediaPickerPlugin {
-  pick(o?: { books?: boolean }): Promise<{ files: PickedFile[] }>;
+  pick(o?: { books?: boolean; games?: boolean }): Promise<{ files: PickedFile[] }>;
   check(o: { uri: string }): Promise<{ ok: boolean }>;
   release(o: { uri: string }): Promise<void>;
 }

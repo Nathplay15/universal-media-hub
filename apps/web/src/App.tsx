@@ -56,6 +56,7 @@ const PartyPage = lazy(() => import('./pages/PartyPage'));
 const QuizPage = lazy(() => import('./pages/QuizPage'));
 const HomeTvPage = lazy(() => import('./pages/HomeTvPage'));
 const BooksPage = lazy(() => import('./pages/BooksPage'));
+const GamesPage = lazy(() => import('./pages/GamesPage'));
 const ImportPlaylistPage = lazy(() => import('./pages/ImportPlaylistPage'));
 const ChoosePage = lazy(() => import('./pages/ChoosePage'));
 const WeekPage = lazy(() => import('./pages/WeekPage'));
@@ -180,6 +181,7 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   else if (p === '/alarms' && !isKids) page = <AlarmsPage withRef={route.params.get('with') ?? undefined} />;
   else if (p === '/sleep') page = <SleepPage key={key} refId={route.params.get('ref') ?? undefined} />;
   else if (p === '/books') page = <BooksPage />;
+  else if (p === '/games') page = <GamesPage />;
   else if (p === '/home-tv') page = <HomeTvPage key={key} id={route.params.get('id') ?? undefined} add={cachedItem(route.params.get('add') ?? '') ?? undefined} />;
   else if (p === '/party') page = <PartyPage />;
   else if (p === '/quiz') page = <QuizPage />;

@@ -484,9 +484,9 @@ Limits
 - [ ] "Tonight" guide: movies with their rating, and those already on your servers
 
 **Retro games**
-- [ ] Games from the phone, without a RomM server
-- [ ] Several saves per game with a picture, rewind a few seconds, cheat codes
-- [ ] Two players, with a phone as the second gamepad
+- [x] Games from the phone, without a RomM server
+- [x] Several saves per game with a picture, rewind a few seconds, cheat codes
+- [x] Two to four players, with phones as gamepads (web page, nothing to install)
 
 **Music and books**
 - [ ] Playlists for a moment or an activity (morning, sport, evening)

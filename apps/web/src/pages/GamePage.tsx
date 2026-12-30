@@ -3,7 +3,9 @@ import { getGame, getItem } from '../direct/engine';
 import type { GameInfo } from '../direct/types';
 import { useBackClose, whenSettled } from '../lib/backClose';
 import { CORES, NEEDS_BIOS, consoleFor } from '../lib/consoles';
-import { biosOf, gamesStore, hashOf, install, keep, keepFiles, kept, noteGame, offlineGame, pickSave, romOf, savedFiles, startGame, type Running } from '../lib/emulator';
+import { addSlot, biosOf, gamesStore, hashOf, install, keep, keepFiles, kept, noteGame, offlineGame, pickSave, romOf, savedFiles, slotState, startGame, type Running } from '../lib/emulator';
+import { openPads, padAvailable } from '../lib/padServer';
+import { CheatsSheet, PadSheet, SlotsSheet, type OpenPads } from '../ui/GameSheets';
 import { relDate } from '../lib/format';
 import { useImageSrc } from '../lib/nativeImage';
 import { back } from '../lib/router';
@@ -32,6 +34,9 @@ export default function GamePage({ refId }: { refId: string }) {
   const [error, setError] = useState('');
   const [menu, setMenu] = useState(false);
   const [fast, setFast] = useState(false);
+  const [sheet, setSheet] = useState<'slots' | 'cheats' | 'pads' | null>(null);
+  const [canRewind, setCanRewind] = useState(false);
+  const pads = useRef<OpenPads | null>(null);
   const [frozenAt, setFrozenAt] = useState<number>();
   /** Une sauvegarde faite ailleurs est plus récente que la partie figée */
   const [newer, setNewer] = useState(false);
@@ -55,6 +60,7 @@ export default function GamePage({ refId }: { refId: string }) {
   openRef.current = openMenu;
   const closeMenu = () => {
     setMenu(false);
+    setSheet(null);
     if (phaseRef.current !== 'play') return;
     run.current?.resume();
     frame.current?.contentWindow?.focus();
@@ -118,7 +124,7 @@ export default function GamePage({ refId }: { refId: string }) {
       if (!con) throw new Error(tr("Cette console n'est pas prise en charge"));
       info.current = g;
       if (cancelled()) return;
-      if (NEEDS_BIOS.has(con.system) && !g.bios.length) toast(tr("Cette console demande son BIOS : ajoute-le dans RomM si le jeu ne démarre pas"), 'info', undefined, 6000);
+      if (NEEDS_BIOS.has(con.system) && !g.bios.length) toast(refId.startsWith('device:') ? tr("Cette console demande son BIOS : ajoute-le dans « Mes jeux » si le jeu ne démarre pas") : tr("Cette console demande son BIOS : ajoute-le dans RomM si le jeu ne démarre pas"), 'info', undefined, 6000);
       setStep(tr("Installation de la console ({0} Mo, une seule fois)…", [mb(CORES[con.core].size)]));
       await install(con.core, (n, all) => setPct(n / all));
       if (cancelled()) return;
@@ -155,6 +161,7 @@ export default function GamePage({ refId }: { refId: string }) {
       const [r, st] = await Promise.all([startGame(frame.current!, { con, rom, name: g.rom.name, bios, files, touch, cancelled, onMenu: () => openRef.current() }), resume ? frozen.current!().catch(() => null) : null]);
       if (cancelled()) return r.close();
       run.current = r;
+      setCanRewind(r.canRewind);
 
       // Sauvegarde du jeu (pile de la cartouche, carte mémoire)
       const local = await r.save();
@@ -174,6 +181,8 @@ export default function GamePage({ refId }: { refId: string }) {
       }
       if (st) await r.putState(st).catch(() => {});
       if (cancelled()) return;
+      const cheats = gamesStore.get()[refId]?.cheats?.filter((c) => c.on).map((c) => c.code);
+      if (cheats?.length) r.cheats(cheats);
       since.current = Date.now();
       noteGame(refId, { at: Date.now() });
       setPhase('play');
@@ -205,6 +214,8 @@ export default function GamePage({ refId }: { refId: string }) {
       if (native) void NativePlayer.setFullscreen({ on: false }).catch(() => {});
       run.current?.close();
       run.current = null;
+      pads.current?.close();
+      pads.current = null;
     };
   }, [refId]);
 
@@ -227,6 +238,8 @@ export default function GamePage({ refId }: { refId: string }) {
   // Manette : Select + Start ouvre le menu ; dedans, la croix et A / B suffisent
   const menuRef = useRef(menu);
   menuRef.current = menu;
+  const sheetRef = useRef(sheet);
+  sheetRef.current = sheet;
   const closeRef = useRef(closeMenu);
   closeRef.current = closeMenu;
   useEffect(() => {
@@ -255,7 +268,7 @@ export default function GamePage({ refId }: { refId: string }) {
           all[(i + go + all.length) % all.length].focus();
         }
         if (hit('b0')) all[i]?.click();
-        if (hit('b1')) closeRef.current();
+        if (hit('b1')) (sheetRef.current ? setSheet(null) : closeRef.current());
       }
       was = now;
     }, 60);
@@ -273,10 +286,39 @@ export default function GamePage({ refId }: { refId: string }) {
     closeMenu();
     f();
   };
+  /** Le jeu tourne à nouveau : son image et son état sont ceux du même instant, à un souffle près */
+  const keepMoment = async () => {
+    const r = run.current;
+    if (!r) return;
+    const [st, shot] = await Promise.all([r.state(), r.shot()]);
+    if (!st) return toast(tr("Cette console ne permet pas de garder un moment"), 'info');
+    await addSlot(refId, st, shot);
+    await store(true).then(() => toast(tr("Moment gardé"), 'ok'), () => toast(tr("Moment gardé sur cet appareil"), 'info'));
+  };
+  const goTo = async (at: number | 'last') => {
+    const b = at === 'last' ? await kept(`state/${refId}`).then(async (x) => x && new Uint8Array(await x.arrayBuffer())) : await slotState(refId, at);
+    if (b) await run.current?.putState(b).catch(() => {});
+    else toast(tr("Ce moment n'est plus sur l'appareil"), 'err');
+  };
+  /** Le programme remonte six images à la fois : dix secondes de jeu en moins de deux */
+  const goBack = () => {
+    run.current?.rewind(true);
+    window.setTimeout(() => run.current?.rewind(false), 10_000 / 6);
+  };
+  const showPads = async () => {
+    try {
+      pads.current ??= await openPads(title || tr("Jeu"), (p, b, down) => run.current?.press(p, b, down));
+      setSheet('pads');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    }
+  };
+  const hold = (on: boolean) => () => run.current?.rewind(on);
 
   return (
     <div className="game">
       <iframe ref={frame} title={title || tr("Jeu")} className={phase === 'play' ? '' : 'off'} sandbox="allow-scripts allow-pointer-lock" allow="gamepad *; autoplay *; fullscreen *; screen-wake-lock *; focus-without-user-activation *" />
+      {phase === 'play' && !menu && !TV() && canRewind && <button className="icon-btn glass game-rewind" onPointerDown={hold(true)} onPointerUp={hold(false)} onPointerCancel={hold(false)} onPointerLeave={hold(false)} onContextMenu={(e) => e.preventDefault()} aria-label={tr("Revenir en arrière (garder appuyé)")}><Icon name="rotate-ccw" size={18} /></button>}
       {phase === 'play' && !menu && !TV() && <button className="icon-btn glass game-menu" onClick={openMenu} aria-label={tr("Menu du jeu")}><Icon name="pause" size={18} /></button>}
       {phase !== 'play' && (
         <div className="game-wait">
@@ -301,16 +343,19 @@ export default function GamePage({ refId }: { refId: string }) {
           {phase === 'error' && <><p role="alert">{error}</p><button className="btn btn-accent" autoFocus onClick={() => back('/libraries')}>{tr("Retour")}</button></>}
         </div>
       )}
-      {menu && phase === 'play' && (
+      {menu && phase === 'play' && sheet === 'slots' && <SlotsSheet refId={refId} last={gamesStore.get()[refId]?.state} onPick={(at) => act(() => void goTo(at))()} onClose={() => setSheet(null)} />}
+      {menu && phase === 'play' && sheet === 'cheats' && <CheatsSheet refId={refId} apply={(c) => run.current?.cheats(c)} onClose={() => setSheet(null)} />}
+      {menu && phase === 'play' && sheet === 'pads' && pads.current && <PadSheet pads={pads.current} onClose={closeMenu} />}
+      {menu && phase === 'play' && !sheet && (
         <Sheet over onClose={closeMenu} label={tr("Menu du jeu")}>
           <div className="sheet-title">{title || tr("Jeu")}</div>
           <SheetItem icon={<Icon name="play" />} label={tr("Reprendre")} onClick={closeMenu} />
-          <SheetItem icon={<Icon name="download" />} label={tr("Garder ce moment")} onClick={act(() => void store(true).then(() => toast(tr("Moment gardé"), 'ok'), () => toast(tr("Moment gardé sur cet appareil"), 'info')))} />
-          <SheetItem icon={<Icon name="replay" />} label={tr("Revenir au moment gardé")} onClick={act(() => void kept(`state/${refId}`).then(async (b) => {
-            if (!b) return toast(tr("Aucun moment gardé pour ce jeu"), 'info');
-            await run.current?.putState(new Uint8Array(await b.arrayBuffer())).catch(() => {});
-          }))} />
+          <SheetItem icon={<Icon name="download" />} label={tr("Garder ce moment")} onClick={act(() => void keepMoment().catch((e: Error) => toast(e.message, 'err')))} />
+          <SheetItem icon={<Icon name="image" />} label={tr("Moments gardés")} right={<Icon name="chevron-right" size={18} />} onClick={() => setSheet('slots')} />
+          {canRewind && <SheetItem icon={<Icon name="replay" />} label={tr("Revenir 10 secondes en arrière")} onClick={act(goBack)} />}
           <SheetItem icon={<Icon name="forward" />} active={fast} label={fast ? tr("Vitesse normale") : tr("Accélérer le jeu")} onClick={act(() => { run.current?.fast(!fast); setFast(!fast); })} />
+          {padAvailable() && <SheetItem icon={<Icon name="phone" />} label={tr("Un téléphone comme manette")} onClick={() => void showPads()} />}
+          <SheetItem icon={<Icon name="key" />} label={tr("Codes de triche")} right={<Icon name="chevron-right" size={18} />} onClick={() => setSheet('cheats')} />
           {!TV() && <SheetItem icon={<Icon name="gamepad" />} label={tr("Choisir les touches")} onClick={act(() => run.current?.controls())} />}
           <SheetItem icon={<Icon name="refresh" />} label={tr("Redémarrer la console")} onClick={act(() => run.current?.restart())} />
           <SheetItem icon={<Icon name="x" />} label={tr("Quitter le jeu")} onClick={() => void leave()} />
