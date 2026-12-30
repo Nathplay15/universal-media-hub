@@ -21,7 +21,7 @@ import { playExternal, useExternalFor } from '../player/external';
 type Before = { list: Trailer[]; at: number };
 type Loaded = { item: MediaItem; stream: Awaited<ReturnType<typeof getStream>>; opts: StreamOpts };
 
-export default function PlayerPage({ refId, start, trailer, tv }: { refId: string; start: string | null; trailer?: boolean; /** Chaîne maison et rang dans sa grille */ tv?: { id: string; n: number } }) {
+export default function PlayerPage({ refId, start, trailer, tv, mode }: { mode?: 'shuffle' | 'marathon'; refId: string; start: string | null; trailer?: boolean; /** Chaîne maison et rang dans sa grille */ tv?: { id: string; n: number } }) {
   const [data, setData] = useState<Loaded | null>(null);
   const [before, setBefore] = useState<Before | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +55,7 @@ export default function PlayerPage({ refId, start, trailer, tv }: { refId: strin
         const found = item ?? cached;
         if (!found) throw new Error(tr("Élément introuvable"));
         // Bande-annonce : jamais dans l'historique, la reprise ni « À suivre »
-        const it = trailer || tv ? { ...found, extra: { ...found.extra, trailer: true, ...(tv ? { homeTv: tv } : {}) } } : found;
+        const it = trailer || tv ? { ...found, extra: { ...found.extra, trailer: true, ...(tv ? { homeTv: tv } : {}) } } : mode ? { ...found, extra: { ...found.extra, chain: mode } } : found;
         if (stream.kind === 'remote') {
           navigate(routes.remote(splitRef(refId).instanceId, refId), true);
           return;
@@ -101,7 +101,7 @@ export default function PlayerPage({ refId, start, trailer, tv }: { refId: strin
             const h = getLocalProgress(refId);
             const at = start ?? (h && !h.watched ? String(Math.floor(h.position)) : '');
             toast(tr("{0} : lecture depuis {1}", [it.seriesTitle ?? it.title, r.source]), 'ok', undefined, 5000);
-            navigate(routes.play(r.item.id, at ? `&start=${at}` : ''), true);
+            navigate(routes.play(r.item.id, (at ? `&start=${at}` : '') + (mode ? `&mode=${mode}` : '')), true);
             return;
           }
         }

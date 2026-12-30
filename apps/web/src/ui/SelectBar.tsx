@@ -8,6 +8,8 @@ import { forEachItem, selectStore, WATCHABLE } from '../lib/selection';
 import { isFavorite, useStore } from '../lib/store';
 import { isAudio } from '../lib/actions';
 import { canAddToPlaylist, showAddToPlaylist } from './PlaylistSheet';
+import { canMarathon, marathonDraft } from '../lib/marathon';
+import { navigate } from '../lib/router';
 import { Icon } from './icons';
 import { toast } from './toast';
 import { tr } from '../i18n';
@@ -74,6 +76,7 @@ function Bar({ list }: { list: MediaItem[] }) {
       <div className="a">
         {act(seen ? 'eye-off' : 'check-circle', seen ? tr("Non vu") : tr("Vu"), () => void run(videos, (i) => setWatched(i, !seen), seen ? tr("Marqué comme non vu") : tr("Marqué comme vu")), videos.length > 0)}
         {act(liked ? 'bookmark-fill' : 'bookmark', tr("Ma liste"), () => void run(list, (i) => setFavorite(i, !liked), liked ? tr("Retiré de Ma liste") : tr("Ajouté à Ma liste")))}
+        {act('clock', tr("Marathon"), () => { marathonDraft.list = videos.filter(canMarathon); marathonDraft.title = ''; close(); navigate('/marathon'); }, videos.filter(canMarathon).length > 1)}
         {act('queue', tr("Playlist"), () => { const l = list; close(); showAddToPlaylist(l); }, lists)}
         {act('download', tr("Télécharger"), () => { const l = wanted; close(); void downloadItem(l); }, wanted.length > 0)}
         {act('trash', tr("Effacer d'ici"), () => { if (window.confirm(tr("Supprimer {0} téléchargement(s) de cet appareil ?", [kept.length]))) void run(kept, (i) => removeDownload(i.id), tr("Téléchargements supprimés")); }, kept.length > 0)}

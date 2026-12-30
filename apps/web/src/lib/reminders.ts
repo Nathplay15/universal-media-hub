@@ -66,6 +66,14 @@ export async function addReminder(channelRef: string, channelName: string, p: Gu
   return true;
 }
 
+/** Marathon programmé : une notification à l'heure dite, qui ouvre sa page */
+export async function marathonReminder(title: string, at: number): Promise<void> {
+  if (!native()) return;
+  const perm = await LocalNotifications.requestPermissions().catch(() => ({ display: 'denied' }));
+  if (perm.display !== 'granted') return;
+  await LocalNotifications.schedule({ notifications: [{ id: 27_000_001, title, body: tr("Le marathon commence"), schedule: { at: new Date(at), allowWhileIdle: true }, extra: { route: '/marathon' } }] });
+}
+
 /* Dans l'app ouverte (et dans le navigateur, sans notifications) : un message au bon moment */
 const armed = new Map<string, number>();
 function armInApp(): void {

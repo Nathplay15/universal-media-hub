@@ -1,3 +1,5 @@
+import { Extra } from '../ui/Extra';
+import { playRandom } from '../lib/randomEpisode';
 import { openExternal } from '../lib/external';
 import { useEffect, useMemo, useState } from 'react';
 import { Sheet, SheetItem } from '../ui/Sheet';
@@ -319,6 +321,12 @@ export default function ItemPage({ refId }: { refId: string }) {
             {tr("Aléatoire")}
           </div>
         )}
+        {it.type === 'show' && (
+          <div className="action-col">
+            <button className="icon-btn" onClick={() => void playRandom(it.id).catch((e: Error) => toast(e.message, 'err'))} aria-label={tr("Épisode au hasard")}><Icon name="shuffle" size={20} /></button>
+            {tr("Au hasard")}
+          </div>
+        )}
         {plEditable && children && (
           <div className={`action-col ${editing ? 'on' : ''}`}>
             <button className="icon-btn" onClick={() => setEditing((v) => !v)} aria-label={tr("Modifier")}><Icon name="list" size={20} /></button>
@@ -403,7 +411,7 @@ export default function ItemPage({ refId }: { refId: string }) {
 
       {(it.type === 'movie' || it.type === 'episode') && <MomentsRow refId={it.id} />}
 
-      {(it.type === 'movie' || it.type === 'show') && !isKids && <PersonalNote it={it} />}
+      {(it.type === 'movie' || it.type === 'show') && !isKids && <Extra><PersonalNote it={it} /></Extra>}
 
       <div className="facts">
         {it.genres?.length ? <div className="fact"><div className="k">{tr("Genres")}</div><div className="v">{it.genres.join(', ')}</div></div> : null}
@@ -414,7 +422,7 @@ export default function ItemPage({ refId }: { refId: string }) {
         ) : null}
       </div>
 
-      {(it.type === 'movie' || it.type === 'show') && <Warnings it={it} />}
+      {(it.type === 'movie' || it.type === 'show') && <Extra><Warnings it={it} /></Extra>}
 
       {it.type === 'show' && children && children.length > 0 && (
         <section className="section">
@@ -467,6 +475,7 @@ export default function ItemPage({ refId }: { refId: string }) {
               </button>
             )}
           </div>
+          {!isKids && saga.total - saga.seen > 1 && <Extra><button className="btn btn-sm btn-soft" style={{ margin: '4px 0 10px' }} onClick={() => navigate(`/marathon?ref=${encodeURIComponent(it.id)}`)}><Icon name="clock" size={16} /> {tr("Préparer un marathon")}</button></Extra>}
           <div className="saga-bar"><div style={{ width: `${(saga.seen / saga.total) * 100}%` }} /></div>
           {saga.next && <div className="saga-next">{tr("Ensuite : {0}", [saga.next.title + (saga.next.year ? ` (${saga.next.year})` : '')])}</div>}
         </div>

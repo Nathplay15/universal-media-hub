@@ -1,3 +1,4 @@
+import { Extra } from '../ui/Extra';
 import { remoteKeysAvailable } from '../lib/remoteKeys';
 import { SPOTIFY_REDIRECT, spotifyAuth, spotifyLogin, spotifyLogout } from '../lib/spotify';
 import { testYoutubeKey } from '../lib/youtube';
@@ -286,14 +287,22 @@ function Overview() {
         </div>
       </div>
 
+      <Group title={tr("Facile")}>
+        <Toggle k="simpleMode" icon="sun" color="linear-gradient(135deg,#38ef7d,#11998e)" title={tr("Mode simple")} sub={tr("Seulement l'essentiel : regarder, écouter, chercher. Le reste est caché, rien n'est perdu.")} />
+        <Extra><Row icon="sparkles" color="linear-gradient(135deg,#f953c6,#7c5cff)" title={tr("Découvrir l'app")} sub={tr("Les fonctions utiles avec tes sources, à essayer")} onClick={() => navigate('/discover')} /></Extra>
+      </Group>
+
       <Group title={tr("Personnalisation")}>
         <Row icon="palette" color="linear-gradient(135deg,#ff6b5b,#ec4899)" title={tr("Apparence")} sub={tr("Thème, couleur, taille des affiches")} value={s.theme === 'oled' ? 'OLED' : s.theme === 'light' ? tr("Clair") : s.theme === 'auto' ? tr("Auto") : tr("Sombre")} onClick={() => navigate(routes.settings('appearance'))} />
         <Row icon="play" color="linear-gradient(135deg,#7c5cff,#5b7cff)" title={tr("Lecture")} sub={tr("Qualité, sous-titres, épisode suivant, intro")} onClick={() => navigate(routes.settings('playback'))} />
+        <Extra>
         <Row icon="music" color="linear-gradient(135deg,#ff6a88,#b06bff)" title={tr("Musique")} sub={tr("Égaliseur, fondu enchaîné, casque, voiture")} onClick={() => navigate(routes.settings('music'))} />
         {canUseDownloads() && <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Téléchargements")} sub={tr("Wi-Fi, qualité, emplacement, ménage")} onClick={() => navigate(routes.settings('downloads'))} />}
         <Row icon="bell" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Notifications")} sub={tr("Nouveaux épisodes, résumé, serveur en panne")} onClick={() => navigate(routes.settings('notifications'))} />
+        </Extra>
         <Row icon="shield" color="linear-gradient(135deg,#1fbf8f,#0b8f6a)" title={tr("Contrôle parental")} sub={tr("Code, âge maximal des contenus")} value={s.parentalMaxAge ? tr("{0} ans", [s.parentalMaxAge]) : tr("Désactivé")} onClick={() => navigate(routes.settings('parental'))} />
         <Row icon="users" color="linear-gradient(135deg,#ff9a44,#fc6076)" title={tr("Profils")} sub={tr("Plusieurs personnes sur cet appareil, chacune avec ses comptes")} value={currentProfileName()} onClick={() => navigate(routes.settings('profiles'))} />
+        <Extra>
         {Capacitor.isNativePlatform() && (document.documentElement.classList.contains('tv') ? (
           <Row icon="remote" color="linear-gradient(135deg,#7c5cff,#2fb5ff)" title={tr("Télécommande sur le téléphone")} sub={tr("Pilote la TV et envoie-lui des films depuis ton téléphone")} value={s.phoneRemote ? tr("Activée") : tr("Désactivée")} onClick={() => navigate(routes.settings('tv'))} />
         ) : (
@@ -302,10 +311,11 @@ function Overview() {
         {remoteKeysAvailable() && <Row icon="remote" color="linear-gradient(135deg,#f7971e,#ff5f6d)" title={tr("Boutons de la télécommande")} sub={tr("Un appui long ouvre ta chaîne préférée ou une page")} onClick={() => navigate('/buttons')} />}
         {guestAvailable() && <Row icon="users" color="linear-gradient(135deg,#11998e,#38ef7d)" title={tr("Mode invité")} sub={tr("Un QR code pour que tes invités proposent un titre, sans accès aux réglages")} onClick={() => navigate(routes.settings('guest'))} />}
         <Row icon="podcast" color="linear-gradient(135deg,#8e2de2,#c86dd7)" title={tr("Découvrir des podcasts")} sub={tr("Recherche et abonnement en un geste")} onClick={() => navigate('/podcasts')} />
+        </Extra>
       </Group>
 
       <Group title={tr("Données")}>
-        <Row icon="link" color="linear-gradient(135deg,#01b4e4,#90cea1)" title={tr("Services")} sub={tr("TMDB, OMDb, Trakt, Last.fm, ListenBrainz")} value={[s.tmdbKey && 'TMDB', s.omdbKey && 'OMDb', s.traktToken && 'Trakt', s.lastfmSession && 'Last.fm', s.listenbrainzToken && 'ListenBrainz'].filter(Boolean).join(' · ') || undefined} onClick={() => navigate(routes.settings('services'))} />
+        <Extra><Row icon="link" color="linear-gradient(135deg,#01b4e4,#90cea1)" title={tr("Services")} sub={tr("TMDB, OMDb, Trakt, Last.fm, ListenBrainz")} value={[s.tmdbKey && 'TMDB', s.omdbKey && 'OMDb', s.traktToken && 'Trakt', s.lastfmSession && 'Last.fm', s.listenbrainzToken && 'ListenBrainz'].filter(Boolean).join(' · ') || undefined} onClick={() => navigate(routes.settings('services'))} /></Extra>
         <Row icon="download" color="linear-gradient(135deg,#1fbf8f,#11998e)" title={tr("Sauvegarde et restauration")} sub={tr("Exporter réglages, historique, Ma liste et sources")} onClick={() => navigate(routes.settings('data'))} />
         <Row icon="bug" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Tester mon appareil")} sub={tr("Serveurs, image, son, notifications, rapport à partager")} onClick={() => navigate(routes.settings('diagnostic'))} />
         <Row icon="info" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("À propos")} value={`v${APP_VERSION}`} onClick={() => navigate(routes.settings('about'))} />

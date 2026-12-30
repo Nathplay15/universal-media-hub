@@ -275,6 +275,8 @@ export interface Settings {
   language: 'auto' | Lang;
   startPage: 'home' | 'libraries' | 'mylist' | 'live' | 'downloads' | 'requests';
   homeShowLibraries: boolean;
+  /** Mode simple : seulement regarder, écouter et chercher */
+  simpleMode: boolean;
   /** Rangées du moment en premier (matin : podcasts, musique ; soir : films, séries, télé) */
   homeByTime: boolean;
   onboarded: boolean;
@@ -448,6 +450,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: 'auto',
   startPage: 'home',
   homeShowLibraries: true,
+  simpleMode: false,
   homeByTime: false,
   onboarded: false,
   posterColors: true,

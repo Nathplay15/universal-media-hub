@@ -65,6 +65,7 @@ export function startRemoteKeys(): () => void {
     }
     const a = remoteKeysStore.get().find((x) => x.code === k.code);
     if (!a) return;
+    if (a.to === VOICE) return void import('./voice').then((x) => x.listenAndRun());
     // Même chaîne déjà à l'écran : rien à relancer
     if (location.hash === `#${a.to}`) return;
     toast(a.title, 'info', undefined, 1800);
@@ -75,10 +76,13 @@ export function startRemoteKeys(): () => void {
   return () => window.removeEventListener('umh-key', on);
 }
 
+/** Pas une page : ouvre le micro là où on est */
+const VOICE = 'voice';
 export const PAGES = (): { title: string; to: string }[] => [
   { title: tr("Accueil"), to: '/' },
   { title: tr("TV en direct"), to: '/live' },
   { title: tr("Films de ce soir"), to: '/tonight' },
+  { title: tr("Commander à la voix"), to: VOICE },
   { title: tr("Rechercher à la voix"), to: '/search?voice=1' },
   { title: tr("Ma liste"), to: '/mylist' },
   { title: tr("Téléchargements"), to: '/downloads' },

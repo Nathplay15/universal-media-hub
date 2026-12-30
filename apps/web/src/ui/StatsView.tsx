@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { saveText } from '../lib/saveText';
 import { Sheet } from './Sheet';
+import { MonthRecap } from './MonthRecap';
 import { Icon } from './icons';
 import { dailyStore, dayKey, historyStore, useStore, type StatKind } from '../lib/store';
 import { fmtDuration } from '../lib/format';
@@ -98,6 +99,7 @@ export function StatsView() {
   }, [history, daily]);
 
   const [recap, setRecap] = useState(false);
+  const [month, setMonth] = useState(false);
   const year = new Date().getFullYear();
   // Récap de l'année : jours d'écoute, temps total, jour de la semaine préféré
   const yr = useMemo(() => {
@@ -179,9 +181,11 @@ export function StatsView() {
       {s.artists.length > 0 && <Top title={tr("Artistes les plus écoutés")} rows={s.artists.map(([k, v]) => ({ name: k, value: tr("{0} écoute(s)", [v.n]), n: v.n, img: v.img }))} />}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', margin: '22px var(--pad) 0' }}>
         {yr.secs > 0 && <button className="btn btn-accent" onClick={() => setRecap(true)}><Icon name="sparkles" size={17} /> {tr("Mon récap {0}", [year])}</button>}
+        <button className="btn btn-soft" onClick={() => setMonth(true)}><Icon name="image" size={17} /> {tr("Bilan du mois")}</button>
         <button className="btn btn-soft" onClick={() => void exportCsv()}><Icon name="download" size={17} /> {tr("Exporter (CSV)")}</button>
       </div>
       <p className="muted" style={{ fontSize: '.74rem', textAlign: 'center', margin: '14px var(--pad) 0' }}>{tr("Ces statistiques restent sur ce téléphone.")}</p>
+      {month && <MonthRecap hours={hours} onClose={() => setMonth(false)} />}
       {recap && (
         <Sheet onClose={() => setRecap(false)} label={tr("Mon récap {0}", [year])}>
           <div className="recap">

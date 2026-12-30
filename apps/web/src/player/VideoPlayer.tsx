@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type Hls from 'hls.js';
 import { Capacitor } from '@capacitor/core';
 import type { MediaItem, StreamInfo } from '@umh/types';
-import { channelList, getChildren, getStream, nextUp, reportPlayback, tvGuide, type StreamOpts } from '../direct/engine';
+import { cachedItem, channelList, getChildren, getStream, nextUp, reportPlayback, tvGuide, type StreamOpts } from '../direct/engine';
 import { recordPlayStart, recordProgress, setSetting, settingsStore, useSettings } from '../lib/store';
 import { endsAt, epCode, fmtClock } from '../lib/format';
 import { navigate, routes } from '../lib/router';
@@ -15,6 +15,11 @@ import { Icon } from '../ui/icons';
 import { Img } from '../ui/Img';
 import { afterSlot } from '../lib/homeTv';
 import { RecordSheet, useRecordsHere } from '../ui/Recordings';
+import { Extra } from '../ui/Extra';
+import { marathonAfter, marathonStore } from '../lib/marathon';
+import { randomEpisode, shufflePath } from '../lib/randomEpisode';
+import { listenAndRun, voiceReady } from '../lib/voice';
+import type { VoiceCmd } from '../lib/voiceCmd';
 import { Sheet, SheetItem } from '../ui/Sheet';
 import { toast, Toasts } from '../ui/toast';
 import { showCastPicker } from '../ui/CastUi';
@@ -1076,6 +1081,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   /** Chaîne maison : on enchaîne sur la grille, pas sur l'épisode suivant */
   const homeTv = item.extra?.homeTv as { id: string; n: number } | undefined;
   const homeNext = useRef('');
+  /** Épisodes au hasard, ou marathon */
+  const chain = item.extra?.chain as 'shuffle' | 'marathon' | undefined;
   useEffect(() => {
     if (isLive) {
       channelList(item.id).then((l) => setChannels(visibleChannels(l, settingsStore.get().groupChannels))).catch(() => {});
@@ -1086,11 +1093,21 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       homeNext.current = x.path;
       setNext(x.item);
     }).catch(() => {});
+    else if (chain === 'marathon') {
+      const n = marathonAfter(item.id);
+      if (!n) return;
+      homeNext.current = `/marathon?after=${encodeURIComponent(item.id)}`;
+      setNext(cachedItem(n.ref) ?? { id: n.ref, provider: n.ref.split(':')[0], type: 'movie', title: n.title, poster: n.poster, duration: n.duration });
+    } else if (chain === 'shuffle' && item.seriesId) void randomEpisode(item.seriesId, item.id).then((n) => {
+      if (!n) return;
+      homeNext.current = shufflePath(n.id);
+      setNext(n);
+    }).catch(() => {});
     else if (!item.extra?.trailer) nextUp(item).then(setNext).catch(() => {});
   }, [item, isLive]);
 
   const goNext = useCallback(() => {
-    if (next) navigate(homeTv ? homeNext.current : routes.play(next.id, '&start=0'), true);
+    if (next) navigate(homeNext.current || routes.play(next.id, '&start=0'), true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [next]);
   const [still, setStill] = useState(false);
@@ -1250,7 +1267,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
         onExit();
         return;
       }
-      if (next && (homeTv || s.autoplayNext)) autoNext();
+      if (chain === 'marathon' && !next) marathonStore.set(null);
+      if (next && (homeTv || chain === 'marathon' || s.autoplayNext)) autoNext();
       else setUi(true);
     };
     el.addEventListener('ended', onEnded);
@@ -1431,6 +1449,50 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       }
     };
   }, [goNext, isLive, item, next, s.seekStep, seekBy, seekTo, togglePlay, zap]);
+
+  /** Commandes à la voix (voir lib/voice) */
+  const voiceDo = useRef<(c: VoiceCmd) => void>(() => {});
+  voiceDo.current = (c) => {
+    const el = v();
+    if (!el) return;
+    if (c.do === 'pause') spokePause.current = true;
+    if (c.do === 'pause' || c.do === 'resume') return void (el.paused === (c.do === 'resume') && togglePlay());
+    if (c.do === 'seek') return seekBy(c.by);
+    if (c.do === 'jump') return seekTo(c.to);
+    if (c.do === 'next') return isLive ? zap(1) : next ? goNext() : toast(tr("Rien à suivre"), 'info');
+    if (c.do === 'subs') {
+      if (c.lang === 'off') return chooseSub(-1);
+      const fit = subs.map((x, i) => ({ x, i })).filter(({ x }) => !c.lang || langCode(x.language) === c.lang);
+      const pick = fit.find(({ x }) => !/forc/i.test(x.label)) ?? fit[0];
+      if (!pick) return toast(tr("Pas de sous-titres dans cette langue"), 'info');
+      chooseSub(pick.i);
+      return toast(tr("Sous-titres : {0}", [pick.x.label]), 'ok');
+    }
+    if (c.do === 'audio') {
+      const i = audioOptions.findIndex((_, n) => langCode(audioLangOf(n)) === c.lang);
+      if (i < 0) return toast(tr("Pas de piste audio dans cette langue"), 'info');
+      chooseAudio(i);
+    }
+  };
+  useEffect(() => {
+    const on = (e: Event) => voiceDo.current((e as CustomEvent<VoiceCmd>).detail);
+    window.addEventListener('umh-voice', on);
+    return () => window.removeEventListener('umh-voice', on);
+  }, []);
+  const [canTalk, setCanTalk] = useState(false);
+  useEffect(() => void voiceReady().then(setCanTalk), []);
+  const talk = () => {
+    setSheet(null);
+    const el = v();
+    const was = !!el && !el.paused;
+    if (was) el.pause();
+    void listenAndRun().finally(() => {
+      // « Pause » dite à la voix : on reste en pause
+      if (was && !spokePause.current && v()?.paused) void v()!.play().catch(() => {});
+      spokePause.current = false;
+    });
+  };
+  const spokePause = useRef(false);
 
   /** Programme en cours repris depuis son début (chaînes avec replay) */
   const startOver = async () => {
@@ -1861,6 +1923,19 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
   const audioOptions = found.length ? found.map((a, i) => ({ id: String(i), label: trackName(a, i), language: a.language })) : nativeEl ? stream.audioTracks : hlsAudio.length > 1 ? hlsAudio.map((a, i) => ({ id: String(i), label: a.name || a.lang || tr("Piste {0}", [i + 1]) })) : stream.audioTracks;
   const recHere = useRecordsHere(item.id);
   const curAudioId = found.length ? String(Math.max(0, found.findIndex((a) => a.selected))) : nativeEl && stream.audioTracks[nativeAudio] ? stream.audioTracks[nativeAudio].id : hlsAudio.length > 1 ? String(hlsAudioIdx) : String(streamOpts.audioIndex ?? stream.audioTracks.find((a) => a.default)?.id ?? stream.audioTracks[0]?.id);
+  const audioLangOf = (i: number) => (nativeEl ? (audioOptions[i] as { language?: string })?.language : hlsAudio.length > 1 ? hlsAudio[i]?.lang : stream.audioTracks.find((t) => t.id === audioOptions[i]?.id)?.language);
+  const chooseAudio = (i: number) => {
+    const a = audioOptions[i];
+    if (sKey) setShowPrefs(item, { audioLang: langCode(audioLangOf(i)) || undefined, audioLabel: a.label });
+    if (nativeEl && (streamOpts.native || found.length)) {
+      nativeEl.selectTrack('audio', i);
+      setNativeAudio(i);
+      toast(tr("Piste audio : {0}", [a.label]), 'ok');
+    } else if (hlsAudio.length > 1 && hls.current) {
+      hls.current.audioTrack = i;
+      setHlsAudioIdx(i);
+    } else void reload({ audioIndex: parseInt(a.id, 10) }, tr("Piste audio : {0}", [a.label]));
+  };
   const qualityLabel = level >= 0 && levels[level]?.height ? `${levels[level].height}p` : streamOpts.maxBitrate ? stream.qualities.find((q) => q.bitrate === streamOpts.maxBitrate)?.label ?? tr("Personnalisée") : tr("Auto");
   const allStreams = (stream.extra?.allStreams as { index: number; label: string; url: string }[] | undefined) ?? [];
   const shownTime = seekDrag !== null ? seekDrag * dur : time;
@@ -2149,27 +2224,28 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
       {sheet === 'settings' && (
         <Sheet container={wrap.current} onClose={() => setSheet(null)} label={tr("Réglages de lecture")}>
           <div className="sheet-title">{tr("Lecture")}</div>
+          {canTalk && <SheetItem icon={<Icon name="mic" />} label={tr("Commander à la voix")} right={tr("« avance de 5 minutes »")} onClick={talk} />}
           <SheetItem icon={<Icon name="cc" />} label={tr("Sous-titres")} right={subIdx >= 0 ? subs[subIdx]?.label : tr("Désactivés")} onClick={() => setSheet('subs')} />
           {audioOptions.length > 1 && <SheetItem icon={<Icon name="music" />} label={tr("Piste audio")} right={audioOptions.find((a) => a.id === curAudioId)?.label} onClick={() => setSheet('audio')} />}
           {!!item.extra?.catchup && <SheetItem icon={<Icon name="rotate-ccw" />} label={tr("Revoir le programme depuis le début")} onClick={() => { setSheet(null); void startOver(); }} />}
           {isLive && recHere && <SheetItem icon={<span className="rec-dot big" />} label={tr("Enregistrer sur cet appareil")} onClick={() => setSheet('record')} />}
           {isLive && versions.current.length > 1 && <SheetItem icon={<Icon name="layers" />} label={tr("Version de la chaîne")} right={qualityName(channelQuality(item.title)) || item.title} onClick={() => setSheet('versions')} />}
           {(levels.length > 1 || stream.qualities.length > 0 || allStreams.length > 1) && <SheetItem icon={<Icon name="layers" />} label={tr("Qualité")} right={qualityLabel} onClick={() => setSheet('quality')} />}
-          {!isLive && subs.some((t) => t.burn === undefined && (t.cues || t.url)) && <SheetItem icon={<Icon name="search" />} label={tr("Chercher une réplique")} onClick={() => setSheet('dialogue')} />}
+          <Extra>{!isLive && subs.some((t) => t.burn === undefined && (t.cues || t.url)) && <SheetItem icon={<Icon name="search" />} label={tr("Chercher une réplique")} onClick={() => setSheet('dialogue')} />}</Extra>
           {(item.type === 'movie' || item.type === 'episode') && !item.extra?.trailer && <SheetItem icon={<Icon name="user" />} label={tr("C'est qui ?")} onClick={() => setSheet('cast')} />}
           {!isLive && !sync.group && <SheetItem icon={<Icon name="gauge" />} label={tr("Vitesse")} right={rate === 1 ? tr("Normale") : `${rate}×`} onClick={() => setSheet('speed')} />}
           <SheetItem icon={<Icon name="aspect" />} label={tr("Format d'image")} right={aspect === 'contain' ? tr("Adapter") : aspect === 'cover' ? tr("Remplir (zoom)") : aspect === 'crop' ? tr("Sans bandes noires") : tr("Étirer")} onClick={() => setSheet('aspect')} />
-          <SheetItem icon={<Icon name="sliders" />} label={tr("Réglage de l'image")} right={isPlain(pic) ? tr("D'origine") : tr("Ajustée")} onClick={() => setSheet('picture')} />
-          {nativeEl && <SheetItem icon={<Icon name="image" />} label={tr("Capturer l'image")} onClick={takePicture} />}
-          {nativeEl && !isLive && stream.url && !sync.group && <SheetItem icon={<Icon name="share" />} label={tr("Partager un extrait")} onClick={() => setSheet('clip')} />}
-          {!isLive && !sync.group && <SheetItem icon={<Icon name="repeat" />} label={loop ? tr("Arrêter la boucle") : tr("Répéter un passage")} active={!!loop} onClick={() => { setLoop(loop ? null : { a: v()?.currentTime ?? 0 }); setSheet(null); }} />}
+          <Extra><SheetItem icon={<Icon name="sliders" />} label={tr("Réglage de l'image")} right={isPlain(pic) ? tr("D'origine") : tr("Ajustée")} onClick={() => setSheet('picture')} /></Extra>
+          <Extra>{nativeEl && <SheetItem icon={<Icon name="image" />} label={tr("Capturer l'image")} onClick={takePicture} />}</Extra>
+          <Extra>{nativeEl && !isLive && stream.url && !sync.group && <SheetItem icon={<Icon name="share" />} label={tr("Partager un extrait")} onClick={() => setSheet('clip')} />}</Extra>
+          <Extra>{!isLive && !sync.group && <SheetItem icon={<Icon name="repeat" />} label={loop ? tr("Arrêter la boucle") : tr("Répéter un passage")} active={!!loop} onClick={() => { setLoop(loop ? null : { a: v()?.currentTime ?? 0 }); setSheet(null); }} />}</Extra>
           <SheetItem icon={<Icon name="moon" />} label={tr("Minuterie de sommeil")} right={sleepLabel} onClick={() => setSheet('sleep')} />
-          <SheetItem icon={<Icon name="sliders" />} label={tr("Style des sous-titres")} onClick={() => setSheet('subStyle')} />
+          <Extra><SheetItem icon={<Icon name="sliders" />} label={tr("Style des sous-titres")} onClick={() => setSheet('subStyle')} /></Extra>
           {nativeEl && <SheetItem icon={<Icon name="moon" />} label={tr("Mode nuit")} right={s.nightMode ? tr("Activé") : tr("Désactivé")} active={s.nightMode} onClick={() => { setSetting('nightMode', !s.nightMode); toast(!s.nightMode ? tr("Mode nuit : explosions moins fortes, voix plus audibles") : tr("Mode nuit désactivé"), 'info'); }} />}
           {nativeEl && <SheetItem icon={<Icon name="mic" />} label={tr("Voix plus claires")} right={s.dialogBoost ? tr("Activé") : tr("Désactivé")} active={s.dialogBoost} onClick={() => setSetting('dialogBoost', !s.dialogBoost)} />}
-          {nativeEl && <SheetItem icon={<Icon name="clock" />} label={tr("Décalage audio")} right={s.audioDelayMs ? `${s.audioDelayMs > 0 ? '+' : ''}${s.audioDelayMs} ms` : tr("Aucun")} onClick={() => setSheet('audioDelay')} />}
-          {!isLive && <SheetItem icon={<Icon name="bookmark" />} label={tr("Garder ce moment")} right={moments.length ? (moments.length === 1 ? tr("1 gardé") : tr("{0} gardés", [moments.length])) : undefined} onClick={() => { keepMoment(); setSheet(moments.length ? 'moments' : null); }} />}
-          {moments.length > 0 && <SheetItem icon={<Icon name="bookmark-fill" />} label={tr("Mes moments")} right={String(moments.length)} onClick={() => setSheet('moments')} />}
+          <Extra>{nativeEl && <SheetItem icon={<Icon name="clock" />} label={tr("Décalage audio")} right={s.audioDelayMs ? `${s.audioDelayMs > 0 ? '+' : ''}${s.audioDelayMs} ms` : tr("Aucun")} onClick={() => setSheet('audioDelay')} />}</Extra>
+          <Extra>{!isLive && <SheetItem icon={<Icon name="bookmark" />} label={tr("Garder ce moment")} right={moments.length ? (moments.length === 1 ? tr("1 gardé") : tr("{0} gardés", [moments.length])) : undefined} onClick={() => { keepMoment(); setSheet(moments.length ? 'moments' : null); }} />}</Extra>
+          <Extra>{moments.length > 0 && <SheetItem icon={<Icon name="bookmark-fill" />} label={tr("Mes moments")} right={String(moments.length)} onClick={() => setSheet('moments')} />}</Extra>
           {!isLive && s.tvAddress && !item.extra?.trailer && (
             <SheetItem
               icon={<Icon name="tv" />}
@@ -2189,8 +2265,8 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
               }}
             />
           )}
-          {sKey && <SheetItem icon={<Icon name="tv" />} label={tr("Pour cette série")} right={item.seriesTitle} onClick={() => setSheet('show')} />}
-          <SheetItem icon={<Icon name="bug" />} label={tr("Statistiques de lecture")} right={showStats ? tr("Affichées") : tr("Masquées")} onClick={() => { setShowStats(!showStats); setSheet(null); }} />
+          <Extra>{sKey && <SheetItem icon={<Icon name="tv" />} label={tr("Pour cette série")} right={item.seriesTitle} onClick={() => setSheet('show')} />}</Extra>
+          <Extra><SheetItem icon={<Icon name="bug" />} label={tr("Statistiques de lecture")} right={showStats ? tr("Affichées") : tr("Masquées")} onClick={() => { setShowStats(!showStats); setSheet(null); }} /></Extra>
         </Sheet>
       )}
       {sheet === 'subs' && (
@@ -2307,19 +2383,7 @@ export default function VideoPlayer({ item, initial, initialOpts, startAt, onExi
               icon={<Icon name={curAudioId === a.id ? 'check' : 'music'} />}
               active={curAudioId === a.id}
               label={a.label}
-              onClick={() => {
-                setSheet(null);
-                const lang = nativeEl ? (audioOptions[i] as { language?: string })?.language : hlsAudio.length > 1 ? hlsAudio[i]?.lang : stream.audioTracks.find((t) => t.id === a.id)?.language;
-                if (sKey) setShowPrefs(item, { audioLang: langCode(lang) || undefined, audioLabel: a.label });
-                if (nativeEl && (streamOpts.native || found.length)) {
-                  nativeEl.selectTrack('audio', i);
-                  setNativeAudio(i);
-                  toast(tr("Piste audio : {0}", [a.label]), 'ok');
-                } else if (hlsAudio.length > 1 && hls.current) {
-                  hls.current.audioTrack = i;
-                  setHlsAudioIdx(i);
-                } else void reload({ audioIndex: parseInt(a.id, 10) }, tr("Piste audio : {0}", [a.label]));
-              }}
+              onClick={() => { setSheet(null); chooseAudio(i); }}
             />
           ))}
         </Sheet>

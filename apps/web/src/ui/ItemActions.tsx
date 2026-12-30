@@ -5,6 +5,8 @@ import type { MediaItem } from '@umh/types';
 import { createStore, useStore, removeHistory, isFavorite, favoritesStore } from '../lib/store';
 import { Sheet, SheetItem } from './Sheet';
 import { Icon } from './icons';
+import { Extra } from './Extra';
+import { playRandom } from '../lib/randomEpisode';
 import { Img } from './Img';
 import { isAudio, playFromStart, playItem } from '../lib/actions';
 import { navigate, routes } from '../lib/router';
@@ -107,10 +109,10 @@ export function ItemActionsHost() {
       {playable && it.progress ? <SheetItem icon={<Icon name="replay" />} label={tr("Lire depuis le début")} onClick={run(() => playFromStart(it))} /> : null}
       {isAudio(it) && <SheetItem icon={<Icon name="queue" />} label={tr("Lire ensuite")} onClick={run(() => { enqueue([it], true); toast(tr("Ajouté juste après"), 'ok'); })} />}
       {isAudio(it) && <SheetItem icon={<Icon name="plus" />} label={tr("Ajouter à la file d'attente")} onClick={run(() => { enqueue([it]); toast(tr("Ajouté à la file"), 'ok'); })} />}
-      {['episode', 'show', 'season', 'book', 'podcast', 'movie'].includes(it.type) && <SheetItem icon={<Icon name="moon" />} label={tr("Histoire du soir")} onClick={run(() => navigate(`/sleep?ref=${encodeURIComponent(it.id)}`))} />}
-      {canAir(it) && <SheetItem icon={<Icon name="tv" />} label={tr("Ajouter à une chaîne maison")} onClick={run(() => navigate(`/home-tv?add=${encodeURIComponent(it.id)}`))} />}
-      {mix && <SheetItem icon={<Icon name="radio" />} label={tr("Lancer une radio")} onClick={run(() => startRadio(it))} />}
-      {it.type !== 'folder' && it.type !== 'channel' && it.type !== 'photo' && <SheetItem icon={<Icon name="check-circle" />} label={tr("Sélectionner plusieurs titres")} onClick={run(() => selectStore.set([it]))} />}
+      <Extra>{['episode', 'show', 'season', 'book', 'podcast', 'movie'].includes(it.type) && <SheetItem icon={<Icon name="moon" />} label={tr("Histoire du soir")} onClick={run(() => navigate(`/sleep?ref=${encodeURIComponent(it.id)}`))} />}</Extra>
+      <Extra>{canAir(it) && <SheetItem icon={<Icon name="tv" />} label={tr("Ajouter à une chaîne maison")} onClick={run(() => navigate(`/home-tv?add=${encodeURIComponent(it.id)}`))} />}</Extra>
+      <Extra>{mix && <SheetItem icon={<Icon name="radio" />} label={tr("Lancer une radio")} onClick={run(() => startRadio(it))} />}</Extra>
+      <Extra>{it.type !== 'folder' && it.type !== 'channel' && it.type !== 'photo' && <SheetItem icon={<Icon name="check-circle" />} label={tr("Sélectionner plusieurs titres")} onClick={run(() => selectStore.set([it]))} />}</Extra>
       {plEdit && <SheetItem icon={<Icon name="queue" />} label={tr("Ajouter à une playlist")} onClick={run(() => showAddToPlaylist(it))} />}
       {it.type !== 'folder' && <SheetItem icon={<Icon name="info" />} label={tr("Voir la fiche")} onClick={run(() => navigate(routes.item(it.id)))} />}
       {it.seriesId && <SheetItem icon={<Icon name="tv" />} label={tr("Aller à la série")} onClick={run(() => navigate(routes.item(it.seriesId!)))} />}
@@ -142,8 +144,8 @@ export function ItemActionsHost() {
           })}
         />
       )}
-      {it.type === 'channel' && multiAvailable() && <SheetItem icon={<Icon name="grid" />} label={tr("Ajouter à la mosaïque")} onClick={run(() => { addToMulti(it.id); navigate('/multi'); })} />}
-      {it.type === 'channel' && !isKids && remoteKeysAvailable() && <SheetItem icon={<Icon name="remote" />} label={tr("Mettre sur un bouton de la télécommande")} onClick={run(() => navigate(`/buttons?title=${encodeURIComponent(it.title)}&to=${encodeURIComponent(channelTo(it.id))}`))} />}
+      <Extra>{it.type === 'channel' && multiAvailable() && <SheetItem icon={<Icon name="grid" />} label={tr("Ajouter à la mosaïque")} onClick={run(() => { addToMulti(it.id); navigate('/multi'); })} />}</Extra>
+      <Extra>{it.type === 'channel' && !isKids && remoteKeysAvailable() && <SheetItem icon={<Icon name="remote" />} label={tr("Mettre sur un bouton de la télécommande")} onClick={run(() => navigate(`/buttons?title=${encodeURIComponent(it.title)}&to=${encodeURIComponent(channelTo(it.id))}`))} />}</Extra>
       {it.type === 'channel' && (hiddenChannels[it.id]
         ? <SheetItem icon={<Icon name="eye" />} label={tr("Afficher à nouveau la chaîne")} onClick={run(() => hideChannels([it], false))} />
         : <SheetItem icon={<Icon name="eye-off" />} label={tr("Masquer la chaîne")} onClick={run(() => {
@@ -158,14 +160,16 @@ export function ItemActionsHost() {
       ) : canDownload(it) || canDownloadAll(it) ? (
         <SheetItem icon={<Icon name="download" />} label={it.type === 'season' ? tr("Télécharger la saison") : canDownloadAll(it) ? tr("Tout télécharger") : tr("Télécharger")} onClick={run(() => downloadItem(it))} />
       ) : null}
+      {(it.type === 'show' || (it.type === 'season' && it.seriesId)) && <SheetItem icon={<Icon name="shuffle" />} label={tr("Épisode au hasard")} onClick={run(() => playRandom(it.type === 'show' ? it.id : it.seriesId!))} />}
+      {(it.type === 'collection' || it.type === 'season') && <Extra><SheetItem icon={<Icon name="clock" />} label={tr("Préparer un marathon")} onClick={run(() => navigate(`/marathon?ref=${encodeURIComponent(it.id)}`))} /></Extra>}
       {it.type === 'playlist' && canUseDownloads() && <SheetItem icon={<Icon name={keptLists[it.id] ? 'check-circle-fill' : 'refresh'} />} active={!!keptLists[it.id]} label={keptLists[it.id] ? tr("Ne plus garder à jour hors ligne") : tr("Garder hors ligne et à jour")} onClick={run(() => toggleAutoPlaylist(it))} />}
-      {alarmsAvailable() && !isKids && (it.extra?.radio || it.type === 'playlist') && <SheetItem icon={<Icon name="clock" />} label={tr("Me réveiller avec")} onClick={run(() => navigate(`/alarms?with=${encodeURIComponent(it.id)}`))} />}
+      <Extra>{alarmsAvailable() && !isKids && (it.extra?.radio || it.type === 'playlist') && <SheetItem icon={<Icon name="clock" />} label={tr("Me réveiller avec")} onClick={run(() => navigate(`/alarms?with=${encodeURIComponent(it.id)}`))} />}</Extra>
       {kids.map((k) => {
         const on = kidTitles(k.id).some((x) => x.id === it.id);
         return <SheetItem key={k.id} icon={<Icon name={on ? 'check-circle-fill' : 'shield'} />} label={on ? tr("Ne plus autoriser pour {0}", [k.name]) : tr("Autoriser pour {0}", [k.name])} onClick={run(() => { setKidTitle(k.id, it, !on); toast(on ? tr("Retiré du profil de {0}", [k.name]) : tr("{0} peut maintenant le regarder", [k.name]), 'ok'); })} />;
       })}
-      {!isKids && (it.type === 'movie' || it.type === 'show') && <SheetItem icon={<Icon name="link" />} label={tr("Carte des liens")} onClick={run(() => navigate(`/links?ref=${encodeURIComponent(it.id)}`))} />}
-      {fix && <SheetItem icon={<Icon name="sliders" />} label={tr("Corriger la fiche")} onClick={run(() => showFix(it))} />}
+      <Extra>{!isKids && (it.type === 'movie' || it.type === 'show') && <SheetItem icon={<Icon name="link" />} label={tr("Carte des liens")} onClick={run(() => navigate(`/links?ref=${encodeURIComponent(it.id)}`))} />}</Extra>
+      <Extra>{fix && <SheetItem icon={<Icon name="sliders" />} label={tr("Corriger la fiche")} onClick={run(() => showFix(it))} />}</Extra>
       {canShare(it) && <SheetItem icon={<Icon name="share" />} label={tr("Partager")} onClick={run(() => showShare(it))} />}
       {it.progress ? <SheetItem icon={<Icon name="x" />} label={tr("Retirer de « Reprendre »")} onClick={run(() => { removeHistory(it.id); toast(tr("Retiré"), 'ok'); })} /> : null}
     </Sheet>

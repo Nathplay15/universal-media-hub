@@ -22,6 +22,8 @@ export const SETTINGS_INDEX: [section: string, title: string, sub?: string, word
   ['services', "Envoyer ce que tu regardes à Simkl", "Films, séries et anime, à la fin de la lecture ou quand tu les marques vus"],
   ['data', "Garder mes appareils à jour", "Historique, Ma liste, notes et livres en cours, par un dossier WebDAV"],
   ['services', "Copier tout l'historique", "Trakt vers un serveur, ou un serveur vers Trakt"],
+  ['', "Mode simple", "Seulement l'essentiel : regarder, écouter, chercher. Le reste est caché, rien n'est perdu.", "facile parents invité épuré"],
+  ['', "Découvrir l'app", "Les fonctions utiles avec tes sources, à essayer", "aide astuces fonctions"],
   ['', "Boutons de la télécommande", "Un appui long ouvre ta chaîne préférée ou une page", "touche raccourci couleur programmer"],
   ['appearance', "Accueil selon l'heure", "Podcasts et musique d'abord le matin, films, séries et télé le soir", "matin soir"],
   ['appearance', "Personnaliser l'accueil", "Masquer, afficher et réordonner les rangées"],

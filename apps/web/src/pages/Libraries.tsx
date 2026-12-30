@@ -1,3 +1,4 @@
+import { Extra } from '../ui/Extra';
 import { spotifyAuth } from '../lib/spotify';
 import { useRef } from 'react';
 import type { Library } from '@umh/types';
@@ -95,6 +96,12 @@ export default function Libraries() {
             <div><div className="n">{tr("Téléchargements")}</div><div className="c">{hasDownloads ? tr("{0} titre(s) hors ligne", [hasDownloads]) : tr("Regarder sans connexion")}</div></div>
           </button>
         )}
+        <Extra>
+        <button className="lib-tile" onClick={() => navigate('/discover')}>
+          <div className="glow" style={{ background: 'linear-gradient(135deg,#f953c6,#7c5cff)' }} />
+          <span className="ico" style={{ background: 'linear-gradient(135deg,#f953c6,#7c5cff)' }}><Icon name="sparkles" size={20} /></span>
+          <div><div className="n">{tr("Découvrir l'app")}</div><div className="c">{tr("Ce que tu n'as pas encore essayé")}</div></div>
+        </button>
         {hasSeerr && (
           <button className="lib-tile" onClick={() => navigate('/requests')}>
             <div className="glow" style={{ background: 'linear-gradient(135deg,#6366f1,#a855f7)' }} />
@@ -158,11 +165,13 @@ export default function Libraries() {
             <div><div className="n">{tr("Entendu à la radio")}</div><div className="c">{tr("{0} titres", [heard])}</div></div>
           </button>
         )}
+        </Extra>
         <button className="lib-tile" onClick={() => navigate('/podcasts')}>
           <div className="glow" style={{ background: 'linear-gradient(135deg,#8e2de2,#c86dd7)' }} />
           <span className="ico" style={{ background: 'linear-gradient(135deg,#8e2de2,#c86dd7)' }}><Icon name="podcast" size={20} /></span>
           <div><div className="n">{tr("Podcasts")}</div><div className="c">{tr("Découvrir et s'abonner")}</div></div>
         </button>
+        <Extra>
         {libraries.some((l) => l.type === 'show' || l.type === 'movie') && (
           <button className="lib-tile" onClick={() => navigate('/home-tv')}>
             <div className="glow" style={{ background: 'linear-gradient(135deg,#ff512f,#dd2476)' }} />
@@ -237,6 +246,7 @@ export default function Libraries() {
           <span className="ico" style={{ background: 'linear-gradient(135deg,#db2777,#7c3aed)' }}><Icon name="gamepad" size={20} /></span>
           <div><div className="n">{tr("Mes jeux")}</div><div className="c">{tr("Jeux rétro du téléphone, sans serveur")}</div></div>
         </button>
+        </Extra>
         <button className="lib-tile" onClick={() => navigate('/mylist?tab=history')}>
           <div className="glow" style={{ background: 'linear-gradient(135deg,#8e2de2,#4a00e0)' }} />
           <span className="ico" style={{ background: 'linear-gradient(135deg,#8e2de2,#4a00e0)' }}><Icon name="history" size={20} /></span>

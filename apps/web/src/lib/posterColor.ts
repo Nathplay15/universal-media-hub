@@ -46,23 +46,13 @@ function legible(r: number, g: number, b: number): string {
   return `#${[f(0), f(8), f(4)].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
 }
 
-async function read(url: string): Promise<string | null> {
+/** Image qu'un canvas a le droit de relire (affiches gardées sur l'appareil, sinon passage par l'app) */
+export async function canvasImage(url: string): Promise<HTMLImageElement | null> {
   const load = (src: string) =>
-    new Promise<string | null>((ok, ko) => {
+    new Promise<HTMLImageElement>((ok, ko) => {
       const im = new Image();
       im.crossOrigin = 'anonymous';
-      im.onload = () => {
-        const c = document.createElement('canvas');
-        c.width = 32;
-        c.height = 48;
-        const g = c.getContext('2d', { willReadFrequently: true })!;
-        g.drawImage(im, 0, 0, 32, 48);
-        try {
-          ok(dominant(g.getImageData(0, 0, 32, 48).data));
-        } catch (e) {
-          ko(e as Error);
-        }
-      };
+      im.onload = () => ok(im);
       im.onerror = () => ko(new Error('image'));
       im.src = src;
     });
@@ -71,6 +61,21 @@ async function read(url: string): Promise<string | null> {
   const near = pictureUrl(url);
   const own = near !== url ? near : /^https?:/i.test(url) ? `${url}${url.includes('?') ? '&' : '?'}px=1` : url;
   return load(own).catch(() => (canProxyImage(url) ? proxyImage(url).then(load) : null)).catch(() => null);
+}
+
+async function read(url: string): Promise<string | null> {
+  const im = await canvasImage(url);
+  if (!im) return null;
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 48;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(im, 0, 0, 32, 48);
+  try {
+    return dominant(g.getImageData(0, 0, 32, 48).data);
+  } catch {
+    return null;
+  }
 }
 
 /** Variables de couleur tirées de l'affiche, à poser sur la page (vide si le réglage est coupé) */

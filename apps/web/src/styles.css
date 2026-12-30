@@ -1750,3 +1750,20 @@ button.spoiler-text { margin: 6px var(--pad); min-height: 40px; padding: 8px 14p
 .read-goal .b small { display: block; color: var(--text-2); margin-top: 2px; }
 .read-goal .ring { --p: 0%; position: relative; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) var(--p), var(--surface-4) 0); isolation: isolate; }
 .read-goal .ring::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: var(--surface-2); z-index: -1; }
+
+/* Marathon, découverte, bilan du mois */
+.marathon-time { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 16px var(--pad); padding: 14px 16px; border-radius: 18px; background: var(--surface-2); border: 1px solid var(--line); }
+.marathon-time label { display: flex; align-items: center; gap: 12px; font-weight: 700; }
+.marathon-time input { background: var(--surface-3); color: var(--text); border: 0; border-radius: 12px; padding: 10px 12px; font: inherit; }
+.marathon-time b, .marathon-time small { display: block; text-align: right; }
+.marathon-time small { color: var(--text-2); }
+.marathon-now { text-align: center; padding: 10px var(--pad) 24px; }
+.marathon-now img { width: 150px; aspect-ratio: 2/3; object-fit: cover; border-radius: 16px; margin: 0 auto 16px; display: block; }
+.marathon-now .k { color: var(--text-2); font-weight: 700; }
+.marathon-now h1 { margin: 6px 0 12px; font-size: 1.6rem; }
+.marathon-now .big { font-size: 3.4rem; font-weight: 900; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.marathon-now .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+.list-item.off { opacity: .5; }
+.list-sub.wrap { white-space: normal; }
+.month-card { display: grid; place-items: center; padding: 14px 20px; min-height: 300px; }
+.month-card img { width: 100%; max-width: 380px; border-radius: 22px; }

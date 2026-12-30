@@ -20,6 +20,8 @@ import { askParent } from '../lib/kidAsks';
 import { toast } from '../ui/toast';
 import { Capacitor } from '@capacitor/core';
 import { Voice } from '../plugins';
+import { parseVoice } from '../lib/voiceCmd';
+import { runVoice } from '../lib/voice';
 
 const GROUPS: { key: string; label: string; types: string[]; shape?: 'poster' | 'landscape' | 'square' | 'circle' }[] = [
   { key: 'movie', label: tr("Films"), types: ['movie'] },
@@ -50,6 +52,16 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
   const input = useRef<HTMLInputElement>(null);
   // Recherche vocale : reconnaissance de la parole d'Android (Google), si l'appareil en a une
   const [voice, setVoice] = useState(false);
+  /** « Mets Arte » lance la chaîne ; tout ce qui n'est pas une commande est cherché */
+  const listen = () =>
+    Voice.listen({ lang: navigator.language, prompt: tr("Que veux-tu regarder ?") })
+      .then((r) => {
+        if (!r.text) return;
+        const c = parseVoice(r.text);
+        if (c.do === 'search') setQ(c.what);
+        else return runVoice(c).catch((e: Error) => toast(e.message, 'err'));
+      })
+      .catch(() => setVoice(false));
   useEffect(() => {
     if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('Voice')) return;
     void Voice.available()
@@ -57,7 +69,7 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
         setVoice(r.available);
         // Arrivée par la touche micro de la télécommande : on écoute tout de suite
         if (r.available && /[?&]voice=1/.test(window.location.hash))
-          void Voice.listen({ lang: navigator.language, prompt: tr("Que veux-tu regarder ?") }).then((x) => x.text && setQ(x.text)).catch(() => {});
+          void listen();
       })
       .catch(() => {});
   }, []);
@@ -137,11 +149,7 @@ export default function SearchPage({ initial }: { initial: string; genre?: strin
             className="icon-btn"
             style={{ width: 34, height: 34 }}
             aria-label={tr("Recherche vocale")}
-            onClick={() =>
-              void Voice.listen({ lang: navigator.language, prompt: tr("Que veux-tu regarder ?") })
-                .then((r) => r.text && setQ(r.text))
-                .catch(() => setVoice(false))
-            }
+            onClick={() => void listen()}
           >
             <Icon name="mic" size={19} />
           </button>

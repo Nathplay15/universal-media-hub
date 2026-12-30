@@ -499,3 +499,30 @@ Limits
 - [ ] To check on real devices: switching servers during a movie, live TV after a network cut, phones as gamepads, retro games from the phone on a Fire TV, remote buttons (each remote sends different keys), "Test my device"
 - Known limit: recordings by keyword are planned when the app opens (7 days ahead), not while it is closed
 - Known limit: brand buttons of a remote (Netflix, Alexa, Home) never reach the app
+
+## 🧩 v2.7: simpler, and more to discover
+
+**Simpler**
+- [x] Simple mode: one switch that only keeps the essentials (watch, listen, search)
+- [x] Discover the app: a page with the features that fit your sources, each with a button to try it
+- [x] Voice commands: "play Arte", "forward 5 minutes", "subtitles in English"
+
+**Movies and shows**
+- [ ] Scenes to skip: mark a passage, it is skipped the next times (every profile, or kids only)
+- [x] Marathon: a saga and a start time, the app plans the breaks and the end
+- [x] Random episode of a show
+- [ ] Learn a language: tap a word of the subtitle to translate it, then review it with cards
+
+**Music and podcasts**
+- [ ] Music of the phone: everything already on the device, by album and artist
+- [ ] Party queue: guests scan a code, add songs and vote for the next one
+- [ ] Podcasts as text: written on the device, search a word and jump to it
+
+**Retro games**
+- [ ] RetroAchievements trophies, if the emulator allows it
+- [ ] Box art found automatically for the games of the phone
+
+**Server and comfort**
+- [ ] Server downloads: follow qBittorrent and SABnzbd, pause and resume
+- [ ] Ongoing download or recording always visible at the top of the screen (Android 16)
+- [x] Recap of the month, as a picture to share

@@ -223,6 +223,8 @@ export interface DownloadsPlugin {
   install(req: { path: string }): Promise<{ needsPermission: boolean }>;
   /** Enregistre un fichier texte dans Téléchargements/MediaHub (Android 10+), sinon dans le dossier de l'app */
   saveFile(req: { name: string; text: string; mime?: string }): Promise<{ uri: string; location: string; public: boolean }>;
+  /** Range une image (JPEG ou PNG en base64) dans la galerie */
+  savePicture(req: { name: string; data: string; mime: string }): Promise<{ uri: string; location: string }>;
   /** Menu de partage Android pour un fichier enregistré par saveFile */
   shareFile(req: { uri: string; mime?: string; title?: string }): Promise<void>;
   /** Ouvre le fichier avec l'app qui sait le lire (agenda pour un .ics…) */

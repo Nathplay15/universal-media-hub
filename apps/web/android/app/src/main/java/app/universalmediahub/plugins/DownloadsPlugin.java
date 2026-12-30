@@ -272,6 +272,22 @@ public class DownloadsPlugin extends Plugin {
         }
     }
 
+    /** Image fabriquée par l'app (base64) : rangée dans la galerie */
+    @PluginMethod
+    public void savePicture(PluginCall call) {
+        File tmp = new File(getContext().getCacheDir(), "picture-" + System.nanoTime());
+        try {
+            try (FileOutputStream os = new FileOutputStream(tmp)) {
+                os.write(android.util.Base64.decode(call.getString("data", ""), android.util.Base64.DEFAULT));
+            }
+            call.resolve(publish(getContext(), tmp, call.getString("name", "mediahub.png"), "image/jpeg".equals(call.getString("mime")) ? "image/jpeg" : "image/png"));
+        } catch (Exception e) {
+            call.reject("Enregistrement impossible : " + e.getMessage());
+        } finally {
+            tmp.delete();
+        }
+    }
+
     /** Range une image ou une vidéo dans la galerie du téléphone (dossier MediaHub) et rend de quoi la partager */
     static JSObject publish(Context ctx, File f, String rawName, String mime) throws Exception {
         String name = rawName.replaceAll("[\\\\/:*?\"<>|\\n\\r]+", " ").trim();

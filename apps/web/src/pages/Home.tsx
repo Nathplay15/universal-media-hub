@@ -301,7 +301,9 @@ export default function Home() {
     const lib = k.startsWith('lib:') ? libraries.find((l) => k === `lib:${l.provider}:${l.id}`)?.type : rows.find((r) => r.id === k)?.items[0]?.type;
     return lib === 'album' || lib === 'track' ? 'music' : lib === 'podcast' || lib === 'book' ? 'spoken' : lib === 'movie' || lib === 'show' || lib === 'episode' ? 'video' : 'other';
   };
-  const inOrder = orderBlocks(blocks, s.homeOrder).filter((b) => !only || ofSource(b.key));
+  /** Mode simple : reprendre, sa liste, ses bibliothèques et leurs nouveautés */
+  const basic = (k: string) => ['continue', 'nextup', 'mylist', 'libraries', 'recentmusic'].includes(k) || k.startsWith('lib:') || /latest|recent/.test(k);
+  const inOrder = orderBlocks(blocks, s.homeOrder).filter((b) => (!only || ofSource(b.key)) && (!s.simpleMode || basic(b.key)));
   const ordered = s.homeByTime && !edit ? byTime(inOrder, new Date().getHours(), kindOf) : inOrder;
   const pickSource = (id: string) => {
     sourceMemo = id;
@@ -386,7 +388,7 @@ export default function Home() {
           {tr("Rien à reprendre pour l'instant. Lance un film ou un épisode et il apparaîtra ici ; en attendant, parcours tes bibliothèques dans l'onglet Explorer.")}
         </Notice>
       )}
-      {!edit && !loading && !isKids && (
+      {!edit && !loading && !isKids && !s.simpleMode && (
         <div className="center" style={{ padding: '18px 0 4px' }}>
           <button className="btn btn-sm btn-soft" onClick={() => navigate('/?edit=1')}><Icon name="sliders" size={16} /> {tr("Personnaliser l'accueil")}</button>
         </div>
