@@ -16,4 +16,6 @@
     <string name="widget_up_name">Kommende Folgen</string>
     <string name="widget_up_desc">Neue Folgen deiner Serien, nach Erscheinungsdatum</string>
     <string name="tile_remote">Fernbedienung</string>
+    <string name="download_done">Download fertig</string>
+    <string name="download_failed">Download fehlgeschlagen</string>
 </resources>

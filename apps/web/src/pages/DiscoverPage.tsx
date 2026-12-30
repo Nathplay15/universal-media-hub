@@ -35,7 +35,7 @@ function tips(libs: Library[], types: Set<string>, voice: boolean): Tip[] {
     { id: 'choose', group: v, icon: 'heart', title: tr("On regarde quoi ?"), text: tr("Chacun fait défiler les affiches ; il ne reste que ce qui plaît à tous."), to: '/choose', on: video },
     { id: 'wishes', group: v, icon: 'users', title: tr("Envies de la famille"), text: tr("Chaque profil propose et vote."), to: '/wishes', on: video && listProfiles().length > 1 },
     { id: 'plain', group: v, icon: 'search', title: tr("Chercher avec des phrases"), text: tr("Écris par exemple « film d'action de moins de 2 h des années 90 »."), to: routes.search(tr("film d'action de moins de 2 h")), on: video },
-    { id: 'words', group: v, icon: 'cc', title: tr("Apprendre une langue"), text: tr("Pendant une vidéo, touche un mot du sous-titre : il est traduit, et tu peux le revoir plus tard."), to: '/words', on: video },
+    { id: 'learn', group: v, icon: 'cc', title: tr("Apprendre une langue"), text: tr("Pendant une vidéo, touche un mot du sous-titre : il est traduit, et tu peux le revoir plus tard."), to: '/words', on: video },
     { id: 'marathon', group: v, icon: 'clock', title: tr("Marathon"), text: tr("Sur une saga : l'heure de fin, les pauses, et tout s'enchaîne."), to: '/libraries', on: has('collection') || video },
     { id: 'week', group: v, icon: 'bell', title: tr("Cette semaine"), text: tr("Ce qui est arrivé sur tes serveurs."), to: '/week', on: video },
     { id: 'challenges', group: v, icon: 'star', title: tr("Défis"), text: tr("Finir une saga, dix films d'un même pays…"), to: '/challenges', on: video },
@@ -61,6 +61,7 @@ function tips(libs: Library[], types: Set<string>, voice: boolean): Tip[] {
     { id: 'offline', group: c, icon: 'download', title: tr("Hors ligne"), text: tr("Sur une série, garde toujours les prochains épisodes sur l'appareil."), to: routes.settings('downloads'), on: canUseDownloads() && video },
     { id: 'profiles', group: c, icon: 'shield', title: tr("Profil enfant"), text: tr("Bibliothèques choisies, temps d'écran et heure du coucher."), to: routes.settings('profiles'), on: !listProfiles().some((p) => p.kids) },
     { id: 'home', group: c, icon: 'sliders', title: tr("Personnaliser l'accueil"), text: tr("Masque ou déplace chaque rangée."), to: '/?edit=1', on: true },
+    { id: 'fetches', group: c, icon: 'download', title: tr("Téléchargements du serveur"), text: tr("Ajoute qBittorrent ou SABnzbd pour suivre ses téléchargements ici."), to: '/fetches', on: types.has('sonarr') || types.has('radarr') || types.has('qbittorrent') || types.has('sabnzbd') },
     { id: 'backup', group: c, icon: 'upload', title: tr("Sauvegarde automatique"), text: tr("Réglages et sources gardés chaque semaine, chiffrés."), to: routes.settings('data'), on: true },
   ].filter((x) => x.on);
 }

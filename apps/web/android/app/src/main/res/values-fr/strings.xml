@@ -16,4 +16,6 @@
     <string name="widget_up_name">Prochains épisodes</string>
     <string name="widget_up_desc">Les nouveaux épisodes de tes séries, par date de sortie</string>
     <string name="tile_remote">Télécommande</string>
+    <string name="download_done">Téléchargement terminé</string>
+    <string name="download_failed">Téléchargement échoué</string>
 </resources>

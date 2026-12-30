@@ -105,6 +105,23 @@ export const SOURCE_TYPES: SourceTypeMeta[] = [
     help: tr("Ajoute une page « Agenda » (dans Explorer) : livres des prochaines semaines et ajout en un geste."),
   },
   {
+    type: 'qbittorrent', label: 'qBittorrent', short: 'QB', icon: 'download', color: 'linear-gradient(135deg,#2f67ba,#5ba0f2)', category: 'server',
+    desc: tr("Suivre les téléchargements du serveur, pause et reprise."),
+    fields: ['baseUrl', 'username', 'password'],
+    placeholders: { baseUrl: 'http://192.168.1.10:8080' },
+    hints: { baseUrl: tr("L'adresse de l'interface web (Options → Interface Web, à activer sur le serveur).") },
+    help: tr("Ajoute une page « Téléchargements du serveur » (dans Explorer) : ce qui arrive, la vitesse et le temps restant."),
+  },
+  {
+    type: 'sabnzbd', label: 'SABnzbd', short: 'SA', icon: 'download', color: 'linear-gradient(135deg,#f5a800,#c87f00)', category: 'server',
+    desc: tr("Suivre les téléchargements du serveur, pause et reprise."),
+    fields: ['baseUrl', 'token'],
+    placeholders: { baseUrl: 'http://192.168.1.10:8080' },
+    labels: { token: tr("Clé API") },
+    hints: { token: tr("SABnzbd → Config → General → API Key.") },
+    help: tr("Ajoute une page « Téléchargements du serveur » (dans Explorer) : ce qui arrive, la vitesse et le temps restant."),
+  },
+  {
     type: 'subsonic', label: tr("Navidrome / Subsonic"), short: 'ND', icon: 'music', color: 'linear-gradient(135deg,#0084ff,#00c6ff)', category: 'server',
     desc: tr("Musique : Navidrome, Airsonic, Gonic, Ampache…"),
     fields: ['baseUrl', 'username', 'password'],
@@ -260,7 +277,7 @@ export function sourceMeta(type?: string): SourceTypeMeta {
 
 /** Port habituel de chaque serveur : « 192.168.1.10 » suffit, le port est ajouté tout seul */
 export const SERVER_PORTS: Partial<Record<DirectSourceType, number>> = {
-  jellyfin: 8096, emby: 8096, plex: 32400, kodi: 8080, jellyseerr: 5055, sonarr: 8989, radarr: 7878, lidarr: 8686, readarr: 8787, subsonic: 4533, audiobookshelf: 13378, kavita: 5000, komga: 25600, immich: 2283,
+  jellyfin: 8096, emby: 8096, plex: 32400, kodi: 8080, jellyseerr: 5055, sonarr: 8989, radarr: 7878, lidarr: 8686, readarr: 8787, qbittorrent: 8080, sabnzbd: 8080, subsonic: 4533, audiobookshelf: 13378, kavita: 5000, komga: 25600, immich: 2283,
 };
 
 /**

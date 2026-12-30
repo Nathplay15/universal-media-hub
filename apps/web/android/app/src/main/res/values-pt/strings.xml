@@ -16,4 +16,6 @@
     <string name="widget_up_name">Próximos episódios</string>
     <string name="widget_up_desc">Os novos episódios das tuas séries, por data de estreia</string>
     <string name="tile_remote">Controle remoto</string>
+    <string name="download_done">Download concluído</string>
+    <string name="download_failed">Falha no download</string>
 </resources>

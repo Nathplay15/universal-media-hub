@@ -436,7 +436,9 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 20p
 .list-thumb { width: 56px; height: 56px; border-radius: 12px; flex: none; overflow: hidden; background: var(--surface-3); display: grid; place-items: center; color: var(--text-2); position: relative; }
 .list-thumb.wide { width: 112px; height: 63px; }
 .list-thumb.poster { width: 46px; height: 69px; border-radius: 9px; }
+.list-thumb.game-art { width: 58px; height: 74px; }
 .list-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.list-thumb.game-art img { object-fit: contain; }
 .list-thumb.folder { background: rgb(var(--accent-rgb) / 0.14); color: var(--accent-2); }
 .list-body { flex: 1; min-width: 0; }
 .list-title { font-weight: 650; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

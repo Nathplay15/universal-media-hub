@@ -20,4 +20,6 @@
     <string name="widget_up_name">Upcoming episodes</string>
     <string name="widget_up_desc">New episodes of your shows, by release date</string>
     <string name="tile_remote">Remote</string>
+    <string name="download_done">Download finished</string>
+    <string name="download_failed">Download failed</string>
 </resources>

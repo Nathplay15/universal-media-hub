@@ -279,6 +279,8 @@ export interface Settings {
   homeShowLibraries: boolean;
   /** Mode simple : seulement regarder, écouter et chercher */
   simpleMode: boolean;
+  /** Jaquettes des jeux du téléphone cherchées sur Internet */
+  gameArt: boolean;
   /** Rangées du moment en premier (matin : podcasts, musique ; soir : films, séries, télé) */
   homeByTime: boolean;
   onboarded: boolean;
@@ -454,6 +456,7 @@ export const DEFAULT_SETTINGS: Settings = {
   startPage: 'home',
   homeShowLibraries: true,
   simpleMode: false,
+  gameArt: true,
   homeByTime: false,
   onboarded: false,
   posterColors: true,

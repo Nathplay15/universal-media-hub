@@ -87,13 +87,14 @@ public class DownloadsPlugin extends Plugin {
             for (Map.Entry<String, String> h : all.entrySet()) r.addRequestHeader(h.getKey(), h.getValue());
             r.setTitle(call.getString("title", name));
             r.setDescription("MediaHub");
-            r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             r.setAllowedOverMetered(!Boolean.TRUE.equals(call.getBoolean("wifiOnly", false)));
             r.setAllowedOverRoaming(false);
             int volume = call.getInt("volume", 0);
             File target = new File("updates".equals(call.getString("folder")) ? updatesDir() : Storage.dir(getContext(), volume), name);
             if (target.exists()) target.delete();
             r.setDestinationUri(Uri.fromFile(target));
+            // Android 16 : notre propre suivi en haut de l'écran, à la place de celui d'Android
+            r.setNotificationVisibility(DownloadWatch.begin(getContext()) ? DownloadManager.Request.VISIBILITY_HIDDEN : DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             long id = dm().enqueue(r);
             JSObject o = new JSObject();
             o.put("id", id);
@@ -123,7 +124,11 @@ public class DownloadsPlugin extends Plugin {
                     o.put("id", c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)));
                     int st = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
                     String s = "queued";
-                    if (st == DownloadManager.STATUS_RUNNING) s = "running";
+                    if (st == DownloadManager.STATUS_RUNNING) {
+                        s = "running";
+                        // Suivi arrêté (longue attente du Wi-Fi…) : il reprend avec le téléchargement
+                        if (!DownloadWatch.running()) DownloadWatch.begin(getContext());
+                    }
                     else if (st == DownloadManager.STATUS_PAUSED) s = "paused";
                     else if (st == DownloadManager.STATUS_SUCCESSFUL) s = "done";
                     else if (st == DownloadManager.STATUS_FAILED) s = "failed";

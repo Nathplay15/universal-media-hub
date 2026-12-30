@@ -6,6 +6,7 @@ import { KodiDirect } from './kodi';
 import { DeviceDirect, DlnaDirect, LanDirect, WebDavDirect } from './files';
 import { PhoneMusicDirect } from './phoneMusic';
 import { SeerrDirect } from './seerr';
+import { FetchDirect } from './fetcher';
 import { ArrDirect } from './arr';
 import { AudiobookshelfDirect } from './audiobookshelf';
 import { KavitaDirect, KomgaDirect } from './comics';
@@ -54,6 +55,9 @@ export function makeProvider(source: DirectSource): DirectProvider {
     case 'lidarr':
     case 'readarr':
       return new ArrDirect(source);
+    case 'qbittorrent':
+    case 'sabnzbd':
+      return new FetchDirect(source);
     case 'audiobookshelf':
       return new AudiobookshelfDirect(source);
     case 'kavita':

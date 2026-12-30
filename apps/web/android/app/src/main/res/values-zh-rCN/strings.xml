@@ -16,4 +16,6 @@
     <string name="widget_up_name">即将播出</string>
     <string name="widget_up_desc">你的剧集新分集，按播出日期排列</string>
     <string name="tile_remote">遥控器</string>
+    <string name="download_done">下载完成</string>
+    <string name="download_failed">下载失败</string>
 </resources>

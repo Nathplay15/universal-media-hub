@@ -10,7 +10,7 @@ import { consoleFor, consoleName, slugOfFile } from './consoles';
 import { createStore } from './store';
 import { tr } from '../i18n';
 
-export interface PhoneGame { id: string; name: string; size: number; slug: string; added: number; /** Adresse Android ; sans elle, le fichier est gardé dans l'app */ uri?: string }
+export interface PhoneGame { id: string; name: string; size: number; slug: string; added: number; /** Adresse Android ; sans elle, le fichier est gardé dans l'app */ uri?: string; /** Jaquette trouvée, et date de la dernière recherche */ art?: string; artAt?: number }
 export const phoneGamesStore = createStore<PhoneGame[]>('umh_phone_games', []);
 /** BIOS ajoutés à la main : donnés à toutes les consoles, chacune ne prend que le sien */
 export const phoneBiosStore = createStore<PhoneGame[]>('umh_phone_bios', []);
@@ -30,7 +30,7 @@ export const gameTitle = (name: string): string =>
 
 export function gameItem(g: PhoneGame): MediaItem {
   const console = consoleName(g.slug);
-  return { id: `device:game-${g.id}`, provider: 'device', type: 'game', title: gameTitle(g.name), size: g.size > 0 ? g.size : undefined, dateAdded: new Date(g.added).toISOString(), libraryName: console, extra: { console, slug: g.slug, playable: !!consoleFor(g.slug) } };
+  return { id: `device:game-${g.id}`, provider: 'device', type: 'game', title: gameTitle(g.name), poster: g.art, size: g.size > 0 ? g.size : undefined, dateAdded: new Date(g.added).toISOString(), libraryName: console, extra: { console, slug: g.slug, playable: !!consoleFor(g.slug) } };
 }
 export const phoneGame = (localId: string): PhoneGame | undefined => (localId.startsWith('game-') ? phoneGamesStore.get().find((g) => `game-${g.id}` === localId) : undefined);
 
@@ -75,7 +75,8 @@ async function entry(p: Picked, slug: string): Promise<PhoneGame> {
 }
 export async function addGame(p: Picked, slug: string): Promise<MediaItem> {
   const g = await entry(p, slug);
-  phoneGamesStore.set((l) => [g, ...l.filter((x) => x.id !== g.id)]);
+  const old = phoneGamesStore.get().find((x) => x.id === g.id && x.slug === slug);
+  phoneGamesStore.set((l) => [{ ...g, art: old?.art, artAt: old?.artAt }, ...l.filter((x) => x.id !== g.id)]);
   return gameItem(g);
 }
 export async function addBios(p: Picked): Promise<void> {

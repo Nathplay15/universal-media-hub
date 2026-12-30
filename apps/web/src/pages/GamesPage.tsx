@@ -1,15 +1,17 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { nativePickerAvailable } from '../direct/providers/files';
 import { MediaPicker } from '../plugins';
 import { CONSOLES, consoleName } from '../lib/consoles';
+import { findArts } from '../lib/gameArt';
 import { gamesStore } from '../lib/emulator';
 import { addBios, addGame, forgetGame, gameTitle, guessConsole, phoneBiosStore, phoneGamesStore, type Picked } from '../lib/phoneGames';
 import { navigate, routes } from '../lib/router';
-import { useStore } from '../lib/store';
+import { setSetting, useSettings, useStore } from '../lib/store';
 import { tr } from '../i18n';
 import { TopBar } from '../ui/Layout';
 import { Empty } from '../ui/Empty';
 import { Icon } from '../ui/icons';
+import { Img } from '../ui/Img';
 import { Sheet, SheetItem } from '../ui/Sheet';
 import { toast } from '../ui/toast';
 
@@ -23,6 +25,8 @@ export default function GamesPage() {
   const [edit, setEdit] = useState(false);
   /** Fichiers dont la console n'est pas sûre : la question est posée un par un */
   const [ask, setAsk] = useState<Picked[]>([]);
+  const s = useSettings();
+  useEffect(() => void findArts(), [games.length, s.gameArt]);
   const at = (id: string) => played[`device:game-${id}`]?.at ?? 0;
   const list = [...games].sort((a, b) => at(b.id) - at(a.id) || b.added - a.added);
 
@@ -64,12 +68,13 @@ export default function GamesPage() {
           <button className="btn btn-accent" onClick={() => pick('game')}><Icon name="plus" size={18} /> {tr("Ajouter des jeux")}</button>
           <button className="btn btn-soft" onClick={() => pick('bios')}><Icon name="plus" size={18} /> {tr("Ajouter un BIOS")}</button>
           {(games.length > 0 || bios.length > 0) && <button className="btn btn-soft" aria-pressed={edit} onClick={() => setEdit(!edit)}>{edit ? tr("Terminé") : tr("Retirer")}</button>}
+          {games.length > 0 && <button className="btn btn-soft" aria-pressed={s.gameArt} onClick={() => setSetting('gameArt', !s.gameArt)}><Icon name={s.gameArt ? 'check' : 'x'} size={18} /> {tr("Jaquettes automatiques")}</button>}
         </div>
         {list.length ? (
           <div className="list">
             {list.map((g) => (
               <button key={g.id} className="list-item" onClick={() => (edit ? remove(g, tr("Retirer {0} de la liste ? Le fichier et les parties restent sur l'appareil.", [gameTitle(g.name)])) : navigate(routes.game(`device:game-${g.id}`)))}>
-                <div className="list-thumb"><Icon name="gamepad" size={24} /></div>
+                <div className="list-thumb game-art"><Img src={s.gameArt ? g.art : undefined} fallback={<Icon name="gamepad" size={24} />} /></div>
                 <div className="list-body"><div className="list-title">{gameTitle(g.name)}</div><div className="list-sub">{consoleName(g.slug)}</div></div>
                 <div className="list-right"><Icon name={edit ? 'x' : 'play'} size={18} /></div>
               </button>

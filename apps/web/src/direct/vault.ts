@@ -26,6 +26,8 @@ export type DirectSourceType =
   | 'radarr'
   | 'lidarr'
   | 'readarr'
+  | 'qbittorrent'
+  | 'sabnzbd'
   | 'romm'
   | 'immich';
 

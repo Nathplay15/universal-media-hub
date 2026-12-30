@@ -72,6 +72,7 @@ export default function Libraries() {
   const hasIptv = sources.some((s) => s.type === 'iptv' && s.enabled);
   const hasWords = useStore(wordsStore, (l) => l.length > 0);
   const hasSeerr = sources.some((s) => s.type === 'jellyseerr' && s.enabled);
+  const hasFetch = !isKids && sources.some((s) => ['qbittorrent', 'sabnzbd'].includes(s.type) && s.enabled);
   const hasArr = sources.some((s) => ['sonarr', 'radarr', 'lidarr', 'readarr', 'jellyfin', 'emby'].includes(s.type) && s.enabled) || traktConnected();
   const hasSpotify = useStore(spotifyAuth, (a) => !!a);
   const heard = useStore(heardStore, (l) => l.length);
@@ -116,6 +117,13 @@ export default function Libraries() {
             <div className="glow" style={{ background: 'linear-gradient(135deg,#6366f1,#a855f7)' }} />
             <span className="ico" style={{ background: 'linear-gradient(135deg,#6366f1,#a855f7)' }}><Icon name="sparkles" size={20} /></span>
             <div><div className="n">{tr("Demandes")}</div><div className="c">{tr("Découvrir et demander")}</div></div>
+          </button>
+        )}
+        {hasFetch && (
+          <button className="lib-tile" onClick={() => navigate('/fetches')}>
+            <div className="glow" style={{ background: 'linear-gradient(135deg,#2f67ba,#5ba0f2)' }} />
+            <span className="ico" style={{ background: 'linear-gradient(135deg,#2f67ba,#5ba0f2)' }}><Icon name="download" size={20} /></span>
+            <div><div className="n">{tr("Téléchargements du serveur")}</div><div className="c">{tr("Ce qui arrive, pause et reprise")}</div></div>
           </button>
         )}
         {hasArr && (

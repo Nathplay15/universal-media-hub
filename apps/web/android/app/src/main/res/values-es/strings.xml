@@ -16,4 +16,6 @@
     <string name="widget_up_name">Próximos episodios</string>
     <string name="widget_up_desc">Los nuevos episodios de tus series, por fecha de estreno</string>
     <string name="tile_remote">Mando a distancia</string>
+    <string name="download_done">Descarga terminada</string>
+    <string name="download_failed">Descarga fallida</string>
 </resources>

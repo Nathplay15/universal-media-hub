@@ -107,9 +107,13 @@ public class RecordService extends Service {
         if (open != null) b.setContentIntent(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         if (r != null) {
             Intent stop = new Intent(this, RecordService.class).setAction(STOP).putExtra("id", r.optInt("id"));
+            // Temps restant, compté par Android lui-même
+            if (Build.VERSION.SDK_INT >= 24 && r.optLong("stop") > System.currentTimeMillis()) {
+                b.setWhen(r.optLong("stop")).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true);
+            }
             b.addAction(0, r.optString("stopLabel", "Stop"), PendingIntent.getService(this, r.optInt("id"), stop, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         }
-        return b.build();
+        return Live.ask(b).build();
     }
 
     private synchronized void over(Job j, String state, String error) {

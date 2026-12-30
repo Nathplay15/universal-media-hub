@@ -16,4 +16,6 @@
     <string name="widget_up_name">Prossimi episodi</string>
     <string name="widget_up_desc">I nuovi episodi delle tue serie, per data di uscita</string>
     <string name="tile_remote">Telecomando</string>
+    <string name="download_done">Download completato</string>
+    <string name="download_failed">Download non riuscito</string>
 </resources>

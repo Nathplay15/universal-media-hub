@@ -519,13 +519,16 @@ Limits
 - [x] Podcasts as text: written on the device, search a word and jump to it
 
 **Retro games**
-- [ ] RetroAchievements trophies, if the emulator allows it
-- [ ] Box art found automatically for the games of the phone
+- RetroAchievements trophies: studied, not done. The emulator contains the code, but it would need the account password and network access inside the isolated page that runs the games, and RetroAchievements has to accept the app first
+- [x] Box art found automatically for the games of the phone
 
 **Server and comfort**
-- [ ] Server downloads: follow qBittorrent and SABnzbd, pause and resume
-- [ ] Ongoing download or recording always visible at the top of the screen (Android 16)
+- [x] Server downloads: follow qBittorrent and SABnzbd, pause and resume
+- [x] Ongoing download or recording always visible at the top of the screen (Android 16)
 - [x] Recap of the month, as a picture to share
 - Known limit: voice commands need the speech recognition of Android (missing on some boxes and on Fire TV)
 - Known limit: the party queue only offers single songs, and stops when the app is closed
 - Known limit: podcasts are written on the device with a small voice model, names are often misspelled
+- Known limit: box art needs file names close to the real title; arcade games have none
+- Known limit: the ongoing notification follows downloads from web servers, not those from network folders (SMB, FTP…)
+- To check on real devices: spoken commands, music of the phone (permission, covers), writing podcasts, party queue on a real Wi-Fi, box art, qBittorrent and SABnzbd with a password, ongoing notification on Android 16

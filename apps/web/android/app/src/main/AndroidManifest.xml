@@ -139,6 +139,12 @@
             android:foregroundServiceType="mediaPlayback"
             android:exported="false" />
 
+        <!-- Suivi des téléchargements en haut de l'écran (Android 16) -->
+        <service
+            android:name=".plugins.DownloadWatch"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
+
         <!-- Réveil avec une radio ou une playlist -->
         <receiver
             android:name=".plugins.AlarmReceiver"
@@ -232,6 +238,9 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.DOWNLOAD_WITHOUT_NOTIFICATION" />
 
     <!-- Installable aussi sur Android TV (télécommande, pas d'écran tactile requis) -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
