@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.database.Cursor;
+import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -73,6 +74,10 @@ public class DownloadWatch extends Service {
         if (intent != null && HIDE.equals(intent.getAction())) {
             hidden = true;
             if (!on) stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (Build.VERSION.SDK_INT < 36) {
+            stopSelf();
             return START_NOT_STICKY;
         }
         if (on) return START_NOT_STICKY;

@@ -2,6 +2,31 @@
 
 Download **MediaHub-vX.apk** below on your Android phone, open it and allow the install.
 
+## What's new in 2.7: simpler to use, more to do
+
+**Simpler**
+- **Simple mode**: one switch that only keeps the essentials
+- **Discover the app**: what it can do with your own sources, each with a button to try it
+- **Voice commands**: "play Arte", "forward 5 minutes", "subtitles in English" (needs the speech recognition of Android)
+
+**Movies and shows**
+- **Marathon**: a saga, a start time, and the app plans the breaks and the end
+- **Scenes to skip**: mark a passage, it is skipped the next times, for everyone or for kids only
+- **Learn a language**: tap a word of the subtitle to translate it, then review it with cards
+- Random episode of a show, and a picture of your month to share
+
+**Music and podcasts**
+- **Music of the phone** as a source, by album and artist
+- **Party queue**: guests scan a code, add songs and vote for the next one, nothing to install
+- **Podcasts as text**: written on the device, search a word and jump to it
+
+**Server and games**
+- **qBittorrent and SABnzbd**: follow the downloads of your server, pause and resume
+- Box art found automatically for the games of the phone
+- Android 16: the ongoing download or recording stays visible at the top of the screen
+
+This update is a full APK (it changes native code).
+
 ## What's new in 2.6: everything works together
 
 **Playback that does not stop**
@@ -28,8 +53,6 @@ Download **MediaHub-vX.apk** below on your Android phone, open it and allow the 
 - Highlighted passages exported to Obsidian, Notion or Readwise
 - Home that follows the time of day (off by default, Settings › Appearance)
 - **Remote buttons to program** (TV): a long press opens a channel or a page
-
-This update is a full APK (it changes native code).
 
 ## Fixed in 2.5.1
 
@@ -107,6 +130,7 @@ The app also starts faster, above all on Fire TV and tablets, and **posters alre
 - Immich and Nextcloud: family photos
 - Retro games from RomM (saves synced) or from the phone, played in the app
 - Jellyseerr / Overseerr: trending, requests, "Where to watch"
+- qBittorrent / SABnzbd: downloads of the server, pause and resume
 
 **Player**
 - Native ExoPlayer player: MKV, DTS, TrueHD, PGS, HDR10 / Dolby Vision without transcoding, audio passthrough

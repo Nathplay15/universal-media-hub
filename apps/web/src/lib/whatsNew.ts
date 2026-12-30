@@ -5,11 +5,11 @@ export interface News { icon: string; title: string; text: string; route?: strin
 
 /** Nouveautés de la version, montrées une fois après la mise à jour (les notes complètes sont sur GitHub) */
 export const news = (): News[] => [
-  { icon: 'server', title: tr("La lecture ne s'arrête plus"), text: tr("Un serveur ou une chaîne coupe ? L'app reprend toute seule, au même endroit.") },
-  { icon: 'live', title: tr("Films de ce soir"), text: tr("Les films de tes chaînes avec leur note, et ceux que tu as déjà sans pub."), route: '/tonight' },
-  { icon: 'heart', title: tr("Envies de la famille"), text: tr("Chaque profil propose et vote, puis vous choisissez ensemble."), route: '/wishes' },
-  { icon: 'gamepad', title: tr("Jeux rétro sans serveur"), text: tr("Tes jeux du téléphone, avec rembobinage, codes et téléphones comme manettes."), route: '/games' },
-  { icon: 'book-open', title: tr("Objectif de lecture"), text: tr("Ton temps du jour, tes jours de suite et le temps restant du chapitre."), route: '/books' },
+  { icon: 'mic', title: tr("Commander à la voix"), text: tr("Dis « mets Arte », « avance de 5 minutes » ou « sous-titres en anglais »."), route: '/discover' },
+  { icon: 'clock', title: tr("Marathon"), text: tr("Sur une saga : l'heure de fin, les pauses, et tout s'enchaîne.") },
+  { icon: 'cc', title: tr("Apprendre une langue"), text: tr("Pendant une vidéo, touche un mot du sous-titre : il est traduit, et tu peux le revoir plus tard."), route: '/words' },
+  { icon: 'users', title: tr("File de soirée"), text: tr("Tes invités ajoutent des titres et votent pour le prochain."), route: '/jukebox' },
+  { icon: 'sparkles', title: tr("Découvrir l'app"), text: tr("Ce que l'app sait faire avec tes sources, à essayer d'un geste."), route: '/discover' },
 ];
 
 const KEY = 'umh_seen_version';
