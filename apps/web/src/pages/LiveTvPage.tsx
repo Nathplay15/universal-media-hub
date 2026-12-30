@@ -17,8 +17,8 @@ import { hideChannels, liveStore, visibleChannels } from '../lib/liveTv';
 import { multiAvailable } from '../lib/multiview';
 import { useRecordsHere } from '../ui/Recordings';
 import { forgetShow, recordShow, ruleOf, showRulesStore } from '../lib/showRecorder';
-import { dropRecording, record, recorderStore, recordingOf } from '../lib/recorder';
-import { CheckSheet, TeamsSheet } from '../ui/LiveSheets';
+import { recorderReady, dropRecording, record, recorderStore, recordingOf } from '../lib/recorder';
+import { CheckSheet, TeamsSheet, WordsSheet } from '../ui/LiveSheets';
 import { setSetting, useSettings } from '../lib/store';
 import { tr, locale } from '../i18n';
 
@@ -163,7 +163,7 @@ function GuideGrid({ day, provider, channels, canRecord, onProgram, version }: {
   );
 }
 
-function ProgramSheet({ ch, p, canRecord, onClose, onChanged, provider }: { ch: MediaItem; p: GuideProgram; canRecord: boolean; onClose: () => void; onChanged: () => void; provider: string }) {
+export function ProgramSheet({ ch, p, canRecord, onClose, onChanged, provider, children }: { ch: MediaItem; p: GuideProgram; canRecord: boolean; onClose: () => void; onChanged: () => void; provider: string; children?: React.ReactNode }) {
   const now = Date.now();
   const live = p.start <= now && p.stop > now;
   const future = p.start > now;
@@ -196,6 +196,7 @@ function ProgramSheet({ ch, p, canRecord, onClose, onChanged, provider }: { ch: 
         {p.episodeTitle ? <><br />{p.episodeTitle}</> : null}
       </p>
       {p.desc && <p style={{ margin: '0 20px 12px', fontSize: '.88rem', lineHeight: 1.45, color: 'var(--text-2)', maxHeight: 160, overflow: 'auto' }}>{p.desc}</p>}
+      {children}
       {live && <SheetItem icon={<Icon name="play" size={20} />} label={tr("Regarder")} onClick={() => { onClose(); navigate(routes.play(ch.id)); }} />}
       {p.replay && <SheetItem icon={<Icon name="rotate-ccw" size={20} />} label={live ? tr("Revoir le programme depuis le début") : tr("Regarder en replay")} onClick={() => { onClose(); navigate(routes.play(p.replay!, live ? '&start=0' : '')); }} />}
       {!live && !future && !p.replay && <p className="muted" style={{ margin: '0 20px 14px', fontSize: '.86rem' }}>{tr("Ce programme est terminé et cette chaîne n'offre pas le replay.")}</p>}
@@ -283,7 +284,7 @@ export default function LiveTvPage({ sourceId }: { sourceId?: string }) {
   const live = useStore(liveStore);
   const groupOn = useSettings().groupChannels;
   const [day, setDay] = useState(0);
-  const [tool, setTool] = useState<'menu' | 'check' | 'teams' | null>(null);
+  const [tool, setTool] = useState<'menu' | 'check' | 'teams' | 'words' | null>(null);
   const channels = useMemo(() => (items ? visibleChannels(items, groupOn) : null), [items, groupOn, live]);
   const hiddenCount = items?.filter((i) => live.hidden[i.id]).length ?? 0;
 
@@ -380,6 +381,8 @@ export default function LiveTvPage({ sourceId }: { sourceId?: string }) {
           <div className="sheet-title">{tr("TV en direct")}</div>
           {multiAvailable() && <SheetItem icon={<Icon name="grid" />} label={tr("Mosaïque (2 à 4 chaînes)")} onClick={() => { setTool(null); navigate('/multi'); }} />}
           <SheetItem icon={<Icon name="star" />} label={tr("Mes équipes")} onClick={() => setTool('teams')} />
+          <SheetItem icon={<Icon name="film" />} label={tr("Films de ce soir")} onClick={() => { setTool(null); navigate('/tonight'); }} />
+          {recorderReady() && <SheetItem icon={<span className="rec-dot big" />} label={tr("Enregistrer par mot-clé")} onClick={() => setTool('words')} />}
           <SheetItem icon={<Icon name="check-circle" />} label={tr("Vérifier les chaînes")} right={String(filtered.length)} onClick={() => setTool('check')} />
           <SheetItem icon={<Icon name="layers" />} label={tr("Réunir les versions SD, HD et 4K")} active={groupOn} right={groupOn ? tr("Activé") : tr("Désactivé")} onClick={() => setSetting('groupChannels', !groupOn)} />
           {hiddenCount > 0 && <SheetItem icon={<Icon name="eye" />} label={tr("Réafficher toutes les chaînes masquées")} right={String(hiddenCount)} onClick={() => { setTool(null); setGroup(undefined); hideChannels((items ?? []).filter((i) => live.hidden[i.id]), false); }} />}
@@ -387,6 +390,7 @@ export default function LiveTvPage({ sourceId }: { sourceId?: string }) {
       )}
       {tool === 'check' && <CheckSheet channels={filtered} onClose={() => setTool(null)} />}
       {tool === 'teams' && <TeamsSheet onClose={() => setTool(null)} />}
+      {tool === 'words' && <WordsSheet onClose={() => setTool(null)} />}
       {prog && provider && <ProgramSheet ch={prog.ch} p={prog.p} provider={provider} canRecord={canRecord && !/@/.test(prog.p.id)} onClose={() => setProg(null)} onChanged={refresh} />}
     </div>
   );

@@ -5,6 +5,7 @@ import type { GuideProgram } from '../direct/types';
 import { Row } from './Row';
 import { tr, locale } from '../i18n';
 import { tonightPick } from '../lib/discover';
+import { navigate } from '../lib/router';
 
 let memo: { key: string; at: number; items: MediaItem[] } | null = null;
 
@@ -43,5 +44,5 @@ export function TonightRow({ libraries }: { libraries: Library[] }) {
       off = true;
     };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <Row title={tr("Ce soir à la télé")} items={items} shape="landscape" />;
+  return <Row title={tr("Ce soir à la télé")} items={items} shape="landscape" more={{ label: tr("Films de ce soir"), onClick: () => navigate('/tonight') }} />;
 }

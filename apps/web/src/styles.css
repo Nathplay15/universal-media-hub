@@ -1730,3 +1730,11 @@ button.spoiler-text { margin: 6px var(--pad); min-height: 40px; padding: 8px 14p
 .cheat { display: flex; align-items: center; padding-right: 12px; }
 .cheat .setting { flex: 1; min-width: 0; }
 .cheat-form { display: flex; flex-direction: column; gap: 8px; padding: 10px 20px; }
+
+/* Où j'en étais, envies, films de ce soir */
+.where-shots { display: flex; gap: 8px; overflow-x: auto; margin: 8px 0; }
+.where-shots .seek-thumb { flex: none; border-radius: 10px; position: static; }
+.recap-list .where-line { margin: 4px 0; padding-left: 12px; border-left: 2px solid var(--accent); }
+.wish { display: flex; align-items: center; padding-right: 10px; }
+.wish .list-item { flex: 1; min-width: 0; }
+.list-thumb.wish-poster { width: 46px; height: 69px; }

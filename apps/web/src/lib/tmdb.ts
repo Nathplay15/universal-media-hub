@@ -107,6 +107,32 @@ export function tmdbInfo(it: MediaItem): Promise<TmdbInfo | null> {
   return p;
 }
 
+/* ------------------------------------------------------------ Film du guide TV */
+
+export interface TmdbMovie { id: number; year?: number; rating?: number; poster?: string }
+const movies = new Map<string, Promise<TmdbMovie | null>>();
+
+/** Film de ce nom exact (titre local ou d'origine) ; avec l'année du guide si elle est connue */
+export function tmdbMovie(title: string, year?: number): Promise<TmdbMovie | null> {
+  if (!tmdbEnabled()) return Promise.resolve(null);
+  const k = `${title}|${year ?? ''}`;
+  let p = movies.get(k);
+  if (!p) {
+    p = (async () => {
+      const plain = (t = '') => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      const r = await api<{ results?: { id: number; title?: string; original_title?: string; release_date?: string; vote_average?: number; vote_count?: number; poster_path?: string | null }[] }>(`/search/movie?query=${encodeURIComponent(title)}`);
+      const y = (d?: string) => Number((d ?? '').slice(0, 4)) || undefined;
+      const same = (r.results ?? []).filter((x) => [plain(x.title), plain(x.original_title)].includes(plain(title)) && (!year || !y(x.release_date) || Math.abs(y(x.release_date)! - year) <= 1));
+      // Plusieurs films du même nom : le plus connu
+      const m = same.sort((a, b) => (b.vote_count ?? 0) - (a.vote_count ?? 0))[0];
+      return m ? { id: m.id, year: y(m.release_date), rating: (m.vote_count ?? 0) >= 10 && m.vote_average ? m.vote_average : undefined, poster: m.poster_path ? `${IMG}w342${m.poster_path}` : undefined } : null;
+    })();
+    movies.set(k, p);
+    p.catch(() => movies.delete(k));
+  }
+  return p;
+}
+
 /* ------------------------------------------------------------ Sagas */
 
 export interface TmdbSaga {

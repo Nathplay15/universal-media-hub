@@ -476,12 +476,12 @@ Limits
 - [x] No spoilers: pictures and summaries of unwatched episodes hidden
 
 **Movies and shows**
-- [ ] Shared wish list between profiles, with a vote for tonight's movie
-- [ ] "Where was I?": a recap without spoilers, up to the exact point where you stopped
+- [x] Shared wish list between profiles, with a vote for tonight's movie
+- [x] "Where was I?": a recap without spoilers, up to the exact point where you stopped
 
 **Live TV**
-- [ ] Recordings by keyword (a team, an actor) on every channel
-- [ ] "Tonight" guide: movies with their rating, and those already on your servers
+- [x] Recordings by keyword (a team, an actor) on every channel
+- [x] "Tonight" guide: movies with their rating, and those already on your servers
 
 **Retro games**
 - [x] Games from the phone, without a RomM server

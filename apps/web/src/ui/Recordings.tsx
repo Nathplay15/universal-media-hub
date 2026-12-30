@@ -4,6 +4,7 @@ import { splitRef } from '@umh/types';
 import { tvGuide } from '../direct/engine';
 import { dropRecording, record, recorderStore, recordingError, recordingOf, recordsHere, refreshRecordings } from '../lib/recorder';
 import { forgetShow, showRulesStore } from '../lib/showRecorder';
+import { forgetWord, wordsStore } from '../lib/keywords';
 import { fmtBytes } from '../lib/downloads';
 import { useStore } from '../lib/store';
 import { Icon } from './icons';
@@ -39,7 +40,8 @@ export function DeviceRecordings() {
     return () => window.clearInterval(t);
   }, [running]);
   const rules = useStore(showRulesStore);
-  if (!list.length && !rules.length) return null;
+  const words = useStore(wordsStore);
+  if (!list.length && !rules.length && !words.length) return null;
   return (
     <section className="section">
       <h2 className="section-title" style={{ padding: '0 var(--pad)' }}>{tr("Enregistrements TV")}</h2>
@@ -66,6 +68,16 @@ export function DeviceRecordings() {
             <div className="list-sub">{r.channel.title} · {tr("Toute la série")}</div>
           </div>
           <button className="icon-btn" onClick={() => forgetShow(r)} aria-label={tr("Ne plus enregistrer la série")}><Icon name="x" size={19} /></button>
+        </div>
+      ))}
+      {words.map((r) => (
+        <div key={r.word} className="list-item">
+          <span style={{ marginLeft: 'calc(var(--pad) - 4px)' }}><Icon name="search" size={22} /></span>
+          <div className="list-body">
+            <div className="list-title">{r.word}</div>
+            <div className="list-sub">{tr("Mot-clé · toutes les chaînes")}</div>
+          </div>
+          <button className="icon-btn" onClick={() => forgetWord(r.word)} aria-label={tr("Ne plus enregistrer {0}", [r.word])}><Icon name="x" size={19} /></button>
         </div>
       ))}
     </section>

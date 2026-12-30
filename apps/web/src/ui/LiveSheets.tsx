@@ -3,6 +3,7 @@ import type { MediaItem } from '@umh/types';
 import { checkChannels, type ChannelState } from '../lib/channelCheck';
 import { hideChannels } from '../lib/liveTv';
 import { remindMatches, teamsStore, type Match } from '../lib/teams';
+import { findWord, forgetWord, MAX_HITS, planWords, wordsStore, type Hit, type WordRule } from '../lib/keywords';
 import { useStore } from '../lib/store';
 import { navigate, routes } from '../lib/router';
 import { Sheet, SheetItem } from './Sheet';
@@ -94,6 +95,46 @@ export function TeamsSheet({ onClose }: { onClose: () => void }) {
           </div>
         </button>
       ))}
+    </Sheet>
+  );
+}
+
+/** Enregistrer tout ce qui parle d'une équipe, d'un acteur, d'un sujet : on voit d'abord ce qui serait pris */
+export function WordsSheet({ onClose }: { onClose: () => void }) {
+  const rules = useStore(wordsStore);
+  const [word, setWord] = useState('');
+  const [desc, setDesc] = useState(true);
+  const [look, setLook] = useState<{ rule: WordRule; hits: Hit[] | null } | null>(null);
+  const search = (rule: WordRule) => {
+    setLook({ rule, hits: null });
+    void findWord(rule).catch(() => [] as Hit[]).then((hits) => setLook((l) => (l?.rule === rule ? { rule, hits } : l)));
+  };
+  const start = () => {
+    if (!look) return;
+    const { rule } = look;
+    wordsStore.set((l) => [...l.filter((r) => r.word.toLowerCase() !== rule.word.toLowerCase()), rule]);
+    setLook(null);
+    setWord('');
+    void planWords().then((n) => toast(n ? tr("Enregistrements programmés : {0}", [n]) : tr("« {0} » est surveillé : la prochaine diffusion sera enregistrée", [rule.word]), 'ok')).catch((e: Error) => toast(e.message, 'err'));
+  };
+  return (
+    <Sheet onClose={onClose} label={tr("Enregistrer par mot-clé")}>
+      <div className="sheet-title">{tr("Enregistrer par mot-clé")}</div>
+      <p className="muted" style={{ margin: '0 20px 12px', fontSize: '.86rem', lineHeight: 1.45 }}>{tr("Une équipe, un acteur, un sujet : tout ce qui en parle sur tes chaînes est enregistré sur cet appareil. Le guide est relu à chaque ouverture de l'app.")}</p>
+      <form style={{ display: 'flex', gap: 10, margin: '0 20px 8px' }} onSubmit={(e) => { e.preventDefault(); if (word.trim().length > 1) search({ word: word.trim(), desc, had: [] }); }}>
+        <input className="input" style={{ flex: 1 }} value={word} onChange={(e) => { setWord(e.target.value); setLook(null); }} placeholder={tr("Louis de Funès, volley, volcans…")} aria-label={tr("Mot-clé")} />
+        <button className="btn btn-primary btn-sm" type="submit" disabled={word.trim().length < 2}><Icon name="search" size={16} /> {tr("Chercher")}</button>
+      </form>
+      <SheetItem icon={<Icon name="info" size={20} />} label={tr("Chercher aussi dans les résumés")} active={desc} right={desc ? tr("Activé") : tr("Désactivé")} onClick={() => { setDesc(!desc); setLook(null); }} />
+      {look && !look.hits && <div className="center" style={{ padding: 20 }}><div className="spinner sm" /></div>}
+      {look?.hits && (
+        <>
+          <p style={{ margin: '10px 20px', fontWeight: 600 }}>{look.hits.length ? tr("Diffusions trouvées : {0}", [look.hits.length === MAX_HITS ? `${MAX_HITS}+` : look.hits.length]) : tr("Rien dans le guide pour l'instant")}</p>
+          {look.hits.map((h) => <div key={`${h.channel.id}${h.program.start}`} className="list-item" style={{ margin: 0 }}><div className="list-body"><div className="list-title">{h.program.title}{h.program.episodeTitle ? ` · ${h.program.episodeTitle}` : ''}</div><div className="list-sub">{new Date(h.program.start).toLocaleString(locale, { weekday: 'long', hour: '2-digit', minute: '2-digit' })} · {h.channel.title}</div></div></div>)}
+          <div style={{ margin: '10px 20px' }}><button className="btn btn-accent" onClick={start}><span className="rec-dot" /> {look.hits.length ? tr("Tout enregistrer, et les suivantes") : tr("Surveiller ce mot")}</button></div>
+        </>
+      )}
+      {rules.map((r) => <SheetItem key={r.word} icon={<Icon name="x" size={20} />} label={r.word} right={tr("Ne plus enregistrer")} onClick={() => forgetWord(r.word)} />)}
     </Sheet>
   );
 }

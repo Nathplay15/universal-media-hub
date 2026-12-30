@@ -152,6 +152,7 @@ export function startRecorder(): () => void {
         // Laisse d'abord l'app s'ouvrir
         await new Promise((ok) => setTimeout(ok, 15_000));
         await (await import('./showRecorder')).planShows();
+        await (await import('./keywords')).planWords();
         await scanBreaks();
       })
       .catch(() => {});

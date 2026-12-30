@@ -33,6 +33,7 @@ import { episodeKinds, type EpisodeKind } from '../lib/anime';
 import { isKids } from '../lib/profiles';
 import { PersonalNote } from '../ui/NoteEditor';
 import { SeasonRecapButton } from '../ui/SeasonRecap';
+import { WhereWasButton } from '../ui/WhereWas';
 import { Versions } from '../ui/Versions';
 import { Warnings } from '../ui/Warnings';
 import { omdbRatings, type OmdbRatings } from '../lib/omdb';
@@ -398,6 +399,7 @@ export default function ItemPage({ refId }: { refId: string }) {
           {it.overview.length > 260 && <button className="read-more" onClick={() => setExpanded(!expanded)}>{expanded ? tr("Réduire") : tr("Lire la suite")}</button>}
         </Resume>
       )}
+      {(it.type === 'movie' || (it.type === 'episode' && !it.watched)) && <WhereWasButton key={it.id} it={it} />}
 
       {(it.type === 'movie' || it.type === 'episode') && <MomentsRow refId={it.id} />}
 
@@ -426,6 +428,7 @@ export default function ItemPage({ refId }: { refId: string }) {
               ))}
             </div>
           </div>
+          {nextEp && <WhereWasButton key={nextEp.id} it={nextEp} seasons={children} episodes={eps ?? []} />}
           <SeasonRecapButton show={it} seasons={children} current={season} />
           {!eps && <SkeletonList count={4} />}
           {eps && (

@@ -22,7 +22,8 @@ import { canAddToPlaylist, showAddToPlaylist } from './PlaylistSheet';
 import { canEditPlaylists, canInstantMix, instantMix } from '../direct/engine';
 import { playQueue } from '../player/audioStore';
 import { showTogether, useCanTogether } from './Together';
-import { isKids, listProfiles, type Profile } from '../lib/profiles';
+import { currentProfileId, isKids, listProfiles, type Profile } from '../lib/profiles';
+import { canWish, wish, wishKey, wishesStore } from '../lib/wishes';
 import { kidTitles, setKidTitle } from '../lib/kidTitles';
 import { canFix, showFix } from './FixItem';
 import { hideChannels, liveStore, versionsOf } from '../lib/liveTv';
@@ -63,6 +64,7 @@ export async function startRadio(it: MediaItem): Promise<void> {
 export function ItemActionsHost() {
   const it = useStore(actionStore);
   const favs = useStore(favoritesStore);
+  const wishes = useStore(wishesStore);
   const keptLists = useStore(autoPlaylistsStore);
   const hiddenChannels = useStore(liveStore, (l) => l.hidden);
   const [plEdit, setPlEdit] = useState(false);
@@ -120,6 +122,15 @@ export function ItemActionsHost() {
           toast(fav ? tr("Retiré de Ma liste") : tr("Ajouté à Ma liste"), 'ok');
         })}
       />
+      {canWish(it) && (() => {
+        const w = wishes.find((x) => x.key === wishKey(it));
+        const mine = w?.by === currentProfileId;
+        const on = mine || !!w?.votes.includes(currentProfileId);
+        return <SheetItem icon={<Icon name={on ? 'heart-fill' : 'heart'} />} active={on} label={mine ? tr("Ne plus proposer à la famille") : on ? tr("Retirer ma voix (envies de la famille)") : w ? tr("Voter pour ce titre (envies de la famille)") : tr("Proposer à la famille")} onClick={run(() => {
+          wish(it);
+          if (!on) toast(w ? tr("Ta voix est comptée") : tr("Ajouté aux envies de la famille"), 'ok', { label: tr("Voir"), run: () => navigate('/wishes') });
+        })} />;
+      })()}
       {['movie', 'episode', 'show', 'season', 'video'].includes(it.type) && (
         <SheetItem
           icon={<Icon name={it.watched ? 'eye-off' : 'check-circle'} />}

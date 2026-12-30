@@ -7,7 +7,7 @@ import { sourceMeta } from '../lib/sourceTypes';
 import { gradientFor } from '../lib/format';
 import { TopBar } from '../ui/Layout';
 import { showTogether, useCanTogether } from '../ui/Together';
-import { isKids } from '../lib/profiles';
+import { isKids, listProfiles } from '../lib/profiles';
 import { Icon } from '../ui/icons';
 import { Empty, Notice } from '../ui/Empty';
 import { addDeviceFiles, nativePickerAvailable, pickDeviceFiles } from '../direct/providers/files';
@@ -114,8 +114,15 @@ export default function Libraries() {
             <button className="lib-tile" onClick={() => navigate('/choose')}>
               <div className="glow" style={{ background: 'linear-gradient(135deg,#ff5f8f,#ff9966)' }} />
               <span className="ico" style={{ background: 'linear-gradient(135deg,#ff5f8f,#ff9966)' }}><Icon name="heart" size={20} /></span>
-              <div><div className="n">{tr("On regarde quoi ?")}</div><div className="c">{tr("Choisir à deux")}</div></div>
+              <div><div className="n">{tr("On regarde quoi ?")}</div><div className="c">{tr("Choisir à plusieurs")}</div></div>
             </button>
+            {listProfiles().length > 1 && (
+              <button className="lib-tile" onClick={() => navigate('/wishes')}>
+                <div className="glow" style={{ background: 'linear-gradient(135deg,#ec4899,#8b5cf6)' }} />
+                <span className="ico" style={{ background: 'linear-gradient(135deg,#ec4899,#8b5cf6)' }}><Icon name="users" size={20} /></span>
+                <div><div className="n">{tr("Envies de la famille")}</div><div className="c">{tr("Proposer et voter")}</div></div>
+              </button>
+            )}
             <button className="lib-tile" onClick={() => navigate('/week')}>
               <div className="glow" style={{ background: 'linear-gradient(135deg,#36d1dc,#5b86e5)' }} />
               <span className="ico" style={{ background: 'linear-gradient(135deg,#36d1dc,#5b86e5)' }}><Icon name="bell" size={20} /></span>
