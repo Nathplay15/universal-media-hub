@@ -1738,3 +1738,15 @@ button.spoiler-text { margin: 6px var(--pad); min-height: 40px; padding: 8px 14p
 .wish { display: flex; align-items: center; padding-right: 10px; }
 .wish .list-item { flex: 1; min-width: 0; }
 .list-thumb.wish-poster { width: 46px; height: 69px; }
+
+/* Mix du moment, objectif de lecture */
+.mix-genre.mix-morning { background: linear-gradient(135deg, #fbbf24, #fb7185); }
+.mix-genre.mix-sport { background: linear-gradient(135deg, #ef4444, #f97316); }
+.mix-genre.mix-focus { background: linear-gradient(135deg, #0ea5e9, #1e3a8a); }
+.mix-genre.mix-evening { background: linear-gradient(135deg, #6d28d9, #1e1b4b); }
+.mix-genre.mix-party { background: linear-gradient(135deg, #ec4899, #8b5cf6 60%, #22d3ee); }
+.read-goal { display: flex; align-items: center; gap: 14px; width: calc(100% - 2 * var(--pad)); margin: 0 var(--pad) 14px; padding: 14px 16px; border-radius: 18px; background: var(--surface-2); border: 1px solid var(--line); text-align: left; }
+.read-goal .b { flex: 1; min-width: 0; }
+.read-goal .b small { display: block; color: var(--text-2); margin-top: 2px; }
+.read-goal .ring { --p: 0%; position: relative; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) var(--p), var(--surface-4) 0); isolation: isolate; }
+.read-goal .ring::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: var(--surface-2); z-index: -1; }

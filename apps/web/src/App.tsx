@@ -42,6 +42,7 @@ import { GuestHost } from './ui/GuestHost';
 import { SyncAskHost } from './ui/SyncAskHost';
 import { maybeTraktSync } from './lib/trakt';
 import { startRecorder } from './lib/recorder';
+import { startRemoteKeys } from './lib/remoteKeys';
 import { startCloudSync } from './lib/cloudSync';
 import { maybePlexWatchlist } from './lib/plexWatchlist';
 if (isKids) document.documentElement.classList.add('kids');
@@ -57,6 +58,7 @@ const QuizPage = lazy(() => import('./pages/QuizPage'));
 const HomeTvPage = lazy(() => import('./pages/HomeTvPage'));
 const BooksPage = lazy(() => import('./pages/BooksPage'));
 const GamesPage = lazy(() => import('./pages/GamesPage'));
+const ButtonsPage = lazy(() => import('./pages/ButtonsPage'));
 const WishesPage = lazy(() => import('./pages/WishesPage'));
 const TonightPage = lazy(() => import('./pages/TonightPage'));
 const ImportPlaylistPage = lazy(() => import('./pages/ImportPlaylistPage'));
@@ -190,6 +192,7 @@ function renderPage(route: Route): { page: JSX.Element; fullscreen: boolean } {
   else if (p === '/import-playlist' && !isKids) page = <ImportPlaylistPage />;
   else if (p === '/choose') page = <ChoosePage key={key} wishes={route.params.get('from') === 'wishes' && !isKids} />;
   else if (p === '/wishes') page = <WishesPage />;
+  else if (p === '/buttons' && !isKids) page = <ButtonsPage key={key} preset={route.params.get('to') ? { title: route.params.get('title') ?? '', to: route.params.get('to')! } : undefined} />;
   else if (p === '/tonight') page = <TonightPage />;
   else if (p === '/week') page = <WeekPage />;
   else if (p === '/challenges' && !isKids) page = <ChallengesPage />;
@@ -244,6 +247,7 @@ function MainApp() {
   }, []);
 
   useEffect(() => startRecorder(), []);
+  useEffect(() => startRemoteKeys(), []);
 
   useEffect(() => {
     startScrobbler();

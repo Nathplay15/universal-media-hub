@@ -104,6 +104,58 @@ public class MainActivity extends BridgeActivity {
             }
             return true;
         }
+        if (getBridge() != null && !fixed(k) && (WakePlugin.learning || WakePlugin.keys.contains(k) || (held != null && held.getKeyCode() == k))) return programmed(e);
+        return super.dispatchKeyEvent(e);
+    }
+
+    /** Boutons qui gardent toujours leur rôle : sans eux, plus moyen de naviguer */
+    private static boolean fixed(int k) {
+        switch (k) {
+            case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN: case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER: case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE:
+            case KeyEvent.KEYCODE_HOME: case KeyEvent.KEYCODE_POWER: case KeyEvent.KEYCODE_VOLUME_UP: case KeyEvent.KEYCODE_VOLUME_DOWN: case KeyEvent.KEYCODE_VOLUME_MUTE:
+            case KeyEvent.KEYCODE_UNKNOWN:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static final long LONG_PRESS = 600;
+    private final android.os.Handler presses = new android.os.Handler(android.os.Looper.getMainLooper());
+    /** Bouton programmé enfoncé, en attendant de savoir si l'appui est long */
+    private KeyEvent held;
+    private boolean fired;
+
+    private void tellKey(int k) {
+        String name = KeyEvent.keyCodeToString(k).replaceAll("[^A-Za-z0-9_]", "");
+        getBridge().getWebView().evaluateJavascript("window.dispatchEvent(new CustomEvent('umh-key',{detail:{code:" + k + ",key:'" + name + "'}}))", null);
+    }
+
+    /** Appui long : la page ouvre ce qui est programmé. Appui court : rendu tel quel au relâchement */
+    private boolean programmed(KeyEvent e) {
+        final int k = e.getKeyCode();
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (e.getRepeatCount() > 0) return true;
+            presses.removeCallbacksAndMessages(null);
+            held = new KeyEvent(e);
+            fired = WakePlugin.learning;
+            if (fired) {
+                WakePlugin.learning = false;
+                tellKey(k);
+            } else presses.postDelayed(() -> {
+                fired = true;
+                tellKey(k);
+            }, LONG_PRESS);
+            return true;
+        }
+        if (e.getAction() == KeyEvent.ACTION_UP && held != null && held.getKeyCode() == k) {
+            presses.removeCallbacksAndMessages(null);
+            KeyEvent down = held;
+            held = null;
+            if (fired) return true;
+            super.dispatchKeyEvent(down);
+        }
         return super.dispatchKeyEvent(e);
     }
 

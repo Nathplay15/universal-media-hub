@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
-import { Downloads } from '../plugins';
-import { toast } from './toast';
+import { saveText } from '../lib/saveText';
 import { Sheet } from './Sheet';
 import { Icon } from './icons';
 import { dailyStore, dayKey, historyStore, useStore, type StatKind } from '../lib/store';
@@ -132,21 +130,7 @@ export function StatsView() {
     for (const [day, v] of Object.entries(daily).sort()) rows.push([day, Math.round((v.video ?? 0) / 60), Math.round((v.music ?? 0) / 60), Math.round((v.spoken ?? 0) / 60)].join(','));
     const text = '\ufeff' + rows.join('\n');
     const name = `mediahub-stats-${dayKey()}.csv`;
-    if (Capacitor.isNativePlatform()) {
-      try {
-        const r = await Downloads.saveFile({ name, text, mime: 'text/csv' });
-        const share = { label: tr("Partager"), run: () => void Downloads.shareFile({ uri: r.uri, mime: 'text/csv', title: name }).catch((e: Error) => toast(e.message, 'err')) };
-        if (r.public) toast(tr("Statistiques enregistrées dans Téléchargements › MediaHub"), 'ok', share, 6000);
-        else void share.run();
-      } catch (e) {
-        toast((e as Error).message, 'err');
-      }
-      return;
-    }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
-    a.download = name;
-    a.click();
+    await saveText(name, text, 'text/csv', tr("Statistiques enregistrées dans Téléchargements › MediaHub"));
   };
 
   const diff = chart.prev > 0 ? Math.round(((chart.sum - chart.prev) / chart.prev) * 100) : null;

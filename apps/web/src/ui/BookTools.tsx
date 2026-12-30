@@ -16,6 +16,7 @@ import { Icon } from './icons';
 import { Sheet, SheetItem } from './Sheet';
 import { toast } from './toast';
 import { ReadAlong } from './ReadAlong';
+import { exportPassages } from '../lib/exportPassages';
 import { articleOf, firstVisible, useSaid } from './useSaid';
 
 const COLORS: HlColor[] = ['yellow', 'green', 'pink'];
@@ -311,6 +312,8 @@ export function BookTools({ refId, item, info, page, scroller, chapterHtml, goTo
               <button className="icon-btn" onClick={() => removeHighlight(k)} aria-label={tr("Effacer le surlignage")}><Icon name="trash" size={18} /></button>
             </div>
           ))}
+          {mine.length > 0 && <SheetItem icon={<Icon name="download" />} label={tr("Exporter dans un fichier (Markdown)")} onClick={() => exportPassages('md', refId, title)} />}
+          {mine.length > 0 && <SheetItem icon={<Icon name="download" />} label={tr("Exporter pour Readwise (CSV)")} onClick={() => exportPassages('csv', refId, title)} />}
           {mine.length > 1 && <SheetItem icon={<Icon name="share" />} label={tr("Tout partager")} onClick={() => void shareText(`${title}\n\n${mine.map(([, h]) => `« ${h.text} »`).join('\n\n')}`, title)} />}
         </Sheet>
       )}

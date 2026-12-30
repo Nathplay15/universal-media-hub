@@ -1,3 +1,4 @@
+import { remoteKeysAvailable } from '../lib/remoteKeys';
 import { SPOTIFY_REDIRECT, spotifyAuth, spotifyLogin, spotifyLogout } from '../lib/spotify';
 import { testYoutubeKey } from '../lib/youtube';
 import { Logo } from '../ui/Logo';
@@ -298,6 +299,7 @@ function Overview() {
         ) : (
           <Row icon="tv" color="linear-gradient(135deg,#7c5cff,#2fb5ff)" title={tr("Ma TV")} sub={tr("Envoyer un film du téléphone vers l'app sur la TV, sans Chromecast")} value={s.tvAddress ? tr("Connectée") : undefined} onClick={() => navigate(routes.settings('tv'))} />
         ))}
+        {remoteKeysAvailable() && <Row icon="remote" color="linear-gradient(135deg,#f7971e,#ff5f6d)" title={tr("Boutons de la télécommande")} sub={tr("Un appui long ouvre ta chaîne préférée ou une page")} onClick={() => navigate('/buttons')} />}
         {guestAvailable() && <Row icon="users" color="linear-gradient(135deg,#11998e,#38ef7d)" title={tr("Mode invité")} sub={tr("Un QR code pour que tes invités proposent un titre, sans accès aux réglages")} onClick={() => navigate(routes.settings('guest'))} />}
         <Row icon="podcast" color="linear-gradient(135deg,#8e2de2,#c86dd7)" title={tr("Découvrir des podcasts")} sub={tr("Recherche et abonnement en un geste")} onClick={() => navigate('/podcasts')} />
       </Group>
@@ -971,6 +973,7 @@ function Appearance() {
         )}
         {document.documentElement.classList.contains('tv') && s.screensaverMin > 0 && <Select k="saverShows" icon="image" color="linear-gradient(135deg,#fa2921,#ffb400)" title={tr("Images de l'économiseur")} sub={tr("Les photos viennent d'Immich ou de Nextcloud (WebDAV)")} options={[['library', tr("Films et séries")], ['photos', tr("Photos de famille")], ['both', tr("Les deux")]]} />}
         {document.documentElement.classList.contains('tv') && s.screensaverMin > 0 && <WeatherCity />}
+        <Toggle k="homeByTime" icon="clock" color="linear-gradient(135deg,#fbc531,#e84393)" title={tr("Accueil selon l'heure")} sub={tr("Podcasts et musique d'abord le matin, films, séries et télé le soir")} />
         <Toggle k="homeShowLibraries" icon="library" color="linear-gradient(135deg,#3a7bd5,#00d2ff)" title={tr("Afficher mes bibliothèques")} />
         <Toggle k="groupDuplicates" icon="layers" title={tr("Une seule affiche par titre")} sub={tr("Un film présent sur deux serveurs ou en deux qualités n'apparaît qu'une fois ; la version se choisit sur la fiche")} />
         <Toggle k="showRatings" icon="star" color="linear-gradient(135deg,#f5a524,#ff6b5b)" title={tr("Afficher les notes")} />

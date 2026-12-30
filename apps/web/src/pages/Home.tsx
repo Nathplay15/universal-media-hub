@@ -22,7 +22,8 @@ import { LibTile } from './Libraries';
 import { tr } from '../i18n';
 import { downloadsStore, myDownloads } from '../lib/downloads';
 import { syncUpcomingWidget, syncWidget } from '../lib/widget';
-import { favoriteDecadesAndGenres, MIX_KINDS, mixTracks, type MixKind } from '../lib/mixes';
+import { byTime, type RowKind } from '../lib/homeTime';
+import { favoriteDecadesAndGenres, MIX_KINDS, momentsFor, mixTracks, type MixKind } from '../lib/mixes';
 import { MixTile } from '../ui/MixTile';
 import { isKids } from '../lib/profiles';
 
@@ -181,7 +182,7 @@ export default function Home() {
     if (!hasMusic) return local;
     // Mix des serveurs : ajouts du mois, jamais écoutés, puis tes décennies et genres préférés
     const { decades, genres } = favoriteDecadesAndGenres();
-    const server: { kind: MixKind; count?: number }[] = [{ kind: 'new' }, { kind: 'unheard' }, ...decades.map((d) => ({ kind: `decade-${d}` as MixKind })), ...genres.map((g) => ({ kind: `genre-${g}` as MixKind }))];
+    const server: { kind: MixKind; count?: number }[] = [...momentsFor(new Date().getHours()).map((m) => ({ kind: `moment-${m}` as MixKind })), { kind: 'new' }, { kind: 'unheard' }, ...decades.map((d) => ({ kind: `decade-${d}` as MixKind })), ...genres.map((g) => ({ kind: `genre-${g}` as MixKind }))];
     return [...local, ...server];
   }, [history, favs, hasMusic]);
 
@@ -293,7 +294,15 @@ export default function Home() {
   ].filter((b, i, all) => all.findIndex((x) => x.key === b.key) === i);
   // Une seule source choisie : ses rangées, et ce qu'on y a en cours
   const ofSource = (k: string) => k === 'continue' || k === 'nextup' || k.startsWith(`${only}:`) || k.startsWith(`lib:${only}:`);
-  const ordered = orderBlocks(blocks, s.homeOrder).filter((b) => !only || ofSource(b.key));
+  const kindOf = (k: string): RowKind => {
+    if (k === 'continue' || k === 'nextup') return 'resume';
+    if (k === 'tonight' || k === 'time') return 'tv';
+    if (k === 'mixes' || k === 'recentmusic') return 'music';
+    const lib = k.startsWith('lib:') ? libraries.find((l) => k === `lib:${l.provider}:${l.id}`)?.type : rows.find((r) => r.id === k)?.items[0]?.type;
+    return lib === 'album' || lib === 'track' ? 'music' : lib === 'podcast' || lib === 'book' ? 'spoken' : lib === 'movie' || lib === 'show' || lib === 'episode' ? 'video' : 'other';
+  };
+  const inOrder = orderBlocks(blocks, s.homeOrder).filter((b) => !only || ofSource(b.key));
+  const ordered = s.homeByTime && !edit ? byTime(inOrder, new Date().getHours(), kindOf) : inOrder;
   const pickSource = (id: string) => {
     sourceMemo = id;
     setSource(id);

@@ -74,6 +74,20 @@ public class WakePlugin extends Plugin {
         call.resolve();
     }
 
+    /** Boutons de la télécommande programmés (appui long) ; `learning` : le prochain bouton est donné à la page */
+    public static volatile java.util.Set<Integer> keys = java.util.Collections.emptySet();
+    public static volatile boolean learning = false;
+
+    @PluginMethod
+    public void remoteKeys(PluginCall call) {
+        java.util.Set<Integer> l = new java.util.HashSet<>();
+        com.getcapacitor.JSArray a = call.getArray("codes", new com.getcapacitor.JSArray());
+        for (int i = 0; i < a.length(); i++) if (a.optInt(i) > 0) l.add(a.optInt(i));
+        keys = l;
+        learning = Boolean.TRUE.equals(call.getBoolean("learn", false));
+        call.resolve();
+    }
+
     /** Réseau actuel : Wi-Fi / Ethernet ou données mobiles (facturées au volume), pour le mode voyage */
     @PluginMethod
     public void network(PluginCall call) {

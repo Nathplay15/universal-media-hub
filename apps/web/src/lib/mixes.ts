@@ -1,6 +1,6 @@
 import type { MediaItem } from '@umh/types';
 import { favoritesStore, historyStore } from './store';
-import { getChildren, listItems, listLibraries } from '../direct/engine';
+import { genres, getChildren, listItems, listLibraries } from '../direct/engine';
 
 /**
  * Playlists intelligentes. Les trois premières sont calculées sur l'appareil (historique, favoris) ;
@@ -8,13 +8,29 @@ import { getChildren, listItems, listLibraries } from '../direct/engine';
  * par décennie (`decade-1990`) ou par genre (`genre-Rock`).
  */
 export type LocalMix = 'top' | 'recent' | 'forgotten';
-export type MixKind = LocalMix | 'new' | 'unheard' | `decade-${number}` | `genre-${string}`;
+export type MixKind = LocalMix | 'new' | 'unheard' | `decade-${number}` | `genre-${string}` | `moment-${Moment}`;
+
+/** Un moment ou une activité → les genres qui vont avec, dans les langues courantes des bibliothèques */
+export type Moment = 'morning' | 'sport' | 'focus' | 'evening' | 'party';
+const MOMENT_GENRES: Record<Moment, RegExp> = {
+  morning: /pop|folk|acoust|soul|funk|reggae|indie|country|vari[eé]t|chanson|singer/i,
+  sport: /electro|dance|house|techno|trance|drum|dubstep|edm|hip.?hop|\brap\b|rock|metal|punk|hard/i,
+  focus: /class|ambient|instrument|piano|lo.?fi|new age|soundtrack|bande originale|score|post.?rock|minimal|baroque|orchest/i,
+  evening: /jazz|blues|soul|r&b|rnb|chill|downtempo|lounge|bossa|trip.?hop|neo.?soul|easy listening/i,
+  party: /disco|funk|dance|house|pop|latin|reggaeton|salsa|afro|zouk|electro|eurodance/i,
+};
+export const genresFor = (m: Moment, all: string[]): string[] => all.filter((g) => MOMENT_GENRES[m].test(g));
+/** Le moment présent d'abord */
+export function momentsFor(hour: number): Moment[] {
+  const now: Moment = hour >= 5 && hour < 11 ? 'morning' : hour < 17 && hour >= 11 ? 'focus' : hour < 20 && hour >= 17 ? 'sport' : 'evening';
+  return [now, ...(['morning', 'sport', 'focus', 'evening', 'party'] as const).filter((m) => m !== now)];
+}
 
 export const MIX_KINDS: LocalMix[] = ['top', 'recent', 'forgotten'];
 
 export const isLocalMix = (k: string): k is LocalMix => (MIX_KINDS as string[]).includes(k);
 export function isMixKind(k: string): k is MixKind {
-  return isLocalMix(k) || k === 'new' || k === 'unheard' || /^decade-\d{4}$/.test(k) || /^genre-.+/.test(k);
+  return isLocalMix(k) || k === 'new' || k === 'unheard' || /^decade-\d{4}$/.test(k) || /^genre-.+/.test(k) || /^moment-(morning|sport|focus|evening|party)$/.test(k);
 }
 
 const MONTH = 30 * 86400_000;
@@ -82,6 +98,15 @@ export async function serverMix(kind: Exclude<MixKind, LocalMix>, limit = 60): P
     const d = parseInt(kind.slice(7), 10);
     const albums = await each((l) => listItems(l.provider, l.id, { sort: 'random', limit: 120 }).then((r) => r.items));
     return shuffled(await tracksOf(albums.filter((a) => a.year !== undefined && a.year >= d && a.year < d + 10), 14)).slice(0, limit);
+  }
+  if (kind.startsWith('moment-')) {
+    const m = kind.slice(7) as Moment;
+    const albums = await each(async (l) => {
+      // Quelques genres au hasard parmi ceux qui conviennent, et quelques albums de chacun
+      const some = shuffled(genresFor(m, await genres(l.provider, l.id))).slice(0, 6);
+      return (await Promise.all(some.map((genre) => listItems(l.provider, l.id, { genre, sort: 'random', limit: 6 }).then((r) => r.items).catch(() => [] as MediaItem[])))).flat();
+    });
+    return shuffled(await tracksOf(shuffled([...new Map(albums.map((a) => [a.id, a])).values()]), 14)).slice(0, limit);
   }
   const genre = kind.slice(6);
   const albums = await each((l) => listItems(l.provider, l.id, { genre, sort: 'random', limit: 20 }).then((r) => r.items));

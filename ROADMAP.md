@@ -489,10 +489,10 @@ Limits
 - [x] Two to four players, with phones as gamepads (web page, nothing to install)
 
 **Music and books**
-- [ ] Playlists for a moment or an activity (morning, sport, evening)
-- [ ] Reading goal, with the time left in the chapter
-- [ ] Export highlighted passages
+- [x] Playlists for a moment or an activity (morning, sport, evening)
+- [x] Reading goal, with the time left in the chapter
+- [x] Export highlighted passages
 
 **Comfort**
-- [ ] Home that follows the time of day (podcasts in the morning, shows in the evening)
-- [ ] Remote: buttons to program (a long press opens a channel)
+- [x] Home that follows the time of day (podcasts in the morning, shows in the evening)
+- [x] Remote: buttons to program (a long press opens a channel)

@@ -275,6 +275,8 @@ export interface Settings {
   language: 'auto' | Lang;
   startPage: 'home' | 'libraries' | 'mylist' | 'live' | 'downloads' | 'requests';
   homeShowLibraries: boolean;
+  /** Rangées du moment en premier (matin : podcasts, musique ; soir : films, séries, télé) */
+  homeByTime: boolean;
   onboarded: boolean;
   /** Couleurs de la fiche tirées de l'affiche */
   posterColors: boolean;
@@ -446,6 +448,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: 'auto',
   startPage: 'home',
   homeShowLibraries: true,
+  homeByTime: false,
   onboarded: false,
   posterColors: true,
   serverAlerts: true,

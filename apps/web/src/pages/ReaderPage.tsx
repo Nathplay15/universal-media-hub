@@ -15,6 +15,7 @@ import { showCastPicker } from '../ui/CastUi';
 import { Cast, Renderer, Wake, castCancelled } from '../plugins';
 import { cleanChapter } from '../reader/cleanChapter';
 import { Chapter, Page, Thumb } from '../reader/Pages';
+import { useReading } from '../reader/useReading';
 import type { Panel } from '../reader/panels';
 import { modeOf, readerPrefs, setSeriesPrefs, type ReadMode } from '../reader/prefs';
 import { ModeIcon, PagesGrid, ReaderSettings } from '../reader/ReaderSheets';
@@ -225,6 +226,8 @@ export default function ReaderPage({ refId }: { refId: string }) {
     }
     if (i !== pageRef.current) setPage(Math.max(0, Math.min(info.count - 1, i)));
   };
+
+  const minutes = useReading({ ready: !!info, book: isBook, page: isBook ? page : views[current]?.[views[current].length - 1] ?? page, count: info?.count ?? 0, scroller });
 
   // Progression envoyée au serveur (après un court arrêt sur la page)
   const lastShown = isBook ? page : views[current]?.[views[current].length - 1] ?? page;
@@ -500,7 +503,7 @@ export default function ReaderPage({ refId }: { refId: string }) {
         <button className="icon-btn glass" onClick={() => back()} aria-label={tr("Retour")}><Icon name="arrow-left" size={22} /></button>
         <div className="rd-title">
           <div className="t">{item?.title ?? tr("Lecture")}</div>
-          {info && <div className="s">{isBook ? tr("Chapitre") : tr("Page")} {shownPages} / {info.count}{panelMode && here && here.length > 1 ? ` · ${tr("case {0} sur {1}", [Math.min(panel, here.length - 1) + 1, here.length])}` : ''}{tv ? ` · ${tv.name}` : ''}</div>}
+          {info && <div className="s">{isBook ? tr("Chapitre") : tr("Page")} {shownPages} / {info.count}{minutes ? ` · ${isBook ? tr("{0} min dans ce chapitre", [minutes]) : tr("encore {0} min", [minutes])}` : ''}{panelMode && here && here.length > 1 ? ` · ${tr("case {0} sur {1}", [Math.min(panel, here.length - 1) + 1, here.length])}` : ''}{tv ? ` · ${tv.name}` : ''}</div>}
         </div>
         {info && castAvailable() && <button className={`icon-btn glass ${tv ? 'on' : ''}`} onClick={openCast} aria-label={tr("Lire sur un autre appareil")}><Icon name="cast" size={22} /></button>}
       </div>

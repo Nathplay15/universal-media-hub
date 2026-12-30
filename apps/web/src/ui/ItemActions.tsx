@@ -27,6 +27,7 @@ import { canWish, wish, wishKey, wishesStore } from '../lib/wishes';
 import { kidTitles, setKidTitle } from '../lib/kidTitles';
 import { canFix, showFix } from './FixItem';
 import { hideChannels, liveStore, versionsOf } from '../lib/liveTv';
+import { channelTo, remoteKeysAvailable } from '../lib/remoteKeys';
 import { addToMulti, multiAvailable } from '../lib/multiview';
 import { selectStore } from '../lib/selection';
 import { canShare, showShare } from './ShareSheet';
@@ -142,6 +143,7 @@ export function ItemActionsHost() {
         />
       )}
       {it.type === 'channel' && multiAvailable() && <SheetItem icon={<Icon name="grid" />} label={tr("Ajouter à la mosaïque")} onClick={run(() => { addToMulti(it.id); navigate('/multi'); })} />}
+      {it.type === 'channel' && !isKids && remoteKeysAvailable() && <SheetItem icon={<Icon name="remote" />} label={tr("Mettre sur un bouton de la télécommande")} onClick={run(() => navigate(`/buttons?title=${encodeURIComponent(it.title)}&to=${encodeURIComponent(channelTo(it.id))}`))} />}
       {it.type === 'channel' && (hiddenChannels[it.id]
         ? <SheetItem icon={<Icon name="eye" />} label={tr("Afficher à nouveau la chaîne")} onClick={run(() => hideChannels([it], false))} />
         : <SheetItem icon={<Icon name="eye-off" />} label={tr("Masquer la chaîne")} onClick={run(() => {

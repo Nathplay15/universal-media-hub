@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import type { MixKind } from '../lib/mixes';
+import type { MixKind, Moment } from '../lib/mixes';
 import { navigate } from '../lib/router';
 import { Icon } from './icons';
 import { tr } from '../i18n';
@@ -12,6 +12,16 @@ export function mixInfo(kind: MixKind): { title: string; sub: string; empty: str
   if (kind.startsWith('genre-')) {
     const g = kind.slice(6);
     return { title: g, sub: tr("Un mélange de {0} tiré de tes bibliothèques", [g]), empty: tr("Aucun album de ce genre dans tes bibliothèques musicales."), icon: 'music' };
+  }
+  if (kind.startsWith('moment-')) {
+    const [title, sub, icon] = {
+      morning: [tr("Matin en douceur"), tr("Pop, folk et soul pour bien commencer"), 'sun'],
+      sport: [tr("Sport"), tr("Rock, électro et rap pour garder le rythme"), 'zap'],
+      focus: [tr("Concentration"), tr("Classique, ambient et instrumental"), 'headphones'],
+      evening: [tr("Soirée calme"), tr("Jazz, blues et soul"), 'moon'],
+      party: [tr("Fête"), tr("Disco, dance et tubes latins"), 'sparkles'],
+    }[kind.slice(7) as Moment];
+    return { title, sub, icon, empty: tr("Aucun album de ta musique n'a un genre qui convient à ce moment.") };
   }
   switch (kind) {
     case 'top':
@@ -31,6 +41,7 @@ export function mixInfo(kind: MixKind): { title: string; sub: string; empty: str
 function artClass(kind: MixKind): string {
   if (kind.startsWith('decade-')) return 'mix-decade';
   if (kind.startsWith('genre-')) return 'mix-genre';
+  if (kind.startsWith('moment-')) return `mix-genre mix-${kind.slice(7)}`;
   return `mix-${kind}`;
 }
 

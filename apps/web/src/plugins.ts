@@ -373,6 +373,8 @@ export interface WakePlugin {
   network(): Promise<{ online: boolean; metered: boolean; cellular: boolean }>;
   /** Touches de volume données à la page (événement « umh-volume », detail 1 = bas, -1 = haut) */
   volumeKeys(o: { on: boolean }): Promise<void>;
+  /** Boutons de la télécommande donnés à la page en appui long (événement « umh-key ») ; `learn` : le prochain bouton, quel qu'il soit */
+  remoteKeys(o: { codes: number[]; learn: boolean }): Promise<void>;
 }
 export const Wake = registerPlugin<WakePlugin>('Wake');
 
